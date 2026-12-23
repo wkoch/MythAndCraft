@@ -558,3 +558,18 @@ biomas de aventura+gating ambiental, veículos, tiers+durabilidade, áudio, chat
 dia/noite. **Aberto** (extensões, não escopo original): PNG sprites reais (sem
 assets de arte), tier ferro (precisa minério/smelting), quests (gancho NPC pronto),
 polish UI (craft bar wrap, durability bar), produção: TLS/WSS + rate-limit login.
+
+## M26 — Recuperação e correções ✅
+- Restaurados 9 arquivos-fonte que faltavam (`tilemap/{chunk,collide,map,noise}`,
+  `game/{ground,projectile}`, `store/{store,tiles,world}`); projeto sob git.
+- **Arte**: `tools/build_atlases.py` gera `web/assets/*.png` a partir de
+  `docs/art/`. Fatia os tiles pelas bordas reais, remove o xadrez pintado nos
+  mobs e desenha jogador, NPC, galinha e vaca. Falta `items.png`.
+- **Mundo**: lagos com praia (`lakeAt`), a mais de 60 tiles do spawn. Quebrar
+  algo deixa o piso do bioma (`GroundAt`); lotes à venda sempre têm chão arável.
+- **Dono**: só o dono colhe plantação em lote e coleta dos próprios animais.
+- **Balanceamento**: ferramentas duram ~20 tiles (madeira) e ~60 (pedra);
+  trigo amadurece em 4 min e vale 4; ovo a cada 2 min, leite a cada 4 min.
+- **Cliente**: tecla 0 e roda do mouse alcançam o slot 10 (vaca).
+- Entrar no jogo dentro de um tile sólido move o jogador para o mais próximo livre.
+- Testes: `game/fixes_test.go`, `tilemap/lake_test.go`.

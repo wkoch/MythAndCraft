@@ -120,9 +120,9 @@
             e.preventDefault();
             return;
         }
-        // Hotbar: 1..N selects slot (N = number of placeable items).
-        if (/^[1-9]$/.test(e.key)) {
-            const n = parseInt(e.key, 10) - 1;
+        // Hotbar: 1..9 select slots 1-9, 0 selects slot 10.
+        if (/^[0-9]$/.test(e.key)) {
+            const n = (parseInt(e.key, 10) + 9) % 10;
             if (n < placeableSlots.length) {
                 activeSlot = n;
                 e.preventDefault();
@@ -209,6 +209,12 @@
     addEventListener('mouseup', (e) => {
         if (e.button === 0) mouseHeld = false;
     });
+    // Wheel cycles the hotbar, so every slot is reachable without the keyboard.
+    canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const n = placeableSlots.length;
+        if (n && e.deltaY) activeSlot = (activeSlot + (e.deltaY > 0 ? 1 : -1) + n) % n;
+    }, { passive: false });
     canvas.addEventListener('mousemove', updateMouse);
     canvas.addEventListener('mouseleave', () => { mouseHeld = false; });
 
@@ -754,7 +760,7 @@
         ['Ações com o mouse', [
             ['Segurar botão esq.', 'minerar o tile / atacar o mob sob o cursor'],
             ['Botão direito', 'colocar o item do slot ativo da hotbar'],
-            ['1 – 9', 'escolher o slot da hotbar (itens colocáveis)'],
+            ['1 – 9, 0 / roda do mouse', 'escolher o slot da hotbar (itens colocáveis)'],
         ]],
         ['Interagir — tecla E (no cursor, perto)', [
             ['Porta', 'abre/fecha'],
@@ -1083,7 +1089,7 @@
             case 'zone_update': {
                 const z = zones.find((zz) => zz.id === msg.id);
                 if (z) z.owner = msg.owner;
-                if (msg.owner === myName) log('sys', 'casa ' + msg.id + ' agora é sua');
+                if (msg.owner === myName) log('sys', (z && z.type === 2 ? 'esta fazenda' : 'esta casa') + ' agora é sua');
                 break;
             }
         }
@@ -1269,6 +1275,17 @@
         ctx.drawImage(a.img, col * SPRITE_CELL, row * SPRITE_CELL, SPRITE_CELL, SPRITE_CELL,
             Math.round(dx), Math.round(dy), dw, dh);
         return true;
+    }
+
+    // blitActor desenha uma criatura em pelo menos uma célula inteira (32 px),
+    // com os pés na base da hitbox. A hitbox pode ser menor que o desenho;
+    // encolher o sprite até ela borraria a pixel art. `lit` clareia (dano).
+    function blitActor(name, index, x, y, hitbox, lit) {
+        const s = Math.max(SPRITE_CELL, hitbox);
+        if (lit) ctx.filter = 'brightness(1.8)';
+        const ok = blitSprite(name, index, x - s / 2, y + hitbox / 2 - s, s, s);
+        if (lit) ctx.filter = 'none';
+        return ok;
     }
 
     // ID estável → índice de célula no atlas. Mantenha em sync com os prompts.
@@ -1501,7 +1518,7 @@
             const sx = a.x - camX;
             const sy = a.y - camY;
             const r = size / 2;
-            if (!blitSprite('animals', ANIMAL_SPRITE[a.type], sx - r, sy + 2 - r, r * 2, r * 2)) {
+            if (!blitActor('animals', ANIMAL_SPRITE[a.type], sx, sy + 2, size, false)) {
                 ctx.fillStyle = a.type === 1 ? '#ececec' : '#c8a878'; // chicken / cow
                 ctx.beginPath();
                 ctx.arc(sx, sy + 2, r, 0, Math.PI * 2);
@@ -1517,7 +1534,7 @@
                 ctx.font = 'bold 14px ui-monospace, monospace';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'alphabetic';
-                ctx.fillText('!', sx, sy - r - 6 + bob);
+                ctx.fillText('!', sx, sy + r - SPRITE_CELL - 2 + bob);
             }
         }
     }
@@ -1562,12 +1579,7 @@
             const sy = m.y - camY;
             const r = info.size / 2;
             // Sprite (com flash de dano), senão círculo procedural.
-            if (blitSprite('mobs', MOB_SPRITE[m.type], sx - r, sy + 2 - r, r * 2, r * 2)) {
-                if (m.flashUntil > now) {
-                    ctx.fillStyle = 'rgba(255,200,200,0.5)';
-                    ctx.fillRect(sx - r, sy + 2 - r, r * 2, r * 2);
-                }
-            } else {
+            if (!blitActor('mobs', MOB_SPRITE[m.type], sx, sy + 2, info.size, m.flashUntil > now)) {
                 ctx.fillStyle = m.flashUntil > now ? '#ffecec' : style.body;
                 ctx.beginPath();
                 ctx.arc(sx, sy + 2, r, 0, Math.PI * 2);
@@ -1580,7 +1592,7 @@
                 const bw = info.size;
                 const bh = 3;
                 const bx = sx - bw / 2;
-                const by = sy - r - 6;
+                const by = sy + r - Math.max(SPRITE_CELL, info.size) - 4;
                 ctx.fillStyle = 'rgba(0,0,0,0.6)';
                 ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
                 ctx.fillStyle = '#c44';
@@ -1755,8 +1767,8 @@
             }
         }
         const t = getTile(tx, ty);
-        if (t === 23) return 'Pressione E para colher';
-        if (t === 20) return 'Selecione semente e clique para plantar';
+        if (t === 23 && !editBlocked(tx, ty)) return 'Pressione E para colher';
+        if (t === 20 && !editBlocked(tx, ty)) return 'Selecione semente e use o botão direito para plantar';
         if ((t === 1 || t === 2) && !editBlocked(tx, ty)) return 'Pressione E para arar';
         return null;
     }
@@ -1864,7 +1876,7 @@
             // Key label.
             ctx.fillStyle = '#aaa';
             ctx.textAlign = 'left';
-            ctx.fillText(String(i + 1), sx + 3, y0 + 11);
+            ctx.fillText(String((i + 1) % 10), sx + 3, y0 + 11);
             // Active frame.
             ctx.strokeStyle = (i === activeSlot) ? '#fc8' : '#444';
             ctx.lineWidth = (i === activeSlot) ? 2 : 1;
