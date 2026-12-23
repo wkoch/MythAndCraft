@@ -55,6 +55,7 @@ func (w *World) setupHouses(stx, sty int) {
 			MinTX: minTX, MinTY: minTY,
 			MaxTX: minTX + houseSize - 1, MaxTY: minTY + houseSize - 1,
 		})
+		w.authorPlotGround(minTX, minTY, houseSize)
 	}
 }
 
@@ -101,6 +102,7 @@ func (w *World) setupFarms(stx, sty int) {
 			MinTX: minTX, MinTY: minTY,
 			MaxTX: minTX + farmSize - 1, MaxTY: minTY + farmSize - 1,
 		})
+		w.authorPlotGround(minTX, minTY, farmSize)
 	}
 }
 
@@ -111,6 +113,22 @@ func (w *World) ApplyFarmOwners(owners map[int]string) {
 		if z.Type == ZoneFarm {
 			if owner, ok := owners[z.ID]; ok {
 				z.Owner = owner
+			}
+		}
+	}
+}
+
+// authorPlotGround turns a plot's untillable floor (stone, sand, snow…) into
+// grass, so every plot for sale can be farmed whatever biome it landed on.
+// Trees and rocks stay for the owner to clear. Saved edits still win: they
+// are applied after this, at boot.
+func (w *World) authorPlotGround(minTX, minTY, size int) {
+	for ty := minTY; ty < minTY+size; ty++ {
+		for tx := minTX; tx < minTX+size; tx++ {
+			switch w.tmap.GeneratedAt(tx, ty) {
+			case tilemap.TileGrass, tilemap.TileDirt, tilemap.TileTree, tilemap.TileRock:
+			default:
+				w.authorTile(tx, ty, tilemap.TileGrass)
 			}
 		}
 	}

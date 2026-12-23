@@ -520,7 +520,8 @@ func (w *World) canMine(p *Player, tx, ty int) bool {
 }
 
 func (w *World) breakTile(p *Player, tx, ty int, tile tilemap.Tile) {
-	w.tmap.SetTile(tx, ty, tilemap.TileGrass)
+	floor := w.floorAt(tx, ty)
+	w.tmap.SetTile(tx, ty, floor)
 	// Breaking a chest spills its contents onto the ground at the tile and
 	// removes the container. Done before the item-recovery drop so a full
 	// chest doesn't silently lose loot.
@@ -532,12 +533,19 @@ func (w *World) breakTile(p *Player, tx, ty int, tile tilemap.Tile) {
 		// consistent with mob drops.
 		w.grantOrDrop(p, item, 1, time.Now())
 	}
-	w.broadcastTileChange(tx, ty, tilemap.TileGrass)
+	w.broadcastTileChange(tx, ty, floor)
 	if w.persister != nil {
-		cx, cy := tx/tilemap.ChunkSize, ty/tilemap.ChunkSize
-		lx, ly := tx%tilemap.ChunkSize, ty%tilemap.ChunkSize
-		w.persister.RecordTile(cx, cy, lx, ly, uint16(tilemap.TileGrass))
+		w.recordTile(tx, ty, floor)
 	}
+}
+
+// floorAt returns the floor left behind when the tile at (tx, ty) breaks:
+// grass on ownable plots (so they stay farmable), else the biome's ground.
+func (w *World) floorAt(tx, ty int) tilemap.Tile {
+	if z := w.zoneAt(tx, ty); z != nil && z.Type.ownerOnly() {
+		return tilemap.TileGrass
+	}
+	return w.tmap.GroundAt(tx, ty)
 }
 
 // tryPlace validates and applies a placement request. Silent rejection
@@ -693,6 +701,11 @@ func (w *World) tryHarvest(p *Player, tx, ty int) {
 	if !c.ripe(time.Now()) {
 		return
 	}
+	// On an owned plot only the owner reaps; wild crops are anyone's.
+	if !w.canEditTile(p, tx, ty) {
+		w.sendSysMsg(p, "Esta plantação não é sua.")
+		return
+	}
 	delete(w.crops, key)
 	w.grantOrDrop(p, ItemWheat, CropYield, time.Now())
 	w.tmap.SetTile(tx, ty, tilemap.TileSoil)
@@ -799,9 +812,15 @@ func (w *World) tickAnimals(dt float64, now time.Time) {
 // so the caller knows the interact was consumed by livestock.
 func (w *World) tryCollectAnimal(p *Player, tx, ty int) bool {
 	now := time.Now()
+	foreign := false
 	for _, a := range w.animals {
 		atx, aty := a.tileOf()
 		if atx != tx || aty != ty {
+			continue
+		}
+		if a.Owner != "" && a.Owner != p.Name {
+			// Keep looking: one of the player's own may share the tile.
+			foreign = true
 			continue
 		}
 		if a.ready(now) {
@@ -815,7 +834,10 @@ func (w *World) tryCollectAnimal(p *Player, tx, ty int) bool {
 		}
 		return true
 	}
-	return false
+	if foreign {
+		w.sendSysMsg(p, "Este animal não é seu.")
+	}
+	return foreign
 }
 
 // visibleAnimals returns the animals within VisRadius chunks of the player,
@@ -2105,6 +2127,30 @@ func (w *World) shipChunks(p *Player) {
 	}
 }
 
+// freeSpotNear returns (x, y) if a player fits there, else the center of the
+// closest free tile, else the map spawn. Saved positions can end up inside
+// something solid (a wall built while away, terrain changed by an update).
+func (w *World) freeSpotNear(x, y float64) (float64, float64) {
+	if !tilemap.SolidAt(w.tmap, x, y, PlayerSize, PlayerSize) {
+		return x, y
+	}
+	tx, ty := int(x)/tilemap.TileSize, int(y)/tilemap.TileSize
+	for r := 1; r <= 32; r++ {
+		for dy := -r; dy <= r; dy++ {
+			for dx := -r; dx <= r; dx++ {
+				if dx != -r && dx != r && dy != -r && dy != r {
+					continue // interior: already checked at a smaller r
+				}
+				if !w.tmap.IsSolid(tx+dx, ty+dy) {
+					return float64(tx+dx)*tilemap.TileSize + tilemap.TileSize/2,
+						float64(ty+dy)*tilemap.TileSize + tilemap.TileSize/2
+				}
+			}
+		}
+	}
+	return w.tmap.SpawnX(), w.tmap.SpawnY()
+}
+
 // --- commands ---
 
 type command interface{ apply(*World) }
@@ -2129,8 +2175,7 @@ func (c joinCmd) apply(w *World) {
 		Sent:      make(map[tilemap.ChunkKey]struct{}),
 	}
 	if c.params.HasSaved {
-		p.X = c.params.X
-		p.Y = c.params.Y
+		p.X, p.Y = w.freeSpotNear(c.params.X, c.params.Y)
 		for k, v := range c.params.Inventory {
 			if v != 0 {
 				p.Inventory[k] = v

@@ -111,3 +111,10 @@ func (m *Map) IsSolid(tx, ty int) bool { return m.GetTile(tx, ty).IsSolid() }
 // (tx, ty). Pure function of seed + coords — does not materialize the
 // containing chunk. Used by spawn logic to bias mob selection.
 func (m *Map) BiomeAt(tx, ty int) Biome { return m.gen.BiomeAt(tx, ty) }
+
+// GroundAt returns the bare floor the generator would leave at (tx, ty).
+// Used when something standing on the tile is broken.
+func (m *Map) GroundAt(tx, ty int) Tile { return m.gen.GroundAt(tx, ty) }
+
+// GeneratedAt returns the generator's tile at (tx, ty), ignoring edits.
+func (m *Map) GeneratedAt(tx, ty int) Tile { return m.gen.TileAt(tx, ty) }

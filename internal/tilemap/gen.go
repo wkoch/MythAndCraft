@@ -113,36 +113,86 @@ func (g *Generator) BiomeAt(tx, ty int) Biome {
 	}
 }
 
+// Lake tuning. Lakes come from their own noise field, so they cut across
+// biome borders instead of following them. Tiles above lakeWaterLevel are
+// water; the band just below it is a sandy shore.
+const (
+	lakeNoiseFreq   = 1.0 / 28.0
+	lakeOctaves     = 2
+	lakeSeedOffset  = 77003
+	lakeWaterLevel  = 0.74
+	lakeShoreLevel  = 0.70
+	lakeTownKeepout = 60 // tiles around spawn kept dry (town, houses, farms)
+)
+
+// lakeAt returns TileWater or TileSand when (tx, ty) belongs to a lake or
+// its shore, else (0, false). Rocky and snowy biomes stay dry.
+func (g *Generator) lakeAt(tx, ty int, b Biome) (Tile, bool) {
+	if b != BiomePlains && b != BiomeForest && b != BiomeSwamp {
+		return 0, false
+	}
+	dx, dy := tx-g.clearingTX, ty-g.clearingTY
+	if dx*dx+dy*dy <= lakeTownKeepout*lakeTownKeepout {
+		return 0, false
+	}
+	n := fbm(g.seed+lakeSeedOffset, float64(tx)*lakeNoiseFreq, float64(ty)*lakeNoiseFreq, lakeOctaves)
+	switch {
+	case n >= lakeWaterLevel:
+		return TileWater, true
+	case n >= lakeShoreLevel:
+		return TileSand, true
+	}
+	return 0, false
+}
+
+func (g *Generator) inClearing(tx, ty int) bool {
+	dx, dy := tx-g.clearingTX, ty-g.clearingTY
+	return dx*dx+dy*dy <= g.clearingR2
+}
+
+// GroundAt returns the bare walkable floor at (tx, ty): what is left once a
+// tree, rock or structure on that tile is removed. Never solid.
+func (g *Generator) GroundAt(tx, ty int) Tile {
+	if g.inClearing(tx, ty) {
+		return TileGrass
+	}
+	b := g.BiomeAt(tx, ty)
+	if _, ok := g.lakeAt(tx, ty, b); ok {
+		return TileSand
+	}
+	return biomeSpecs[b].base
+}
+
+// TileAt returns the generated tile at world-tile (tx, ty). Pure function
+// of seed + coords.
+func (g *Generator) TileAt(tx, ty int) Tile {
+	if g.inClearing(tx, ty) {
+		return TileGrass
+	}
+	b := g.BiomeAt(tx, ty)
+	if t, ok := g.lakeAt(tx, ty, b); ok {
+		return t
+	}
+	spec := biomeSpecs[b]
+	// One 32-bit hash shared across three scatter channels via disjoint
+	// bit-shifts. Cheap and keeps the rolls independent enough for scatter
+	// purposes.
+	h := g.hash(tx, ty)
+	switch {
+	case spec.trees > 0 && h%spec.trees == 0:
+		return TileTree
+	case spec.rocks > 0 && (h>>11)%spec.rocks == 0:
+		return TileRock
+	case spec.dirt > 0 && (h>>21)%spec.dirt == 0:
+		return TileDirt
+	}
+	return spec.base
+}
+
 func (g *Generator) Generate(c *Chunk) {
 	for ly := 0; ly < ChunkSize; ly++ {
 		for lx := 0; lx < ChunkSize; lx++ {
-			tx := c.CX*ChunkSize + lx
-			ty := c.CY*ChunkSize + ly
-
-			// Spawn clearing: force grass within radius.
-			dx := tx - g.clearingTX
-			dy := ty - g.clearingTY
-			if dx*dx+dy*dy <= g.clearingR2 {
-				c.Set(lx, ly, TileGrass)
-				continue
-			}
-
-			spec := biomeSpecs[g.BiomeAt(tx, ty)]
-
-			// One 32-bit hash shared across three scatter channels via
-			// disjoint bit-shifts. Cheap and keeps the rolls independent
-			// enough for scatter purposes.
-			h := g.hash(tx, ty)
-			switch {
-			case spec.trees > 0 && h%spec.trees == 0:
-				c.Set(lx, ly, TileTree)
-			case spec.rocks > 0 && (h>>11)%spec.rocks == 0:
-				c.Set(lx, ly, TileRock)
-			case spec.dirt > 0 && (h>>21)%spec.dirt == 0:
-				c.Set(lx, ly, TileDirt)
-			default:
-				c.Set(lx, ly, spec.base)
-			}
+			c.Set(lx, ly, g.TileAt(c.CX*ChunkSize+lx, c.CY*ChunkSize+ly))
 		}
 	}
 }

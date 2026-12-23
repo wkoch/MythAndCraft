@@ -15,7 +15,7 @@ import (
 
 // GrowStageDuration is how long each growth stage lasts. Two stages of
 // growth (sprout → stalk → ripe) means a crop ripens in 2× this.
-const GrowStageDuration = 15 * time.Second
+const GrowStageDuration = 2 * time.Minute
 
 // CropStages is the number of growth advances from planting to ripe
 // (TileWheat1 → TileWheat2 → TileWheat3 = 2 advances).

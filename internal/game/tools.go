@@ -30,13 +30,17 @@ type ToolSpec struct {
 // reuse the same Category with higher numbers — bestTool always picks
 // the strongest owned tool of that category. Stone (M23) beats wood on
 // both power and durability.
+//
+// Mining tools wear one point per tick of use, so Durability / ticks-per-tile
+// is how many tiles a tool lasts: wood ≈ 20 trees or rocks, stone ≈ 60. A
+// wooden tool costs 7 wood, so it must clear well over 7 trees to pay off.
 var toolSpecs = map[ItemID]ToolSpec{
-	ItemWoodPickaxe: {Category: ToolPickaxe, MineMul: 3, Durability: 60},
-	ItemWoodAxe:     {Category: ToolAxe, MineMul: 3, Durability: 60},
+	ItemWoodPickaxe: {Category: ToolPickaxe, MineMul: 3, Durability: 400},
+	ItemWoodAxe:     {Category: ToolAxe, MineMul: 3, Durability: 280},
 	ItemWoodSword:   {Category: ToolSword, DamageBonus: 5, Durability: 50},
 
-	ItemStonePickaxe: {Category: ToolPickaxe, MineMul: 6, Durability: 150},
-	ItemStoneAxe:     {Category: ToolAxe, MineMul: 6, Durability: 150},
+	ItemStonePickaxe: {Category: ToolPickaxe, MineMul: 6, Durability: 600},
+	ItemStoneAxe:     {Category: ToolAxe, MineMul: 6, Durability: 420},
 	ItemStoneSword:   {Category: ToolSword, DamageBonus: 10, Durability: 120},
 }
 
