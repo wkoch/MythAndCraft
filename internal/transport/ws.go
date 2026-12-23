@@ -62,10 +62,13 @@ func (s *Server) HandleWS(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	player := s.World.Join(params)
+	savedLook := params.Look
 	defer s.World.Leave(player.ID)
 	log.Printf("ws: %s -> %s (name=%q)", conn.RemoteAddr(), player.ID, player.Name)
 
-	if err := writeJSON(conn, s.buildWelcome(player)); err != nil {
+	welcome := s.buildWelcome(player)
+	welcome.NewLook = !game.ValidLook(savedLook)
+	if err := writeJSON(conn, welcome); err != nil {
 		return
 	}
 
@@ -152,6 +155,18 @@ func (s *Server) HandleWS(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			s.World.Chat(player.ID, ch.Text)
+		case proto.TypeSetLook:
+			var sl proto.SetLook
+			if err := json.Unmarshal(data, &sl); err != nil || !game.ValidLook(sl.Look) || sl.Look == savedLook {
+				continue
+			}
+			s.World.SetLook(player.ID, sl.Look)
+			savedLook = sl.Look
+			if name != "" && s.Store != nil {
+				if err := s.Store.SetAccountLook(name, sl.Look); err != nil {
+					log.Printf("ws: save look of %q: %v", name, err)
+				}
+			}
 		}
 	}
 }
@@ -267,16 +282,21 @@ func (s *Server) resolveJoinParams(name string) game.JoinParams {
 	if name == "" || s.Store == nil {
 		return game.JoinParams{}
 	}
+	look, err := s.Store.GetAccountLook(name)
+	if err != nil {
+		log.Printf("ws: load look of %q failed: %v", name, err)
+	}
 	rec, err := s.Store.GetPlayer(name)
 	if errors.Is(err, store.ErrNotFound) {
-		return game.JoinParams{Name: name}
+		return game.JoinParams{Name: name, Look: look}
 	}
 	if err != nil {
 		log.Printf("ws: load player %q failed: %v", name, err)
-		return game.JoinParams{Name: name}
+		return game.JoinParams{Name: name, Look: look}
 	}
 	return game.JoinParams{
 		Name:      rec.Name,
+		Look:      look,
 		HasSaved:  true,
 		X:         rec.X,
 		Y:         rec.Y,
@@ -373,6 +393,7 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 		T:              proto.TypeWelcome,
 		ID:             p.ID,
 		Name:           p.Name,
+		Look:           p.Look,
 		X:              p.X,
 		Y:              p.Y,
 		Speed:          p.Speed,

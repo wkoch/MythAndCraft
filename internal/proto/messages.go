@@ -28,6 +28,7 @@ const (
 	TypeChat        = "chat"     // client → server: send a chat line
 	TypeChatMsg     = "chat_msg" // server → clients: a broadcast chat line
 	TypeZoneUpdate  = "zone_update"
+	TypeSetLook     = "set_look" // client → server: choose the character look
 )
 
 // Envelope is used to peek the message type before full decoding.
@@ -67,15 +68,17 @@ type Recipe struct {
 // Welcome is sent once on connect with all the sim parameters the
 // client needs for local prediction.
 type Welcome struct {
-	T      string  `json:"t"`
-	ID     string  `json:"id"`
-	Name   string  `json:"name"`
-	X      float64 `json:"x"`
-	Y      float64 `json:"y"`
-	Speed  float64 `json:"speed"`
-	TickMS int     `json:"tick_ms"`
-	WorldW float64 `json:"world_w"`
-	WorldH float64 `json:"world_h"`
+	T       string  `json:"t"`
+	ID      string  `json:"id"`
+	Name    string  `json:"name"`
+	Look    string  `json:"look"`     // character look code (game.ValidLook)
+	NewLook bool    `json:"new_look"` // no look chosen yet: open the creator
+	X       float64 `json:"x"`
+	Y       float64 `json:"y"`
+	Speed   float64 `json:"speed"`
+	TickMS  int     `json:"tick_ms"`
+	WorldW  float64 `json:"world_w"`
+	WorldH  float64 `json:"world_h"`
 
 	ChunkSize int `json:"chunk_size"`
 	TileSize  int `json:"tile_size"`
@@ -379,9 +382,21 @@ type Tick struct {
 	Projectiles []ProjectileState `json:"projectiles,omitempty"`
 }
 
-// OtherState is a remote player's position snapshot.
+// SetLook (client → server) changes the player's character look.
+type SetLook struct {
+	T    string `json:"t"`
+	Look string `json:"look"`
+}
+
+// OtherState is a remote player's snapshot: where they are, how they look
+// and what tile they are working on. Name is empty for guests.
 type OtherState struct {
 	ID      string  `json:"id"`
+	Name    string  `json:"name,omitempty"`
+	Look    string  `json:"look"`
+	Mine    bool    `json:"m,omitempty"`
+	MineX   int     `json:"mx,omitempty"`
+	MineY   int     `json:"my,omitempty"`
 	X       float64 `json:"x"`
 	Y       float64 `json:"y"`
 	Vehicle uint8   `json:"vehicle,omitempty"` // mount type (M21); 0 = on foot

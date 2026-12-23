@@ -595,3 +595,18 @@ polish UI (craft bar wrap, durability bar), produção: TLS/WSS + rate-limit log
 - Barraca e enfermaria ocupam 3 tiles de largura (colisão no servidor).
 - Removidos os atlases PNG e `tools/build_atlases.py`. Os originais continuam em
   `docs/art/`. `docs/sprite-prompts.md` descreve o formato antigo.
+
+## M29 — Personagens próprios e interface nova ✅
+- **Personagem**: menino ou menina, 6 peles, 9 cabelos, 10 cores de cabelo,
+  4 roupas, 6 acessórios e cores de roupa. A tela de criação abre na primeira
+  entrada e depois fica na aba Personagem.
+- A aparência é um código de 9 dígitos em base 36 (`game/look.go` ↔ `Art.LOOK`).
+  Só acrescentar opções no fim, sempre nos dois lados. Migração v11:
+  `accounts.look`. Mensagem nova: `set_look`, validada no servidor.
+- **Multiplayer**: `OtherState` leva nome, aparência e o tile em que a pessoa
+  trabalha; os outros veem o golpe da ferramenta. A fala aparece em balão.
+- **Interface** (`web/js/ui.js`, `web/css/game.css`): HUD, mochila, criação de
+  itens, personagem, ajuda, loja, baú, conversa com retrato e login em DOM.
+- Criar itens agora é por clique na janela (C). As 13 letras de atalho saíram.
+- Aviso quando não dá para construir (vila, terreno alheio ou à venda).
+- Testes: `game/look_test.go`, `store/look_test.go`.

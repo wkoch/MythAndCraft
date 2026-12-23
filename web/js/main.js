@@ -42,7 +42,7 @@
     function log(kind, msg) {
         const line = document.createElement('div');
         line.className = 'log-' + kind;
-        line.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg;
+        line.textContent = msg;
         logEl.appendChild(line);
         while (logEl.childElementCount > 8) logEl.firstElementChild.remove();
         setTimeout(() => line.classList.add('fade'), kind === 'chat' ? 15000 : 7000);
@@ -138,10 +138,16 @@
             else if (e.key === 'Escape') { closeChat(); e.preventDefault(); }
             return;
         }
+        // The character creator owns the keyboard until the player is done.
+        if (UI.creating) return;
+        // With a window open, Enter and Tab belong to its buttons.
+        const windowOpen = UI.menuOpen || openChest || openShop || openDialogue;
+        if (windowOpen && (e.key === 'Enter' || (e.key === 'Tab' && !UI.menuOpen))) return;
         if (e.key === 'Enter') { openChat(); e.preventDefault(); return; }
-        // Help screen: ? or F1 toggles the controls guide.
-        if (e.key === '?' || e.key === 'F1') {
-            toggleHelp();
+        const tab = { '?': 'help', f1: 'help', i: 'bag', tab: 'bag', c: 'craft' }[e.key.toLowerCase()];
+        if (tab) {
+            closePanels();
+            UI.toggleMenu(tab);
             e.preventDefault();
             return;
         }
@@ -152,7 +158,7 @@
         // Mute toggle: J silences all SFX.
         if (e.key.toLowerCase() === 'j') {
             audioMuted = !audioMuted;
-            log('sys', audioMuted ? 'som desligado (J)' : 'som ligado (J)');
+            log('sys', audioMuted ? 'Som desligado' : 'Som ligado');
             e.preventDefault();
             return;
         }
@@ -163,14 +169,6 @@
                 activeSlot = n;
                 e.preventDefault();
             }
-            return;
-        }
-        // Crafting hotkeys: position in craftKeys ('c','v',...) maps to
-        // the same-indexed recipe from welcome.recipes.
-        const ci = craftKeys.indexOf(e.key.toLowerCase());
-        if (ci >= 0 && ci < recipes.length) {
-            tryCraft(recipes[ci].id);
-            e.preventDefault();
             return;
         }
         // Consumable hotkey: H = use bandage (item id 6).
@@ -203,12 +201,9 @@
             e.preventDefault();
             return;
         }
-        // Esc closes any open panel (chest, shop, dialogue, help).
-        if (e.key === 'Escape' && (openChest || openShop || openDialogue || helpOpen)) {
-            closeChestPanel();
-            closeShopPanel();
-            closeDialoguePanel();
-            closeHelp();
+        if (e.key === 'Escape') {
+            closePanels();
+            UI.closeMenu();
             e.preventDefault();
             return;
         }
@@ -240,7 +235,7 @@
     canvas.addEventListener('mousedown', (e) => {
         ensureAudio(); // unlock/resume audio on the first click too
         if (e.button === 0) { mouseHeld = true; updateMouse(e); e.preventDefault(); return; }
-        if (e.button === 2) { updateMouse(e); tryPlace(); e.preventDefault(); }
+        if (e.button === 2) { updateMouse(e); explainBlocked(); tryPlace(); e.preventDefault(); }
     });
     addEventListener('mouseup', (e) => {
         if (e.button === 0) mouseHeld = false;
@@ -280,13 +275,7 @@
     let shopSell = new Map(); // item -> sell price
     let activeSlot = 0;
 
-    // Crafting: welcome.recipes, mapped position-wise to craftKeys.
     let recipes = [];        // [{id, inputs:[{item,count}], outputs:[{item,count}]}]
-    // C/V/B refine matérias-primas; N/M/Z craftam ferramentas (tier madeira).
-    // Craft hotkeys. Avoid b/m/h/k/p/e — those are dedicated action keys
-    // (buy-farm, mount, heal, sell, claim, interact) and the craft check
-    // runs first, so reusing them would shadow the actions.
-    const craftKeys = ['c', 'v', 'r', 'n', 't', 'z', 'x', 'f', 'g', 'q', 'i', 'o', 'u'];
 
     // Combat state from welcome + tick.
     const mobTypes = new Map(); // type id -> {max_hp, size, speed, damage, melee_range, aggro_range}
@@ -512,6 +501,17 @@
         return { tx, ty, item: slot.item, tile: slot.tile };
     }
 
+    // explainBlocked tells why nothing can be placed on someone else's land.
+    function explainBlocked() {
+        const slot = placeableSlots[activeSlot], w = me && mouseWorld();
+        if (!w || !slot || !inventory.get(slot.item)) return;
+        const tx = Math.floor(w.x / tileSize), ty = Math.floor(w.y / tileSize);
+        if (!editBlocked(tx, ty)) return;
+        const z = zoneAt(tx, ty);
+        log('sys', !z || z.type === 1 ? 'A vila é de todos: aqui não dá para construir.'
+            : z.owner ? 'Este terreno é de ' + z.owner + '.' : 'Este terreno está à venda. Compre antes de construir.');
+    }
+
     function tryPlace() {
         const target = placeTarget();
         if (!target) return;
@@ -519,13 +519,6 @@
         ws.send(JSON.stringify({
             t: 'place', tx: target.tx, ty: target.ty, item: target.item,
         }));
-    }
-
-    function canCraft(recipe) {
-        for (const inp of recipe.inputs) {
-            if ((inventory.get(inp.item) || 0) < inp.count) return false;
-        }
-        return true;
     }
 
     function tryCraft(rid) {
@@ -580,13 +573,12 @@
 
     // el is a tiny DOM builder: tag + className + children (nodes or text).
     // Built with DOM APIs (no innerHTML) so there's no HTML-injection surface.
-    function el(tag, cls, kids) {
-        const n = document.createElement(tag);
-        if (cls) n.className = cls;
-        for (const k of (kids || [])) {
-            n.appendChild(typeof k === 'string' ? document.createTextNode(k) : k);
-        }
-        return n;
+    const el = UI.el;
+
+    function closePanels() {
+        closeChestPanel();
+        closeShopPanel();
+        closeDialoguePanel();
     }
 
     function ensureChestPanel() {
@@ -594,33 +586,29 @@
         chestCapEl = el('span');
         chestListEl = el('div', 'clist');
         invListEl = el('div', 'clist');
-        const closeBtn = el('button', null, ['fechar (Esc)']);
+        const closeBtn = el('button', null, ['Fechar']);
         closeBtn.onclick = closeChestPanel;
         const head = el('div', 'chead', [el('span', null, ['Baú ', chestCapEl]), closeBtn]);
         const cols = el('div', 'ccols', [
             el('div', 'ccol', [el('div', 'ctitle', ['Baú']), chestListEl]),
             el('div', 'ccol', [el('div', 'ctitle', ['Você']), invListEl]),
         ]);
-        const hint = el('div', 'chint', ['clique = mover pilha · shift+clique = 1']);
-        const root = el('div', null, [el('div', 'cpanel', [head, cols, hint])]);
-        root.id = 'chest';
+        const hint = el('div', 'chint', ['Clique para mover a pilha. Com Shift, move só um.']);
+        const root = el('div', null, [el('div', 'panel window cpanel', [head, cols, hint])]);
+        root.className = 'overlay';
         document.body.appendChild(root);
         chestPanel = root;
         return root;
     }
 
     function itemButton(id, count, onClick) {
-        const sw = el('span', 'csw');
-        sw.style.backgroundImage = 'url(' + Art.iconURL(id) + ')';
-        const b = el('button', 'citem', [sw, (ITEM_NAME[id] || ('item' + id)) + ' ×' + count]);
-        b.onclick = onClick;
-        return b;
+        return UI.button('citem', [UI.itemIcon(id), UI.itemName(id) + ' ×' + count], onClick);
     }
 
     function refreshChestPanel() {
         if (!openChest) return;
         const root = ensureChestPanel();
-        root.style.display = 'flex';
+        root.classList.add('show');
         const total = chestItems.reduce((a, b) => a + b.count, 0);
         chestCapEl.textContent = '(' + total + '/' + chestCap + ')';
         chestListEl.replaceChildren();
@@ -639,7 +627,7 @@
 
     function closeChestPanel() {
         openChest = null;
-        if (chestPanel) chestPanel.style.display = 'none';
+        if (chestPanel) chestPanel.classList.remove('show');
     }
 
     function chestXfer(item, count, toChest) {
@@ -663,38 +651,34 @@
         shopMoneyEl = el('span');
         shopBuyEl = el('div', 'clist');
         shopSellEl = el('div', 'clist');
-        const closeBtn = el('button', null, ['fechar (Esc)']);
+        const closeBtn = el('button', null, ['Fechar']);
         closeBtn.onclick = closeShopPanel;
         const head = el('div', 'chead', [el('span', null, ['Mercado ', shopMoneyEl]), closeBtn]);
         const cols = el('div', 'ccols', [
             el('div', 'ccol', [el('div', 'ctitle', ['Comprar']), shopBuyEl]),
             el('div', 'ccol', [el('div', 'ctitle', ['Vender']), shopSellEl]),
         ]);
-        const hint = el('div', 'chint', ['comprar = 1 · vender: clique = pilha, shift = 1']);
-        const root = el('div', null, [el('div', 'cpanel', [head, cols, hint])]);
-        root.id = 'chest'; // reuse chest panel styling
+        const hint = el('div', 'chint', ['Clique para comprar um ou vender a pilha. Com Shift, vende só um.']);
+        const root = el('div', null, [el('div', 'panel window cpanel', [head, cols, hint])]);
+        root.className = 'overlay';
         document.body.appendChild(root);
         shopPanel = root;
         return root;
     }
 
     function priceButton(id, label, onClick) {
-        const sw = el('span', 'csw');
-        sw.style.backgroundImage = 'url(' + Art.iconURL(id) + ')';
-        const b = el('button', 'citem', [sw, label]);
-        b.onclick = onClick;
-        return b;
+        return UI.button('citem', [UI.itemIcon(id), label], onClick);
     }
 
     function refreshShopPanel() {
         if (!openShop) return;
         const root = ensureShopPanel();
-        root.style.display = 'flex';
+        root.classList.add('show');
         shopMoneyEl.textContent = '($' + playerMoney + ')';
         shopBuyEl.replaceChildren();
         shopSellEl.replaceChildren();
         for (const entry of shopBuy) {
-            const name = ITEM_NAME[entry.item] || ('item' + entry.item);
+            const name = UI.itemName(entry.item);
             const b = priceButton(entry.item, name + ' — $' + entry.price, () => shopTx(entry.item, 1, true));
             if (playerMoney < entry.price) b.classList.add('dim');
             shopBuyEl.appendChild(b);
@@ -702,7 +686,7 @@
         let anySellable = false;
         for (const [id, count] of inventory.entries()) {
             if (count <= 0) continue;
-            const name = ITEM_NAME[id] || ('item' + id);
+            const name = UI.itemName(id);
             if (shopSell.has(id)) {
                 anySellable = true;
                 shopSellEl.appendChild(priceButton(id, name + ' ×' + count + ' — $' + shopSell.get(id),
@@ -710,20 +694,20 @@
             } else {
                 // Mostra o item mas desabilitado, p/ o jogador entender que
                 // aquele material não é vendável (em vez de simplesmente sumir).
-                const b = priceButton(id, name + ' ×' + count + ' — não vendável', () => {});
+                const b = priceButton(id, name + ' ×' + count + ' — não vende', () => {});
                 b.classList.add('dim');
                 b.disabled = true;
                 shopSellEl.appendChild(b);
             }
         }
         if (!anySellable && inventory.size === 0) {
-            shopSellEl.appendChild(el('div', 'chint', ['inventário vazio — minere madeira/pedra para vender']));
+            shopSellEl.appendChild(el('div', 'chint', ['Você ainda não tem nada para vender.']));
         }
     }
 
     function closeShopPanel() {
         openShop = null;
-        if (shopPanel) shopPanel.style.display = 'none';
+        if (shopPanel) shopPanel.classList.remove('show');
     }
 
     function shopTx(item, count, buy) {
@@ -734,37 +718,29 @@
     // --- NPC dialogue panel (M22) ---
     let npcs = [];           // [{id, name, x, y}] from welcome
     let openDialogue = null; // {name} of the NPC being talked to
-    let dlgPanel = null, dlgNameEl, dlgBodyEl;
-
-    function ensureDialoguePanel() {
-        if (dlgPanel) return dlgPanel;
-        dlgNameEl = el('span');
-        dlgBodyEl = el('div', 'dlgbody');
-        const closeBtn = el('button', null, ['fechar (Esc)']);
-        closeBtn.onclick = closeDialoguePanel;
-        const head = el('div', 'chead', [dlgNameEl, closeBtn]);
-        const root = el('div', null, [el('div', 'cpanel', [head, dlgBodyEl])]);
-        root.id = 'chest'; // reuse chest panel styling (overlay + cpanel)
-        document.body.appendChild(root);
-        dlgPanel = root;
-        return root;
-    }
+    let dlgPanel = null;
 
     function showDialogue(name, lines) {
         sfx('talk');
         openDialogue = { name };
-        const root = ensureDialoguePanel();
-        root.style.display = 'flex';
-        dlgNameEl.textContent = name;
-        dlgBodyEl.replaceChildren();
-        for (const line of (lines || [])) {
-            dlgBodyEl.appendChild(el('p', 'dlgline', [line]));
+        if (!dlgPanel) {
+            dlgPanel = el('div', 'overlay talk');
+            document.body.appendChild(dlgPanel);
         }
+        const i = Math.max(0, npcs.findIndex((n) => n.name === name));
+        dlgPanel.replaceChildren(el('div', 'panel window talkbox', [
+            UI.person(Art.NPC_LOOKS[i % Art.NPC_LOOKS.length], 'head', 300),
+            el('div', 'grow', [
+                el('div', 'chead', [el('span', '', [name]), UI.button('', ['Fechar'], closeDialoguePanel)]),
+                ...(lines || []).map((l) => el('p', 'dlgline', [l])),
+            ]),
+        ]));
+        dlgPanel.classList.add('show');
     }
 
     function closeDialoguePanel() {
         openDialogue = null;
-        if (dlgPanel) dlgPanel.style.display = 'none';
+        if (dlgPanel) dlgPanel.classList.remove('show');
     }
 
     // --- Chat (M25) ---
@@ -777,7 +753,7 @@
         chatInput.id = 'chatbox';
         chatInput.type = 'text';
         chatInput.maxLength = 200;
-        chatInput.placeholder = 'mensagem… (Enter envia, Esc cancela)';
+        chatInput.placeholder = 'Diga algo para todos';
         chatInput.autocomplete = 'off';
         document.body.appendChild(chatInput);
         return chatInput;
@@ -803,114 +779,26 @@
         closeChat();
     }
 
-    // --- Help screen (? / F1) ---
-    // Static guide of every control + system, built once into a scrollable
-    // DOM panel. Pure DOM (no innerHTML) so there's no injection surface.
-    let helpOpen = false;
     let debugOpen = false; // F3
-    let helpPanel = null;
 
-    // Sections: [title, [[keys, description], ...]]. Keep in sync with the
-    // keydown handler + recipe table.
-    const HELP_SECTIONS = [
-        ['Movimento', [
-            ['W A S D  /  setas', 'andar pelo mundo'],
-            ['M', 'montar/desmontar veículo (compre cavalo/moto/carro no mercado)'],
-        ]],
-        ['Ações com o mouse', [
-            ['Segurar botão esq.', 'minerar o tile / atacar o mob sob o cursor'],
-            ['Botão direito', 'colocar o item do slot ativo da hotbar'],
-            ['1 – 9, 0 / roda do mouse', 'escolher o slot da hotbar (itens colocáveis)'],
-        ]],
-        ['Interagir — tecla E (no cursor, perto)', [
-            ['Porta', 'abre/fecha'],
-            ['Cama', 'define seu ponto de renascimento'],
-            ['Baú', 'abre o armazenamento (clique move pilha, shift+clique = 1)'],
-            ['Mercado', 'abre a loja (comprar/vender)'],
-            ['Hospital', 'cura paga (moeda → HP)'],
-            ['Grama/terra', 'arar → solo de plantio'],
-            ['Trigo maduro', 'colher'],
-            ['Animal pronto (!)', 'coletar ovo/leite'],
-            ['NPC', 'conversar'],
-        ]],
-        ['Fazendas e casas', [
-            ['P', 'reivindicar a casa onde você está (grátis, uma por jogador)'],
-            ['B', 'comprar a fazenda onde você está ($100, uma por jogador)'],
-            ['—', 'só o dono edita/planta/solta animais no próprio lote'],
-        ]],
-        ['Itens & sobrevivência', [
-            ['H', 'usar bandagem (cura)'],
-            ['K', 'vender a pilha do slot ativo da hotbar'],
-            ['—', 'na NEVE sem Casaco de Frio você toma dano contínuo — leve um!'],
-        ]],
-        ['Social & sistema', [
-            ['Enter', 'abrir o chat / enviar mensagem (Esc cancela)'],
-            ['J', 'ligar/desligar o som'],
-            ['?  ou  F1', 'abrir/fechar esta ajuda'],
-            ['F3', 'mostrar/ocultar dados de depuração'],
-            ['Esc', 'fechar painéis abertos'],
-        ]],
-        ['Craft — teclas (recursos → resultado)', [
-            ['C', '3 madeira → 1 prancha'],
-            ['V', '4 pedra → 1 tijolo'],
-            ['R', '3 gel → 1 bandagem'],
-            ['N / T / Z', 'picareta / machado / espada de madeira (2 prancha + 1 madeira)'],
-            ['X', '4 prancha → 1 porta'],
-            ['F', '2 prancha + 2 pelagem → 1 cama'],
-            ['G', '8 prancha → 1 baú'],
-            ['Q', '3 pele de yeti → 1 casaco de frio'],
-            ['I / O', 'picareta / machado de pedra (3 pedra + 1 prancha)'],
-            ['U', '2 pedra + 2 prancha → 1 espada de pedra'],
-        ]],
-        ['Dicas', [
-            ['Economia', 'plante trigo e crie galinhas/vacas, venda no mercado'],
-            ['Tiers', 'ferramentas de pedra mineram mais rápido + duram mais'],
-            ['Durabilidade', 'ferramentas quebram com o uso — tenha reservas'],
-            ['Noite', 'o mundo escurece e os mobs ficam mais perigosos'],
-        ]],
-    ];
-
-    function ensureHelpPanel() {
-        if (helpPanel) return helpPanel;
-        const cols = el('div', 'hcols');
-        for (const [title, rows] of HELP_SECTIONS) {
-            const sec = el('div', 'hsec', [el('div', 'htitle', [title])]);
-            for (const [keys, desc] of rows) {
-                sec.appendChild(el('div', 'hrow', [
-                    el('span', 'hkey', [keys]),
-                    el('span', 'hdesc', [desc]),
-                ]));
-            }
-            cols.appendChild(sec);
-        }
-        const closeBtn = el('button', null, ['fechar (Esc)']);
-        closeBtn.onclick = closeHelp;
-        const head = el('div', 'chead', [el('span', null, ['Myth&Craft — Ajuda']), closeBtn]);
-        const root = el('div', null, [el('div', 'hpanel', [head, cols])]);
-        root.id = 'help';
-        document.body.appendChild(root);
-        helpPanel = root;
-        return root;
-    }
-
-    function openHelp() { ensureHelpPanel().style.display = 'flex'; helpOpen = true; }
-    function closeHelp() { helpOpen = false; if (helpPanel) helpPanel.style.display = 'none'; }
-    function toggleHelp() { helpOpen ? closeHelp() : openHelp(); }
-
+    const GUEST = 'Visitante';
     function updateOthers(list) {
         const seen = new Set();
         const now = performance.now();
         for (const o of list) {
             seen.add(o.id);
-            if (!others.has(o.id)) { log('sys', 'entra: ' + o.id); others.set(o.id, {}); }
+            if (!others.has(o.id)) others.set(o.id, {});
             const rec = others.get(o.id);
+            rec.name = o.name || GUEST + ' ' + o.id.slice(1);
+            rec.from = o.name || 'convidado-' + o.id; // how chat names them
+            rec.look = o.look;
+            rec.work = o.m ? { tx: o.mx || 0, ty: o.my || 0 } : null;
             moveTo(rec, o.x, o.y, now);
             rec.vehicle = o.vehicle || 0;
         }
         for (const id of Array.from(others.keys())) {
             if (!seen.has(id)) {
                 others.delete(id);
-                log('sys', 'sai: ' + id);
             }
         }
     }
@@ -925,9 +813,14 @@
         (mcToken ? '?token=' + encodeURIComponent(mcToken) : '');
     const ws = new WebSocket(wsURL);
 
-    ws.addEventListener('open', () => log('sys', 'connected'));
-    ws.addEventListener('close', (e) => log('sys', 'disconnected (code=' + e.code + ')'));
-    ws.addEventListener('error', () => log('err', 'websocket error'));
+    ws.addEventListener('close', () => {
+        me = null;
+        document.body.append(el('div', 'overlay show', [el('div', 'panel window', [
+            el('h2', '', ['A conexão caiu']), el('p', '', ['O servidor parou de responder.']),
+            UI.button('main', ['Entrar de novo'], () => location.reload()),
+        ])]));
+    });
+    ws.addEventListener('error', () => log('err', 'Erro de conexão'));
 
     ws.addEventListener('message', (ev) => {
         let msg;
@@ -975,8 +868,18 @@
                 ground.clear();
                 projectiles.clear();
                 myName = msg.name || '';
-                me = { id: msg.id, x: msg.x, y: msg.y };
-                log('sys', 'welcome id=' + msg.id + (myName ? ' (' + myName + ')' : ' (convidado)'));
+                me = { id: msg.id, x: msg.x, y: msg.y, look: msg.look, from: myName || 'convidado-' + msg.id };
+                UI.start({
+                    slot: (i) => { activeSlot = i; },
+                    craft: tryCraft,
+                    use: tryUse,
+                    look: (code) => {
+                        me.look = code;
+                        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'set_look', look: code }));
+                    },
+                });
+                log('sys', 'Boas-vindas' + (myName ? ', ' + myName : '') + '! Aperte ? para ver os controles.');
+                if (msg.new_look) UI.newCharacter(msg.look);
                 startTick();
                 break;
 
@@ -1037,7 +940,7 @@
                 if (typeof msg.tod === 'number') timeOfDay = msg.tod;
                 // Progression: detect level-up for a user-visible log line.
                 if (typeof msg.level === 'number' && msg.level > playerLevel) {
-                    log('sys', 'subiu pro Lv ' + msg.level + ' — +' + ((msg.level - playerLevel) * 10) + ' HP máx, +' + (msg.level - playerLevel) + ' dano');
+                    log('sys', 'Você chegou ao nível ' + msg.level + '! Mais vida e mais força.');
                     sfx('levelup');
                 }
                 if (typeof msg.level === 'number') playerLevel = msg.level;
@@ -1119,6 +1022,7 @@
                 if (newTotal > prevTotal) sfx(openShop ? 'coin' : 'pickup');
                 if (openChest) refreshChestPanel();
                 if (openShop) refreshShopPanel();
+                UI.refresh();
                 break;
             }
 
@@ -1148,13 +1052,16 @@
                 break;
 
             case 'chat_msg':
-                log('chat', msg.from + ': ' + msg.text);
+                log('chat', msg.from.replace(/^convidado-p/, GUEST + ' ') + ': ' + msg.text);
+                for (const p of [me, ...others.values()]) {
+                    if (p && p.from === msg.from) p.said = { text: msg.text, until: performance.now() + 3500 + msg.text.length * 60 };
+                }
                 break;
 
             case 'zone_update': {
                 const z = zones.find((zz) => zz.id === msg.id);
                 if (z) z.owner = msg.owner;
-                if (msg.owner === myName) log('sys', (z && z.type === 2 ? 'esta fazenda' : 'esta casa') + ' agora é sua');
+                if (msg.owner === myName) log('sys', (z && z.type === 2 ? 'Esta fazenda' : 'Esta casa') + ' agora é sua!');
                 break;
             }
         }
@@ -1221,19 +1128,6 @@
             ws.send(JSON.stringify(input));
         }, tickMS);
     }
-
-    const ITEM_NAME = {
-        1: 'madeira', 2: 'pedra', 3: 'tijolo', 4: 'prancha',
-        5: 'gel', 6: 'bandagem',
-        7: 'pelagem', 8: 'osso', 9: 'coração ogro',
-        10: 'picareta', 11: 'machado', 12: 'espada',
-        13: 'porta', 14: 'cama', 15: 'baú',
-        16: 'semente trigo', 17: 'trigo',
-        18: 'galinha', 19: 'vaca', 20: 'ovo', 21: 'leite',
-        22: 'casaco de frio', 23: 'pele de yeti',
-        24: 'cavalo', 25: 'moto', 26: 'carro',
-        27: 'picareta de pedra', 28: 'machado de pedra', 29: 'espada de pedra',
-    };
 
     // --- Render ---
     // Pictures come from art.js (window.Art); this part decides what goes
@@ -1439,15 +1333,9 @@
         ctx.beginPath(); ctx.roundRect(sx - w / 2, sy, Math.max(3, w * pct), 3, 1.5); ctx.fill();
     }
 
-    const looks = new Map();
-    function lookFor(id) {
-        if (!looks.has(id)) looks.set(id, Art.playerLook(id));
-        return looks.get(id);
-    }
-
     // drawPerson draws a player, mounted or on foot. action: {dir, swing, tool, tier}.
-    function drawPerson(rec, v, id, vehicle, now, action) {
-        const moving = animate(rec, v, now), look = lookFor(id), idle = now / 1000;
+    function drawPerson(rec, v, vehicle, now, action) {
+        const moving = animate(rec, v, now), look = Art.decodeLook(rec.look), idle = now / 1000;
         at(v.x - camX, v.y + playerH / 2 - camY, (c) => {
             if (!vehicle || !Art.MOUNTS[vehicle]) {
                 Art.human(c, look, Object.assign({ dir: rec.dir || 'down', t: rec.walk || 0, moving, idle }, action));
@@ -1530,23 +1418,64 @@
         }
     }
 
-    // swingAction: what the player does with their hands while the button is
+    // swing: facing and arm motion of someone working on a tile.
+    function swing(from, tx, ty, tool, tier, now) {
+        const dx = tx * tileSize + 16 - from.x, dy = ty * tileSize + 16 - from.y;
+        const dir = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+        return { dir, swing: (now % 420) / 420, tool: tier ? tool : 'hand', tier };
+    }
+    const toolFor = (tile) => (tile === 11 || tile === 12 ? 'pickaxe' : 'axe');
+
+    // swingAction: what this player does with their hands while the button is
     // held on something in reach.
     const TOOL_ITEMS = { axe: [28, 11], pickaxe: [27, 10], sword: [29, 12] };
     function swingAction(target, self, now) {
         if (!mouseHeld || !target) return null;
-        const tool = target.kind === 'mob' ? 'sword' : target.tile === 11 || target.tile === 12 ? 'pickaxe' : 'axe';
+        const tool = target.kind === 'mob' ? 'sword' : toolFor(target.tile);
         const [stone, wood] = TOOL_ITEMS[tool];
         const tier = inventory.get(stone) ? 'stone' : inventory.get(wood) ? 'wood' : null;
-        const dx = target.tx * tileSize + 16 - self.x, dy = target.ty * tileSize + 16 - self.y;
-        const dir = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
-        return { dir, swing: (now % 420) / 420, tool: tier ? tool : 'hand', tier };
+        return swing(self, target.tx, target.ty, tool, tier, now);
+    }
+    // workAction: the same for other players, from the tile they report.
+    function workAction(work, v, now) {
+        if (!work) return null;
+        if (mobAtTile(work.tx, work.ty)) return swing(v, work.tx, work.ty, 'sword', 'wood', now);
+        const tile = getTile(work.tx, work.ty);
+        return mineableHP.has(tile) ? swing(v, work.tx, work.ty, toolFor(tile), 'wood', now) : null;
+    }
+
+    // drawSpeech shows what someone just said, over their head.
+    function drawSpeech(p, x, y, now) {
+        if (!p.said) return;
+        if (now > p.said.until) { p.said = null; return; }
+        ctx.font = '600 9px ' + FONT;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        if (!p.said.lines) {
+            const lines = [''];
+            for (const word of p.said.text.split(' ')) {
+                const next = (lines[lines.length - 1] + ' ' + word).trim();
+                if (ctx.measureText(next).width <= 130 || !lines[lines.length - 1]) lines[lines.length - 1] = next;
+                else lines.push(word);
+            }
+            if (lines.length > 4) { lines.length = 4; lines[3] += '…'; }
+            p.said.lines = lines;
+        }
+        const lines = p.said.lines, h = lines.length * 11 + 7;
+        const w = Math.min(150, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 14);
+        ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#4a3230'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(x - w / 2, y - h - 5, w, h, 7); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x - 4, y - 5.8); ctx.lineTo(x, y); ctx.lineTo(x + 4, y - 5.8); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x - 4, y - 5); ctx.lineTo(x, y); ctx.lineTo(x + 4, y - 5); ctx.stroke();
+        ctx.fillStyle = '#4a3230';
+        lines.forEach((l, i) => ctx.fillText(l, x, y - h + 6 + i * 11, 140));
     }
 
     // drawStanding draws everything that stands on the ground, back to front.
     function drawStanding(self, target, now) {
         const list = [];
         const add = (z, draw) => list.push({ z, draw });
+        const names = [], speech = []; // drawn last, over trees and buildings
         const onScreen = (x, y) => x > camX - 70 && x < camX + VW + 70 && y > camY - 40 && y < camY + VH + 110;
 
         const x0 = Math.floor(camX / tileSize) - 2, x1 = Math.floor((camX + VW) / tileSize) + 2;
@@ -1579,8 +1508,8 @@
             const dir = Math.hypot(dx, dy) > 90 || dy > Math.abs(dx) * 0.8 ? 'down' : dx < 0 ? 'left' : 'right';
             add(n.y + 12, () => {
                 at(n.x - camX, n.y + 12 - camY, (c) => Art.human(c, Art.NPC_LOOKS[i % Art.NPC_LOOKS.length], { dir, idle: now / 1000 + i * 1.3 }));
-                drawLabel(n.name, n.x - camX, n.y - 41 - camY);
             });
+            names.push(() => drawLabel(n.name, n.x - camX, n.y - 41 - camY));
         });
         for (const a of animals.values()) {
             const v = viewPos(a, now), info = animalTypes.get(a.type);
@@ -1590,22 +1519,24 @@
             const v = viewPos(m, now), info = mobTypes.get(m.type);
             if (info && onScreen(v.x, v.y)) add(v.y + info.size / 2, () => drawMob(m, info, v, now));
         }
-        for (const [id, o] of others) {
+        for (const o of others.values()) {
             const v = viewPos(o, now);
             if (!onScreen(v.x, v.y)) continue;
-            add(v.y + playerH / 2, () => {
-                drawPerson(o, v, id, o.vehicle, now, null);
-                drawLabel(id, v.x - camX, v.y - (o.vehicle ? 60 : 44) - camY);
-            });
+            add(v.y + playerH / 2, () => drawPerson(o, v, o.vehicle, now, workAction(o.work, v, now)));
+            const top = v.y - (o.vehicle ? 60 : 44) - camY;
+            names.push(() => drawLabel(o.name, v.x - camX, top));
+            speech.push(() => drawSpeech(o, v.x - camX, top - 12, now));
         }
         const action = swingAction(target, self, now);
         add(self.y + playerH / 2, () => {
-            drawPerson(me, self, me.id, myVehicle, now, action);
+            drawPerson(me, self, myVehicle, now, action);
             if (action) me.dir = action.dir;
         });
+        speech.push(() => drawSpeech(me, self.x - camX, self.y - (myVehicle ? 62 : 46) - camY, now));
 
         list.sort((a, b) => a.z - b.z);
         for (const e of list) e.draw();
+        for (const draw of names.concat(speech)) draw();
     }
 
     // drawPlotOutline marks the plot the player is standing in.
@@ -1652,91 +1583,19 @@
             Math.min(predictedMine.damage / predictedMine.hp, 1), '#ffc65c');
     }
 
-    // drawHP renders the player's HP bar in the lower-left HUD. Pulses
-    // red briefly when HP drops.
-    function drawHP() {
-        const hurt = performance.now() < playerHurtUntil;
-        const w = 160, h = 14;
-        const x = 8;
-        const y = VH - 22 - 22 - 2 - 30 - 4 - 20 - 4 - h - 4;
-        ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
-        const pct = Math.max(0, playerHP / playerMaxHP);
-        ctx.fillStyle = hurt ? '#ff6060' : '#4cc24c';
-        ctx.fillRect(x, y, w * pct, h);
-        ctx.fillStyle = '#111';
-        ctx.strokeStyle = '#111';
-        ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-        ctx.fillStyle = '#fff';
-        ctx.font = '10px ui-monospace, monospace';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-        ctx.fillText('HP ' + playerHP + '/' + playerMaxHP, x + 4, y + h - 3);
-    }
-
-    // drawXP renders a slim XP-progress bar just above the HP bar, with
-    // the current level + atk damage as a side label. XP shown as
-    // "progress into this level" (xp % xpPerLevel), since every level
-    // costs the same XP in the current design.
-    function drawXP() {
-        const w = 160, h = 8;
-        const x = 8;
-        const y = VH - 22 - 22 - 2 - 30 - 4 - 20 - 4 - 14 - 4 - h - 4;
-        const xpInto = ((playerXP % xpPerLevel) + xpPerLevel) % xpPerLevel;
-        const pct = Math.max(0, Math.min(1, xpInto / xpPerLevel));
-        ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
-        ctx.fillStyle = '#d9b642';
-        ctx.fillRect(x, y, w * pct, h);
-        ctx.strokeStyle = '#111';
-        ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-        // Dark backing: the text must read over snow and sand too.
-        ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        ctx.fillRect(x + w + 1, y - 1, 190, h + 2);
-        ctx.fillStyle = '#fff';
-        ctx.font = '10px ui-monospace, monospace';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-        ctx.fillText(
-            'Lv ' + playerLevel + '  ' + xpInto + '/' + xpPerLevel + ' XP  atk ' + playerAttackDmg,
-            x + w + 6, y + h - 1
-        );
-        // Money, in gold, right after the stats line.
-        const statsW = ctx.measureText(
-            'Lv ' + playerLevel + '  ' + xpInto + '/' + xpPerLevel + ' XP  atk ' + playerAttackDmg).width;
-        ctx.fillStyle = '#f2c84b';
-        ctx.fillText('$' + playerMoney, x + w + 6 + statsW + 12, y + h - 1);
-    }
-
     // Farm purchase price, mirrors server FarmPrice (M17).
     const FARM_PRICE = 100;
 
-    // drawZonePrompt shows a centered call-to-action. Farming hints (based
-    // on the tile under the cursor) take priority — till/plant/harvest are
-    // cursor actions; otherwise it falls back to the ownable-plot prompt
-    // (claim house with P / buy farm with B) for the tile the player stands on.
-    function drawZonePrompt() {
-        if (!me) return;
-        let msg = farmHint();
-        if (!msg) {
-            const tx = Math.floor(me.x / tileSize);
-            const ty = Math.floor(me.y / tileSize);
-            const z = zoneAt(tx, ty);
-            if (!z || z.owner) return;
-            if (z.type === 3) msg = 'Pressione P para reivindicar esta casa';
-            else if (z.type === 2) msg = 'Pressione B para comprar esta fazenda ($' + FARM_PRICE + ')';
-        }
-        if (!msg) return;
-        ctx.font = '13px ui-monospace, monospace';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'alphabetic';
-        const w = ctx.measureText(msg).width + 20;
-        const x = VW / 2;
-        const y = VH - 150; // clear of the craft bar, hotbar and HP/XP bars
-        ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        ctx.fillRect(x - w / 2, y - 16, w, 22);
-        ctx.fillStyle = '#fd8';
-        ctx.fillText(msg, x, y);
+    // actionPrompt says what a key would do right now. The tile under the
+    // cursor comes first, then the plot the player stands on.
+    function actionPrompt() {
+        const hint = farmHint();
+        if (hint) return hint;
+        const z = zoneAt(Math.floor(me.x / tileSize), Math.floor(me.y / tileSize));
+        if (!z || z.owner) return '';
+        if (z.type === 3) return 'P: ficar com esta casa';
+        if (z.type === 2) return 'B: comprar esta fazenda ($ ' + FARM_PRICE + ')';
+        return '';
     }
 
     // farmHint returns a farming call-to-action for the tile under the
@@ -1756,120 +1615,20 @@
         // An NPC on the cursor tile → talk prompt.
         for (const n of npcs) {
             if (Math.floor(n.x / tileSize) === tx && Math.floor(n.y / tileSize) === ty) {
-                return 'Pressione E para falar com ' + n.name;
+                return 'E: falar com ' + n.name;
             }
         }
         // A ready animal on the cursor tile → collect prompt (highest priority).
         for (const a of animals.values()) {
             if (Math.floor(a.x / tileSize) === tx && Math.floor(a.y / tileSize) === ty && a.ready) {
-                return 'Pressione E para coletar';
+                return 'E: coletar';
             }
         }
         const t = getTile(tx, ty);
-        if (t === 23 && !editBlocked(tx, ty)) return 'Pressione E para colher';
-        if (t === 20 && !editBlocked(tx, ty)) return 'Selecione semente e use o botão direito para plantar';
-        if ((t === 1 || t === 2) && !editBlocked(tx, ty)) return 'Pressione E para arar';
+        if (t === 23 && !editBlocked(tx, ty)) return 'E: colher';
+        if (t === 20 && !editBlocked(tx, ty)) return 'Botão direito: plantar a semente escolhida';
+        if ((t === 1 || t === 2) && !editBlocked(tx, ty)) return 'E: arar a terra';
         return null;
-    }
-
-    function drawCraftBar() {
-        if (recipes.length === 0) return;
-        const h = 20;
-        // Above the hotbar (which sits at VH - 22 - 22 - 2 - 30 - 4).
-        const y0 = VH - 22 - 22 - 2 - 30 - 4 - h - 4;
-        ctx.fillStyle = 'rgba(0,0,0,0.55)';
-        ctx.fillRect(0, y0, VW, h);
-        ctx.font = '11px ui-monospace, monospace';
-        ctx.textBaseline = 'alphabetic';
-        ctx.textAlign = 'left';
-        // Measure each label, then center the row.
-        const labels = recipes.map((r, i) => {
-            const key = (craftKeys[i] || '?').toUpperCase();
-            const ins = r.inputs.map(x => x.count + ' ' + (ITEM_NAME[x.item] || 'item' + x.item)).join(' + ');
-            const outs = r.outputs.map(x => x.count + ' ' + (ITEM_NAME[x.item] || 'item' + x.item)).join(' + ');
-            return '[' + key + '] ' + ins + ' → ' + outs;
-        });
-        const widths = labels.map(l => ctx.measureText(l).width);
-        const gap = 20;
-        const total = widths.reduce((a, b) => a + b, 0) + gap * (labels.length - 1);
-        let x = Math.max(8, Math.floor((VW - total) / 2));
-        for (let i = 0; i < recipes.length; i++) {
-            ctx.fillStyle = canCraft(recipes[i]) ? '#8dd58d' : '#666';
-            ctx.fillText(labels[i], x, y0 + 14);
-            x += widths[i] + gap;
-        }
-    }
-
-    function drawHotbar() {
-        if (placeableSlots.length === 0) return;
-        const slotSize = 30;
-        const gap = 4;
-        const totalW = placeableSlots.length * slotSize + (placeableSlots.length - 1) * gap;
-        const x0 = Math.floor((VW - totalW) / 2);
-        const y0 = VH - 22 - 22 - 2 - slotSize - 4;
-        for (let i = 0; i < placeableSlots.length; i++) {
-            const slot = placeableSlots[i];
-            const sx = x0 + i * (slotSize + gap);
-            const count = inventory.get(slot.item) || 0;
-            const active = i === activeSlot;
-            ctx.fillStyle = active ? '#fff3d3' : '#ecd9b0';
-            ctx.strokeStyle = active ? '#e0862f' : '#7a5236';
-            ctx.lineWidth = active ? 2.5 : 1.5;
-            ctx.beginPath();
-            ctx.roundRect(sx + 0.5, y0 + 0.5, slotSize - 1, slotSize - 1, 6);
-            ctx.fill();
-            ctx.stroke();
-            ctx.lineWidth = 1;
-            ctx.globalAlpha = count > 0 ? 1 : 0.3;
-            drawIcon(slot.item, sx + slotSize / 2, y0 + slotSize / 2 + 1, 22, uiScale);
-            ctx.globalAlpha = 1;
-            // Key and count.
-            ctx.font = '700 8px ' + FONT;
-            ctx.textBaseline = 'alphabetic';
-            ctx.fillStyle = '#8a6a48';
-            ctx.textAlign = 'left';
-            ctx.fillText(String((i + 1) % 10), sx + 3.5, y0 + 9.5);
-            if (count > 0) {
-                ctx.font = '700 10px ' + FONT;
-                ctx.textAlign = 'right';
-                ctx.lineWidth = 2.5;
-                ctx.strokeStyle = '#fff6e0';
-                ctx.strokeText(String(count), sx + slotSize - 3, y0 + slotSize - 3.5);
-                ctx.fillStyle = '#4a3230';
-                ctx.fillText(String(count), sx + slotSize - 3, y0 + slotSize - 3.5);
-                ctx.lineWidth = 1;
-            }
-        }
-    }
-
-    function drawInventory() {
-        const h = 22;
-        const y = VH - 22 - h - 2;
-        ctx.fillStyle = 'rgba(0,0,0,0.55)';
-        ctx.fillRect(0, y, VW, h);
-        ctx.font = '11px ui-monospace, monospace';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-        // Count header: total/cap with colour warning as the bag fills.
-        // >=90% = red, >=75% = yellow, otherwise neutral. Drops go to the
-        // ground once cap hits, so this is the one number the player
-        // really needs to see.
-        let total = 0;
-        for (const c of inventory.values()) total += c;
-        const pct = inventoryCap > 0 ? total / inventoryCap : 0;
-        let headColor = '#ddd';
-        if (pct >= 0.9) headColor = '#f66';
-        else if (pct >= 0.75) headColor = '#fd8';
-        const head = '[' + total + '/' + inventoryCap + ']';
-        ctx.fillStyle = headColor;
-        ctx.fillText(head, 8, y + 14);
-        const headW = ctx.measureText(head).width + 12;
-        ctx.fillStyle = '#ddd';
-        let parts = [];
-        for (const [id, count] of inventory) {
-            parts.push((ITEM_NAME[id] || ('item' + id)) + ': ' + count);
-        }
-        ctx.fillText(parts.length ? parts.join('   ') : '(vazio)', 8 + headW, y + 14);
     }
 
     function render() {
@@ -1912,25 +1671,15 @@
 
             setLayer(uiScale); // everything below is HUD
 
-            // Cold overlay (M20): blue vignette + warning while freezing in
-            // the snow without a coat.
-            if (playerCold) {
-                const pulse = 0.10 + 0.05 * Math.sin(performance.now() / 250);
-                ctx.fillStyle = 'rgba(120,170,230,' + pulse.toFixed(3) + ')';
-                ctx.fillRect(0, 0, VW, VH);
-                ctx.fillStyle = '#bfe0ff';
-                ctx.font = 'bold 16px ui-monospace, monospace';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'alphabetic';
-                ctx.fillText('❄ FRIO! compre um Casaco de Frio no mercado', VW / 2, 40);
-            }
-
-            drawZonePrompt();
-            drawHP();
-            drawXP();
-            drawCraftBar();
-            drawHotbar();
-            drawInventory();
+            UI.update({
+                look: me.look, name: myName, level: playerLevel,
+                hp: playerHP, maxHP: playerMaxHP,
+                xp: ((playerXP % xpPerLevel) + xpPerLevel) % xpPerLevel, xpNeed: xpPerLevel,
+                money: playerMoney, time: timeOfDay, cold: playerCold,
+                prompt: UI.menuOpen || openChest || openShop || openDialogue ? '' : actionPrompt(),
+                slots: placeableSlots, active: activeSlot,
+                bag: inventory, cap: inventoryCap, sell: shopSell, recipes,
+            });
 
             if (debugOpen) {
                 ctx.fillStyle = 'rgba(0,0,0,0.55)';
@@ -1949,18 +1698,11 @@
                     8, VH - 7
                 );
             }
-            // Persistent hint so players discover the help screen.
-            ctx.fillStyle = '#9cf';
-            ctx.textAlign = 'right';
-            ctx.font = '11px ui-monospace, monospace';
-            ctx.textBaseline = 'alphabetic';
-            ctx.fillText('? ajuda', VW - 8, VH - 7);
-            ctx.textAlign = 'left';
         } else {
             ctx.fillStyle = '#666';
             ctx.font = '20px ui-monospace, monospace';
             ctx.textAlign = 'center';
-            ctx.fillText('Conectando...', VW / 2, VH / 2);
+            ctx.fillText('Conectando…', VW / 2, VH / 2);
         }
 
         requestAnimationFrame(render);

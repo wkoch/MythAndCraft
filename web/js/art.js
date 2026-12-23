@@ -68,6 +68,11 @@ window.Art = (() => {
     function vgrad(c, y0, y1, a, b) {
         const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g;
     }
+    // shade darkens a #rrggbb color; k is 0 (black) to 1 (unchanged).
+    function shade(hex, k) {
+        const n = parseInt(hex.slice(1), 16);
+        return 'rgb(' + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v * k)).join(',') + ')';
+    }
     function shadow(c, rx, ry, x, y) { ell(c, x || 0, y || 0, rx, ry, 'rgba(38,34,62,0.24)'); }
 
     // =====================================================================
@@ -513,7 +518,8 @@ window.Art = (() => {
     // =====================================================================
     // People
     // =====================================================================
-    // look: { skin, hair, shirt, shirtLo, pants, boots, hat, band, style, dress, coat, apron, glasses }
+    // look: { skin, hair, style, shirt, pants, boots, girl, outfit, hat, accent,
+    //         dress, coat, apron, glasses, beard, scarf }
     // pose: { dir: 'down'|'up'|'left'|'right', t: walk phase, moving, idle: seconds, swing: 0..1, tool, seated }
     function human(c, look, pose) {
         const dir = pose.dir || 'down', side = dir === 'left' || dir === 'right', back = dir === 'up';
@@ -522,10 +528,11 @@ window.Art = (() => {
         c.save(); c.lineCap = c.lineJoin = 'round';
         if (!pose.seated) shadow(c, 11, 4, 0, 0);
         if (dir === 'left') c.scale(-1, 1);
-        const boots = look.boots || '#6b4636', pants = look.pants || '#5d6c94';
+        const boots = look.boots || '#6b4636', skirt = look.outfit === 'dress';
+        const pants = skirt ? look.skin : look.pants || '#5d6c94';
 
         const leg = (x, fx, lift, dark) => {
-            limb(c, x, -11, x + fx, -3.4 - lift, 4.6, dark ? '#4c5878' : pants);
+            limb(c, x, -11, x + fx, -3.4 - lift, 4.6, dark ? shade(pants, 0.8) : pants);
             ell(c, x + fx + (side ? 1.1 : 0), -1.9 - lift, side ? 4 : 3.4, 2.5, boots, INK, 1.2);
         };
         if (!pose.seated) {
@@ -551,16 +558,35 @@ window.Art = (() => {
 
         // Body.
         c.beginPath();
-        const hem = look.dress ? -3 : -8.4, hw = look.dress ? 10.5 : side ? 6.6 : 8.2, sw = side ? 5 : 6.8;
+        const hem = look.dress ? -3 : skirt ? -6 : -8.4, hw = look.dress ? 10.5 : skirt ? (side ? 9 : 10.6) : side ? 6.6 : 8.2, sw = side ? 5 : 6.8;
         c.moveTo(-sw, -23); c.quadraticCurveTo(-hw * 0.95, -16, -hw, hem); c.quadraticCurveTo(0, hem + 2.4, hw, hem);
         c.quadraticCurveTo(hw * 0.95, -16, sw, -23); c.quadraticCurveTo(0, -25.5, -sw, -23); c.closePath();
         paint(c, shirt, INK, 1.4);
         c.save(); c.clip();
         c.fillStyle = 'rgba(60,34,60,0.17)'; c.fillRect(side ? 1.6 : 3.4, -26, 12, 26);
+        const second = look.pants;
+        if (look.outfit === 'overalls') {
+            c.fillStyle = second; c.fillRect(-12, -14.6, 24, 12);
+            if (side) { box(c, -0.5, -20, 9, 8, 1.5, second); line(c, [1.5, -19, -1, -26], second, 2.2); }
+            else {
+                if (!back) box(c, -5, -20.4, 10, 8, 1.8, second);
+                for (const d of [-1, 1]) line(c, back ? [d * 4.4, -14, -d * 3.6, -26] : [d * 3.8, -19, d * 4.8, -26], second, 2.3);
+                if (!back) { for (const x of [-3.7, 3.7]) ell(c, x, -18.8, 1, 1, '#f3cf6a'); box(c, -2.4, -16.4, 4.8, 3.2, 1, shade(second, 0.85)); }
+            }
+            c.fillStyle = 'rgba(60,34,60,0.14)'; c.fillRect(side ? 1.6 : 3.4, -26, 12, 26);
+        } else if (skirt) {
+            line(c, [-10, -14.4, 0, -13, 10, -14.4], second, 2.8);
+            line(c, [-12, -7.4, 0, -5, 12, -7.4], 'rgba(255,255,255,0.6)', 1.6);
+            for (const x of side ? [-3, 3] : [-5, 0, 5]) line(c, [x * 0.8, -11.6, x * 1.3, -7], 'rgba(60,34,60,0.2)', 1);
+        } else if (look.outfit === 'vest') {
+            if (back) { c.fillStyle = second; c.fillRect(-12, -26, 24, 24); }
+            else if (side) box(c, -9, -26, 11, 24, 1, second);
+            else for (const d of [-1, 1]) poly(c, [d * 2.4, -26, d * 12, -26, d * 12, -6, d * 3.4, -6], second);
+        }
         if (look.apron && !back) { box(c, -5.2, -19, side ? 13 : 10.4, 18, 2.5, look.apron, 'rgba(74,50,48,0.5)', 0.9); }
         if (look.coat && !back) { poly(c, side ? [3, -25, 7, -25, 7, -2, 4, -2] : [-2.6, -25, 2.6, -25, 1.6, -2, -1.6, -2], look.shirt); if (!side) line(c, [0, -20, 0, -4], INK, 0.8); }
         c.restore();
-        if (!look.dress && !look.coat) { line(c, [-hw + 1, -10, 0, -8.4, hw - 1, -10], '#7a4f34', 2); if (!back && !side) box(c, -1.7, -11, 3.4, 3, 0.8, '#f3cf6a', INK, 0.7); }
+        if (!look.dress && !look.coat && !skirt && look.outfit !== 'overalls') { line(c, [-hw + 1, -10, 0, -8.4, hw - 1, -10], '#7a4f34', 2); if (!back && !side) box(c, -1.7, -11, 3.4, 3, 0.8, '#f3cf6a', INK, 0.7); }
         if (look.scarf) { line(c, [-5, -23, 0, -20.6, 5, -23], INK, 5.2); line(c, [-5, -23, 0, -20.6, 5, -23], look.scarf, 3.2); }
 
         if (side) { swinging ? toolArm(1) : arm(0.5, s * 5.5 + 0.5, 0); }
@@ -571,7 +597,22 @@ window.Art = (() => {
 
         // Head.
         c.translate(0, -32.4);
-        const hair = look.hair, st = look.style || 'short';
+        const hair = look.hair, hat = look.hat, accent = look.accent || '#c65b4e';
+        const covers = hat === 'straw' || hat === 'cap' || hat === 'beanie';
+        const st = covers && look.style === 'spiky' ? 'short' : look.style || 'short';
+        const down = st === 'long' ? 14 : st === 'bob' ? 11 : st === 'buzz' ? 5 : 8; // nape, from behind
+        if (!back) {
+            if (st === 'bob') smooth(c, side ? [-11, -7, -2, -11.6, 3, 0, -1, 8.6, -8, 10, -13, 7] : [-12, -7, 0, -12, 12, -7, 13.4, 6, 8, 10, -8, 10, -13.4, 6], hair, INK, 1.4);
+            if (st === 'ponytail') {
+                smooth(c, side ? [-6, -8, -13, -10, -19, -3, -18, 9, -14, 12, -13, 3, -9, 0] : [6, -9, 13, -10, 18, -3, 16.6, 9, 12.6, 12, 12, 3, 8, 0], hair, INK, 1.4);
+                ell(c, side ? -11 : 10.8, -7.4, 2.3, 2.3, accent, INK, 1);
+            }
+            if (st === 'braids') for (const d of side ? [-1] : [-1, 1]) {
+                const x = side ? -8 : d * 11.4;
+                for (const [dy, r] of [[4, 3.7], [8.6, 3.4], [12.8, 3]]) ell(c, x + d * dy * 0.12, dy, r, r * 0.9, hair, INK, 1.3);
+                ell(c, x + d * 1.9, 16, 2, 1.8, accent, INK, 1);
+            }
+        }
         if (st === 'long' && !back) smooth(c, side ? [-10, -7, 0, -11, 3, 0, -3, 12, -10, 13, -12, 4] : [-12, -6, 0, -12, 12, -6, 12.5, 6, 9, 13, 5, 9, -5, 9, -9, 13, -12.5, 6], hair, INK, 1.4);
         if (st === 'curly' && !back) for (const [x, y, r] of side ? [[-7, -5, 6], [-9, 2, 5], [-5, 6, 4]] : [[-10, -3, 5.5], [10, -3, 5.5], [-9.5, 4, 4.5], [9.5, 4, 4.5]]) ell(c, x, y, r, r, hair, INK, 1.4);
         if (!side) for (const x of [-9.8, 9.8]) ell(c, x, 1, 2.2, 2.7, look.skin, INK, 1.2);
@@ -582,6 +623,10 @@ window.Art = (() => {
             for (const x of ex) {
                 if (blink) line(c, [x - 1.6, 1.4, x + 1.6, 1.4], INK, 1.2);
                 else { ell(c, x, 1.2, 1.6, 2.3, '#3b2a2e'); ell(c, x - 0.5, 0.3, 0.6, 0.75, '#fff'); }
+                // Girls have lashes, boys have brows.
+                const o = side || x > 0 ? 1 : -1;
+                if (look.girl) { line(c, [x + o * 1.2, 0, x + o * 3.1, -0.5], INK, 0.95); line(c, [x + o * 1.5, 1.2, x + o * 3.3, 1.2], INK, 0.85); }
+                else if (look.girl === false) line(c, [x - 1.9, -3 - o * 0.25, x + 1.9, -3 + o * 0.25], shade(hair, 0.75), 1.3);
             }
             for (const x of side ? [3] : [-6.4, 6.4]) ell(c, x, 4.6, 2, 1.2, 'rgba(232,112,96,0.36)');
             if (side) { ell(c, 9.4, 2.4, 1.5, 1.3, look.skin, INK, 1); ell(c, 8.2, 2.4, 1.6, 1.4, look.skin); line(c, [5.4, 6, 7.2, 5.6], INK, 1); }
@@ -592,23 +637,59 @@ window.Art = (() => {
         // Hair on top.
         if (back) {
             if (st === 'curly') { for (const [x, y, r] of [[-7, 2, 6], [7, 2, 6], [0, 4, 7], [-6, -6, 6], [6, -6, 6], [0, -8, 6]]) ell(c, x, y, r, r, hair, INK, 1.2); ell(c, 0, -1, 9, 8, hair); }
-            else smooth(c, [-10.8, -4, -7, -11.6, 7, -11.6, 10.8, -4, 10.6, st === 'long' ? 11 : 5, 5, st === 'long' ? 14 : 8, -5, st === 'long' ? 14 : 8, -10.6, st === 'long' ? 11 : 5], hair, INK, 1.4);
+            else if (st === 'spiky') poly(c, [-10.8, 4, -12.8, -5, -9.4, -7, -10.4, -13, -4.6, -10.6, -1, -15.6, 3, -11, 8, -14, 8.8, -8, 12.8, -5, 10.8, 4, 6, 8, 2, 6.4, -2, 8, -6, 7], hair, INK, 1.4);
+            else smooth(c, [-10.8, -4, -7, -11.6, 7, -11.6, 10.8, -4, 10.8, down - 3, 5, down, -5, down, -10.8, down - 3], hair, INK, 1.4);
+            if (st === 'ponytail') { smooth(c, [-3, -7, 3, -7, 5, 4, 2.4, 15, -2.4, 15, -5, 4], hair, INK, 1.4); ell(c, 0, -6, 3, 2.2, accent, INK, 1); }
+            if (st === 'braids') for (const d of [-1, 1]) { for (const [dy, r] of [[5, 3.8], [9.6, 3.5], [13.6, 3]]) ell(c, d * (7 + dy * 0.1), dy, r, r * 0.9, hair, INK, 1.3); ell(c, d * 8.8, 16.8, 2, 1.8, accent, INK, 1); }
         } else if (st === 'curly') {
             for (const [x, y, r] of side ? [[-5, -8, 5], [2, -9, 5], [6, -6, 3.4]] : [[-7, -7, 5], [0, -9.4, 5.4], [7, -7, 5]]) ell(c, x, y, r, r, hair, INK, 1.2);
             smooth(c, [-7, -9, 0, -11, 7, -9, 5, -5, 0, -6, -5, -5], hair);
+        } else if (st === 'spiky') {
+            poly(c, side ? [-9.6, 5, -13, 0, -10.6, -3, -13.4, -9, -7.4, -8.8, -6, -14.8, -1, -11.2, 4, -14.6, 6, -10.2, 11.6, -9.6, 9.6, -4, 4.6, -5, 1, -2.6, -3.2, 1.2, -5, 5.6]
+                : [-11, 1, -12.6, -6, -9.2, -7.4, -10.2, -13, -4.6, -10.8, -1, -15.6, 3, -11.2, 8, -14, 8.8, -8.2, 12.6, -6.4, 11, 1, 8.6, -3, 5, -5, 1, -2.8, -3, -5, -6, -3, -8.8, -2], hair, INK, 1.4);
+        } else if (st === 'buzz') {
+            smooth(c, side ? [-10.2, 3, -10.8, -5, -5, -11, 3, -11.2, 9.4, -6.4, 5, -6, 0, -5.2, -4, -1, -6, 3] : [-10.8, -1, -9.4, -9, 0, -11.6, 9.4, -9, 10.8, -1, 8.4, -5, 0, -6.8, -8.4, -5], hair, INK, 1.3);
         } else if (side) {
             smooth(c, [-10.4, 5, -11, -5, -6, -11.4, 3, -11.6, 10, -7, 9, -3.4, 4, -4.6, 0, -2.6, -3.4, 1.4, -5, 6], hair, INK, 1.4);
         } else {
             smooth(c, [-11, 2, -11, -6, -6, -11.6, 4, -12, 11, -6, 11, 2, 9, -1.8, 7, -5, 1, -4, -4, -3, -8, -3.4, -9.4, 0], hair, INK, 1.4);
             line(c, [-6, -8.6, -1, -10, 3, -8.8], 'rgba(255,255,255,0.25)', 1.6);
         }
-        if (st === 'bun') ell(c, side ? -7 : 0, -12.6, 5, 4.4, hair, INK, 1.4);
-        if (look.hat) {
-            ell(c, 0, -5.6, 15.4, side || !back ? 4.8 : 5.4, look.hat, INK, 1.5);
+        if (st === 'bun' && !covers) ell(c, side ? -7 : 0, -12.6, 5, 4.4, hair, INK, 1.4);
+        if (st === 'bun' && covers && !(side ? false : !back)) ell(c, side ? -10.6 : 0, 5, 4.6, 4.2, hair, INK, 1.4);
+        const dome = (y, h, w, color) => {
+            c.beginPath(); c.moveTo(-w, y); c.quadraticCurveTo(-w, y - h, 0, y - h); c.quadraticCurveTo(w, y - h, w, y); c.quadraticCurveTo(0, y + 3, -w, y); c.closePath(); paint(c, color, INK, 1.5);
+        };
+        if (hat === 'straw') {
+            const straw = '#eecb7c';
+            ell(c, 0, -5.6, 15.4, side || !back ? 4.8 : 5.4, straw, INK, 1.5);
             ell(c, -3, -6.8, 9, 1.5, 'rgba(255,248,214,0.55)');
-            c.beginPath(); c.moveTo(-8.6, -6.4); c.quadraticCurveTo(-8.4, -17.4, 0, -17.4); c.quadraticCurveTo(8.4, -17.4, 8.6, -6.4); c.quadraticCurveTo(0, -3.4, -8.6, -6.4); c.closePath(); paint(c, look.hat, INK, 1.5);
-            line(c, [-7.8, -8.3, 0, -5.4, 7.8, -8.3], look.band || '#c65b4e', 2.8);
+            dome(-6.4, 11, 8.6, straw);
+            line(c, [-7.8, -8.3, 0, -5.4, 7.8, -8.3], accent, 2.8);
             line(c, [-5, -13.4, -2, -15.6, 1.4, -15.6], 'rgba(255,248,214,0.7)', 1.5);
+        } else if (hat === 'cap') {
+            if (side) ell(c, 10.4, -4.6, 7, 2.4, shade(accent, 0.8), INK, 1.4);
+            dome(-4.4, 11, 10.8, accent);
+            if (!side && !back) ell(c, 0, -4.2, 9.6, 3.2, shade(accent, 0.8), INK, 1.4);
+            if (!back && !side) ell(c, 0, -10.4, 3, 2.6, '#fff6e4');
+            ell(c, 0, -15.6, 1.5, 1.1, shade(accent, 0.8), INK, 0.9);
+        } else if (hat === 'beanie') {
+            dome(-5, 12, 10.8, accent);
+            for (const x of [-5, 0, 5]) line(c, [x * 0.9, -15, x * 1.2, -8], shade(accent, 0.82), 1.1);
+            box(c, -11.6, -8.6, 23.2, 5.4, 2.6, shade(accent, 0.82), INK, 1.4);
+            ell(c, 0, -17.6, 3.4, 3.2, '#fff6e4', INK, 1.3);
+        } else if (hat === 'bow') {
+            const x = side ? -3 : back ? 0 : 6, y = back ? -8 : -11;
+            for (const d of [-1, 1]) smooth(c, [x, y, x + d * 4, y - 4.6, x + d * 8, y - 3.6, x + d * 7.6, y + 3.4, x + d * 4, y + 3.4], accent, INK, 1.3);
+            ell(c, x, y, 2, 2.2, shade(accent, 0.8), INK, 1.1);
+        } else if (hat === 'flowers') {
+            const n = 5;
+            for (let i = 0; i < n; i++) {
+                const a = (i / (n - 1) - 0.5) * 2, x = a * 9.4, y = -10.4 + a * a * 4.4;
+                ell(c, x + 2.4, y + 0.6, 2, 1.2, '#6fa04a', null, 0, 0.6);
+                for (let k = 0; k < 5; k++) ell(c, x + Math.cos(k * TAU / 5) * 1.9, y + Math.sin(k * TAU / 5) * 1.8, 1.6, 1.5, i % 2 ? '#fff6e4' : accent);
+                ell(c, x, y, 1.2, 1.1, '#f1bf45');
+            }
         }
         c.restore();
     }
@@ -629,14 +710,34 @@ window.Art = (() => {
         else if (kind === 'pickaxe') { smooth(c, [13, 0, 11, -8, 6, -13, 14, -10.5, 18.4, -3, 18.4, 3, 14, 10.5, 6, 13, 11, 8], a, INK, 1.3); line(c, [16, -5, 17, 0, 16, 5], b, 1.1); }
     }
 
-    // Players all wear the farm's straw hat; the rest varies with their id.
-    const SHIRTS = ['#5aa0c8', '#d56a5c', '#73a857', '#e0a03f', '#8f78c4', '#4fa79a', '#d982a4'];
-    const SKINS = ['#f3c9a2', '#e2ab80', '#c0845a', '#8f5d40', '#f7d8bd'];
-    const HAIRS = ['#7b4a2c', '#3e2c2b', '#c98a3f', '#a8452f', '#5a3a2a'];
-    function playerLook(id) {
-        let n = 7; for (const ch of String(id)) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
-        const p = (list, k) => list[hash(n, k, 4) * list.length | 0];
-        return { skin: p(SKINS, 1), hair: p(HAIRS, 2), shirt: p(SHIRTS, 3), style: p(['short', 'long', 'short', 'curly'], 4), hat: '#eecb7c', band: p(SHIRTS, 5), pants: p(['#5d6c94', '#7b5f4a', '#5c7a6d'], 6) };
+    // A player's look travels as a short code: one base-36 digit per field, in
+    // LOOK_FIELDS order. The server checks the sizes (internal/game/look.go):
+    // only append options, and change both sides together.
+    const CLOTHES = ['#5aa0c8', '#d56a5c', '#73a857', '#e9a53f', '#8f78c4', '#4fa79a', '#e58bb0', '#f4ead6', '#4d5a86', '#b0485e', '#8a6a4c', '#565060'];
+    const LOOK = {
+        body: ['boy', 'girl'],
+        skin: ['#f9dfc6', '#f3c9a2', '#e2ab80', '#c98d63', '#a56c48', '#7c4e36'],
+        style: ['short', 'spiky', 'curly', 'buzz', 'long', 'ponytail', 'braids', 'bun', 'bob'],
+        hair: ['#3a2b2e', '#5a3a2a', '#8a5432', '#c98a3f', '#eec56a', '#b5472f', '#e8824a', '#cfc6c4', '#7d64ab', '#4f9aa8'],
+        outfit: ['shirt', 'overalls', 'dress', 'vest'],
+        shirt: CLOTHES,
+        pants: ['#5d6c94', '#7b5f4a', '#5c7a6d', '#4a4552', '#a8694a', '#c65b4e', '#e9dcc0', '#8f78c4'],
+        hat: ['none', 'straw', 'cap', 'beanie', 'bow', 'flowers'],
+        accent: CLOTHES,
+    };
+    const LOOK_FIELDS = Object.keys(LOOK);
+    const lookCache = new Map();
+    // decodeLook turns a code into the look that human() draws.
+    function decodeLook(code) {
+        code = String(code || '');
+        let look = lookCache.get(code);
+        if (!look) {
+            look = {};
+            LOOK_FIELDS.forEach((f, i) => { look[f] = LOOK[f][parseInt(code[i], 36)] || LOOK[f][0]; });
+            look.girl = look.body === 'girl';
+            lookCache.set(code, look);
+        }
+        return look;
     }
     const NPC_LOOKS = [
         { skin: '#e8b890', hair: '#f4efe6', shirt: '#7d64ab', style: 'curly', dress: true, scarf: '#f0c65a' },
@@ -872,6 +973,6 @@ window.Art = (() => {
         WATER, SAND, DIRT, STONE, SWAMP, GRASS, SNOW, GROUND,
         hash, ground, stamp, clearStamps, iconURL, icon,
         tree, rock, wheat, wall, door, bed, chest, market, hospital, saleSign, stake,
-        human, playerLook, NPC_LOOKS, MOBS, MOB_TOP, ANIMALS, MOUNTS, SEAT,
+        human, LOOK, LOOK_FIELDS, decodeLook, NPC_LOOKS, MOBS, MOB_TOP, ANIMALS, MOUNTS, SEAT,
     };
 })();

@@ -38,6 +38,22 @@ func (s *Store) GetAccountHash(name string) (string, error) {
 	return hash, err
 }
 
+// GetAccountLook returns the saved character look, "" if never chosen.
+func (s *Store) GetAccountLook(name string) (string, error) {
+	var look string
+	err := s.db.QueryRow(`SELECT look FROM accounts WHERE name = ?`, name).Scan(&look)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return look, err
+}
+
+// SetAccountLook saves the character look of an account.
+func (s *Store) SetAccountLook(name, look string) error {
+	_, err := s.db.Exec(`UPDATE accounts SET look = ? WHERE name = ?`, look, name)
+	return err
+}
+
 func (s *Store) accountExists(name string) (bool, error) {
 	var one int
 	err := s.db.QueryRow(`SELECT 1 FROM accounts WHERE name = ?`, name).Scan(&one)

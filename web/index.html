@@ -15,21 +15,21 @@
     <!-- Login overlay (M13). Blocks the game until the player logs in,
          registers, or chooses to play as an ephemeral guest. -->
     <div id="auth">
-        <div class="card">
+        <div class="card panel">
             <h1>Myth&amp;Craft</h1>
-            <input id="auth-name" type="text" placeholder="nome" autocomplete="username" autofocus>
-            <input id="auth-pass" type="password" placeholder="senha" autocomplete="current-password">
+            <input id="auth-name" type="text" placeholder="Nome" aria-label="Nome" autocomplete="username" autofocus>
+            <input id="auth-pass" type="password" placeholder="Senha" aria-label="Senha" autocomplete="current-password">
             <div class="row">
-                <button id="btn-login">Entrar</button>
-                <button id="btn-register" class="secondary">Criar conta</button>
+                <button id="btn-login" class="main">Entrar</button>
+                <button id="btn-register" class="main second">Criar conta</button>
             </div>
-            <div class="msg" id="auth-msg"></div>
-            <button id="btn-guest">jogar como convidado (sem salvar)</button>
-            <div class="hint">conta salva posição, inventário e progresso</div>
+            <div class="msg" id="auth-msg" role="status"></div>
+            <button id="btn-guest">Jogar como visitante, sem salvar</button>
         </div>
     </div>
 
     <script src="/js/art.js"></script>
+    <script src="/js/ui.js"></script>
     <script>
     // Auth gate: collect credentials, get a session token, then load the
     // game. main.js is injected only after this resolves so it never opens
@@ -40,6 +40,8 @@
         const passEl = document.getElementById('auth-pass');
         const msgEl = document.getElementById('auth-msg');
         const overlay = document.getElementById('auth');
+        UI.titleScene(document.getElementById('game'));
+        const say = (text, wait) => { msgEl.textContent = text; msgEl.classList.toggle('wait', !!wait); };
 
         function startWith(token) {
             if (token) sessionStorage.setItem('mc_token', token);
@@ -53,9 +55,8 @@
         async function authCall(path) {
             const name = nameEl.value.trim();
             const password = passEl.value;
-            if (!name || !password) { msgEl.textContent = 'preencha nome e senha'; return; }
-            msgEl.style.color = '#889';
-            msgEl.textContent = 'conectando...';
+            if (!name || !password) { say('Preencha o nome e a senha.'); return; }
+            say('Entrando…', true);
             try {
                 const r = await fetch(path, {
                     method: 'POST',
@@ -64,14 +65,12 @@
                 });
                 const data = await r.json().catch(() => ({}));
                 if (!r.ok) {
-                    msgEl.style.color = '#f88';
-                    msgEl.textContent = data.error || ('erro ' + r.status);
+                    say(data.error || ('Erro ' + r.status));
                     return;
                 }
                 startWith(data.token);
             } catch (e) {
-                msgEl.style.color = '#f88';
-                msgEl.textContent = 'falha de rede';
+                say('Sem resposta do servidor.');
             }
         }
 

@@ -22,6 +22,7 @@ type Input struct {
 type Player struct {
 	ID       string
 	Name     string // persistent identity; empty = anonymous session
+	Look     string // character look code, always valid (see look.go)
 	X, Y     float64
 	W, H     float64
 	Speed    float64

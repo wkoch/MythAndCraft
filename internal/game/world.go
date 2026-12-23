@@ -138,6 +138,7 @@ func (w *World) AddAnimal(id uint32, t AnimalType, x, y float64, owner string, l
 // When HasSaved is false, the world uses spawn defaults.
 type JoinParams struct {
 	Name      string
+	Look      string // "" = not chosen yet
 	HasSaved  bool
 	X, Y      float64
 	Inventory map[ItemID]int
@@ -229,6 +230,12 @@ func (w *World) ToggleMount(id string) {
 // validated on the world goroutine.
 func (w *World) Chat(id, text string) {
 	w.commands <- chatCmd{id: id, text: text}
+}
+
+// SetLook changes a player's character look. Unknown codes are ignored on
+// the world goroutine.
+func (w *World) SetLook(id, look string) {
+	w.commands <- setLookCmd{id: id, look: look}
 }
 
 func (w *World) Run(ctx context.Context) {
@@ -2090,7 +2097,11 @@ func (w *World) visibleOthers(p *Player) []proto.OtherState {
 		if dcx < -rr || dcx > rr || dcy < -rr || dcy > rr {
 			continue
 		}
-		out = append(out, proto.OtherState{ID: q.ID, X: q.X, Y: q.Y, Vehicle: uint8(q.Vehicle)})
+		o := proto.OtherState{ID: q.ID, Name: q.Name, Look: q.Look, X: q.X, Y: q.Y, Vehicle: uint8(q.Vehicle)}
+		if q.Input.Mine {
+			o.Mine, o.MineX, o.MineY = true, q.Input.MineX, q.Input.MineY
+		}
+		out = append(out, o)
 	}
 	return out
 }
@@ -2166,6 +2177,7 @@ func (c joinCmd) apply(w *World) {
 	p := &Player{
 		ID:        id,
 		Name:      c.params.Name,
+		Look:      c.params.Look,
 		W:         PlayerSize,
 		H:         PlayerSize,
 		Speed:     w.cfg.Speed,
@@ -2173,6 +2185,13 @@ func (c joinCmd) apply(w *World) {
 		Inventory: make(map[ItemID]int),
 		ToolWear:  make(map[ItemID]int16),
 		Sent:      make(map[tilemap.ChunkKey]struct{}),
+	}
+	if !ValidLook(p.Look) {
+		seed := p.Name
+		if seed == "" {
+			seed = fmt.Sprint(id, time.Now().UnixNano())
+		}
+		p.Look = DefaultLook(seed)
 	}
 	if c.params.HasSaved {
 		p.X, p.Y = w.freeSpotNear(c.params.X, c.params.Y)
@@ -2353,6 +2372,14 @@ func (c mountCmd) apply(w *World) {
 		return
 	}
 	w.tryToggleMount(p)
+}
+
+type setLookCmd struct{ id, look string }
+
+func (c setLookCmd) apply(w *World) {
+	if p, ok := w.players[c.id]; ok && ValidLook(c.look) {
+		p.Look = c.look
+	}
 }
 
 type chatCmd struct {

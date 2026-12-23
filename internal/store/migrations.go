@@ -97,6 +97,10 @@ var migrations = []string{
 		owner        TEXT    NOT NULL,
 		last_produce INTEGER NOT NULL
 	);`,
+
+	// v11: character look. A short code owned by the game package; empty
+	// until the player creates their character.
+	`ALTER TABLE accounts ADD COLUMN look TEXT NOT NULL DEFAULT '';`,
 }
 
 func migrate(db *sql.DB) error {
