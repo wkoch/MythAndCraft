@@ -77,6 +77,14 @@ type World struct {
 	marketTiles   [][2]int // authored market tile coords (tx, ty)
 	hospitalTiles [][2]int // authored hospital tile coords (tx, ty)
 	npcs          []*NPC   // authored town inhabitants (M22)
+
+	// Authored land (town.go).
+	plan             *tilemap.Plan
+	centerX, centerY int // middle of the city square, in tiles
+	buildings        []*Building
+	boardTiles       [][2]int
+	gardenTiles      [][2]int
+	overview         string
 }
 
 func NewWorld(cfg Config) *World {
@@ -94,18 +102,27 @@ func NewWorld(cfg Config) *World {
 		crops:        make(map[CropKey]*Crop),
 		animals:      make(map[uint32]*Animal),
 	}
-	// The spawn town is a safe zone from the start. Farm plots (M17)
-	// append more zones later.
-	w.zones = []*Zone{spawnSafeZone(w.tmap)}
-	// Author the town fixtures (market) onto the map before any chunk is
-	// generated, so the overrides take effect on first access.
 	w.setupTown()
 	return w
 }
 
-// Zones returns the authored zones (read-only) so the transport layer can
-// ship them to clients in Welcome.
-func (w *World) Zones() []*Zone { return w.zones }
+// Zones returns a copy of the zones with their current owners. Safe to call
+// from any goroutine while the world runs.
+func (w *World) Zones() []Zone {
+	resp := make(chan []Zone, 1)
+	w.commands <- zonesCmd{resp}
+	return <-resp
+}
+
+type zonesCmd struct{ resp chan []Zone }
+
+func (c zonesCmd) apply(w *World) {
+	out := make([]Zone, len(w.zones))
+	for i, z := range w.zones {
+		out[i] = *z
+	}
+	c.resp <- out
+}
 
 func (w *World) Config() Config    { return w.cfg }
 func (w *World) Map() *tilemap.Map { return w.tmap }
@@ -153,9 +170,10 @@ type JoinParams struct {
 	XP        int
 	Money     int
 	Debt      int
-	Energy    int // 0 = unknown, start full
-	Day       int // calendar day of the save
-	SleptDay  int // last day whose night was slept
+	Life      string // JSON of Life
+	Energy    int    // 0 = unknown, start full
+	Day       int    // calendar day of the save
+	SleptDay  int    // last day whose night was slept
 
 	// Personal respawn point restored from persistence (M12).
 	HasSpawn       bool
@@ -218,12 +236,6 @@ func (w *World) Sell(id string, item ItemID, count int) {
 // Validation (proximity, money, stock) happens on the world goroutine.
 func (w *World) ShopTx(id string, item ItemID, count int, buy bool) {
 	w.commands <- shopTxCmd{id: id, item: item, count: count, buy: buy}
-}
-
-// Claim requests claiming the house the player is standing in. Validation
-// happens on the world goroutine.
-func (w *World) Claim(id string) {
-	w.commands <- claimCmd{id: id}
 }
 
 // BuyFarm requests purchasing the farm plot the player is standing in.
@@ -311,6 +323,9 @@ func (w *World) tick() {
 	w.tickAnimals(dt, now)
 	w.applyEnvironment(dt)
 	w.tickStorm()
+	if w.tickCount%10 == 0 {
+		w.tickLife()
+	}
 	w.sendFaintedToHospital()
 	w.processPickups()
 	w.expireGroundItems(now)
@@ -575,11 +590,8 @@ func (w *World) breakTile(p *Player, tx, ty int, tile tilemap.Tile) {
 }
 
 // floorAt returns the floor left behind when the tile at (tx, ty) breaks:
-// grass on ownable plots (so they stay farmable), else the biome's ground.
+// the authored floor in the city and farms, else the biome's ground.
 func (w *World) floorAt(tx, ty int) tilemap.Tile {
-	if z := w.zoneAt(tx, ty); z != nil && z.Type.ownerOnly() {
-		return tilemap.TileGrass
-	}
 	return w.tmap.GroundAt(tx, ty)
 }
 
@@ -738,6 +750,7 @@ func (w *World) tryHarvest(p *Player, tx, ty int) {
 	}
 	delete(w.crops, key)
 	w.grantOrDrop(p, ItemWheat, CropYield, time.Now())
+	p.Life.Wheat += CropYield
 	w.tmap.SetTile(tx, ty, tilemap.TileSoil)
 	w.broadcastTileChange(tx, ty, tilemap.TileSoil)
 	w.sendInventory(p)
@@ -1091,6 +1104,7 @@ func (w *World) processCombat(p *Player, now time.Time) bool {
 		// first picks it up. XP scales per mob kind via mobXPTable —
 		// ogres reward a lot, slimes token amounts.
 		w.awardXP(p, mobXPTable[target.Type])
+		w.countKill(p, target.Type)
 		if drop, ok := mobLootTable[target.Type]; ok {
 			w.dropOnGround(drop.Item, drop.Count, target.X, target.Y, now)
 		}
@@ -1494,7 +1508,12 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 	if w.tryTalkNPC(p, tx, ty) {
 		return
 	}
+	if w.tryGardenJob(p, tx, ty) {
+		return
+	}
 	switch w.tmap.GetTile(tx, ty) {
+	case tilemap.TileBoard:
+		w.sendBoard(p)
 	case tilemap.TileDoorClosed:
 		w.setStructureTile(tx, ty, tilemap.TileDoorOpen)
 	case tilemap.TileDoorOpen:
@@ -1513,6 +1532,10 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 		// Opening a chest is stateless on the server: reply with the
 		// current contents. The client shows a panel; transfers come as
 		// separate ChestTransfer messages, each re-validated.
+		if !w.canEditTile(p, tx, ty) {
+			w.sendSysMsg(p, "Este baú não é seu.")
+			return
+		}
 		w.sendChestState(p, tx, ty)
 	case tilemap.TileMarket:
 		// Signal the client to open the shop. Catalog + prices came in
@@ -1608,7 +1631,7 @@ func (w *World) tryChestTransfer(p *Player, tx, ty int, item ItemID, count int, 
 		return
 	}
 	c, ok := w.containers[ContainerKey{TX: tx, TY: ty}]
-	if !ok {
+	if !ok || !w.canEditTile(p, tx, ty) {
 		return
 	}
 	cx := float64(tx)*tilemap.TileSize + tilemap.TileSize/2
@@ -1738,8 +1761,7 @@ func (w *World) trySell(p *Player, item ItemID, count int) {
 		delete(p.Inventory, item)
 	}
 	// Half of every sale goes to the hospital debt, if there is one.
-	earned := n * price
-	p.Money += earned - p.payDebt((earned+1)/2)
+	p.earn(n * price)
 	w.sendInventory(p)
 	w.savePlayer(p)
 }
@@ -1786,8 +1808,8 @@ func (w *World) sendShopOpen(p *Player, tx, ty int) {
 
 // sendNPCDialogue ships an NPC's lines to the client, which shows a dialogue
 // panel (M22).
-func (w *World) sendNPCDialogue(p *Player, n *NPC) {
-	msg := proto.NPCDialogue{T: proto.TypeNPCDialogue, Name: n.Name, Lines: n.Dialogue}
+func (w *World) sendNPCDialogue(p *Player, n *NPC, lines []string) {
+	msg := proto.NPCDialogue{T: proto.TypeNPCDialogue, Name: n.Name, Lines: lines}
 	data, err := json.Marshal(msg)
 	if err != nil {
 		return
@@ -1812,33 +1834,6 @@ func (w *World) sendSysMsg(p *Player, text string) {
 	}
 }
 
-// tryClaim assigns the unowned house the player is standing in to that
-// player. Named players only, one house each. Broadcasts + persists the
-// new ownership. Silent no-op otherwise.
-func (w *World) tryClaim(p *Player) {
-	if p.Name == "" {
-		return
-	}
-	ptx := int(p.X) / tilemap.TileSize
-	pty := int(p.Y) / tilemap.TileSize
-	z := w.zoneAt(ptx, pty)
-	if z == nil || z.Type != ZoneHouse || z.Owner != "" {
-		return
-	}
-	// One house per player.
-	for _, other := range w.zones {
-		if other.Type == ZoneHouse && other.Owner == p.Name {
-			return
-		}
-	}
-	z.Owner = p.Name
-	w.broadcastZoneOwner(z)
-	if w.persister != nil {
-		w.persister.RecordHouse(z.ID, z.Owner)
-	}
-	log.Printf("world: %s claimed house %d", p.Name, z.ID)
-}
-
 // tryBuyFarm sells the unowned farm plot the player is standing in to that
 // player for FarmPrice. Named players only, one farm each. Charges money,
 // broadcasts + persists ownership, and syncs the buyer's money on the next
@@ -1854,14 +1849,13 @@ func (w *World) tryBuyFarm(p *Player) {
 	if z == nil || z.Type != ZoneFarm || z.Owner != "" {
 		return
 	}
-	if p.Money < FarmPrice {
+	if w.ownedZone(p.Name, ZoneFarm) != nil {
+		w.sendSysMsg(p, "Você já tem uma fazenda.")
 		return
 	}
-	// One farm per player.
-	for _, other := range w.zones {
-		if other.Type == ZoneFarm && other.Owner == p.Name {
-			return
-		}
+	if p.Money < FarmPrice {
+		w.sendSysMsg(p, fmt.Sprintf("Esta fazenda custa $ %d e você tem $ %d.", FarmPrice, p.Money))
+		return
 	}
 	p.Money -= FarmPrice
 	z.Owner = p.Name
@@ -2173,6 +2167,11 @@ func (c joinCmd) apply(w *World) {
 			p.Money = c.params.Money
 		}
 		p.Debt = max(0, c.params.Debt)
+		if c.params.Life != "" {
+			if err := json.Unmarshal([]byte(c.params.Life), &p.Life); err != nil {
+				log.Printf("world: life of %q: %v", p.Name, err)
+			}
+		}
 		p.SleptDay = c.params.SleptDay
 		if c.params.HasSpawn {
 			p.HasSpawn = true
@@ -2182,6 +2181,14 @@ func (c joinCmd) apply(w *World) {
 	} else {
 		p.X = w.tmap.SpawnX()
 		p.Y = w.tmap.SpawnY()
+	}
+	// Everyone has a house in the city, and newcomers wake up in it.
+	if z := w.giveHouse(p); z != nil && !c.params.HasSaved {
+		b := w.buildingOf(z.ID)
+		p.X, p.Y = tileCenter(b.TX+b.W/2, b.TY+3)
+		bx, by := b.bed()
+		p.HasSpawn = true
+		p.SpawnX, p.SpawnY = tileCenter(bx, by)
 	}
 	// Energy continues from the save, plus some rest for each night away.
 	p.HP = p.MaxHP()
@@ -2316,16 +2323,6 @@ func (c shopTxCmd) apply(w *World) {
 	} else {
 		w.trySell(p, c.item, c.count)
 	}
-}
-
-type claimCmd struct{ id string }
-
-func (c claimCmd) apply(w *World) {
-	p, ok := w.players[c.id]
-	if !ok {
-		return
-	}
-	w.tryClaim(p)
 }
 
 type buyFarmCmd struct{ id string }

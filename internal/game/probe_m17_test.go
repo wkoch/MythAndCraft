@@ -28,7 +28,7 @@ func firstFarm(w *World) *Zone {
 //  7. ApplyFarmOwners restores ownership by ID.
 func TestM17_Farms(t *testing.T) {
 	w := NewWorld(Config{
-		TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 8, MapCH: 8,
+		TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 16, MapCH: 16,
 	})
 
 	farms := 0
@@ -114,7 +114,7 @@ func TestM17_Farms(t *testing.T) {
 	}
 
 	// ApplyFarmOwners restores by ID.
-	w2 := NewWorld(Config{TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 8, MapCH: 8})
+	w2 := NewWorld(Config{TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 16, MapCH: 16})
 	w2.ApplyFarmOwners(map[int]string{f.ID: "restored"})
 	for _, z := range w2.zones {
 		if z.ID == f.ID && z.Type == ZoneFarm && z.Owner != "restored" {

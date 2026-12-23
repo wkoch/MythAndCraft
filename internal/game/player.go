@@ -58,6 +58,10 @@ type Player struct {
 	GroundRest int16
 	SleptDay   int
 
+	// Life is the story so far: jobs, goals and firsts (job.go). Persisted.
+	Life         Life
+	progressSent string // last Progress message sent
+
 	// Debt is what the player owes the hospital. Persisted.
 	Debt int
 

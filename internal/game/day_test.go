@@ -9,7 +9,7 @@ import (
 )
 
 func dayWorld() *World {
-	return NewWorld(Config{TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 8, MapCH: 8})
+	return NewWorld(Config{TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 16, MapCH: 16})
 }
 
 // setHour moves the clock to an hour of the current calendar day.
@@ -214,11 +214,16 @@ func TestStormCanBeDodged(t *testing.T) {
 
 func TestSnowfallCold(t *testing.T) {
 	w := dayWorld()
-	bare, coat := joinAndGet(t, w, "a"), joinAndGet(t, w, "b")
+	bare, coat, home := joinAndGet(t, w, "a"), joinAndGet(t, w, "b"), joinAndGet(t, w, "c")
+	bare.X, bare.Y = w.tmap.SpawnX(), w.tmap.SpawnY()
+	coat.X, coat.Y = bare.X, bare.Y
 	coat.Inventory[ItemColdCoat] = 1
 	w.weather = Snowfall
 	for i := 0; i < 20*60+2; i++ {
 		w.applyEnvironment(0.05)
+	}
+	if home.HP != 100 {
+		t.Fatal("it should be warm inside a house")
 	}
 	if bare.HP != 94 || coat.HP != 100 {
 		t.Fatalf("a minute of snowfall should cost 6 without a coat, got %d and %d", 100-bare.HP, 100-coat.HP)
@@ -268,8 +273,9 @@ func TestNightBeasts(t *testing.T) {
 
 func TestVillageAndBedAreSafe(t *testing.T) {
 	w := dayWorld()
-	p := joinAndGet(t, w, "a") // at the village center
-	z := w.zones[0]
+	p := joinAndGet(t, w, "a")
+	p.X, p.Y = w.tmap.SpawnX(), w.tmap.SpawnY()
+	z := w.zoneAt(w.centerX, w.centerY)
 	x, y := float64(z.MinTX-2)*tilemap.TileSize, p.Y
 	for ty := z.MinTY - 2; ty <= z.MaxTY+2; ty++ {
 		for tx := z.MinTX - 8; tx < z.MinTX+4; tx++ {

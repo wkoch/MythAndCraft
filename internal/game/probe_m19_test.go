@@ -19,14 +19,14 @@ import (
 //  6. Restore: AddAnimal rebuilds an animal with its produce timer intact.
 func TestM19_Livestock(t *testing.T) {
 	w := NewWorld(Config{
-		TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 8, MapCH: 8,
+		TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 16, MapCH: 16,
 	})
 
 	// Buy a farm so the player owns a plot to deploy onto. Put the player
 	// inside the first farm zone and fund the purchase.
 	f := firstFarm(w)
-	inX := float64(f.MinTX)*tilemap.TileSize + tilemap.TileSize/2
-	inY := float64(f.MinTY)*tilemap.TileSize + tilemap.TileSize/2
+	inX := float64(f.MinTX+1)*tilemap.TileSize + tilemap.TileSize/2
+	inY := float64(f.MinTY+1)*tilemap.TileSize + tilemap.TileSize/2
 
 	respCh := make(chan *Player, 1)
 	joinCmd{params: JoinParams{Name: "rancher"}, resp: respCh}.apply(w)
@@ -38,10 +38,11 @@ func TestM19_Livestock(t *testing.T) {
 		t.Fatalf("setup: farm purchase failed")
 	}
 
-	tx, ty := f.MinTX, f.MinTY
+	tx, ty := f.MinTX+1, f.MinTY+1
+	w.tmap.SetTile(tx, ty, tilemap.TileGrass)
 
-	// 2. Gating first: deploying on a wild tile (far north) must fail.
-	wildTX, wildTY := tx, ty-200
+	// 2. Gating first: deploying on a wild tile must fail.
+	wildTX, wildTY := w.centerX+60, w.centerY+10
 	p.Inventory[ItemChicken] = 1
 	// Move player next to the wild tile so range passes but ownership fails.
 	p.X = float64(wildTX)*tilemap.TileSize + tilemap.TileSize/2
@@ -117,7 +118,7 @@ func TestM19_Livestock(t *testing.T) {
 	}
 
 	// 6. Restore: AddAnimal with a long-ago produce time comes back ready.
-	w2 := NewWorld(Config{TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 8, MapCH: 8})
+	w2 := NewWorld(Config{TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 16, MapCH: 16})
 	w2.AddAnimal(7, AnimalCow, inX, inY, "rancher", time.Now().Add(-time.Hour))
 	got, ok := w2.animals[7]
 	if !ok {

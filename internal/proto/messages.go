@@ -20,7 +20,6 @@ const (
 	TypeSell        = "sell"
 	TypeShopOpen    = "shop"
 	TypeShopTx      = "shop_tx"
-	TypeClaim       = "claim"
 	TypeBuyFarm     = "buy_farm"
 	TypeMount       = "mount"
 	TypeNPCDialogue = "npc_dialogue"
@@ -32,6 +31,9 @@ const (
 	TypeSky         = "sky"      // server → client: date and weather
 	TypeBolt        = "bolt"     // server → client: lightning about to land
 	TypeFainted     = "fainted"  // server → client: woke up in the hospital
+	TypeBoard       = "board"    // server → client: the job board
+	TypeTakeJob     = "take_job" // client → server: accept a job, 0 gives up
+	TypeProgress    = "progress" // server → client: story goal and current job
 	TypeSetLook     = "set_look" // client → server: choose the character look
 )
 
@@ -117,7 +119,14 @@ type Welcome struct {
 	PlayerMoney     int   `json:"player_money"`
 
 	// Authored zones overlaid on the map (M15): safe town, farm plots.
-	Zones []Zone `json:"zones"`
+	Zones     []Zone     `json:"zones"`
+	Buildings []Building `json:"buildings"`
+	FarmPrice int        `json:"farm_price"`
+
+	// Overview is the land for the map window: one letter per square of
+	// MapCell tiles, row by row (game.World.Overview).
+	Overview string `json:"overview"`
+	MapCell  int    `json:"map_cell"`
 
 	// Town inhabitants (M22): static NPCs the client renders + can talk to.
 	NPCs []NPCInfo `json:"npcs"`
@@ -203,19 +212,68 @@ type Zone struct {
 	MaxTX int    `json:"max_tx"`
 	MaxTY int    `json:"max_ty"`
 	Owner string `json:"owner,omitempty"`
+
+	// Farms: middle of the entrance.
+	GateTX int `json:"gate_tx,omitempty"`
+	GateTY int `json:"gate_ty,omitempty"`
+}
+
+// Building is an authored construction for the client to draw. Zone is the
+// house or farm it belongs to, 0 for public ones.
+type Building struct {
+	Kind uint8 `json:"kind"`
+	Zone int   `json:"zone"`
+	TX   int   `json:"tx"`
+	TY   int   `json:"ty"`
+	W    int   `json:"w"`
+	H    int   `json:"h"`
+}
+
+// JobOffer is one line of the job board. Done: already finished today.
+type JobOffer struct {
+	Kind uint8 `json:"kind"`
+	Need int   `json:"need"`
+	Pay  int   `json:"pay"`
+	Done bool  `json:"done"`
+}
+
+// Board opens the job board window.
+type Board struct {
+	T      string     `json:"t"`
+	Offers []JobOffer `json:"offers"`
+}
+
+// TakeJob accepts a job from the board; kind 0 gives up the current one.
+type TakeJob struct {
+	T    string `json:"t"`
+	Kind uint8  `json:"kind"`
+}
+
+// Job is the work in progress. Spots are the tiles still to visit.
+type Job struct {
+	Kind  uint8    `json:"kind"`
+	Have  int      `json:"have"`
+	Need  int      `json:"need"`
+	Pay   int      `json:"pay"`
+	Spots [][2]int `json:"spots,omitempty"`
+}
+
+// Progress says where the player is in the story. Sent when it changes. Goal
+// indexes the client's list of texts.
+type Progress struct {
+	T    string `json:"t"`
+	Goal int    `json:"goal"`
+	Have int    `json:"have"`
+	Need int    `json:"need"`
+	Job  *Job   `json:"job,omitempty"`
 }
 
 // ZoneUpdate (server → client) announces a zone's owner changed (e.g. a
-// house was claimed), so clients refresh their overlay + edit prediction.
+// farm was bought), so clients refresh their overlay + edit prediction.
 type ZoneUpdate struct {
 	T     string `json:"t"`
 	ID    int    `json:"id"`
 	Owner string `json:"owner"`
-}
-
-// Claim (client → server) requests claiming the house the player stands in.
-type Claim struct {
-	T string `json:"t"`
 }
 
 // BuyFarm (client → server) requests purchasing the farm plot the player

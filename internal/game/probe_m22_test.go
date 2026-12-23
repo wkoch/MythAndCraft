@@ -13,7 +13,7 @@ import (
 //  4. tryTalkNPC is a no-op (false) on a tile with no NPC.
 func TestM22_NPCs(t *testing.T) {
 	w := NewWorld(Config{
-		TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 8, MapCH: 8,
+		TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 16, MapCH: 16,
 	})
 
 	npcs := w.NPCs()
@@ -22,7 +22,7 @@ func TestM22_NPCs(t *testing.T) {
 	}
 	seen := map[[2]int]bool{}
 	for _, n := range npcs {
-		if n.Name == "" || len(n.Dialogue) == 0 {
+		if n.Name == "" || len(n.Dialogue) == 0 && n.ID != npcMayor {
 			t.Fatalf("NPC %d needs a name + dialogue", n.ID)
 		}
 		key := [2]int{n.TX, n.TY}

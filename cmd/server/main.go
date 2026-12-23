@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -62,6 +63,22 @@ func main() {
 		MapCW:    wcfg.MapCW,
 		MapCH:    wcfg.MapCH,
 	})
+
+	// Saves from before the city existed are moved to the new map once.
+	if v, err := st.Layout(); err != nil {
+		log.Fatalf("store: load layout: %v", err)
+	} else if v < game.LayoutVersion {
+		if ok {
+			backup := fmt.Sprintf("%s.antes-do-mapa-%d", *dbPath, game.LayoutVersion)
+			if err := st.Backup(backup); err != nil {
+				log.Fatalf("store: backup: %v", err)
+			}
+			log.Printf("server: moving the save to the new map; the old one is kept in %s", backup)
+		}
+		if err := world.UpgradeLayout(st); err != nil {
+			log.Fatalf("store: new map: %v", err)
+		}
+	}
 
 	// Apply persisted tile edits BEFORE any chunk is generated. AddOverride
 	// only takes effect on chunks not yet materialized.

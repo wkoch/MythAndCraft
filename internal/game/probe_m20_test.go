@@ -33,7 +33,7 @@ func findBiomeTile(t *testing.T, w *World, b tilemap.Biome) (int, int) {
 //  5. Economy: cold coat buyable, frost hide sellable, coat craftable.
 func TestM20_AdventureBiomes(t *testing.T) {
 	w := NewWorld(Config{
-		TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 8, MapCH: 8,
+		TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 16, MapCH: 16,
 	})
 
 	// 1. Biomes exist.

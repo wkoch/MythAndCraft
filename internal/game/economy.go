@@ -31,9 +31,9 @@ var sellPrices = map[ItemID]int{
 }
 
 // FarmPrice is the one-time money cost to purchase a farm plot (M17).
-// Priced as a meaningful sink: well above casual loot income so owning a
-// farm is an investment, but reachable within a session of selling.
-const FarmPrice = 100
+// It is the goal of the first part of the game: about a week of odd jobs in
+// the city (job.go), less for who also sells what they gather.
+const FarmPrice = 1000
 
 // SellPrice returns the per-unit sell price of an item, if it's sellable.
 func SellPrice(id ItemID) (int, bool) {

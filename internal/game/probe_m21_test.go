@@ -14,7 +14,7 @@ import (
 //  5. Economy: all vehicles are buyable.
 func TestM21_Vehicles(t *testing.T) {
 	w := NewWorld(Config{
-		TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 8, MapCH: 8,
+		TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 16, MapCH: 16,
 	})
 
 	respCh := make(chan *Player, 1)

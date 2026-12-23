@@ -38,9 +38,14 @@ window.UI = (() => {
             ['H', 'comer algo ou usar uma bandagem'],
             ['Z', 'dormir no chão, à noite'],
         ]],
+        ['Cidade e trabalho', [
+            ['Sua casa', 'todo jogador ganha uma na cidade, com cama e baú que só você abre'],
+            ['Quadro da praça', 'use E para ver os empregos; cada um pode ser feito uma vez por dia'],
+            ['Seta amarela', 'mostra para onde o trabalho ou o objetivo leva'],
+            ['Fazenda', 'junte o dinheiro, entre numa que esteja à venda e aperte B'],
+        ]],
         ['Fazenda', [
-            ['B', 'comprar a fazenda onde você está ($100, uma por jogador)'],
-            ['P', 'ficar com a casa onde você está (grátis, uma por jogador)'],
+            ['B', 'comprar a fazenda onde você está (uma por jogador)'],
             ['E na grama', 'arar a terra da sua fazenda'],
             ['E na planta seca', 'regar (precisa do regador na mochila); a chuva rega sozinha'],
             ['E no trigo maduro', 'colher'],
@@ -49,6 +54,7 @@ window.UI = (() => {
         ['Janelas', [
             ['I ou Tab', 'mochila'],
             ['C', 'criar itens'],
+            ['N', 'mapa'],
             ['Enter', 'conversar com todos'],
             ['Esc', 'fechar'],
             ['J', 'ligar ou desligar o som'],
@@ -65,12 +71,35 @@ window.UI = (() => {
         ['Dicas', [
             ['Ferramentas', 'quebram com o uso; as de pedra duram mais'],
             ['Neve', 'sem o casaco de frio você perde energia'],
-            ['Noite', 'das 20h às 6h saem ursos, onças e javalis; na vila eles não entram'],
+            ['Noite', 'das 20h às 6h saem ursos, onças e javalis; na cidade eles não entram'],
             ['Tempestade', 'saia de onde o chão brilhar: ali vai cair um raio'],
             ['Inverno', 'as plantas crescem na metade da velocidade'],
             ['Mercado', 'compra sementes e animais, vende o que você produzir'],
         ]],
     ];
+
+    // The story, by the index the server sends (internal/game/job.go).
+    const GOALS = [
+        ['Conheça a prefeita', 'A Prefeita Ovis está na praça. Aponte para ela e aperte E.'],
+        ['O primeiro trabalho', 'Escolha um serviço no quadro da praça e termine.'],
+        ['Uma noite de sono', 'Das 18h às 6h, durma na cama da sua casa.'],
+        ['Juntar dinheiro', 'Trabalhe e venda o que encontrar para poder comprar uma fazenda.'],
+        ['Sua própria fazenda', 'Entre numa fazenda à venda e aperte B.'],
+        ['As primeiras colheitas', 'Are a terra, plante, regue e colha 30 trigos.'],
+        ['Companhia na fazenda', 'Compre uma galinha ou uma vaca no mercado e solte na fazenda.'],
+        ['Pronto para o frio', 'Consiga um casaco de frio.'],
+        ['O yeti da neve', 'Vença um yeti nas terras geladas.'],
+        ['O vampiro do pântano', 'Vença um vampiro nos pântanos.'],
+    ];
+    // Jobs by kind: title, how to do it, short reminder.
+    const JOBS = {
+        1: ['Limpar as ruas', (n) => 'Passe por cima dos ' + n + ' montes de lixo.', 'Recolha o lixo das ruas'],
+        2: ['Entregar uma encomenda', () => 'Busque o pacote no mercado e leve até a casa marcada.', 'Siga a seta amarela'],
+        3: ['Regar a horta', (n) => 'Regue ' + n + ' canteiros da Dona Flora com E. O regador é emprestado.', 'Use E nos canteiros marcados'],
+        4: ['Madeira para o Bento', (n) => 'Corte árvores fora da cidade e leve ' + n + ' madeiras ao carpinteiro.', 'Leve a madeira e fale com o Bento'],
+        5: ['Pedra para o Bento', (n) => 'Quebre rochas fora da cidade e leve ' + n + ' pedras ao carpinteiro.', 'Leve a pedra e fale com o Bento'],
+        6: ['Proteger as estradas', (n) => 'Vença ' + n + ' monstros fora da cidade.', 'Vença monstros fora da cidade'],
+    };
 
     // --- DOM helpers ---
     function el(tag, cls, kids) {
@@ -141,15 +170,18 @@ window.UI = (() => {
         const clock = el('div', 'panel clock', [hud.sky, hud.time, el('div', 'date', [hud.date, hud.weather]),
             el('div', 'money', [hud.money, hud.debt])]);
 
+        hud.goal = el('div', 'panel goal');
+        hud.toast = el('div', 'toast');
         hud.prompt = el('div', 'prompt');
         hud.cold = el('div', 'cold', ['Que frio! Compre um casaco no mercado.']);
         hud.hotbar = el('div', 'panel hotbar');
         const dock = el('div', 'dock', [
             button('dockbtn', ['Mochila', el('kbd', '', ['I'])], () => toggleMenu('bag')),
             button('dockbtn', ['Criar', el('kbd', '', ['C'])], () => toggleMenu('craft')),
+            button('dockbtn', ['Mapa', el('kbd', '', ['N'])], () => toggleMenu('map')),
             button('dockbtn', ['Ajuda', el('kbd', '', ['?'])], () => toggleMenu('help')),
         ]);
-        hud.root = el('div', '', [status, clock, hud.cold, el('div', 'bottom', [hud.prompt, hud.hotbar]), dock]);
+        hud.root = el('div', '', [status, hud.goal, hud.toast, clock, hud.cold, el('div', 'bottom', [hud.prompt, hud.hotbar]), dock]);
         hud.root.id = 'hud';
         document.body.append(hud.root);
     }
@@ -187,9 +219,112 @@ window.UI = (() => {
         }
         if (changed('cold', s.cold)) hud.cold.classList.toggle('show', s.cold);
         if (changed('slots', s.slots.map((x) => x.item + ':' + (s.bag.get(x.item) || 0)).join() + '|' + s.active)) drawHotbar(s);
+        const j = s.job, g = s.goal;
+        if (g && changed('goal', [g.goal, g.have, g.need, j && [j.kind, j.have, j.need, s.bag.get(JOB_ITEM[j.kind]) || 0]].join())) drawGoal(s);
         state = s;
+        if (tab === 'map' && performance.now() > mapAt) { mapAt = performance.now() + 200; paintMap(); }
     }
     let state = null;
+
+    // drawGoal shows the step of the story and the current job.
+    const JOB_ITEM = { 4: 1, 5: 2 };
+    function drawGoal(s) {
+        const kids = [], g = GOALS[s.goal.goal], j = s.job;
+        const progress = (have, need, text) => {
+            const fill = el('i'); fill.style.width = 100 * Math.min(1, have / need) + '%';
+            return el('div', 'bar xp', [fill, el('span', '', [text])]);
+        };
+        if (j) {
+            const have = JOB_ITEM[j.kind] ? Math.min(j.need, s.bag.get(JOB_ITEM[j.kind]) || 0) : j.have;
+            kids.push(el('b', 'jobline', [JOBS[j.kind][0]]), el('p', '', [JOBS[j.kind][2]]), progress(have, j.need, have + ' de ' + j.need + ' · paga $ ' + j.pay));
+        }
+        if (g) {
+            kids.push(el('b', '', [g[0]]));
+            if (!j) kids.push(el('p', '', [g[1]]));
+            if (s.goal.need > 1) kids.push(progress(s.goal.have, s.goal.need, (s.goal.goal === 3 ? '$ ' : '') + s.goal.have + ' de ' + s.goal.need));
+        }
+        hud.goal.replaceChildren(...kids);
+        hud.goal.classList.toggle('show', kids.length > 0);
+    }
+    let toastTimer = 0;
+    function goalDone(i) {
+        if (!GOALS[i]) return;
+        hud.toast.replaceChildren(el('small', '', ['Objetivo concluído']), el('b', '', [GOALS[i][0]]));
+        hud.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => hud.toast.classList.remove('show'), 4500);
+    }
+
+    // --- Job board ---
+    let boardBox = null;
+    function showBoard(offers, job) {
+        closeBoard();
+        const rows = offers.map((o) => {
+            const [title, how] = JOBS[o.kind], mine = job && job.kind === o.kind;
+            const b = button('main' + (mine ? ' quit' : ''), [mine ? 'Desistir' : o.done ? 'Feito hoje' : 'Aceitar'], () => { on.job(mine ? 0 : o.kind); closeBoard(); });
+            b.disabled = !mine && (o.done || !!job);
+            return el('div', 'offer' + (b.disabled ? ' no' : ''), [el('div', 'grow', [el('b', '', [title]), el('p', '', [how(o.need)])]), el('span', 'pay', ['$ ' + o.pay]), b]);
+        });
+        boardBox = el('div', 'overlay show', [el('div', 'panel window boardbox', [
+            el('div', 'chead', [el('span', '', ['Quadro de empregos']), button('', ['Fechar'], closeBoard)]), ...rows,
+            el('p', 'chint', [job ? 'Termine o trabalho atual antes de aceitar outro.' : 'Um trabalho por vez. Amanhã há vagas novas.'])])]);
+        document.body.append(boardBox);
+    }
+    function closeBoard() { if (boardBox) { boardBox.remove(); boardBox = null; } }
+
+    // --- Map ---
+    let mapAt = 0, mapCanvas = null, land = null;
+    const LAND = { p: '#9cc765', f: '#5f9147', q: '#b1ada6', c: '#a9835f', s: '#edf3fa', m: '#6d7c55', w: '#4d9fc4', r: '#d9c39d', g: '#a8d072' };
+    function mapTab() {
+        mapCanvas = el('canvas', 'map');
+        mapCanvas.width = mapCanvas.height = 1024;
+        const key = (color, text) => { const i = el('i'); i.style.background = color; return el('p', '', [i, text]); };
+        const house = state.map.zones.find((z) => z.type === 3 && state.myName && z.owner === state.myName);
+        return el('div', 'cols mapcols', [mapCanvas, el('div', 'legend', [
+            el('h3', '', ['Mapa']), key('#e23f35', 'Você'), key('#3f7fd0', 'Outros jogadores por perto'), key('#ffcf4d', 'Para onde ir'),
+            key('#7fdc5a', 'Sua fazenda e sua casa'), key('#fff3c4', 'Fazendas à venda'), key('#c9826b', 'Fazendas com dono'),
+            el('p', '', [house ? 'Sua casa na cidade é a número ' + house.id + '.' : 'Com uma conta, você ganha uma casa na cidade.']),
+            el('p', '', ['O branco é neve, o verde escuro é floresta, o marrom esverdeado é pântano.']),
+        ])]);
+    }
+    function paintMap() {
+        const m = state.map, c = mapCanvas.getContext('2d'), k = mapCanvas.width / m.w;
+        if (!land) {
+            const n = m.w / m.cell;
+            land = document.createElement('canvas'); land.width = n; land.height = m.h / m.cell;
+            const l = land.getContext('2d');
+            for (let i = 0; i < m.cells.length; i++) { l.fillStyle = LAND[m.cells[i]]; l.fillRect(i % n, Math.floor(i / n), 1, 1); }
+        }
+        c.imageSmoothingEnabled = true;
+        c.drawImage(land, 0, 0, mapCanvas.width, m.h * k);
+        c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+        const text = (t, x, y, size) => { c.font = '800 ' + size + 'px system-ui, sans-serif'; c.lineWidth = 5; c.strokeStyle = 'rgba(255,250,235,0.9)'; c.strokeText(t, x, y); c.fillStyle = '#4a3230'; c.fillText(t, x, y); };
+        for (const z of m.zones) {
+            if (z.type !== 2) continue;
+            const mine = state.myName && z.owner === state.myName, x = z.min_tx * k, y = z.min_ty * k, w = (z.max_tx - z.min_tx + 1) * k, h = (z.max_ty - z.min_ty + 1) * k;
+            c.fillStyle = mine ? '#7fdc5a' : z.owner ? '#c9826b' : '#fff3c4';
+            c.globalAlpha = 0.75; c.fillRect(x, y, w, h); c.globalAlpha = 1;
+            c.strokeStyle = '#7a5236'; c.lineWidth = 2.5; c.strokeRect(x, y, w, h);
+            c.fillStyle = '#7a5236'; c.fillRect((z.gate_tx - 1) * k, z.gate_ty * k - 2, 3 * k, 5);
+        }
+        for (const b of m.buildings) {
+            const z = b.kind === 1 && m.zones.find((q) => q.id === b.zone), mine = z && state.myName && z.owner === state.myName;
+            c.fillStyle = mine ? '#7fdc5a' : b.kind > 2 ? '#5a7fa8' : '#b5563f'; c.strokeStyle = '#4a3230'; c.lineWidth = mine ? 2.5 : 1.2;
+            c.fillRect(b.tx * k, b.ty * k, b.w * k, b.h * k); c.strokeRect(b.tx * k, b.ty * k, b.w * k, b.h * k);
+        }
+        for (const z of m.zones) {
+            if (z.type !== 2) continue;
+            const x = (z.min_tx + z.max_tx + 1) / 2 * k, y = z.min_ty * k, h = (z.max_ty - z.min_ty + 1) * k;
+            text(String(z.id - 100), x, y + h * 0.3, 26);
+            if (z.owner) text(z.owner.length > 12 ? z.owner.slice(0, 11) + '…' : z.owner, x, y + h * 0.75, 17);
+        }
+        const mid = m.w / 2 * k;
+        text('Cidade', mid, m.h / 2 * k + 6, 24);
+        const dot = (x, y, r, color) => { c.beginPath(); c.arc(x / 32 * k, y / 32 * k, r, 0, 7); c.fillStyle = color; c.fill(); c.strokeStyle = '#fffaf0'; c.lineWidth = 3; c.stroke(); };
+        for (const o of state.others.values()) dot(o.x, o.y, 7, '#3f7fd0');
+        if (state.guide) dot(state.guide[0], state.guide[1], 9, '#ffcf4d');
+        dot(state.me.x, state.me.y, 10, '#e23f35');
+    }
 
     function drawHotbar(s) {
         hud.hotbar.replaceChildren(...s.slots.map((slot, i) => {
@@ -205,7 +340,7 @@ window.UI = (() => {
     // =====================================================================
     // Menu window
     // =====================================================================
-    const TABS = [['bag', 'Mochila'], ['craft', 'Criar'], ['look', 'Personagem'], ['help', 'Ajuda']];
+    const TABS = [['bag', 'Mochila'], ['craft', 'Criar'], ['map', 'Mapa'], ['look', 'Personagem'], ['help', 'Ajuda']];
     let menu = null, tab = '', picked = 0, creator = null;
 
     function openMenu(name) {
@@ -239,6 +374,7 @@ window.UI = (() => {
         const top = menu.body.scrollTop;
         if (tab === 'bag') menu.body.replaceChildren(bagTab());
         else if (tab === 'craft') menu.body.replaceChildren(craftTab());
+        else if (tab === 'map') { menu.body.replaceChildren(mapTab()); paintMap(); }
         else if (tab === 'help') menu.body.replaceChildren(helpTab());
         else {
             creator = buildCreator(state.look, 'Salvar', (code) => { on.look(code); closeMenu(); });
@@ -452,8 +588,10 @@ window.UI = (() => {
 
     return {
         el, button, itemIcon, itemName, person, start, update, refresh, newCharacter, hospital, titleScene,
+        goalDone, showBoard, closeBoard,
         openMenu, closeMenu, toggleMenu,
         get menuOpen() { return !!tab; },
+        get boardOpen() { return !!boardBox; },
         get creating() { return !!first; },
     };
 })();

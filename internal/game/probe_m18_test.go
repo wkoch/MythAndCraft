@@ -18,19 +18,17 @@ import (
 //  6. Restore: AddCrop rebuilds a crop's stage from elapsed time.
 func TestM18_Farming(t *testing.T) {
 	w := NewWorld(Config{
-		TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 8, MapCH: 8,
+		TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 16, MapCH: 16,
 	})
 
 	respCh := make(chan *Player, 1)
 	joinCmd{params: JoinParams{Name: "farmer"}, resp: respCh}.apply(w)
 	p := <-respCh
 
-	// Pick a wild grass tile well north of spawn (clear of the safe zone,
-	// houses to the south, farms to the east) so edit gates pass.
+	// A wild tile east of the city, so edit gates pass.
 	stx := int(w.tmap.SpawnX()) / tilemap.TileSize
 	sty := int(w.tmap.SpawnY()) / tilemap.TileSize
-	tx := stx
-	ty := sty - SafeZoneRadiusTiles - 10
+	tx, ty := stx+60, sty+10
 	w.tmap.SetTile(tx, ty, tilemap.TileGrass)
 	p.X = float64(tx)*tilemap.TileSize + tilemap.TileSize/2
 	p.Y = float64(ty)*tilemap.TileSize + tilemap.TileSize/2
@@ -116,7 +114,7 @@ func TestM18_Farming(t *testing.T) {
 	}
 
 	// 6. Restore: a fully grown crop comes back ripe.
-	w2 := NewWorld(Config{TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 8, MapCH: 8})
+	w2 := NewWorld(Config{TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 16, MapCH: 16})
 	w2.tmap.SetTile(tx, ty, tilemap.TileSoil)
 	w2.AddCrop(tx, ty, GrowStageDuration*CropStages, false)
 	if got := w2.tmap.GetTile(tx, ty); got != tilemap.TileWheat3 {

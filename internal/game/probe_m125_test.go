@@ -97,8 +97,8 @@ func TestM125_ChestStorage(t *testing.T) {
 	if len(w.ground) <= groundBefore {
 		t.Fatalf("mine chest: expected contents to spill onto ground")
 	}
-	if w.tmap.GetTile(chTX, chTY) != tilemap.TileGrass {
-		t.Fatalf("mine chest: tile should be grass")
+	if got := w.tmap.GetTile(chTX, chTY); got != w.tmap.GroundAt(chTX, chTY) {
+		t.Fatalf("mine chest: tile = %d, want the floor", got)
 	}
 
 	t.Logf("M12.5 probe passed: place→deposit→withdraw→cap-clamp→mine-spill")

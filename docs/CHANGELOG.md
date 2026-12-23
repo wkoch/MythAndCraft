@@ -633,3 +633,27 @@ polish UI (craft bar wrap, durability bar), produção: TLS/WSS + rate-limit log
 - Cliente: `web/js/sky.js` (chuva, neve, neblina, raios, escuridão com luzes),
   cores por estação e pessoas dormindo em `art.js`, data/clima/dívida no HUD.
 - Migração v12: `players.energy/debt/day/slept_day`, `crops.grown/wet`.
+
+## M31 — Morar na cidade, trabalhar e comprar a fazenda ✅
+- **Mapa autorado** (`tilemap/plan.go`, `game/town.go`): cidade com ruas, praça,
+  prefeitura, hospital, mercado, carpintaria, horta, lagoa e 20 casas de 7×6
+  por dentro e por fora. O telhado some quando você entra.
+- **20 fazendas de 60×44** (eram 6×6), cercadas, com casa, cama, baú, lagoa,
+  árvores e pedras para limpar. Custam $ 1000 (`FarmPrice`), tecla B.
+- **Casa para todos**: cada conta ganha uma casa na cidade ao entrar, com cama e
+  baú que só o dono abre. A tecla P (reivindicar) e a mensagem `claim` saíram.
+- **Empregos** (`game/job.go`), no quadro da praça: limpar ruas, entregar
+  encomenda, regar a horta, madeira, pedra e proteger as estradas. Um por vez,
+  cada um uma vez por dia, pagamento varia 20% por dia.
+- **Roteiro**: 10 objetivos, da conversa com a prefeita ao vampiro do pântano,
+  com painel, seta amarela e falas da prefeita que mudam. Novos moradores:
+  Bento (carpinteiro) e Dona Flora (horta).
+- **Mapa** na tecla N, com fazendas à venda, donos e biomas.
+- Monstros não nascem na cidade, nas fazendas nem nas estradas, mas podem
+  entrar nas duas últimas. Em casa não há frio nem raio.
+- **Save antigo** (`game/upgrade.go`, `store/layout.go`): convertido na primeira
+  execução, com cópia em `<banco>.antes-do-mapa-2`. Donos continuam donos; o que
+  estava onde agora há cidade ou fazenda vai para o baú da casa do dono.
+- Migração v13: `players.life`. Tiles 28–33. Mensagens: `board`, `take_job`,
+  `progress`.
+- Testes: `game/town_test.go`.

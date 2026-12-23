@@ -95,7 +95,7 @@ func (w *World) tickClock() {
 	w.clock++
 	switch w.clock % DayLengthTicks {
 	case DuskHour * HourTicks:
-		w.broadcastSys("Está anoitecendo. As feras saem à noite: procure uma cama ou volte para a vila.")
+		w.broadcastSys("Está anoitecendo. As feras saem à noite: procure uma cama ou volte para a cidade.")
 	case DawnHour * HourTicks:
 		w.newDay()
 	}
@@ -219,10 +219,11 @@ func (p *Player) payDebt(amount int) int {
 	return n
 }
 
-// inSafeZone reports whether a pixel position is inside the village.
+// inSafeZone reports whether a pixel position is in the city or in one of its
+// houses.
 func (w *World) inSafeZone(x, y float64) bool {
 	z := w.zoneAt(int(x)/tilemap.TileSize, int(y)/tilemap.TileSize)
-	return z != nil && z.Type == ZoneSafe
+	return z != nil && (z.Type == ZoneSafe || z.Type == ZoneHouse)
 }
 
 // send queues one message for a player, dropping it if their queue is full.

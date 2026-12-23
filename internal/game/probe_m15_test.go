@@ -20,7 +20,7 @@ func TestM15_Zones(t *testing.T) {
 		TickRate: 50 * time.Millisecond,
 		Speed:    200,
 		Seed:     1,
-		MapCW:    8, MapCH: 8,
+		MapCW: 16, MapCH: 16,
 	})
 
 	stx := int(w.tmap.SpawnX()) / tilemap.TileSize
@@ -30,9 +30,8 @@ func TestM15_Zones(t *testing.T) {
 	if z := w.zoneAt(stx, sty); z == nil || z.Type != ZoneSafe {
 		t.Fatalf("spawn should be in a safe zone, got %v", z)
 	}
-	// A far tile is wild (no zone). North of spawn is clear: the safe zone
-	// is small, houses sit south, farms east — none reach far north.
-	wildTX, wildTY := stx, sty-SafeZoneRadiusTiles-40
+	// East of the city is wild (no zone).
+	wildTX, wildTY := stx+60, sty+10
 	if z := w.zoneAt(wildTX, wildTY); z != nil {
 		t.Fatalf("far tile should be wild (nil zone), got %v", z)
 	}

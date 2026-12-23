@@ -2,6 +2,7 @@
 *.db
 *.db-shm
 *.db-wal
+*.db.*
 # Binários e temporários
 /server
 /mythandcraft

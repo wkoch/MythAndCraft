@@ -19,7 +19,7 @@ func TestM16_Market(t *testing.T) {
 		TickRate: 50 * time.Millisecond,
 		Speed:    200,
 		Seed:     1,
-		MapCW:    8, MapCH: 8,
+		MapCW: 16, MapCH: 16,
 	})
 
 	if len(w.marketTiles) == 0 {

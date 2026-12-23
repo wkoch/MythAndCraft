@@ -143,10 +143,14 @@ func (s *Server) HandleWS(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			s.World.ShopTx(player.ID, game.ItemID(st.Item), st.Count, st.Buy)
-		case proto.TypeClaim:
-			s.World.Claim(player.ID)
 		case proto.TypeBuyFarm:
 			s.World.BuyFarm(player.ID)
+		case proto.TypeTakeJob:
+			var tj proto.TakeJob
+			if err := json.Unmarshal(data, &tj); err != nil {
+				continue
+			}
+			s.World.TakeJob(player.ID, tj.Kind)
 		case proto.TypeSleep:
 			s.World.Sleep(player.ID)
 		case proto.TypeMount:
@@ -312,6 +316,7 @@ func (s *Server) resolveJoinParams(name string) game.JoinParams {
 		Debt:      rec.Debt,
 		Day:       rec.Day,
 		SleptDay:  rec.SleptDay,
+		Life:      rec.Life,
 	}
 }
 
@@ -383,8 +388,15 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 			Type:  uint8(z.Type),
 			MinTX: z.MinTX, MinTY: z.MinTY,
 			MaxTX: z.MaxTX, MaxTY: z.MaxTY,
-			Owner: z.Owner,
+			Owner:  z.Owner,
+			GateTX: z.GateTX, GateTY: z.GateTY,
 		}
+	}
+
+	buildings := s.World.Buildings()
+	pbuildings := make([]proto.Building, len(buildings))
+	for i, b := range buildings {
+		pbuildings[i] = proto.Building{Kind: uint8(b.Kind), Zone: b.ZoneID, TX: b.TX, TY: b.TY, W: b.W, H: b.H}
 	}
 
 	mkPrices := func(entries []game.PriceEntry) []proto.PriceItem {
@@ -429,6 +441,10 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 		XPPerLevel:      game.XPPerLevel,
 		PlayerMoney:     p.Money,
 		Zones:           pzones,
+		Buildings:       pbuildings,
+		FarmPrice:       game.FarmPrice,
+		Overview:        s.World.Overview(),
+		MapCell:         game.MapCellTiles,
 		NPCs:            pnpcs,
 		ShopBuy:         mkPrices(game.BuyCatalog()),
 		ShopSell:        mkPrices(game.SellCatalog()),

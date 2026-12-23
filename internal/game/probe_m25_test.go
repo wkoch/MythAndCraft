@@ -15,7 +15,7 @@ import (
 //  4. Empty/whitespace chat is dropped; guests get a fallback name.
 func TestM25_ChatAndDayNight(t *testing.T) {
 	w := NewWorld(Config{
-		TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 8, MapCH: 8,
+		TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 16, MapCH: 16,
 	})
 
 	// 1. TimeOfDay: 0 at tick 0, ~0.5 at half a day, wraps at a full day.
@@ -47,6 +47,7 @@ func TestM25_ChatAndDayNight(t *testing.T) {
 	// 3. Chat broadcast: two players, one talks, both receive it.
 	a := joinAndGet(t, w, "alice")
 	b := joinAndGet(t, w, "bob")
+	drain(a) // houses given on arrival
 	w.tryChat(a, "  olá  mundo  ")
 	for _, p := range []*Player{a, b} {
 		select {

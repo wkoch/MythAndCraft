@@ -103,7 +103,7 @@ func (w *World) tickStorm() {
 			}
 			x := p.X + (mobRNG.Float64()*2-1)*boltSpread
 			y := p.Y + (mobRNG.Float64()*2-1)*boltSpread
-			if w.inSafeZone(x, y) || w.boltNear(x, y) {
+			if w.inSafeZone(x, y) || w.indoors(x, y) || w.boltNear(x, y) {
 				continue
 			}
 			w.bolts = append(w.bolts, bolt{X: x, Y: y, At: w.clock + boltWarningTicks})
@@ -148,7 +148,7 @@ func near(ax, ay, bx, by, r float64) bool {
 
 // coldRate is the energy per second a player loses to the cold right now.
 func (w *World) coldRate(p *Player) float64 {
-	if p.Inventory[ItemColdCoat] > 0 || p.Sleep == SleepBed {
+	if p.Inventory[ItemColdCoat] > 0 || p.Sleep == SleepBed || w.indoors(p.X, p.Y) {
 		return 0
 	}
 	// Gate on the actual snow tile, not the biome region: clearings and town
@@ -160,6 +160,16 @@ func (w *World) coldRate(p *Player) float64 {
 		return SnowfallColdPerSecond
 	}
 	return 0
+}
+
+// indoors reports whether a pixel position is inside a house.
+func (w *World) indoors(x, y float64) bool {
+	for _, b := range w.buildings {
+		if b.contains(int(x)/tilemap.TileSize, int(y)/tilemap.TileSize) {
+			return true
+		}
+	}
+	return false
 }
 
 // skyMsg tells a client the date and the weather.

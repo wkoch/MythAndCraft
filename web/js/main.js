@@ -160,10 +160,10 @@
         // The character creator and the hospital notice own the keyboard.
         if (UI.creating) return;
         // With a window open, Enter and Tab belong to its buttons.
-        const windowOpen = UI.menuOpen || openChest || openShop || openDialogue;
+        const windowOpen = UI.menuOpen || UI.boardOpen || openChest || openShop || openDialogue;
         if (windowOpen && (e.key === 'Enter' || (e.key === 'Tab' && !UI.menuOpen))) return;
         if (e.key === 'Enter') { openChat(); e.preventDefault(); return; }
-        const tab = { '?': 'help', f1: 'help', i: 'bag', tab: 'bag', c: 'craft' }[e.key.toLowerCase()];
+        const tab = { '?': 'help', f1: 'help', i: 'bag', tab: 'bag', c: 'craft', n: 'map' }[e.key.toLowerCase()];
         if (tab) {
             closePanels();
             UI.toggleMenu(tab);
@@ -209,12 +209,6 @@
             e.preventDefault();
             return;
         }
-        // Claim hotkey: P = claim the (unowned) house you're standing in.
-        if (e.key.toLowerCase() === 'p') {
-            if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'claim' }));
-            e.preventDefault();
-            return;
-        }
         // Buy hotkey: B = buy the (unowned) farm plot you're standing in.
         if (e.key.toLowerCase() === 'b') {
             if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'buy_farm' }));
@@ -239,6 +233,7 @@
             if (openChest) closeChestPanel();
             else if (openShop) closeShopPanel();
             else if (openDialogue) closeDialoguePanel();
+            else if (UI.boardOpen) UI.closeBoard();
             else tryInteract();
             e.preventDefault();
             return;
@@ -296,6 +291,12 @@
     // Hotbar: welcome.placeable_items, in order. activeSlot indexes it.
     let placeableSlots = []; // [{item, tile}, ...]
     let zones = [];          // [{id, type, min_tx, min_ty, max_tx, max_ty, owner}]
+    let buildings = [];      // [{kind, zone, tx, ty, w, h}]; kinds 1 and 2 can be entered
+    let farmPrice = 0;
+    let job = null;          // current job: {kind, have, need, pay, spots}
+    let goal = null;         // story progress: {goal, have, need}
+    let landMap = null;      // what the map window draws
+    let boardSpot = null;    // where the job board is, once seen
     let myName = '';         // this player's account name ('' = guest)
     let shopBuy = [];        // [{item, price}] market catalog
     let shopSell = new Map(); // item -> sell price
@@ -454,6 +455,14 @@
         return false;
     }
 
+    // buildingAt returns the house or farmhouse around a world position, or null.
+    const canEnter = (b) => b.kind <= 2;
+    function buildingAt(x, y) {
+        const tx = Math.floor(x / tileSize), ty = Math.floor(y / tileSize);
+        return buildings.find((b) => canEnter(b) && tx >= b.tx && tx < b.tx + b.w && ty >= b.ty && ty < b.ty + b.h) || null;
+    }
+    const myZone = (type) => zones.find((z) => z.type === type && myName && z.owner === myName);
+
     // --- Coord helpers ---
     function mouseWorld() {
         if (!me) return null;
@@ -539,7 +548,7 @@
         const tx = Math.floor(w.x / tileSize), ty = Math.floor(w.y / tileSize);
         if (!editBlocked(tx, ty)) return;
         const z = zoneAt(tx, ty);
-        log('sys', !z || z.type === 1 ? 'A vila é de todos: aqui não dá para construir.'
+        log('sys', !z || z.type === 1 ? 'A cidade é de todos: aqui não dá para construir.'
             : z.owner ? 'Este terreno é de ' + z.owner + '.' : 'Este terreno está à venda. Compre antes de construir.');
     }
 
@@ -618,6 +627,7 @@
         closeChestPanel();
         closeShopPanel();
         closeDialoguePanel();
+        UI.closeBoard();
     }
 
     function ensureChestPanel() {
@@ -883,6 +893,9 @@
                 placeableSlots = (msg.placeable_items || []).map((p) => ({ item: p.item, tile: p.tile }));
                 zones = msg.zones || [];
                 npcs = msg.npcs || [];
+                buildings = msg.buildings || [];
+                farmPrice = msg.farm_price;
+                landMap = { cells: msg.overview, cell: msg.map_cell, w: mapCW * chunkSize, h: mapCH * chunkSize, zones, buildings, npcs };
                 shopBuy = msg.shop_buy || [];
                 shopSell = new Map((msg.shop_sell || []).map((s) => [s.item, s.price]));
                 recipes = msg.recipes || [];
@@ -914,6 +927,7 @@
                     slot: (i) => { activeSlot = i; },
                     craft: tryCraft,
                     use: tryUse,
+                    job: (kind) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'take_job', kind })); },
                     look: (code) => {
                         me.look = code;
                         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'set_look', look: code }));
@@ -926,6 +940,11 @@
 
             case 'chunk':
                 chunks.set(chunkKey(msg.cx, msg.cy), Uint16Array.from(msg.tiles));
+                msg.tiles.forEach((t, i) => {
+                    const x = (msg.cx * chunkSize + i % chunkSize) * tileSize + 16, y = (msg.cy * chunkSize + Math.floor(i / chunkSize)) * tileSize + 16;
+                    if (t === 33) lamps.push([x, y - 20]);
+                    else if (t === 32 && !boardSpot) boardSpot = [x + 16, y];
+                });
                 groundChanged(msg.cx * chunkSize, msg.cy * chunkSize,
                     (msg.cx + 1) * chunkSize - 1, (msg.cy + 1) * chunkSize - 1);
                 break;
@@ -1085,6 +1104,18 @@
                 refreshShopPanel();
                 break;
 
+            case 'board':
+                sfx('talk');
+                UI.showBoard(msg.offers, job);
+                break;
+
+            case 'progress':
+                if (goal && msg.goal > goal.goal) { UI.goalDone(goal.goal); sfx('levelup'); }
+                if (job && (!msg.job || msg.job.have > job.have)) sfx(msg.job ? 'pickup' : 'coin');
+                goal = msg;
+                job = msg.job || null;
+                break;
+
             case 'npc_dialogue':
                 showDialogue(msg.name, msg.lines);
                 break;
@@ -1120,7 +1151,10 @@
             case 'zone_update': {
                 const z = zones.find((zz) => zz.id === msg.id);
                 if (z) z.owner = msg.owner;
-                if (msg.owner === myName) log('sys', (z && z.type === 2 ? 'Esta fazenda' : 'Esta casa') + ' agora é sua!');
+                if (z && myName && msg.owner === myName) {
+                    log('sys', z.type === 2 ? 'Esta fazenda agora é sua!' : 'A casa ' + z.id + ' da cidade é sua!');
+                    sfx('levelup');
+                }
                 break;
             }
         }
@@ -1158,6 +1192,7 @@
                     closeChestPanel();
                 }
             }
+            if (UI.boardOpen && (keys.u || keys.d || keys.l || keys.r)) UI.closeBoard();
             if (openShop) {
                 const scx = openShop.tx * tileSize + tileSize / 2;
                 const scy = openShop.ty * tileSize + tileSize / 2;
@@ -1200,20 +1235,23 @@
         1: Art.GRASS, 2: Art.DIRT, 3: Art.SAND, 4: Art.STONE, 5: Art.WATER,
         20: Art.GRASS, 21: Art.GRASS, 22: Art.GRASS, 23: Art.GRASS,
         24: Art.SNOW, 25: Art.SWAMP, 26: Art.GRASS, 27: Art.GRASS,
+        28: Art.PATH, 29: Art.FLOOR,
     };
     const GUESS_RADIUS = 4;
 
     function groundKind(tx, ty) {
-        const kind = GROUND_KIND[getTile(tx, ty)];
+        const tile = getTile(tx, ty), kind = GROUND_KIND[tile];
         if (kind !== undefined) return kind;
-        // The map only says "tree here": take the commonest land nearby.
+        // The map only says "tree here": take the commonest land nearby. Trees
+        // and rocks don't grow on what people built.
+        const wild = tile === 10 || tile === 11;
         for (let r = 1; r <= GUESS_RADIUS; r++) {
             const votes = [];
             let best = -1;
             for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
                 if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
                 const k = GROUND_KIND[getTile(tx + dx, ty + dy)];
-                if (k === undefined || k === Art.WATER) continue;
+                if (k === undefined || k === Art.WATER || (wild && k >= Art.PATH) || (tile === 30 && k === Art.FLOOR)) continue;
                 votes[k] = (votes[k] || 0) + 1;
                 if (best < 0 || votes[k] > votes[best]) best = k;
             }
@@ -1316,6 +1354,8 @@
     // --- Things that occupy a tile ---
     // half/up: how far the picture reaches sideways and upwards.
     // z: depth of its feet, measured from the tile's top edge.
+    // only: draw it from this tile alone, when a picture covers several.
+    const middle = (tx, ty) => { const t = getTile(tx, ty); return getTile(tx - 1, ty) === t && getTile(tx + 1, ty) === t; };
     const OBJECTS = {
         10: { half: 34, up: 78, z: 27, foot: 27, wind: 0.02, draw: (c, v, k) => Art.tree(c, v, k), varied: true },
         11: { half: 20, up: 27, z: 27, foot: 27, draw: (c, v, k) => Art.rock(c, v, k), varied: true },
@@ -1325,22 +1365,31 @@
         15: { half: 18, up: 52, z: 32, draw: (c) => Art.door(c, true) },
         16: { half: 18, up: 46, z: 1, draw: (c) => Art.bed(c) },
         17: { half: 18, up: 31, z: 30, foot: 30, draw: (c) => Art.chest(c) },
-        18: { half: 60, up: 86, z: 31, wide: true, draw: (c) => Art.market(c) },
-        19: { half: 60, up: 107, z: 31, wide: true, draw: (c) => Art.hospital(c) },
+        18: { half: 60, up: 86, z: 31, only: middle, draw: (c) => Art.market(c) },
+        19: { half: 60, up: 107, z: 31, only: middle, draw: (c) => Art.hospital(c) },
         21: { half: 20, up: 38, z: 24, wind: 0.03, draw: (c, v) => Art.wheat(c, 1, v), varied: true },
         22: { half: 20, up: 38, z: 24, wind: 0.05, draw: (c, v) => Art.wheat(c, 2, v), varied: true },
         23: { half: 20, up: 42, z: 24, wind: 0.06, draw: (c, v) => Art.wheat(c, 3, v), varied: true },
+        31: { half: 20, up: 50, z: 24, draw: (c, v) => Art.fence(c, v) },
+        32: { half: 40, up: 62, z: 28, dx: 16, only: (tx, ty) => getTile(tx + 1, ty) === 32, draw: (c) => Art.board(c) },
+        33: { half: 12, up: 70, z: 24, foot: 24, draw: (c) => Art.lamp(c) },
     };
+
+    // Buildings nobody walks into, by kind.
+    const PUBLIC = { 3: Art.hall, 4: Art.carpenter, 5: Art.fountain };
+    const lamps = []; // [x, y] of street lamps in the chunks received
 
     OBJECTS[26] = OBJECTS[21];
     OBJECTS[27] = OBJECTS[22];
 
     function stampObject(t, tx, ty, skew) {
         const o = OBJECTS[t];
-        const v = o.varied ? Art.hash(tx, ty, 9) * 10 | 0 : 0;
+        const joins = (dx, dy, bit) => (getTile(tx + dx, ty + dy) === 31 ? bit : 0);
+        const v = o.varied ? Art.hash(tx, ty, 9) * 10 | 0
+            : t === 31 ? joins(-1, 0, 1) + joins(1, 0, 2) + joins(0, -1, 4) + joins(0, 1, 8) : 0;
         const k = t === 10 || t === 11 ? groundKind(tx, ty) : 0;
         Art.stamp(ctx, zoom, t + '.' + v + '.' + k, o.half, o.up, 10, (c) => o.draw(c, v, k),
-            tx * tileSize + 16 - camX, ty * tileSize + (o.foot || 32) - camY, skew);
+            tx * tileSize + 16 + (o.dx || 0) - camX, ty * tileSize + (o.foot || 32) - camY, skew);
     }
 
     function drawObject(t, tx, ty, now, self) {
@@ -1564,21 +1613,46 @@
             for (let tx = Math.max(0, x0); tx <= Math.min(x1, mapCW * chunkSize - 1); tx++) {
                 const t = getTile(tx, ty), o = OBJECTS[t];
                 if (!o) continue;
-                // Three-tile buildings are drawn once, from the middle tile.
-                if (o.wide && !(getTile(tx - 1, ty) === t && getTile(tx + 1, ty) === t)) continue;
+                if (o.only && !o.only(tx, ty)) continue;
                 add(ty * tileSize + o.z, () => drawObject(t, tx, ty, now, self));
             }
         }
-        for (const z of zones) {
-            if (z.type === 1) continue;
-            const l = z.min_tx * tileSize, r = (z.max_tx + 1) * tileSize;
-            const t = z.min_ty * tileSize, b = (z.max_ty + 1) * tileSize;
-            const mine = !!z.owner && z.owner === myName;
-            for (const [x, y] of [[l + 3, t + 5], [r - 3, t + 5], [l + 3, b], [r - 3, b]]) {
-                if (onScreen(x, y)) add(y, () => at(x - camX, y - camY, (c) => Art.stake(c, mine)));
+        const room = buildingAt(self.x, self.y); // seen from the inside
+        for (const b of buildings) {
+            const x = (b.tx + b.w / 2) * tileSize, y = (b.ty + b.h) * tileSize, half = b.w * 16 + 20;
+            if (x + half < camX || x - half > camX + VW || y < camY - 20 || y - b.h * tileSize - 160 > camY + VH) continue;
+            const stamp = (part, up, draw) => Art.stamp(ctx, zoom, 'b' + b.kind + '.' + b.zone % 6 + part, half, up, 24, draw, x - camX, y - camY);
+            const up = b.h * tileSize + 44;
+            if (b === room) {
+                add(b.ty * tileSize + 33, () => stamp('r', up, (c) => Art.room(c, b.w, b.h, b.zone, false)));
+                add(y, () => stamp('f', 40, (c) => Art.room(c, b.w, b.h, b.zone, true)));
+            } else if (canEnter(b)) {
+                const z = zones.find((zz) => zz.id === b.zone), lit = !!z && !!z.owner && Sky.darkness(timeOfDay) > 0.3;
+                add(y, () => stamp(lit ? 'n' : '', up, (c) => Art.house(c, b.w, b.h, b.zone, lit)));
+                if (z && Math.hypot(self.x - x, self.y - y) < 150) {
+                    names.push(() => drawLabel(z.owner ? 'Casa de ' + z.owner : b.kind === 1 ? 'Casa ' + b.zone + ', vazia' : 'À venda', x - camX, y - 58 - camY));
+                }
+            } else {
+                add(y, () => {
+                    stamp('', 215, PUBLIC[b.kind]);
+                    if (b.kind === 3) at(x - camX, y - camY, (c) => Art.clockHands(c, timeOfDay));
+                    if (b.kind === 5) at(x - camX, y - camY, (c) => Art.fountainWater(c, now / 1000));
+                });
             }
-            const mx = (l + r) / 2;
-            if (!z.owner && onScreen(mx, b)) add(b, () => at(mx - camX, b - camY, (c) => Art.saleSign(c)));
+        }
+        for (const z of zones) {
+            if (z.type !== 2) continue;
+            const x = (z.gate_tx + 0.5) * tileSize, y = (z.gate_ty + 1) * tileSize;
+            if (!onScreen(x, y)) continue;
+            if (!z.owner) add(y + 4, () => at(x + 68 - camX, y + 4 - camY, (c) => { c.scale(1.5, 1.5); Art.saleSign(c); }));
+            names.push(() => drawLabel(z.owner ? 'Fazenda de ' + z.owner : 'Fazenda ' + (z.id - 100) + ' à venda: $ ' + farmPrice, x - camX, y - 44 - camY));
+        }
+        if (job) for (const [tx, ty] of job.kind === 2 ? job.spots.slice(0, 1) : job.spots || []) {
+            const x = tx * tileSize + 16, y = ty * tileSize + 16;
+            if (!onScreen(x, y)) continue;
+            if (job.kind === 1) add(y + 6, () => at(x - camX, y + 6 - camY, (c) => Art.litter(c, tx + ty)));
+            const top = y - (job.kind === 1 ? 10 : 22) - camY + Math.sin(now / 200 + tx) * 3;
+            names.push(() => at(x - camX, top, Art.arrowDown));
         }
         for (const [id, g] of ground) if (onScreen(g.x, g.y)) add(g.y + 6, () => drawDrop(id, g, now));
         npcs.forEach((n, i) => {
@@ -1603,6 +1677,8 @@
             const v = viewPos(o, now);
             if (!onScreen(v.x, v.y)) continue;
             add(v.y + playerH / 2, () => (o.sleep ? drawSleeper(o, v, o.sleep, now) : drawPerson(o, v, o.vehicle, now, workAction(o.work, v, now))));
+            const house = buildingAt(v.x, v.y);
+            if (house && house !== room) continue; // under the roof
             const top = v.y - (o.vehicle ? 60 : 44) - camY;
             names.push(() => drawLabel(o.name, v.x - camX, top));
             speech.push(() => drawSpeech(o, v.x - camX, top - 12, now));
@@ -1618,19 +1694,6 @@
         list.sort((a, b) => a.z - b.z);
         for (const e of list) e.draw();
         for (const draw of names.concat(speech)) draw();
-    }
-
-    // drawPlotOutline marks the plot the player is standing in.
-    function drawPlotOutline() {
-        const z = zoneAt(Math.floor(me.x / tileSize), Math.floor(me.y / tileSize));
-        if (!z || z.type === 1) return;
-        const rgb = !z.owner ? '255,236,170' : z.owner === myName ? '214,246,190' : '240,130,110';
-        ctx.strokeStyle = 'rgba(' + rgb + ',0.6)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(z.min_tx * tileSize - camX + 1, z.min_ty * tileSize - camY + 1,
-            (z.max_tx - z.min_tx + 1) * tileSize - 2, (z.max_ty - z.min_ty + 1) * tileSize - 2, 9);
-        ctx.stroke();
     }
 
     // drawTarget shows what the cursor would act on: a frame around a mob or
@@ -1664,8 +1727,41 @@
             Math.min(predictedMine.damage / predictedMine.hp, 1), '#ffc65c');
     }
 
-    // Farm purchase price, mirrors server FarmPrice (M17).
-    const FARM_PRICE = 100;
+    // guideTo says where the current job or goal wants the player to go.
+    function guideTo() {
+        const npc = (id) => { const n = npcs.find((x) => x.id === id); return n && [n.x, n.y]; };
+        const near = (list) => list.sort((a, b) => Math.hypot(a[0] - me.x, a[1] - me.y) - Math.hypot(b[0] - me.x, b[1] - me.y))[0];
+        const center = ([tx, ty]) => [tx * tileSize + 16, ty * tileSize + 16];
+        if (job) {
+            if (job.kind === 2) return center(job.spots[0]);
+            if (job.spots) return near(job.spots.map(center));
+            const item = { 4: 1, 5: 2 }[job.kind];
+            return item && inventory.get(item) >= job.need ? npc(4) : null;
+        }
+        const house = buildings.find((b) => b.kind === 1 && b.zone === (myZone(3) || {}).id);
+        switch (goal && goal.goal) {
+            case 0: return npc(1);
+            case 1: return boardSpot;
+            case 2: return canSleep() && house ? [(house.tx + house.w / 2) * tileSize, (house.ty + house.h) * tileSize] : null;
+            case 4: return near(zones.filter((z) => z.type === 2 && !z.owner).map((z) => center([z.gate_tx, z.gate_ty])));
+        }
+        return null;
+    }
+
+    // drawGuide points at it: an arrow over it, or one at the screen's edge.
+    function drawGuide(self, now) {
+        const g = guideTo();
+        if (!g) return;
+        const x = g[0] - camX, y = g[1] - camY, m = 40, low = VH * 0.84; // the hotbar is below that
+        if (x > m && x < VW - m && y > m && y < low) {
+            if (!job || !job.spots) at(x, y - 60 + Math.sin(now / 200) * 3, Art.arrowDown);
+            return;
+        }
+        // Where the line from the player to it leaves the view.
+        const px = self.x - camX, py = self.y - camY, dx = x - px, dy = y - py;
+        const k = Math.min(dx > 0 ? (VW - m - px) / dx : dx < 0 ? (m - px) / dx : 1, dy > 0 ? (low - py) / dy : dy < 0 ? (m - py) / dy : 1);
+        at(px + dx * k, py + dy * k, (c) => { c.rotate(Math.atan2(dy, dx) - Math.PI / 2); c.translate(0, 10 + Math.sin(now / 200) * 3); Art.arrowDown(c); });
+    }
 
     // actionPrompt says what a key would do right now. The tile under the
     // cursor comes first, then the plot the player stands on.
@@ -1675,10 +1771,10 @@
         if (hint) return hint;
         if (canSleep() && playerHP < playerMaxHP / 2) return 'Z: dormir no chão (uma cama descansa bem mais)';
         const z = zoneAt(Math.floor(me.x / tileSize), Math.floor(me.y / tileSize));
-        if (!z || z.owner) return '';
-        if (z.type === 3) return 'P: ficar com esta casa';
-        if (z.type === 2) return 'B: comprar esta fazenda ($ ' + FARM_PRICE + ')';
-        return '';
+        if (!z || z.owner || z.type !== 2 || myZone(2)) return '';
+        if (!myName) return 'Para comprar uma fazenda, entre com uma conta';
+        return playerMoney >= farmPrice ? 'B: comprar esta fazenda ($ ' + farmPrice + ')'
+            : 'Esta fazenda custa $ ' + farmPrice + '. Você tem $ ' + playerMoney;
     }
 
     // farmHint returns a farming call-to-action for the tile under the
@@ -1694,7 +1790,10 @@
         const cx = tx * tileSize + tileSize / 2;
         const cy = ty * tileSize + tileSize / 2;
         const dx = cx - me.x, dy = cy - me.y;
-        if (dx * dx + dy * dy > mineRangeSq) return null;
+        if (dx * dx + dy * dy > mineRangeSq) {
+            const useful = [16, 18, 19, 32].includes(getTile(tx, ty)) || npcs.some((n) => Math.floor(n.x / tileSize) === tx && Math.floor(n.y / tileSize) === ty);
+            return useful && dx * dx + dy * dy < mineRangeSq * 9 ? 'Chegue mais perto' : null;
+        }
         // An NPC on the cursor tile → talk prompt.
         for (const n of npcs) {
             if (Math.floor(n.x / tileSize) === tx && Math.floor(n.y / tileSize) === ty) {
@@ -1708,6 +1807,9 @@
             }
         }
         const t = getTile(tx, ty);
+        if (t === 32) return 'E: ver os empregos';
+        if (t === 18) return 'E: comprar e vender';
+        if (job && job.kind === 3 && job.spots.some((s) => s[0] === tx && s[1] === ty)) return 'E: regar a horta';
         if (t === 16) return canSleep() ? 'E: dormir' : 'Dá para dormir das 18h às 6h';
         if (t === 19) {
             if (playerDebt) return 'E: pagar a dívida ($ ' + playerDebt + ')';
@@ -1739,7 +1841,6 @@
             const target = hoverTarget();
             drawTerrain();
             drawWaterGlints(now);
-            drawPlotOutline();
             Sky.drawWarnings(ctx, camX, camY, now);
             drawTarget(target, now);
             drawStanding(self, target, now);
@@ -1752,8 +1853,15 @@
             if (Sky.darkness(timeOfDay) > 0) {
                 light(self.x, self.y - 8, 150, 0.8);
                 for (const o of others.values()) { const v = viewPos(o, now); light(v.x, v.y - 8, 120, 0.7); }
-                // The village keeps its lamps on.
+                // The city keeps its lamps on.
                 for (const n of npcs) light(n.x, n.y - 24, 190, 0.85);
+                for (const [x, y] of lamps) light(x, y, 170, 0.9);
+                const room = buildingAt(self.x, self.y);
+                for (const b of buildings) {
+                    const z = canEnter(b) && zones.find((zz) => zz.id === b.zone);
+                    if (z && z.owner && b !== room) light((b.tx + b.w / 2) * tileSize, (b.ty + b.h) * tileSize - 24, b.w * 19, 0.8);
+                }
+                if (room) light((room.tx + room.w / 2) * tileSize, (room.ty + room.h / 2) * tileSize, 260, 0.9);
             }
             Sky.draw(ctx, {
                 x: camX, y: camY, w: VW, h: VH, tod: timeOfDay, now, lights,
@@ -1769,6 +1877,8 @@
                 ctx.fillRect(0, 0, VW, VH);
             }
 
+            drawGuide(self, now);
+
             setLayer(uiScale); // everything below is HUD
 
             UI.update({
@@ -1776,7 +1886,8 @@
                 hp: playerHP, maxHP: playerMaxHP,
                 xp: ((playerXP % xpPerLevel) + xpPerLevel) % xpPerLevel, xpNeed: xpPerLevel,
                 money: playerMoney, debt: playerDebt, sky, food, time: timeOfDay, cold: playerCold,
-                prompt: UI.menuOpen || openChest || openShop || openDialogue ? '' : actionPrompt(),
+                goal, job, map: landMap, myName, me: self, others, guide: guideTo(),
+                prompt: UI.menuOpen || UI.boardOpen || openChest || openShop || openDialogue ? '' : actionPrompt(),
                 slots: placeableSlots, active: activeSlot,
                 bag: inventory, cap: inventoryCap, sell: shopSell, recipes,
             });

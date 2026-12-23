@@ -199,7 +199,12 @@ func (p *Persister) RecordPlayer(pl *Player, day int) {
 			cp[k] = v
 		}
 	}
+	life, err := json.Marshal(pl.Life)
+	if err != nil {
+		log.Printf("persister: life of %s: %v", pl.Name, err)
+	}
 	rec := store.PlayerRecord{
+		Life: string(life),
 		Name: pl.Name, X: pl.X, Y: pl.Y, XP: pl.XP, Money: pl.Money,
 		HasSpawn: pl.HasSpawn, SpawnX: pl.SpawnX, SpawnY: pl.SpawnY,
 		Energy: int(pl.HP), Debt: pl.Debt, Day: day, SleptDay: pl.SleptDay,

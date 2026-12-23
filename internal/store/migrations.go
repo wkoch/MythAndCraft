@@ -113,6 +113,9 @@ var migrations = []string{
 	ALTER TABLE crops ADD COLUMN wet INTEGER NOT NULL DEFAULT 0;
 	UPDATE crops SET grown = MAX(0, CAST(strftime('%s','now') AS INTEGER) - planted) * 5 / 2;
 	ALTER TABLE crops DROP COLUMN planted;`,
+
+	// v13: jobs and story progress, as JSON owned by the game package.
+	`ALTER TABLE players ADD COLUMN life TEXT NOT NULL DEFAULT '';`,
 }
 
 func migrate(db *sql.DB) error {

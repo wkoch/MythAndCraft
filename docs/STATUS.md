@@ -71,10 +71,12 @@ go run ./cmd/server            # :8080, tick 50ms, db mythandcraft.db
   + preços; fecha a compra do M14. Tile autorado na cidade
 - ✅ **Hospital** (M16.5): cura paga (moeda→HP) via interação, gated por
   proximidade. Tile autorado a oeste do spawn
-- ✅ **20 Casas** (M16.7): zonas reivindicáveis (uma por jogador), ownership
-  persistida, edição só do dono. Tecla P reivindica
-- ✅ **20 Fazendas** (M17): zonas `ZoneFarm` compráveis (tecla B, `FarmPrice`=100),
-  uma por jogador, ownership persistida (v8), edição só do dono. Leste do spawn
+- ✅ **20 Casas** (M16.7, refeitas no M31): cada conta ganha uma ao entrar, com
+  cama e baú; ownership persistida, edição só do dono
+- ✅ **20 Fazendas** (M17): zonas `ZoneFarm` compráveis (tecla B, `FarmPrice`=1000),
+  uma por jogador, ownership persistida (v8), edição só do dono. 60×44 tiles ao
+  norte e ao sul da cidade desde o M31
+- ✅ **Empregos e roteiro** (M31): quadro da praça, 10 objetivos, mapa (N)
 - ✅ **Farming** (M18): arar (E) → solo; plantar semente; crescer por tempo
   (15s/estágio); colher (E) → trigo. Loop econômico fechado (semente $5 →
   3 trigo × $8). Crops persistidos (v9), maturam offline

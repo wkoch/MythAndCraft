@@ -9,6 +9,7 @@ type Map struct {
 
 	chunks map[ChunkKey]*Chunk
 	gen    *Generator
+	plan   *Plan // authored land on top of the generator; may be nil
 
 	// overrides holds tiles that differ from the generator's output, keyed
 	// by chunk. Populated once at startup from persisted storage; applied
@@ -41,6 +42,10 @@ func (m *Map) HeightPx() float64 { return float64(m.HeightTiles() * TileSize) }
 func (m *Map) SpawnX() float64 { return m.WidthPx() / 2 }
 func (m *Map) SpawnY() float64 { return m.HeightPx() / 2 }
 
+// SetPlan lays authored land over the generated terrain. Call before any
+// chunk is generated.
+func (m *Map) SetPlan(p *Plan) { m.plan = p }
+
 // AddOverride records a persisted tile edit. Must be called before the
 // target chunk is first generated (i.e. during startup), otherwise the
 // override has no effect on that already-materialized chunk.
@@ -71,7 +76,9 @@ func (m *Map) EnsureChunk(cx, cy int) *Chunk {
 		return c
 	}
 	c := &Chunk{CX: cx, CY: cy}
-	m.gen.Generate(c)
+	for i := range c.Tiles {
+		c.Tiles[i] = m.GeneratedAt(cx*ChunkSize+i%ChunkSize, cy*ChunkSize+i/ChunkSize)
+	}
 	if bucket, ok := m.overrides[key]; ok {
 		for idx, t := range bucket {
 			c.Tiles[idx] = t
@@ -112,9 +119,19 @@ func (m *Map) IsSolid(tx, ty int) bool { return m.GetTile(tx, ty).IsSolid() }
 // containing chunk. Used by spawn logic to bias mob selection.
 func (m *Map) BiomeAt(tx, ty int) Biome { return m.gen.BiomeAt(tx, ty) }
 
-// GroundAt returns the bare floor the generator would leave at (tx, ty).
-// Used when something standing on the tile is broken.
-func (m *Map) GroundAt(tx, ty int) Tile { return m.gen.GroundAt(tx, ty) }
+// GroundAt returns the bare floor at (tx, ty). Used when something standing
+// on the tile is broken.
+func (m *Map) GroundAt(tx, ty int) Tile {
+	if m.plan != nil && m.plan.Covers(tx, ty) {
+		return m.plan.GroundAt(tx, ty)
+	}
+	return m.gen.GroundAt(tx, ty)
+}
 
-// GeneratedAt returns the generator's tile at (tx, ty), ignoring edits.
-func (m *Map) GeneratedAt(tx, ty int) Tile { return m.gen.TileAt(tx, ty) }
+// GeneratedAt returns the original tile at (tx, ty), ignoring edits.
+func (m *Map) GeneratedAt(tx, ty int) Tile {
+	if m.plan != nil && m.plan.Covers(tx, ty) {
+		return m.plan.At(tx, ty)
+	}
+	return m.gen.TileAt(tx, ty)
+}

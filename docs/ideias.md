@@ -88,10 +88,8 @@ Recursos novos que aprofundam os sistemas existentes.
 - **Barra de durabilidade ao vivo** nas ferramentas (hoje só avisa ao quebrar).
   Mandar `ToolWear` no inventário e desenhar uma barrinha no slot.
 - **Tooltips** nos itens do inventário (nome, valor de venda, uso).
-- **Minimapa** (biomas + posição) — `BiomeAt` já é função pura exposta.
 - **Indicador de hora/relógio** na HUD (sol/lua) — `TimeOfDay` já chega ao
   cliente.
-- **Marcadores de objetivo** (seta apontando p/ sua casa/fazenda).
 - **Rebind de teclas** + tela de config.
 
 ### Qualidade de vida

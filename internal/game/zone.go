@@ -1,12 +1,9 @@
 package game
 
-import "github.com/wkoch/MythAndCraft/internal/tilemap"
-
 // Zones (M15) are authored rectangular regions overlaid on the otherwise
 // procedural map. They gate two things: whether mobs may spawn on a tile,
-// and whether a player may edit (mine/place) it. The spawn town is the
-// only zone created today; the town buildings (M16) and ownable farm
-// plots (M17) reuse this same layer.
+// and whether a player may edit (mine/place) it. Earlier zones win, so the
+// houses come before the city around them (see town.go).
 
 // ZoneType classifies a region's rules.
 type ZoneType uint8
@@ -20,18 +17,13 @@ const (
 	ZoneSafe
 	// ZoneFarm is an ownable plot: no mob spawns; only the owner edits.
 	ZoneFarm
-	// ZoneHouse is a claimable town house: like a farm (owner-only edit,
-	// no spawns) but free to claim, one per player.
+	// ZoneHouse is a city house: like a farm (owner-only edit, no spawns)
+	// but given for free, one per player.
 	ZoneHouse
 )
 
 // ownerOnly reports whether a zone type restricts edits to its owner.
 func (t ZoneType) ownerOnly() bool { return t == ZoneFarm || t == ZoneHouse }
-
-// SafeZoneRadiusTiles is the half-extent (in tiles) of the spawn safe
-// zone, centered on the map's spawn point. Matches the terrain spawn
-// clearing so the protected area lines up with the open ground.
-const SafeZoneRadiusTiles = 12
 
 // Zone is an inclusive tile-coordinate rectangle with a type and optional
 // owner (only meaningful for ZoneFarm; "" = unowned).
@@ -43,22 +35,12 @@ type Zone struct {
 	MinTX, MinTY int
 	MaxTX, MaxTY int
 	Owner        string
+
+	GateTX, GateTY int // farms: middle of the entrance, for the map
 }
 
 func (z *Zone) contains(tx, ty int) bool {
 	return tx >= z.MinTX && tx <= z.MaxTX && ty >= z.MinTY && ty <= z.MaxTY
-}
-
-// spawnSafeZone builds the protected square centered on the map spawn.
-func spawnSafeZone(m *tilemap.Map) *Zone {
-	stx := int(m.SpawnX()) / tilemap.TileSize
-	sty := int(m.SpawnY()) / tilemap.TileSize
-	r := SafeZoneRadiusTiles
-	return &Zone{
-		Type:  ZoneSafe,
-		MinTX: stx - r, MinTY: sty - r,
-		MaxTX: stx + r, MaxTY: sty + r,
-	}
 }
 
 // zoneAt returns the first zone containing (tx, ty), or nil for wild.
@@ -87,9 +69,13 @@ func (w *World) canEditTile(p *Player, tx, ty int) bool {
 	return true
 }
 
-// canSpawnAt reports whether a mob may spawn on (tx, ty). Only wild tiles
-// allow spawns — town, houses, and farms stay peaceful.
+// canSpawnAt reports whether a mob may spawn on (tx, ty). Only the wild
+// allows spawns — the city, the farms and the roads stay peaceful, though
+// mobs may wander onto the last two.
 func (w *World) canSpawnAt(tx, ty int) bool {
+	if w.plan.Covers(tx, ty) {
+		return false
+	}
 	z := w.zoneAt(tx, ty)
 	return z == nil || z.Type == ZoneWild
 }

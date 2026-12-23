@@ -45,6 +45,14 @@ const (
 	// Watered crops. They grow until the soil dries at dawn.
 	TileWheat1Wet Tile = 26
 	TileWheat2Wet Tile = 27
+
+	// The city and the farms (see plan.go). None can be broken.
+	TilePath     Tile = 28 // paved road
+	TileFloor    Tile = 29 // wooden floor of a house
+	TileBuilding Tile = 30 // wall of a building; the client draws the building
+	TileFence    Tile = 31
+	TileBoard    Tile = 32 // job board; interact → offers
+	TileLamp     Tile = 33 // street lamp
 )
 
 type props struct {
@@ -95,6 +103,13 @@ var table = map[Tile]props{
 	// Adventure biome floors (M20): walkable, not mineable.
 	TileSnow:  {Solid: false, HP: 0},
 	TileSwamp: {Solid: false, HP: 0},
+
+	TilePath:     {},
+	TileFloor:    {},
+	TileBuilding: {Solid: true},
+	TileFence:    {Solid: true},
+	TileBoard:    {Solid: true},
+	TileLamp:     {Solid: true},
 }
 
 func (t Tile) IsSolid() bool { return table[t].Solid }

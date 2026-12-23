@@ -74,24 +74,6 @@ func TestBreakingLeavesBiomeFloor(t *testing.T) {
 	}
 }
 
-func TestPlotsAreFarmable(t *testing.T) {
-	w := fixWorld()
-	for _, z := range w.zones {
-		if !z.Type.ownerOnly() {
-			continue
-		}
-		for ty := z.MinTY; ty <= z.MaxTY; ty++ {
-			for tx := z.MinTX; tx <= z.MaxTX; tx++ {
-				switch got := w.tmap.GetTile(tx, ty); got {
-				case tilemap.TileGrass, tilemap.TileDirt, tilemap.TileTree, tilemap.TileRock:
-				default:
-					t.Fatalf("plot %d has untillable tile %d at (%d,%d)", z.ID, got, tx, ty)
-				}
-			}
-		}
-	}
-}
-
 // A mining tool must bring in clearly more than the 7 wood it costs.
 func TestToolsPayOff(t *testing.T) {
 	for _, c := range []struct {

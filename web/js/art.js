@@ -80,7 +80,7 @@ window.Art = (() => {
     // =====================================================================
     // Kinds, bottom layer first. Each kind spills a little over the ones
     // before it, which turns tile borders into soft, irregular edges.
-    const WATER = 0, SAND = 1, DIRT = 2, STONE = 3, SWAMP = 4, GRASS = 5, SNOW = 6;
+    const WATER = 0, SAND = 1, DIRT = 2, STONE = 3, SWAMP = 4, GRASS = 5, SNOW = 6, PATH = 7, FLOOR = 8;
     const GROUND = [
         { base: '#3f94bd' },
         { base: '#ecd6a0', rim: '#cfae74', hi: '#f6e5b8', lo: '#dfc288' },
@@ -89,6 +89,8 @@ window.Art = (() => {
         { base: '#66754a', rim: '#475437', hi: '#768656', lo: '#566440' },
         null, // grass: see GRASSES
         { base: '#eff4fa', rim: '#b9cbe0', hi: '#ffffff', lo: '#dce7f3' },
+        { base: '#cdb794', rim: '#94805f', hi: '#dcc9a8', lo: '#b7a07c' },
+        { base: '#c08a58' },
     ];
 
     // Seasons change the grass and the leaves: 0 spring, 1 summer, 2 autumn, 3 winter.
@@ -206,8 +208,27 @@ window.Art = (() => {
             line(c, [a - 7, b, a, b - 3.4, a + 7, b], '#cfddec', 1.5);
             if (r() < 0.5) ell(c, px(), py(), 0.9, 0.9, '#c2d6ec');
             if (r() < 0.05) tuft(c, px(), py(), 0.8, '#9fb39a', 3);
+        } else if (kind === PATH) {
+            // Worn paving stones, two irregular rows per tile.
+            for (let row = 0; row < 2; row++) for (let i = 0; i < 2; i++) {
+                if (r() < 0.16) continue;
+                const w = 11 + r() * 3, h = 10 + r() * 3, a = x + 1.6 + i * 16 + r() * 1.6, b = y + 1.6 + row * 16 + r() * 1.6;
+                box(c, a, b + 1, w, h, 4, '#a58d6b'); box(c, a, b, w, h, 4, ['#d9c7a6', '#d2bd9a', '#c9b492', '#dccbb0'][r() * 4 | 0]);
+                if (r() < 0.3) line(c, [a + 3, b + 3, a + w - 4, b + 2.6], 'rgba(255,248,226,0.6)', 1.3);
+            }
+            if (r() < 0.07) tuft(c, px(), py(), 0.6, GROUND[GRASS].tufts[0], 3);
         } else if (kind === WATER) {
             for (let i = 0; i < 2; i++) if (r() < 0.55) { const a = px(), b = py(), w = 4 + r() * 5; line(c, [a - w, b, a, b - 2.6, a + w, b], 'rgba(150,212,226,0.42)', 1.4); }
+        }
+    }
+
+    // planks covers one tile with floorboards; walls hide its edges.
+    function planks(c, tx, ty) {
+        for (let i = 0; i < 4; i++) {
+            const y = ty * T + i * 8, seam = tx * T + ((ty * 4 + i) * 13) % 32;
+            c.fillStyle = ['#c69160', '#bd8653', '#cb9867', '#b98250'][hash(tx >> 1, ty * 4 + i, 6) * 4 | 0];
+            c.fillRect(tx * T, y, T, 8);
+            c.fillStyle = 'rgba(92,54,34,0.4)'; c.fillRect(tx * T, y + 7, T, 1); c.fillRect(seam, y, 1, 7);
         }
     }
 
@@ -248,10 +269,11 @@ window.Art = (() => {
             blob(c, land.cells, land.notches, 8, '#8fd0d8');
             blob(c, land.cells, land.notches, 6, '#dff3ee');
         }
-        for (let k = SAND; k <= SNOW; k++) {
+        for (let k = SAND; k <= FLOOR; k++) {
             const g = GROUND[k];
             const { cells, notches } = region((x, y) => at(x, y) === k);
             if (!cells.length) continue;
+            if (k === FLOOR) { for (const [x, y] of cells) planks(c, x, y); continue; }
             blob(c, cells, notches, 5.2, g.rim);
             blob(c, cells, notches, 3.6, g.base);
             // Broad light and dark washes, clipped to this ground.
@@ -537,6 +559,194 @@ window.Art = (() => {
         }
     }
 
+    // =====================================================================
+    // City and farm buildings (origin: middle of the footprint's bottom edge)
+    // =====================================================================
+    const HOUSES = [
+        { roof: ['#c65b4e', '#9c4039', '#dd7a66'], wall: ['#fdf1da', '#ead3ae'], door: '#5f8f8c', paper: '#f1dcb8' },
+        { roof: ['#5a7fa8', '#3f5d83', '#7b9dc0'], wall: ['#fbf4e6', '#e2d5c0'], door: '#b5683f', paper: '#d8e3e6' },
+        { roof: ['#6b9a58', '#4b7541', '#8cb872'], wall: ['#fdeed0', '#e6cfa2'], door: '#a5533f', paper: '#e6e4bf' },
+        { roof: ['#b9823f', '#8c5d2c', '#d5a05c'], wall: ['#f6e6d4', '#dcc3aa'], door: '#6f7fae', paper: '#f3d9c4' },
+        { roof: ['#8a6aa6', '#664c80', '#a88bc0'], wall: ['#fbf3ea', '#e4d3c6'], door: '#c08a3e', paper: '#e6dcec' },
+        { roof: ['#7d6a62', '#594a45', '#9b867b'], wall: ['#f7e3c0', '#dcc096'], door: '#7a9a52', paper: '#efe2cd' },
+    ];
+
+    function shingles(c, x0, x1, y0, y1, dark, size) {
+        for (let row = 0, y = y0; y < y1; y += size * 1.05, row++) for (let x = x0 + (row % 2) * size * 0.75; x < x1; x += size * 1.5) {
+            c.beginPath(); c.arc(x, y, size * 0.9, 0.15, Math.PI - 0.15); c.strokeStyle = dark; c.lineWidth = 1.1; c.stroke();
+        }
+    }
+    function windowPane(c, x, y, w, h, flowers, lit) {
+        box(c, x - w / 2, y - h, w, h, 3, lit ? '#ffdc84' : '#bfe3e6', INK, 1.4);
+        poly(c, [x - w * 0.35, y - 2, x + w * 0.05, y - h + 2, x + w * 0.3, y - h + 2, x - w * 0.1, y - 2], 'rgba(255,255,255,0.55)');
+        line(c, [x, y - h + 1, x, y - 1], '#8d5c36', 1.5); line(c, [x - w / 2 + 1, y - h / 2, x + w / 2 - 1, y - h / 2], '#8d5c36', 1.5);
+        box(c, x - w / 2 - 2, y - 1, w + 4, 5, 1.5, '#a8713f', INK, 1.1);
+        if (flowers) for (let i = 0; i * 4 < w; i++) { const a = x - w / 2 + 2 + i * 4; ell(c, a, y - 2, 2.7, 2.3, '#6b9a48'); ell(c, a, y - 3.6, 1.5, 1.4, (i + flowers) % 2 ? '#f3a6b4' : '#fff3df'); }
+    }
+    function archDoor(c, w, h, color) {
+        c.beginPath(); c.moveTo(-w / 2, -1); c.lineTo(-w / 2, -h * 0.72); c.quadraticCurveTo(-w / 2, -h, 0, -h); c.quadraticCurveTo(w / 2, -h, w / 2, -h * 0.72); c.lineTo(w / 2, -1); c.closePath();
+        paint(c, color, INK, 1.6);
+        line(c, [-w / 6, -h + 3, -w / 6, -2], 'rgba(60,34,30,0.35)', 1.2); line(c, [w / 6, -h + 3, w / 6, -2], 'rgba(60,34,30,0.35)', 1.2);
+        ell(c, w * 0.32, -h * 0.42, 1.7, 1.7, '#f3cf6a', INK, 0.8);
+        box(c, -w / 2 - 4, -4, w + 8, 5, 1.5, '#cfc7bf', INK, 1.1);
+    }
+
+    // house seen from outside; w and h are its size in tiles. lit: someone lives
+    // there and it is dark.
+    function house(c, w, h, v, lit) {
+        const s = HOUSES[v % HOUSES.length], X = w * 16, top = -h * T - 14, eave = -50;
+        c.fillStyle = 'rgba(38,34,62,0.2)'; c.fillRect(-X + 4, -4, X * 2, 9);
+        box(c, -X + 3, eave - 10, X * 2 - 6, -eave + 9, 3, vgrad(c, eave, 0, s.wall[0], s.wall[1]), INK, 1.6);
+        for (let y = eave + 9; y < -10; y += 8) line(c, [-X + 6, y, X - 6, y], 'rgba(140,100,70,0.22)', 1);
+        box(c, -X + 2, -9, X * 2 - 4, 9, 2, '#b3aaa3', INK, 1.4);
+        for (let x = -X + 14; x < X - 6; x += 13) line(c, [x, -8, x, -1], '#938a86', 1);
+        for (const x of [-X + 3, X - 9]) box(c, x, eave - 2, 6, -eave - 6, 1, '#a8713f', INK, 1.1);
+        archDoor(c, 25, 41, s.door);
+        for (let x = 46; x < X - 14; x += 38) { windowPane(c, x, -18, 20, 21, v + 1, lit); windowPane(c, -x, -18, 20, 21, v + 2, lit); }
+        // Chimney, behind the ridge.
+        const cx = v % 2 ? X * 0.55 : -X * 0.55;
+        box(c, cx - 9, top - 14, 18, 34, 2, '#a96a58', INK, 1.5); box(c, cx - 11, top - 18, 22, 7, 2, '#c2826e', INK, 1.4);
+        // Roof: the whole slope faces the viewer.
+        c.beginPath(); c.moveTo(-X - 7, eave + 3); c.lineTo(-X + 6, top); c.lineTo(X - 6, top); c.lineTo(X + 7, eave + 3); c.closePath();
+        paint(c, vgrad(c, top, eave, s.roof[2], s.roof[0]), INK, 1.8);
+        c.save(); c.clip();
+        shingles(c, -X - 6, X + 8, top + 8, eave + 4, s.roof[1], 9);
+        if (season === 3) {
+            const pts = [-X - 12, top - 8, X + 12, top - 8, X + 12, top + 60];
+            for (let x = X; x >= -X - 12; x -= 14) pts.push(x, top + 52 + noise(x / 20, v, 4) * 44);
+            smooth(c, pts, 'rgba(246,250,254,0.94)', '#b9cbe0', 1);
+        }
+        c.fillStyle = 'rgba(40,20,40,0.16)'; c.fillRect(-X - 8, eave - 8, X * 2 + 16, 12);
+        c.restore();
+        box(c, -X + 1, top - 5, X * 2 - 2, 8, 3, s.roof[1], INK, 1.5);
+        line(c, [-X - 6, eave + 3, X + 6, eave + 3], INK, 5.5); line(c, [-X - 5, eave + 3, X + 5, eave + 3], '#a8713f', 3);
+        // Gable over the door.
+        poly(c, [-27, eave + 2, 0, eave - 40, 27, eave + 2], s.wall[0], INK, 1.5);
+        ell(c, 0, eave - 13, 7, 7, lit ? '#ffdc84' : '#bfe3e6', INK, 1.4); line(c, [0, eave - 20, 0, eave - 6], '#8d5c36', 1.2); line(c, [-7, eave - 13, 7, eave - 13], '#8d5c36', 1.2);
+        for (const [col, lw] of [[INK, 8], [s.roof[0], 5]]) { line(c, [-31, eave + 5, 0, eave - 42], col, lw); line(c, [31, eave + 5, 0, eave - 42], col, lw); }
+    }
+
+    // room is the same house with the roof off: the back part is drawn behind
+    // whoever is inside, the front part before them.
+    function room(c, w, h, v, front) {
+        const s = HOUSES[v % HOUSES.length], X = w * 16, H = h * T, wood = '#7a5244', hi = '#96695a';
+        const beam = (x, y, bw, bh) => { box(c, x, y, bw, bh, 2, wood, INK, 1.4); if (bw > bh) line(c, [x + 4, y + 3, x + bw - 4, y + 3], hi, 2); else line(c, [x + 3, y + 4, x + 3, y + bh - 4], hi, 2); };
+        if (front) {
+            beam(-X, -31, X - 16, 31); beam(16, -31, X - 16, 31);
+            box(c, -13, -22, 26, 17, 3, s.roof[0], INK, 1.2); box(c, -9, -18.5, 18, 10, 2, s.roof[2]);
+            return;
+        }
+        box(c, -X, -H - 24, X * 2, 56, 2, vgrad(c, -H - 20, -H + 32, s.paper, shade(s.paper, 0.86)), INK, 1.5);
+        for (let x = -X + 40; x < X - 34; x += 16) line(c, [x, -H - 14, x, -H + 24], 'rgba(120,80,60,0.13)', 3);
+        box(c, -X, -H + 24, X * 2, 8, 1, '#a8713f', INK, 1.1);
+        windowPane(c, w > 7 ? 52 : 24, -H + 12, 26, 22);
+        windowPane(c, -20, -H + 12, 26, 22);
+        beam(-X, -H - 24, X * 2, 11);
+        beam(-X, -H - 14, 32, H - 14); beam(X - 32, -H - 14, 32, H - 14);
+    }
+
+    function hall(c) {
+        shadow(c, 88, 10, 2, -2);
+        // Clock tower.
+        box(c, -19, -150, 38, 96, 2, vgrad(c, -150, -60, '#fdf6e8', '#e4d6bd'), INK, 1.6);
+        poly(c, [-27, -148, 0, -190, 27, -148], '#5a7fa8', INK, 1.8); line(c, [0, -188, 0, -204], INK, 2.4); poly(c, [1, -204, 17, -199, 1, -194], '#d8604f', INK, 1.1);
+        ell(c, 0, -128, 13, 13, '#fffaf0', INK, 1.8);
+        for (let i = 0; i < 12; i++) { const a = i * TAU / 12; line(c, [Math.cos(a) * 9.4, -128 + Math.sin(a) * 9.4, Math.cos(a) * 11, -128 + Math.sin(a) * 11], INK, 1); }
+        // Body and roof.
+        box(c, -76, -66, 152, 65, 3, vgrad(c, -66, 0, '#fdf6e8', '#e6d6ba'), INK, 1.7);
+        c.beginPath(); c.moveTo(-86, -60); c.lineTo(-68, -104); c.lineTo(68, -104); c.lineTo(86, -60); c.closePath(); paint(c, vgrad(c, -104, -60, '#7b9dc0', '#5a7fa8'), INK, 1.8);
+        c.save(); c.clip(); shingles(c, -86, 88, -98, -58, '#3f5d83', 8);
+        if (season === 3) smooth(c, [-90, -112, 90, -112, 84, -84, 50, -78, 20, -86, -14, -78, -44, -87, -84, -80], 'rgba(246,250,254,0.94)');
+        c.restore();
+        box(c, -72, -108, 144, 7, 3, '#3f5d83', INK, 1.4);
+        poly(c, [-32, -58, 0, -88, 32, -58], '#fdf6e8', INK, 1.6); ell(c, 0, -68, 6.5, 6.5, '#f3cf6a', INK, 1.2);
+        box(c, -36, -61, 72, 7, 2, '#cfc7bf', INK, 1.3);
+        for (const x of [-30, -17, 17, 30]) { box(c, x - 3, -54, 6, 48, 1.5, '#fbf8f1', INK, 1.2); }
+        archDoor(c, 23, 40, '#8a4f3c');
+        for (const x of [-56, 56]) windowPane(c, x, -20, 22, 26, 2);
+        box(c, -78, -8, 156, 8, 2, '#b3aaa3', INK, 1.4); box(c, -38, -7, 76, 9, 2, '#cfc7bf', INK, 1.4); line(c, [-36, -2.5, 36, -2.5], '#a39a94', 1);
+    }
+
+    // clockHands go over the cached hall; tod is 0..1 from midnight.
+    function clockHands(c, tod) {
+        const hand = (turn, len, w) => line(c, [0, -128, Math.sin(turn * TAU) * len, -128 - Math.cos(turn * TAU) * len], INK, w);
+        hand(tod * 2, 6, 2.2); hand(tod * 24, 9, 1.5);
+    }
+
+    function carpenter(c) {
+        shadow(c, 70, 9, 2, -2);
+        box(c, -58, -62, 116, 60, 3, vgrad(c, -62, 0, '#c4915c', '#9d6c40'), INK, 1.6);
+        for (let x = -46; x < 58; x += 12) line(c, [x, -60, x, -4], 'rgba(90,54,34,0.45)', 1.1);
+        box(c, -40, -48, 50, 46, 2, '#5b4038', INK, 1.5);
+        // Bench with a saw, inside the open front.
+        box(c, -35, -21, 40, 6, 1.5, '#d5a768', INK, 1.2); line(c, [-31, -15, -31, -3], '#94643e', 3.4); line(c, [1, -15, 1, -3], '#94643e', 3.4);
+        poly(c, [-26, -25, -8, -25, -8, -21, -26, -22], '#cfd6dc', INK, 1); box(c, -9, -27, 7, 6, 2, '#b5472f', INK, 1);
+        // Logs.
+        for (const [x, y] of [[22, -7], [35, -7], [48, -7], [28, -18], [41, -18], [35, -29]]) { ell(c, x, y, 6.6, 6.3, '#8d6444', INK, 1.4); ell(c, x, y, 4.4, 4.2, '#e0b884'); ell(c, x, y, 2, 1.9, null, '#b98a58', 0.9); }
+        c.beginPath(); c.moveTo(-68, -56); c.lineTo(-54, -100); c.lineTo(54, -100); c.lineTo(68, -56); c.closePath(); paint(c, vgrad(c, -100, -56, '#8cb872', '#6b9a58'), INK, 1.8);
+        c.save(); c.clip(); shingles(c, -68, 70, -94, -54, '#4b7541', 8);
+        if (season === 3) smooth(c, [-72, -108, 72, -108, 66, -80, 40, -74, 12, -83, -18, -75, -44, -84, -66, -76], 'rgba(246,250,254,0.94)');
+        c.restore();
+        box(c, -58, -104, 116, 7, 3, '#4b7541', INK, 1.4);
+        box(c, -17, -78, 34, 19, 3, '#d3a26b', INK, 1.4); // sign: a saw blade
+        ell(c, 0, -68.5, 7, 7, '#cfd6dc', INK, 1.2); for (let i = 0; i < 8; i++) { const a = i * TAU / 8; line(c, [Math.cos(a) * 6.5, -68.5 + Math.sin(a) * 6.5, Math.cos(a + 0.25) * 8.6, -68.5 + Math.sin(a + 0.25) * 8.6], INK, 1.2); } ell(c, 0, -68.5, 1.6, 1.6, INK);
+    }
+
+    function fountain(c) {
+        shadow(c, 66, 24, 2, -24);
+        ell(c, 0, -26, 62, 26, '#9b9692', INK, 1.8); ell(c, 0, -32, 62, 26, '#cfc7bf', INK, 1.7);
+        ell(c, 0, -32, 53, 20.5, '#8b8682', INK, 1.4); ell(c, 0, -29, 51, 17.5, '#4fa6c8'); ell(c, 0, -28, 38, 12, '#6dbdd8'); ell(c, 0, -28, 20, 7, '#a5dcea');
+        for (let i = 0; i < 14; i++) { const a = i * TAU / 14; line(c, [Math.cos(a) * 54, -32 + Math.sin(a) * 21, Math.cos(a) * 61, -32 + Math.sin(a) * 25.4], '#a39a94', 1.1); }
+        box(c, -6, -64, 12, 36, 3, '#c0b8b0', INK, 1.5); ell(c, 0, -63, 24, 8, '#aaa29b', INK, 1.6); ell(c, 0, -65.5, 24, 8, '#d8d0c8', INK, 1.5); ell(c, 0, -65, 18, 5, '#6dbdd8');
+        box(c, -3.5, -84, 7, 20, 2, '#c0b8b0', INK, 1.4); ell(c, 0, -86, 5, 5, '#d8d0c8', INK, 1.4);
+    }
+    // fountainWater is the moving part, drawn over the cached fountain.
+    function fountainWater(c, t) {
+        for (let i = 0; i < 8; i++) {
+            const a = i * TAU / 8, x = Math.cos(a), y = Math.sin(a) * 0.36;
+            line(c, [x * 22, -64 + y * 22, x * 36, -62 + y * 32, x * 38, -29 + y * 34], 'rgba(214,244,250,0.65)', 2.2);
+            const k = (t * 0.9 + i * 0.37) % 1;
+            c.globalAlpha = 1 - k; ell(c, x * 38, -28 + y * 34, 3 + k * 7, 1.2 + k * 2.6, null, 'rgba(235,250,255,0.9)', 1.1); c.globalAlpha = 1;
+        }
+        for (let i = 0; i < 5; i++) { const k = (t * 1.1 + i / 5) % 1; ell(c, (i - 2) * k * 5, -88 - Math.sin(k * Math.PI) * 13, 1.6, 2, 'rgba(225,247,252,0.9)'); }
+    }
+
+    // board covers two tiles.
+    function board(c) {
+        shadow(c, 32, 5, 1, -1);
+        for (const x of [-26, 26]) limb(c, x, -1, x, -46, 4, '#8d5c36');
+        box(c, -30, -44, 60, 32, 3, '#a8713f', INK, 1.6); box(c, -26, -40, 52, 24, 1.5, '#d9ab72', INK, 1);
+        const paper = (x, y, a, col) => { c.save(); c.translate(x, y); c.rotate(a); box(c, -6, -7, 12, 14, 1, col, INK, 0.9); for (let i = 0; i < 3; i++) line(c, [-3.6, -2 + i * 2.8, 3.6 - i, -2 + i * 2.8], '#b3a28c', 0.9); ell(c, 0, -5, 1.4, 1.4, '#d8473f', INK, 0.6); c.restore(); };
+        paper(-17, -29, -0.09, '#fffaf0'); paper(-2, -27, 0.07, '#fdf0c8'); paper(14, -29.5, -0.04, '#e8f1f4');
+        poly(c, [-35, -43, 0, -57, 35, -43, 33, -39, 0, -51, -33, -39], '#c65b4e', INK, 1.4);
+    }
+
+    function lamp(c) {
+        shadow(c, 7, 2.6, 1, 0);
+        box(c, -4.5, -5, 9, 6, 2, '#4d4a58', INK, 1.2); limb(c, 0, -4, 0, -44, 2.6, '#5e5b6b');
+        poly(c, [-6, -58, 6, -58, 4.4, -45, -4.4, -45], '#ffe7a3', INK, 1.4); ell(c, 0, -51, 2.2, 3.4, '#fff8dc');
+        poly(c, [-8, -57, 0, -65, 8, -57], '#4d4a58', INK, 1.3);
+    }
+
+    // fence: links is a bit set of the neighbours it joins: 1 left, 2 right,
+    // 4 up, 8 down.
+    function fence(c, links) {
+        const rail = (a, b) => { line(c, a.concat(b), INK, 5); line(c, a.concat(b), '#c4915c', 2.8); };
+        shadow(c, 5, 2, 1, -8);
+        if (links & 4) { rail([0, -24], [0, -48]); }
+        for (const y of [-14, -21]) { if (links & 1) rail([0, y], [-17, y]); if (links & 2) rail([0, y], [17, y]); }
+        box(c, -3.5, -28, 7, 21, 2, '#b07c48', INK, 1.4); ell(c, -0.8, -26, 1.6, 1, '#d8ab74');
+        if (links & 8) rail([0, -9], [0, -2]);
+    }
+
+    function litter(c, v) {
+        shadow(c, 9, 3, 0, 1);
+        smooth(c, [-8, -1, -6, -8, 1, -9, 5, -4, 2, 1], '#f4efe2', INK, 1.2); line(c, [-4, -5, 0, -4, 1, -7], '#c9bfae', 1);
+        smooth(c, [1, 0, 3, -6, 9, -5, 10, 1], v % 2 ? '#8fb7c9' : '#e2a45c', INK, 1.1); line(c, [-9, 1, -5, 2.4, 0, 1.6], '#7fa650', 1.6);
+    }
+    // arrowDown points at something; bounce it from outside.
+    function arrowDown(c) { poly(c, [0, 0, -9, -11, -3.6, -11, -3.6, -21, 3.6, -21, 3.6, -11, 9, -11], '#ffcf4d', INK, 1.8); }
+
     // Wooden sign for a plot on sale.
     function saleSign(c) {
         shadow(c, 9, 3, 1, 0);
@@ -545,11 +755,6 @@ window.Art = (() => {
         box(c, -12, -8, 24, 14, 2.5, '#d3a26b', INK, 1.4); line(c, [-9, -1, 9, -1], '#b3834f', 0.8);
         ell(c, 0, -1, 4.6, 4.6, '#f3cf6a', INK, 1.1); line(c, [0, -3.6, 0, 1.6], '#a8702a', 1.5);
         c.restore();
-    }
-    function stake(c, mine) {
-        shadow(c, 4, 1.6, 1, 0);
-        limb(c, 0, 0, 0, -10, 3, '#a8713f');
-        ell(c, 0, -11, 2.6, 2.2, mine ? '#7fb857' : '#e9c25a', INK, 1);
     }
 
     // =====================================================================
@@ -780,6 +985,8 @@ window.Art = (() => {
         { skin: '#e8b890', hair: '#f4efe6', shirt: '#7d64ab', style: 'curly', dress: true, scarf: '#f0c65a' },
         { skin: '#f3c9a2', hair: '#b5532f', shirt: '#6f9f68', style: 'bun', dress: true, apron: '#fbf0dc' },
         { skin: '#c98d63', hair: '#6f625e', shirt: '#6fa5b0', coat: '#fbf8f1', style: 'short', glasses: true, beard: '#7d706b' },
+        { skin: '#b97a50', hair: '#3b2a28', shirt: '#c9803f', pants: '#5d4a42', style: 'short', beard: '#3b2a28', apron: '#8d6444' },
+        { skin: '#f0c49c', hair: '#c9c2ba', shirt: '#d98aa0', style: 'bun', dress: true, apron: '#a9cf86', scarf: '#8cb872' },
     ];
 
     // =====================================================================
@@ -1073,9 +1280,10 @@ window.Art = (() => {
     }
 
     return {
-        WATER, SAND, DIRT, STONE, SWAMP, GRASS, SNOW, GROUND,
+        WATER, SAND, DIRT, STONE, SWAMP, GRASS, SNOW, PATH, FLOOR, GROUND,
         hash, ground, stamp, clearStamps, iconURL, icon,
-        tree, rock, wheat, wall, door, bed, chest, market, hospital, saleSign, stake,
+        tree, rock, wheat, wall, door, bed, chest, market, hospital, saleSign,
+        house, room, hall, clockHands, carpenter, fountain, fountainWater, board, lamp, fence, litter, arrowDown,
         setSeason, sleeper, human, LOOK, LOOK_FIELDS, decodeLook, NPC_LOOKS, MOBS, MOB_TOP, ANIMALS, MOUNTS, SEAT,
     };
 })();

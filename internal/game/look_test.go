@@ -31,7 +31,7 @@ func TestLookValidation(t *testing.T) {
 
 // Everyone nearby must see a player's name, look and work.
 func TestLookReachesOthers(t *testing.T) {
-	w := NewWorld(Config{TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 8, MapCH: 8})
+	w := NewWorld(Config{TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 16, MapCH: 16})
 	a := joinAndGet(t, w, "alice")
 	b := joinAndGet(t, w, "bob")
 	setLookCmd{id: a.ID, look: "15893b75b"}.apply(w)
