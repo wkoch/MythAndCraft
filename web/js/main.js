@@ -7,9 +7,9 @@
     const logEl = document.getElementById('log');
 
     // --- View: full-window canvas ---
-    // The backing store matches physical pixels. The world is drawn at a whole
-    // number of device pixels per world pixel (crisp pixel art); the HUD has
-    // its own scale. setLayer switches between them: VW/VH are always the
+    // The backing store matches physical pixels. The art is vector, so the
+    // world scales to always show about the same height; the HUD has its own
+    // scale. setLayer switches between them: VW/VH are always the
     // visible size in the current layer's units.
     const TARGET_TILES_HIGH = 17;
     let zoom = 1, uiScale = 1, layerScale = 1;
@@ -22,8 +22,10 @@
         const h = Math.max(1, Math.round(innerHeight * dpr));
         if (canvas.width !== w) canvas.width = w;
         if (canvas.height !== h) canvas.height = h;
-        zoom = Math.max(1, Math.round(h / (TARGET_TILES_HIGH * 32)));
+        // In eighths, so tiles start on whole device pixels.
+        zoom = Math.max(0.75, Math.round(h / (TARGET_TILES_HIGH * 32) * 8) / 8);
         uiScale = Math.max(1, Math.round(h / 400) / 2);
+        Art.clearStamps();
         setLayer(zoom);
     }
     function setLayer(scale) {
@@ -609,7 +611,7 @@
 
     function itemButton(id, count, onClick) {
         const sw = el('span', 'csw');
-        sw.style.background = ITEM_COLOR[id] || '#fff';
+        sw.style.backgroundImage = 'url(' + Art.iconURL(id) + ')';
         const b = el('button', 'citem', [sw, (ITEM_NAME[id] || ('item' + id)) + ' ×' + count]);
         b.onclick = onClick;
         return b;
@@ -678,7 +680,7 @@
 
     function priceButton(id, label, onClick) {
         const sw = el('span', 'csw');
-        sw.style.background = ITEM_COLOR[id] || '#fff';
+        sw.style.backgroundImage = 'url(' + Art.iconURL(id) + ')';
         const b = el('button', 'citem', [sw, label]);
         b.onclick = onClick;
         return b;
@@ -895,12 +897,6 @@
     function closeHelp() { helpOpen = false; if (helpPanel) helpPanel.style.display = 'none'; }
     function toggleHelp() { helpOpen ? closeHelp() : openHelp(); }
 
-    function colorFor(id) {
-        let h = 0;
-        for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-        return 'hsl(' + (h % 360) + ', 65%, 55%)';
-    }
-
     function updateOthers(list) {
         const seen = new Set();
         const now = performance.now();
@@ -986,11 +982,17 @@
 
             case 'chunk':
                 chunks.set(chunkKey(msg.cx, msg.cy), Uint16Array.from(msg.tiles));
+                groundChanged(msg.cx * chunkSize, msg.cy * chunkSize,
+                    (msg.cx + 1) * chunkSize - 1, (msg.cy + 1) * chunkSize - 1);
                 break;
 
             case 'chunk_delta': {
                 const c = chunks.get(chunkKey(msg.cx, msg.cy));
-                if (c) c[msg.ly * chunkSize + msg.lx] = msg.tile;
+                if (c) {
+                    c[msg.ly * chunkSize + msg.lx] = msg.tile;
+                    const gx = msg.cx * chunkSize + msg.lx, gy = msg.cy * chunkSize + msg.ly;
+                    groundChanged(gx, gy, gx, gy);
+                }
                 sfx('dig'); // a tile changed (broke or placed) near someone
 
                 // If we were predicting a mine on this tile and it just
@@ -1220,32 +1222,6 @@
         }, tickMS);
     }
 
-    // --- Render ---
-    const TILE_COLOR = {
-        0:  '#111',
-        1:  '#3a5d2a',
-        2:  '#5b3e24',
-        3:  '#c9b072',
-        4:  '#7a7a7a',
-        5:  '#2a5e9a',
-        10: '#1f3516',
-        11: '#555',
-        12: '#333',
-        13: '#8b6a3a',
-        14: '#7a4a1f', // door closed
-        15: '#5a3a18', // door open (frame)
-        16: '#b04a5a', // bed
-        17: '#9c6b2f', // chest
-        18: '#b5532e', // market stall
-        19: '#e8e8ec', // hospital
-        20: '#6b4423', // tilled soil
-        21: '#7faa4a', // wheat sprout
-        22: '#bcc24a', // wheat growing
-        23: '#e3c34d', // wheat ripe
-        24: '#dde7ef', // snow
-        25: '#3a4632', // swamp
-    };
-
     const ITEM_NAME = {
         1: 'madeira', 2: 'pedra', 3: 'tijolo', 4: 'prancha',
         5: 'gel', 6: 'bandagem',
@@ -1258,442 +1234,422 @@
         24: 'cavalo', 25: 'moto', 26: 'carro',
         27: 'picareta de pedra', 28: 'machado de pedra', 29: 'espada de pedra',
     };
-    // Cores simples pros itens que não têm tile equivalente (loot, consumíveis).
-    const ITEM_COLOR = {
-        1: '#8b6a3a', 2: '#8a8a8a', 3: '#c76a4c', 4: '#c4a066',
-        5: '#6ecb6e', 6: '#e0e0e0',
-        7: '#9c7a4a', 8: '#e8e4d2', 9: '#c0324a',
-        10: '#b8b4a0', 11: '#a09060', 12: '#d0d4e0',
-        13: '#7a4a1f', 14: '#b04a5a', 15: '#9c6b2f',
-        16: '#caa84a', 17: '#e3c34d',
-        18: '#e8e8e8', 19: '#c8a878', 20: '#f0e4c0', 21: '#f4f4f0',
-        22: '#4a6a9a', 23: '#dde8f0',
-        24: '#8a5a2a', 25: '#444a55', 26: '#b03030',
-        27: '#9a9a9a', 28: '#8a8a7a', 29: '#aab0b8',
+
+    // --- Render ---
+    // Pictures come from art.js (window.Art); this part decides what goes
+    // where. The ground is painted in blocks and cached; everything standing
+    // on it is sorted by its feet, so things overlap in the right order.
+    const FONT = 'system-ui, sans-serif';
+
+    // Tile id -> ground kind. Tiles missing here (trees, walls...) stand on
+    // whatever ground is around them.
+    const GROUND_KIND = {
+        1: Art.GRASS, 2: Art.DIRT, 3: Art.SAND, 4: Art.STONE, 5: Art.WATER,
+        20: Art.GRASS, 21: Art.GRASS, 22: Art.GRASS, 23: Art.GRASS,
+        24: Art.SNOW, 25: Art.SWAMP,
     };
-    // Mob visuals — keyed by mob type id from welcome.mob_types. body is
-    // the fill, trim the outline. Ogre is larger and darker to read as
-    // a boss even at a glance.
-    const MOB_STYLE = {
-        1: { body: '#4ea84e', trim: '#223' }, // slime
-        2: { body: '#b08060', trim: '#332015' }, // wolf
-        3: { body: '#d8d4c0', trim: '#22201a' }, // skeleton
-        4: { body: '#7a3a4a', trim: '#1a0a10' }, // ogre
-        5: { body: '#dde8f0', trim: '#7a8a99' }, // yeti (snow)
-        6: { body: '#5a2030', trim: '#1a0008' }, // vampire (swamp)
-        7: { body: '#aab8c8', trim: '#5566aa' }, // ghost (swamp)
-    };
+    const GUESS_RADIUS = 4;
 
-    // Ground tiles that get a procedural speckle texture (M24): a few
-    // darker dots placed deterministically from the world-tile coords, so
-    // the texture is stable in world space (doesn't shimmer as the camera
-    // pans). Gives the flat fills a tileset-like grain.
-    const TEXTURED_TILE = new Set([1, 2, 3, 4, 5, 24, 25]);
-
-    function tileSpeckle(t, sx, sy, tx, ty) {
-        if (tx === undefined || !TEXTURED_TILE.has(t)) return;
-        // Deterministic per-tile RNG (xorshift on a coord hash).
-        let h = ((tx * 73856093) ^ (ty * 19349663) ^ (t * 83492791)) >>> 0;
-        const rnd = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
-        const dots = t === 5 ? 2 : 5; // water calmer, ground grainier
-        ctx.fillStyle = 'rgba(0,0,0,0.10)';
-        for (let i = 0; i < dots; i++) {
-            const dx = Math.floor(rnd() * (tileSize - 3));
-            const dy = Math.floor(rnd() * (tileSize - 3));
-            ctx.fillRect(sx + dx, sy + dy, 2, 2);
-        }
-        // One lighter fleck for a bit of sparkle.
-        ctx.fillStyle = 'rgba(255,255,255,0.07)';
-        ctx.fillRect(sx + Math.floor(rnd() * (tileSize - 2)), sy + Math.floor(rnd() * (tileSize - 2)), 2, 2);
-    }
-
-    // --- Sprites (opcional, zero-dep) ---
-    // Carrega PNGs de /assets/. Se um atlas existe, é usado; senão TODO draw
-    // cai no desenho procedural (formas). Cada célula do atlas é SPRITE_CELL
-    // px (32) numa grade de `cols` colunas — índice = linha*cols + coluna.
-    // Os mapas ID→índice abaixo DEVEM bater com a grade dos prompts em
-    // docs/sprite-prompts.md.
-    const SPRITE_CELL = 32;
-    const atlases = {}; // name -> { img, cols }
-
-    function loadAtlas(name, src, cols) {
-        const img = new Image();
-        img.src = '/assets/' + src; // carga direta, sem build step
-        atlases[name] = { img, cols };
-    }
-    // Descomente / mantenha conforme você for dropando os PNGs em web/assets/.
-    loadAtlas('tiles', 'tiles.png', 6);
-    loadAtlas('mobs', 'mobs.png', 7);
-    loadAtlas('animals', 'animals.png', 2);
-    loadAtlas('entities', 'entities.png', 4);
-    loadAtlas('items', 'items.png', 6);
-
-    // blitSprite desenha a célula `index` de um atlas na caixa (dx,dy,dw,dh).
-    // Retorna true se desenhou; false se o atlas não carregou (→ fallback).
-    function blitSprite(name, index, dx, dy, dw, dh) {
-        const a = atlases[name];
-        if (index === undefined || !a || !a.img.complete || a.img.naturalWidth === 0) return false;
-        const col = index % a.cols;
-        const row = (index / a.cols) | 0;
-        ctx.imageSmoothingEnabled = false; // pixel art não borra
-        ctx.drawImage(a.img, col * SPRITE_CELL, row * SPRITE_CELL, SPRITE_CELL, SPRITE_CELL,
-            snap(dx), snap(dy), dw, dh);
-        return true;
-    }
-
-    // blitActor desenha uma criatura em pelo menos uma célula inteira (32 px),
-    // com os pés na base da hitbox. A hitbox pode ser menor que o desenho;
-    // encolher o sprite até ela borraria a pixel art. `lit` clareia (dano).
-    function blitActor(name, index, x, y, hitbox, lit) {
-        const s = Math.max(SPRITE_CELL, hitbox);
-        if (lit) ctx.filter = 'brightness(1.8)';
-        const ok = blitSprite(name, index, x - s / 2, y + hitbox / 2 - s, s, s);
-        if (lit) ctx.filter = 'none';
-        return ok;
-    }
-
-    // ID estável → índice de célula no atlas. Mantenha em sync com os prompts.
-    const TILE_SPRITE = {
-        1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 24: 5,
-        25: 6, 10: 7, 11: 8, 12: 9, 13: 10, 20: 11,
-        21: 12, 22: 13, 23: 14, 14: 15, 15: 16, 16: 17,
-        17: 18, 18: 19, 19: 20,
-    };
-    const MOB_SPRITE = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6 };
-    const ANIMAL_SPRITE = { 1: 0, 2: 1 };
-    const PLAYER_SPRITE = 0, NPC_SPRITE = 1; // atlas 'entities'
-    // Itens: índice = ItemID - 1 (ordem contígua 1..29).
-    function itemSpriteIndex(id) { return id >= 1 && id <= 29 ? id - 1 : undefined; }
-
-    function drawTile(t, sx, sy, tx, ty) {
-        if (t === -1) {
-            ctx.fillStyle = '#000';
-            ctx.fillRect(sx, sy, tileSize, tileSize);
-            return;
-        }
-        // Sprite primeiro; se o atlas não carregou, cai no procedural abaixo.
-        if (blitSprite('tiles', TILE_SPRITE[t], sx, sy, tileSize, tileSize)) return;
-        if (t === 10 || t === 11) {
-            ctx.fillStyle = TILE_COLOR[1];
-            ctx.fillRect(sx, sy, tileSize, tileSize);
-            ctx.fillStyle = TILE_COLOR[t];
-            if (t === 10) {
-                ctx.beginPath();
-                ctx.arc(sx + tileSize / 2, sy + tileSize / 2, tileSize * 0.42, 0, Math.PI * 2);
-                ctx.fill();
-            } else {
-                ctx.fillRect(sx + 4, sy + 6, tileSize - 8, tileSize - 12);
+    function groundKind(tx, ty) {
+        const kind = GROUND_KIND[getTile(tx, ty)];
+        if (kind !== undefined) return kind;
+        // The map only says "tree here": take the commonest land nearby.
+        for (let r = 1; r <= GUESS_RADIUS; r++) {
+            const votes = [];
+            let best = -1;
+            for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+                if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+                const k = GROUND_KIND[getTile(tx + dx, ty + dy)];
+                if (k === undefined || k === Art.WATER) continue;
+                votes[k] = (votes[k] || 0) + 1;
+                if (best < 0 || votes[k] > votes[best]) best = k;
             }
-            return;
+            if (best >= 0) return best;
         }
-        // Hospital (M16.5): white building + red cross.
-        if (t === 19) {
-            ctx.fillStyle = TILE_COLOR[1];
-            ctx.fillRect(sx, sy, tileSize, tileSize);
-            ctx.fillStyle = TILE_COLOR[19];
-            ctx.fillRect(sx + 3, sy + 3, tileSize - 6, tileSize - 6);
-            ctx.fillStyle = '#d23b3b';
-            const m = tileSize / 2;
-            ctx.fillRect(sx + m - 2, sy + 6, 4, tileSize - 12);   // vertical bar
-            ctx.fillRect(sx + 6, sy + m - 2, tileSize - 12, 4);   // horizontal bar
-            return;
+        return Art.GRASS;
+    }
+    const isSoil = (tx, ty) => { const t = getTile(tx, ty); return t >= 20 && t <= 23; };
+
+    // --- Ground blocks ---
+    const BLOCK = 8;             // tiles per side
+    const BLOCK_REACH = GUESS_RADIUS + 2; // a tile affects blocks this far away
+    const BLOCK_BUDGET = 4;      // blocks painted per frame, at most
+    const blocks = new Map();    // "bx,by" -> {img, dirty, used}
+    let blockZoom = 0, frameNo = 0;
+
+    // groundChanged marks the blocks that show tiles x0..x1, y0..y1.
+    function groundChanged(x0, y0, x1, y1) {
+        const lo = (v) => Math.floor((v - BLOCK_REACH) / BLOCK);
+        const hi = (v) => Math.floor((v + BLOCK_REACH) / BLOCK);
+        for (let by = lo(y0); by <= hi(y1); by++) for (let bx = lo(x0); bx <= hi(x1); bx++) {
+            const b = blocks.get(bx + ',' + by);
+            if (b) b.dirty = true;
         }
-        // Market stall (M16): grass base + striped awning + counter.
-        if (t === 18) {
-            ctx.fillStyle = TILE_COLOR[1];
-            ctx.fillRect(sx, sy, tileSize, tileSize);
-            ctx.fillStyle = '#8a4020';
-            ctx.fillRect(sx + 3, sy + tileSize - 12, tileSize - 6, 9); // counter
-            ctx.fillStyle = TILE_COLOR[18];
-            ctx.fillRect(sx + 2, sy + 3, tileSize - 4, 8); // awning
-            ctx.fillStyle = '#e8d8c0';
-            for (let i = 0; i < tileSize - 4; i += 8) ctx.fillRect(sx + 2 + i, sy + 3, 4, 8); // stripes
-            return;
+    }
+
+    function paintBlock(b, bx, by) {
+        const px = BLOCK * tileSize;
+        if (!b.img) {
+            b.img = document.createElement('canvas');
+            b.img.width = b.img.height = Math.round(px * zoom);
         }
-        // Farming (M18): tilled soil + wheat stages. Soil is a brown plot
-        // with furrow lines; crops draw stalks over soil that grow taller
-        // and golden as they ripen.
-        if (t === 20 || t === 21 || t === 22 || t === 23) {
-            ctx.fillStyle = TILE_COLOR[20];
-            ctx.fillRect(sx, sy, tileSize, tileSize);
-            ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-            ctx.lineWidth = 1;
-            for (let fy = 6; fy < tileSize; fy += 6) {
-                ctx.beginPath();
-                ctx.moveTo(sx + 2, sy + fy);
-                ctx.lineTo(sx + tileSize - 2, sy + fy);
-                ctx.stroke();
+        const c = b.img.getContext('2d');
+        c.setTransform(zoom, 0, 0, zoom, -bx * px * zoom, -by * px * zoom);
+        Art.ground(c, bx * BLOCK, by * BLOCK, BLOCK, groundKind, isSoil);
+        b.dirty = false;
+    }
+
+    function drawTerrain() {
+        if (blockZoom !== zoom) { blocks.clear(); blockZoom = zoom; }
+        frameNo++;
+        const px = BLOCK * tileSize;
+        const x0 = Math.floor(camX / px), x1 = Math.floor((camX + VW) / px);
+        const y0 = Math.floor(camY / px), y1 = Math.floor((camY + VH) / px);
+        let budget = BLOCK_BUDGET;
+        ctx.fillStyle = Art.GROUND[Art.GRASS].base;
+        ctx.fillRect(0, 0, VW, VH);
+        const visit = (bx, by, visible) => {
+            const key = bx + ',' + by;
+            let b = blocks.get(key);
+            if ((!b || b.dirty) && budget > 0) {
+                if (!b) { b = { img: null, dirty: true, used: 0 }; blocks.set(key, b); }
+                paintBlock(b, bx, by);
+                budget--;
             }
-            if (t !== 20) {
-                // Stalk height + color scale with stage (21→23).
-                const stage = t - 20; // 1..3
-                const h = Math.round((tileSize - 8) * (0.35 + 0.22 * stage));
-                ctx.strokeStyle = TILE_COLOR[t];
-                ctx.lineWidth = 2;
-                for (const ox of [-6, 0, 6]) {
-                    const bx = sx + tileSize / 2 + ox;
-                    const by = sy + tileSize - 3;
-                    ctx.beginPath();
-                    ctx.moveTo(bx, by);
-                    ctx.lineTo(bx, by - h);
-                    ctx.stroke();
-                }
-                if (t === 23) { // ripe: golden heads on top of stalks
-                    ctx.fillStyle = '#f4d860';
-                    for (const ox of [-6, 0, 6]) {
-                        const bx = sx + tileSize / 2 + ox;
-                        ctx.beginPath();
-                        ctx.arc(bx, sy + tileSize - 3 - h, 2.5, 0, Math.PI * 2);
-                        ctx.fill();
-                    }
-                }
-            }
-            return;
+            if (!b) return;
+            b.used = frameNo;
+            if (visible) ctx.drawImage(b.img, bx * px - camX, by * px - camY, px, px);
+        };
+        for (let by = y0; by <= y1; by++) for (let bx = x0; bx <= x1; bx++) visit(bx, by, true);
+        // Spare time goes to the blocks just out of view, one per frame.
+        budget = Math.min(budget, 1);
+        for (let by = y0 - 1; by <= y1 + 1; by++) for (let bx = x0 - 1; bx <= x1 + 1; bx++) {
+            if (by < y0 || by > y1 || bx < x0 || bx > x1) visit(bx, by, false);
         }
-        // Animal ghost tiles (M19, render-only IDs 90/91): hotbar + placement
-        // ghost icons for livestock items. Never appear as real map tiles.
-        if (t === 90 || t === 91) {
-            ctx.fillStyle = TILE_COLOR[1];
-            ctx.fillRect(sx, sy, tileSize, tileSize);
-            const cx = sx + tileSize / 2, cy = sy + tileSize / 2;
-            ctx.fillStyle = t === 90 ? '#e8e8e8' : '#c8a878';
+        if (frameNo % 120 === 0) for (const [k, b] of blocks) if (frameNo - b.used > 240) blocks.delete(k);
+    }
+
+    // drawWaterGlints animates small highlights over the cached water.
+    function drawWaterGlints(now) {
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 1.5;
+        const x0 = Math.floor(camX / tileSize), x1 = Math.floor((camX + VW) / tileSize);
+        const y0 = Math.floor(camY / tileSize), y1 = Math.floor((camY + VH) / tileSize);
+        for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+            if (getTile(tx, ty) !== 5) continue;
+            const h = Art.hash(tx, ty, 40);
+            if (h > 0.4) continue;
+            const p = (now / 2600 + h * 7) % 1;
+            const x = tx * tileSize - camX + 10 + h * 30, y = ty * tileSize - camY + 8 + p * 12;
+            const w = 3 + Math.sin(p * Math.PI) * 4;
+            ctx.strokeStyle = 'rgba(214,244,248,' + (Math.sin(p * Math.PI) * 0.6).toFixed(2) + ')';
             ctx.beginPath();
-            ctx.arc(cx, cy + 1, tileSize * 0.3, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = t === 90 ? '#e0a030' : '#5a4030'; // beak / snout
-            ctx.fillRect(cx - 2, cy - tileSize * 0.32, 4, 4);
-            return;
+            ctx.moveTo(x - w, y);
+            ctx.quadraticCurveTo(x, y - 2.4, x + w, y);
+            ctx.stroke();
         }
-        // Structures (M12/M12.5): grass base + a glyph so they read distinctly.
-        if (t === 14 || t === 15 || t === 16 || t === 17) {
-            ctx.fillStyle = TILE_COLOR[1];
-            ctx.fillRect(sx, sy, tileSize, tileSize);
-            if (t === 14) { // closed door: full leaf + handle
-                ctx.fillStyle = TILE_COLOR[14];
-                ctx.fillRect(sx + 5, sy + 2, tileSize - 10, tileSize - 4);
-                ctx.fillStyle = '#e0c060';
-                ctx.fillRect(sx + tileSize - 11, sy + tileSize / 2 - 2, 3, 4);
-            } else if (t === 15) { // open door: thin frame on one side
-                ctx.fillStyle = TILE_COLOR[15];
-                ctx.fillRect(sx + 4, sy + 2, 4, tileSize - 4);
-            } else if (t === 16) { // bed: frame + pillow
-                ctx.fillStyle = TILE_COLOR[16];
-                ctx.fillRect(sx + 4, sy + 5, tileSize - 8, tileSize - 10);
-                ctx.fillStyle = '#f0f0f0';
-                ctx.fillRect(sx + 6, sy + 7, tileSize - 12, 6);
-            } else { // chest: box + lid band + latch
-                ctx.fillStyle = TILE_COLOR[17];
-                ctx.fillRect(sx + 4, sy + 6, tileSize - 8, tileSize - 11);
-                ctx.fillStyle = '#6e4a1c';
-                ctx.fillRect(sx + 4, sy + 6, tileSize - 8, 5);
-                ctx.fillStyle = '#e0c060';
-                ctx.fillRect(sx + tileSize / 2 - 2, sy + 9, 4, 4);
+    }
+
+    // at runs draw with the origin moved to a screen point (world units).
+    function at(x, y, draw) {
+        ctx.save();
+        ctx.translate(snap(x), snap(y));
+        ctx.lineCap = ctx.lineJoin = 'round';
+        draw(ctx);
+        ctx.restore();
+    }
+
+    // --- Things that occupy a tile ---
+    // half/up: how far the picture reaches sideways and upwards.
+    // z: depth of its feet, measured from the tile's top edge.
+    const OBJECTS = {
+        10: { half: 34, up: 78, z: 27, foot: 27, wind: 0.02, draw: (c, v, k) => Art.tree(c, v, k), varied: true },
+        11: { half: 20, up: 27, z: 27, foot: 27, draw: (c, v, k) => Art.rock(c, v, k), varied: true },
+        12: { half: 17, up: 52, z: 32, draw: (c) => Art.wall(c, false) },
+        13: { half: 17, up: 52, z: 32, draw: (c) => Art.wall(c, true) },
+        14: { half: 18, up: 52, z: 32, draw: (c) => Art.door(c, false) },
+        15: { half: 18, up: 52, z: 32, draw: (c) => Art.door(c, true) },
+        16: { half: 18, up: 46, z: 1, draw: (c) => Art.bed(c) },
+        17: { half: 18, up: 31, z: 30, foot: 30, draw: (c) => Art.chest(c) },
+        18: { half: 60, up: 86, z: 31, wide: true, draw: (c) => Art.market(c) },
+        19: { half: 60, up: 107, z: 31, wide: true, draw: (c) => Art.hospital(c) },
+        21: { half: 20, up: 38, z: 24, wind: 0.03, draw: (c, v) => Art.wheat(c, 1, v), varied: true },
+        22: { half: 20, up: 38, z: 24, wind: 0.05, draw: (c, v) => Art.wheat(c, 2, v), varied: true },
+        23: { half: 20, up: 42, z: 24, wind: 0.06, draw: (c, v) => Art.wheat(c, 3, v), varied: true },
+    };
+
+    function stampObject(t, tx, ty, skew) {
+        const o = OBJECTS[t];
+        const v = o.varied ? Art.hash(tx, ty, 9) * 10 | 0 : 0;
+        const k = o.varied && t < 20 ? groundKind(tx, ty) : 0;
+        Art.stamp(ctx, zoom, t + '.' + v + '.' + k, o.half, o.up, 10, (c) => o.draw(c, v, k),
+            tx * tileSize + 16 - camX, ty * tileSize + (o.foot || 32) - camY, skew);
+    }
+
+    function drawObject(t, tx, ty, now, self) {
+        const o = OBJECTS[t];
+        let skew = 0;
+        if (o.wind) skew = Math.sin(now / 900 + tx * 0.7 + ty * 0.4) * o.wind;
+        // Shake while being mined.
+        if (predictedMine && predictedMine.tx === tx && predictedMine.ty === ty) skew += Math.sin(now / 28) * 0.045;
+        // Let the player be seen behind tall things.
+        const base = ty * tileSize + o.z, feet = self.y + playerH / 2;
+        const hides = o.up > 45 && t < 20 && t !== 16 && feet < base && feet > base - o.up + 6 &&
+            Math.abs(self.x - tx * tileSize - 16) < o.half - 6;
+        if (hides) ctx.globalAlpha = 0.5;
+        stampObject(t, tx, ty, skew);
+        ctx.globalAlpha = 1;
+    }
+
+    // --- Creatures ---
+    // animate works out facing and stride from how the drawn position moves.
+    function animate(rec, v, now) {
+        if (rec.ax !== undefined) {
+            const dx = v.x - rec.ax, dy = v.y - rec.ay, d = Math.hypot(dx, dy);
+            if (d > 0.05 && d < 40) {
+                rec.walk = (rec.walk || 0) + d * 0.085;
+                rec.movedAt = now;
+                if (Math.abs(dx) >= Math.abs(dy) * 0.8) rec.dir = dx < 0 ? 'left' : 'right';
+                else rec.dir = dy < 0 ? 'up' : 'down';
+                if (Math.abs(dx) > 0.1) rec.face = dx < 0 ? -1 : 1;
             }
-            return;
         }
-        ctx.fillStyle = TILE_COLOR[t] || '#111';
-        ctx.fillRect(sx, sy, tileSize, tileSize);
-        tileSpeckle(t, sx, sy, tx, ty);
+        rec.ax = v.x; rec.ay = v.y;
+        return rec.movedAt !== undefined && now - rec.movedAt < 120;
     }
 
     function drawLabel(text, sx, sy) {
-        const w = text.length * 6 + 8;
-        ctx.fillStyle = 'rgba(0,0,0,0.65)';
-        ctx.fillRect(Math.round(sx - w / 2), Math.round(sy - 14), w, 13);
-        ctx.fillStyle = '#fff';
-        ctx.font = '10px ui-monospace, monospace';
+        ctx.font = '600 8.5px ' + FONT;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'alphabetic';
-        ctx.fillText(text, sx, sy - 4);
+        const w = ctx.measureText(text).width + 9;
+        ctx.fillStyle = 'rgba(52,34,40,0.72)';
+        ctx.beginPath();
+        ctx.roundRect(sx - w / 2, sy - 9.5, w, 12.5, 5);
+        ctx.fill();
+        ctx.fillStyle = '#fff6e4';
+        ctx.fillText(text, sx, sy);
     }
 
-    // Vehicle colors keyed by type id (M21): horse, moto, car.
-    const VEHICLE_COLOR = { 1: '#8a5a2a', 2: '#444a55', 3: '#b03030' };
-
-    function drawPlayer(sx, sy, color, id, self, vehicle) {
-        const px = Math.round(sx - playerW / 2);
-        const py = Math.round(sy - playerH / 2);
-        // Mount: a colored platform with two wheels under the rider, so a
-        // mounted player reads as larger + faster at a glance.
-        if (vehicle) {
-            ctx.fillStyle = VEHICLE_COLOR[vehicle] || '#666';
-            const vw = playerW + 10, vh = 8;
-            const vx = Math.round(sx - vw / 2), vy = py + playerH - 2;
-            ctx.fillRect(vx, vy, vw, vh);
-            ctx.fillStyle = '#1a1a1a';
-            ctx.beginPath();
-            ctx.arc(vx + 4, vy + vh, 3, 0, Math.PI * 2);
-            ctx.arc(vx + vw - 4, vy + vh, 3, 0, Math.PI * 2);
-            ctx.fill();
-        }
-        // Sprite do player (caixa 32px centrada), senão retângulo procedural.
-        if (!blitSprite('entities', PLAYER_SPRITE, sx - 16, sy - 16, 32, 32)) {
-            ctx.fillStyle = color;
-            ctx.fillRect(px, py, playerW, playerH);
-            ctx.strokeStyle = self ? '#08a' : '#000';
-            ctx.strokeRect(px + 0.5, py + 0.5, playerW - 1, playerH - 1);
-        }
-        drawLabel(id, sx, py);
+    function drawBar(sx, sy, w, pct, color) {
+        ctx.fillStyle = 'rgba(52,34,40,0.8)';
+        ctx.beginPath(); ctx.roundRect(sx - w / 2 - 1.2, sy - 1.2, w + 2.4, 5.4, 2.6); ctx.fill();
+        if (pct <= 0) return;
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.roundRect(sx - w / 2, sy, Math.max(3, w * pct), 3, 1.5); ctx.fill();
     }
 
-    // drawGround renders every visible ground item as a small coloured
-    // diamond with a count badge. Gentle bounce gives them enough
-    // motion to stand out against the tile grid.
-    function drawGround() {
-        const now = performance.now() / 1000;
-        for (const [id, g] of ground) {
-            const sx = g.x - camX;
-            const sy = g.y - camY + Math.sin(now * 3 + id) * 2;
-            const color = ITEM_COLOR[g.item] || '#fff';
-            ctx.fillStyle = 'rgba(0,0,0,0.55)';
-            ctx.beginPath();
-            ctx.ellipse(sx, sy + 6, 8, 2.5, 0, 0, Math.PI * 2);
-            ctx.fill();
-            // Ícone do item (20px) do atlas, senão losango colorido.
-            if (!blitSprite('items', itemSpriteIndex(g.item), sx - 10, sy - 10, 20, 20)) {
-                ctx.fillStyle = color;
-                ctx.beginPath();
-                ctx.moveTo(sx, sy - 7);
-                ctx.lineTo(sx + 6, sy);
-                ctx.lineTo(sx, sy + 7);
-                ctx.lineTo(sx - 6, sy);
-                ctx.closePath();
-                ctx.fill();
-                ctx.strokeStyle = '#111';
-                ctx.stroke();
-            }
-            if (g.count > 1) {
-                ctx.fillStyle = '#fff';
-                ctx.font = '10px ui-monospace, monospace';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'alphabetic';
-                ctx.fillText('×' + g.count, sx, sy - 10);
-            }
-        }
+    const looks = new Map();
+    function lookFor(id) {
+        if (!looks.has(id)) looks.set(id, Art.playerLook(id));
+        return looks.get(id);
     }
 
-    // drawAnimals renders passive livestock (M19): a rounded body with a
-    // beak/snout, and a bobbing "!" bubble when produce is ready to collect.
-    function drawAnimals() {
-        const now = performance.now();
-        for (const a of animals.values()) {
-            const info = animalTypes.get(a.type);
-            const size = info ? info.size : 20;
-            const v = viewPos(a, now);
-            const sx = v.x - camX;
-            const sy = v.y - camY;
-            const r = size / 2;
-            if (!blitActor('animals', ANIMAL_SPRITE[a.type], sx, sy + 2, size, false)) {
-                ctx.fillStyle = a.type === 1 ? '#ececec' : '#c8a878'; // chicken / cow
-                ctx.beginPath();
-                ctx.arc(sx, sy + 2, r, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.strokeStyle = '#3a2c1c';
-                ctx.stroke();
-                ctx.fillStyle = a.type === 1 ? '#e0a030' : '#5a4030';
-                ctx.fillRect(sx - 2, sy + 2 - r - 1, 4, 4); // beak/snout nub on top
+    // drawPerson draws a player, mounted or on foot. action: {dir, swing, tool, tier}.
+    function drawPerson(rec, v, id, vehicle, now, action) {
+        const moving = animate(rec, v, now), look = lookFor(id), idle = now / 1000;
+        at(v.x - camX, v.y + playerH / 2 - camY, (c) => {
+            if (!vehicle || !Art.MOUNTS[vehicle]) {
+                Art.human(c, look, Object.assign({ dir: rec.dir || 'down', t: rec.walk || 0, moving, idle }, action));
+                return;
             }
-            if (a.ready) {
-                const bob = Math.sin(now / 200) * 2;
-                ctx.fillStyle = '#ffe14d';
-                ctx.font = 'bold 14px ui-monospace, monospace';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'alphabetic';
-                ctx.fillText('!', sx, sy + r - SPRITE_CELL - 2 + bob);
-            }
-        }
+            c.scale(rec.face || 1, 1);
+            const rider = () => {
+                c.save();
+                c.translate(0, -Art.SEAT[vehicle]);
+                Art.human(c, look, { dir: 'right', seated: true, idle });
+                c.restore();
+            };
+            if (vehicle === 3) rider(); // the car hides the driver's legs
+            Art.MOUNTS[vehicle](c, rec.walk || 0, moving);
+            if (vehicle !== 3) rider();
+        });
     }
 
-    // drawNPCs renders town inhabitants (M22): a robed figure with the name
-    // always shown above. Static positions came in welcome.
-    function drawNPCs() {
-        for (const n of npcs) {
-            const sx = n.x - camX, sy = n.y - camY;
-            if (sx < -40 || sx > VW + 40 || sy < -40 || sy > VH + 40) continue;
-            // Sprite, senão figura robada procedural.
-            if (!blitSprite('entities', NPC_SPRITE, sx - 16, sy - 16, 32, 32)) {
-                ctx.fillStyle = '#6a5acd';
-                ctx.beginPath();
-                ctx.moveTo(sx - 8, sy + 10);
-                ctx.lineTo(sx + 8, sy + 10);
-                ctx.lineTo(sx + 5, sy - 4);
-                ctx.lineTo(sx - 5, sy - 4);
-                ctx.closePath();
-                ctx.fill();
-                ctx.fillStyle = '#e8c49a';
-                ctx.beginPath();
-                ctx.arc(sx, sy - 7, 4, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.strokeStyle = '#2a2050';
-                ctx.stroke();
-            }
-            drawLabel(n.name, sx, sy - 12);
-        }
+    function drawMob(m, info, v, now) {
+        const moving = animate(m, v, now), art = Art.MOBS[m.type];
+        if (!art) return;
+        const feet = v.y + info.size / 2 - camY, x = v.x - camX;
+        const floats = m.type === 1 || m.type === 7;
+        if (m.flashUntil > now) ctx.filter = 'brightness(1.7)';
+        at(x, feet, (c) => {
+            c.scale(m.face || 1, 1);
+            art(c, floats ? now / 150 : moving ? m.walk * 1.4 : now / 250, moving);
+        });
+        ctx.filter = 'none';
+        if (m.hp < info.max_hp) drawBar(x, feet - Art.MOB_TOP[m.type] - 7, Math.max(24, info.size), m.hp / info.max_hp, '#e0574c');
     }
 
-    // drawMobs renders all visible mobs as coloured circles with a
-    // floating HP bar + hit-flash overlay when they recently took damage.
-    // Body + trim come from MOB_STYLE keyed by mob type.
-    function drawMobs() {
-        const now = performance.now();
-        for (const m of mobs.values()) {
-            const info = mobTypes.get(m.type);
-            if (!info) continue;
-            const style = MOB_STYLE[m.type] || { body: '#4ea84e', trim: '#223' };
-            const v = viewPos(m, now);
-            const sx = v.x - camX;
-            const sy = v.y - camY;
-            const r = info.size / 2;
-            // Sprite (com flash de dano), senão círculo procedural.
-            if (!blitActor('mobs', MOB_SPRITE[m.type], sx, sy + 2, info.size, m.flashUntil > now)) {
-                ctx.fillStyle = m.flashUntil > now ? '#ffecec' : style.body;
-                ctx.beginPath();
-                ctx.arc(sx, sy + 2, r, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.strokeStyle = style.trim;
-                ctx.stroke();
-            }
-            // HP bar (only if damaged).
-            if (m.hp < info.max_hp) {
-                const bw = info.size;
-                const bh = 3;
-                const bx = sx - bw / 2;
-                const by = sy + r - Math.max(SPRITE_CELL, info.size) - 4;
-                ctx.fillStyle = 'rgba(0,0,0,0.6)';
-                ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
-                ctx.fillStyle = '#c44';
-                ctx.fillRect(bx, by, bw * (m.hp / info.max_hp), bh);
-            }
-        }
+    const PRODUCE = { 1: 20, 2: 21 }; // animal type -> item it gives
+    function drawAnimal(a, info, v, now) {
+        const moving = animate(a, v, now), art = Art.ANIMALS[a.type];
+        if (!art) return;
+        const feet = v.y + (info ? info.size : 20) / 2 - camY, x = v.x - camX;
+        at(x, feet, (c) => { c.scale(a.face || 1, 1); art(c, moving ? a.walk * 2 : now / 60, moving); });
+        if (!a.ready) return;
+        // Speech bubble with the produce that is waiting.
+        const y = feet - (a.type === 1 ? 40 : 54) + Math.sin(now / 260) * 1.5;
+        ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#4a3230'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(x - 10, y - 10, 20, 19, 7); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x - 3, y + 8.5); ctx.lineTo(x, y + 13); ctx.lineTo(x + 3, y + 8.5); ctx.fill();
+        drawIcon(PRODUCE[a.type], x, y - 0.5, 15, zoom);
     }
 
-    // drawProjectiles renders arrows/bolts as short dashes aligned with
-    // their last known velocity. Velocity isn't on the wire, so we
-    // approximate direction from movement between ticks; falling back to
-    // a dot when no history exists yet.
-    function drawProjectiles() {
-        const now = performance.now();
+    // drawIcon draws an item centered on (x, y) in the current layer.
+    function drawIcon(id, x, y, size, scale) {
+        const half = size / 2 + 1;
+        Art.stamp(ctx, scale, 'i' + id + '.' + size, half, half, half,
+            (c) => { c.scale(size / 32, size / 32); Art.icon(c, id); }, x, y);
+    }
+
+    function drawDrop(id, g, now) {
+        const x = g.x - camX, y = g.y - camY;
+        ctx.fillStyle = 'rgba(38,34,62,0.24)';
+        ctx.beginPath(); ctx.ellipse(x, y + 8, 8, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+        drawIcon(g.item, x, y - 2 + Math.sin(now / 330 + id) * 2, 20, zoom);
+        if (g.count > 1) drawLabel('×' + g.count, x + 9, y + 9);
+    }
+
+    // drawProjectiles renders arrows. Velocity isn't on the wire, so the
+    // direction comes from the movement between ticks.
+    function drawProjectiles(now) {
         for (const p of projectiles.values()) {
             const v = viewPos(p, now);
-            const sx = v.x - camX;
-            const sy = v.y - camY;
-            let dx = 0, dy = 0;
-            if (p.prevX !== undefined) { dx = p.x - p.prevX; dy = p.y - p.prevY; }
-            const len = Math.hypot(dx, dy);
-            if (len > 0.01) {
-                const ux = dx / len, uy = dy / len;
-                ctx.strokeStyle = '#eee';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(sx - ux * 5, sy - uy * 5);
-                ctx.lineTo(sx + ux * 5, sy + uy * 5);
-                ctx.stroke();
-                ctx.lineWidth = 1;
-            } else {
-                ctx.fillStyle = '#eee';
-                ctx.fillRect(sx - 2, sy - 2, 4, 4);
+            const dx = p.x - (p.prevX === undefined ? p.x : p.prevX), dy = p.y - (p.prevY === undefined ? p.y : p.prevY);
+            at(v.x - camX, v.y - camY, (c) => {
+                if (dx || dy) c.rotate(Math.atan2(dy, dx));
+                const seg = (x0, y0, x1, y1, color, w) => {
+                    c.strokeStyle = color; c.lineWidth = w;
+                    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+                };
+                seg(-9, 0, 7, 0, '#4a3230', 3.4); seg(-9, 0, 7, 0, '#d3a26b', 1.6);
+                seg(-10, -3, -7, 0, '#fff6e4', 1.6); seg(-10, 3, -7, 0, '#fff6e4', 1.6);
+                c.fillStyle = '#dfe6ee'; c.strokeStyle = '#4a3230'; c.lineWidth = 1;
+                c.beginPath(); c.moveTo(11, 0); c.lineTo(5, -3); c.lineTo(5, 3); c.closePath(); c.fill(); c.stroke();
+            });
+        }
+    }
+
+    // swingAction: what the player does with their hands while the button is
+    // held on something in reach.
+    const TOOL_ITEMS = { axe: [28, 11], pickaxe: [27, 10], sword: [29, 12] };
+    function swingAction(target, self, now) {
+        if (!mouseHeld || !target) return null;
+        const tool = target.kind === 'mob' ? 'sword' : target.tile === 11 || target.tile === 12 ? 'pickaxe' : 'axe';
+        const [stone, wood] = TOOL_ITEMS[tool];
+        const tier = inventory.get(stone) ? 'stone' : inventory.get(wood) ? 'wood' : null;
+        const dx = target.tx * tileSize + 16 - self.x, dy = target.ty * tileSize + 16 - self.y;
+        const dir = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+        return { dir, swing: (now % 420) / 420, tool: tier ? tool : 'hand', tier };
+    }
+
+    // drawStanding draws everything that stands on the ground, back to front.
+    function drawStanding(self, target, now) {
+        const list = [];
+        const add = (z, draw) => list.push({ z, draw });
+        const onScreen = (x, y) => x > camX - 70 && x < camX + VW + 70 && y > camY - 40 && y < camY + VH + 110;
+
+        const x0 = Math.floor(camX / tileSize) - 2, x1 = Math.floor((camX + VW) / tileSize) + 2;
+        const y0 = Math.floor(camY / tileSize) - 1, y1 = Math.floor((camY + VH) / tileSize) + 3;
+        for (let ty = Math.max(0, y0); ty <= Math.min(y1, mapCH * chunkSize - 1); ty++) {
+            for (let tx = Math.max(0, x0); tx <= Math.min(x1, mapCW * chunkSize - 1); tx++) {
+                const t = getTile(tx, ty), o = OBJECTS[t];
+                if (!o) continue;
+                // Three-tile buildings are drawn once, from the middle tile.
+                if (o.wide && !(getTile(tx - 1, ty) === t && getTile(tx + 1, ty) === t)) continue;
+                add(ty * tileSize + o.z, () => drawObject(t, tx, ty, now, self));
             }
         }
+        for (const z of zones) {
+            if (z.type === 1) continue;
+            const l = z.min_tx * tileSize, r = (z.max_tx + 1) * tileSize;
+            const t = z.min_ty * tileSize, b = (z.max_ty + 1) * tileSize;
+            const mine = !!z.owner && z.owner === myName;
+            for (const [x, y] of [[l + 3, t + 5], [r - 3, t + 5], [l + 3, b], [r - 3, b]]) {
+                if (onScreen(x, y)) add(y, () => at(x - camX, y - camY, (c) => Art.stake(c, mine)));
+            }
+            const mx = (l + r) / 2;
+            if (!z.owner && onScreen(mx, b)) add(b, () => at(mx - camX, b - camY, (c) => Art.saleSign(c)));
+        }
+        for (const [id, g] of ground) if (onScreen(g.x, g.y)) add(g.y + 6, () => drawDrop(id, g, now));
+        npcs.forEach((n, i) => {
+            if (!onScreen(n.x, n.y)) return;
+            // They turn to whoever comes close.
+            const dx = self.x - n.x, dy = self.y - n.y;
+            const dir = Math.hypot(dx, dy) > 90 || dy > Math.abs(dx) * 0.8 ? 'down' : dx < 0 ? 'left' : 'right';
+            add(n.y + 12, () => {
+                at(n.x - camX, n.y + 12 - camY, (c) => Art.human(c, Art.NPC_LOOKS[i % Art.NPC_LOOKS.length], { dir, idle: now / 1000 + i * 1.3 }));
+                drawLabel(n.name, n.x - camX, n.y - 41 - camY);
+            });
+        });
+        for (const a of animals.values()) {
+            const v = viewPos(a, now), info = animalTypes.get(a.type);
+            if (onScreen(v.x, v.y)) add(v.y + (info ? info.size : 20) / 2, () => drawAnimal(a, info, v, now));
+        }
+        for (const m of mobs.values()) {
+            const v = viewPos(m, now), info = mobTypes.get(m.type);
+            if (info && onScreen(v.x, v.y)) add(v.y + info.size / 2, () => drawMob(m, info, v, now));
+        }
+        for (const [id, o] of others) {
+            const v = viewPos(o, now);
+            if (!onScreen(v.x, v.y)) continue;
+            add(v.y + playerH / 2, () => {
+                drawPerson(o, v, id, o.vehicle, now, null);
+                drawLabel(id, v.x - camX, v.y - (o.vehicle ? 60 : 44) - camY);
+            });
+        }
+        const action = swingAction(target, self, now);
+        add(self.y + playerH / 2, () => {
+            drawPerson(me, self, me.id, myVehicle, now, action);
+            if (action) me.dir = action.dir;
+        });
+
+        list.sort((a, b) => a.z - b.z);
+        for (const e of list) e.draw();
+    }
+
+    // drawPlotOutline marks the plot the player is standing in.
+    function drawPlotOutline() {
+        const z = zoneAt(Math.floor(me.x / tileSize), Math.floor(me.y / tileSize));
+        if (!z || z.type === 1) return;
+        const rgb = !z.owner ? '255,236,170' : z.owner === myName ? '214,246,190' : '240,130,110';
+        ctx.strokeStyle = 'rgba(' + rgb + ',0.6)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(z.min_tx * tileSize - camX + 1, z.min_ty * tileSize - camY + 1,
+            (z.max_tx - z.min_tx + 1) * tileSize - 2, (z.max_ty - z.min_ty + 1) * tileSize - 2, 9);
+        ctx.stroke();
+    }
+
+    // drawTarget shows what the cursor would act on: a frame around a mob or
+    // mineable tile, or a ghost of what the active slot would place.
+    function drawTarget(target, now) {
+        const frame = (tx, ty, color) => {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(tx * tileSize - camX + 1, ty * tileSize - camY + 1, tileSize - 2, tileSize - 2, 7);
+            ctx.stroke();
+        };
+        if (target) {
+            if (target.kind === 'mob') frame(target.tx, target.ty, mouseHeld ? '#ff7a66' : 'rgba(255,140,120,0.75)');
+            else frame(target.tx, target.ty, mouseHeld ? '#ffd27a' : 'rgba(255,250,235,0.7)');
+            return;
+        }
+        const pt = placeTarget();
+        if (!pt) return;
+        frame(pt.tx, pt.ty, 'rgba(255,250,235,0.85)');
+        const x = pt.tx * tileSize + 16 - camX, y = pt.ty * tileSize + 16 - camY;
+        ctx.globalAlpha = 0.6;
+        if (OBJECTS[pt.tile]) stampObject(pt.tile, pt.tx, pt.ty, 0);
+        else drawIcon(pt.item, x, y, 26, zoom);
+        ctx.globalAlpha = 1;
+    }
+
+    function drawMineProgress() {
+        if (!predictedMine) return;
+        drawBar(predictedMine.tx * tileSize + 16 - camX, predictedMine.ty * tileSize + tileSize - camY, 26,
+            Math.min(predictedMine.damage / predictedMine.hp, 1), '#ffc65c');
     }
 
     // drawHP renders the player's HP bar in the lower-left HUD. Pulses
@@ -1734,6 +1690,9 @@
         ctx.fillRect(x, y, w * pct, h);
         ctx.strokeStyle = '#111';
         ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+        // Dark backing: the text must read over snow and sand too.
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(x + w + 1, y - 1, 190, h + 2);
         ctx.fillStyle = '#fff';
         ctx.font = '10px ui-monospace, monospace';
         ctx.textAlign = 'left';
@@ -1747,34 +1706,6 @@
             'Lv ' + playerLevel + '  ' + xpInto + '/' + xpPerLevel + ' XP  atk ' + playerAttackDmg).width;
         ctx.fillStyle = '#f2c84b';
         ctx.fillText('$' + playerMoney, x + w + 6 + statsW + 12, y + h - 1);
-    }
-
-    // drawZones tints + outlines authored regions so players can see the
-    // protected town (and later farm plots). Drawn over terrain, under
-    // entities. Safe = green, farm = amber.
-    function drawZones() {
-        for (const z of zones) {
-            const sx = z.min_tx * tileSize - camX;
-            const sy = z.min_ty * tileSize - camY;
-            const w = (z.max_tx - z.min_tx + 1) * tileSize;
-            const h = (z.max_ty - z.min_ty + 1) * tileSize;
-            if (sx > VW || sy > VH || sx + w < 0 || sy + h < 0) continue;
-            // Color: safe = green, mine = green, someone else's = red,
-            // unowned house/farm = amber.
-            let rgb;
-            if (z.type === 1) rgb = '120,220,150';
-            else if (z.owner && z.owner === myName) rgb = '120,220,150';
-            else if (z.owner) rgb = '230,90,90';
-            else rgb = '240,200,75';
-            ctx.fillStyle = 'rgba(' + rgb + ',0.07)';
-            ctx.fillRect(sx, sy, w, h);
-            ctx.strokeStyle = 'rgba(' + rgb + ',0.55)';
-            ctx.lineWidth = 2;
-            ctx.setLineDash([8, 6]);
-            ctx.strokeRect(sx + 1, sy + 1, w - 2, h - 2);
-            ctx.setLineDash([]);
-            ctx.lineWidth = 1;
-        }
     }
 
     // Farm purchase price, mirrors server FarmPrice (M17).
@@ -1841,52 +1772,6 @@
         return null;
     }
 
-    function drawMineOverlay() {
-        // Mine/attack highlight takes priority — if the cursor is on a
-        // mineable tile or an attackable mob, skip the place ghost.
-        const target = hoverTarget();
-        if (target) {
-            const sx = target.tx * tileSize - camX;
-            const sy = target.ty * tileSize - camY;
-            // Red for mob, orange for mine, white otherwise.
-            const active = mouseHeld;
-            if (target.kind === 'mob') {
-                ctx.strokeStyle = active ? '#f66' : 'rgba(255,120,120,0.7)';
-            } else {
-                ctx.strokeStyle = active ? '#fc8' : 'rgba(255,255,255,0.55)';
-            }
-            ctx.lineWidth = 2;
-            ctx.strokeRect(sx + 1, sy + 1, tileSize - 2, tileSize - 2);
-            ctx.lineWidth = 1;
-        } else {
-            // Ghost preview for placement on an empty non-solid tile.
-            const pt = placeTarget();
-            if (pt) {
-                const sx = pt.tx * tileSize - camX;
-                const sy = pt.ty * tileSize - camY;
-                ctx.save();
-                ctx.globalAlpha = 0.45;
-                drawTile(pt.tile, sx, sy);
-                ctx.restore();
-                ctx.strokeStyle = 'rgba(180,230,255,0.8)';
-                ctx.lineWidth = 2;
-                ctx.strokeRect(sx + 1, sy + 1, tileSize - 2, tileSize - 2);
-                ctx.lineWidth = 1;
-            }
-        }
-
-        // Progress bar on the tile we're currently mining (predicted).
-        if (predictedMine) {
-            const sx = predictedMine.tx * tileSize - camX;
-            const sy = predictedMine.ty * tileSize - camY;
-            const pct = Math.min(predictedMine.damage / predictedMine.hp, 1);
-            ctx.fillStyle = 'rgba(0,0,0,0.55)';
-            ctx.fillRect(sx + 2, sy + tileSize - 7, tileSize - 4, 5);
-            ctx.fillStyle = '#fc8';
-            ctx.fillRect(sx + 3, sy + tileSize - 6, (tileSize - 6) * pct, 3);
-        }
-    }
-
     function drawCraftBar() {
         if (recipes.length === 0) return;
         const h = 20;
@@ -1925,31 +1810,35 @@
         for (let i = 0; i < placeableSlots.length; i++) {
             const slot = placeableSlots[i];
             const sx = x0 + i * (slotSize + gap);
-            ctx.fillStyle = 'rgba(0,0,0,0.6)';
-            ctx.fillRect(sx, y0, slotSize, slotSize);
-            // Tile icon.
-            drawTile(slot.tile, sx, y0);
-            ctx.fillStyle = 'rgba(0,0,0,0.55)';
-            ctx.fillRect(sx, y0, slotSize, slotSize);
-            ctx.globalAlpha = 0.9;
-            drawTile(slot.tile, sx + 3, y0 + 3);
-            ctx.globalAlpha = 1;
-            // Count badge.
             const count = inventory.get(slot.item) || 0;
-            ctx.fillStyle = count > 0 ? '#ddd' : '#666';
-            ctx.font = '10px ui-monospace, monospace';
-            ctx.textAlign = 'right';
-            ctx.textBaseline = 'alphabetic';
-            ctx.fillText(String(count), sx + slotSize - 3, y0 + slotSize - 3);
-            // Key label.
-            ctx.fillStyle = '#aaa';
-            ctx.textAlign = 'left';
-            ctx.fillText(String((i + 1) % 10), sx + 3, y0 + 11);
-            // Active frame.
-            ctx.strokeStyle = (i === activeSlot) ? '#fc8' : '#444';
-            ctx.lineWidth = (i === activeSlot) ? 2 : 1;
-            ctx.strokeRect(sx + 0.5, y0 + 0.5, slotSize - 1, slotSize - 1);
+            const active = i === activeSlot;
+            ctx.fillStyle = active ? '#fff3d3' : '#ecd9b0';
+            ctx.strokeStyle = active ? '#e0862f' : '#7a5236';
+            ctx.lineWidth = active ? 2.5 : 1.5;
+            ctx.beginPath();
+            ctx.roundRect(sx + 0.5, y0 + 0.5, slotSize - 1, slotSize - 1, 6);
+            ctx.fill();
+            ctx.stroke();
             ctx.lineWidth = 1;
+            ctx.globalAlpha = count > 0 ? 1 : 0.3;
+            drawIcon(slot.item, sx + slotSize / 2, y0 + slotSize / 2 + 1, 22, uiScale);
+            ctx.globalAlpha = 1;
+            // Key and count.
+            ctx.font = '700 8px ' + FONT;
+            ctx.textBaseline = 'alphabetic';
+            ctx.fillStyle = '#8a6a48';
+            ctx.textAlign = 'left';
+            ctx.fillText(String((i + 1) % 10), sx + 3.5, y0 + 9.5);
+            if (count > 0) {
+                ctx.font = '700 10px ' + FONT;
+                ctx.textAlign = 'right';
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = '#fff6e0';
+                ctx.strokeText(String(count), sx + slotSize - 3, y0 + slotSize - 3.5);
+                ctx.fillStyle = '#4a3230';
+                ctx.fillText(String(count), sx + slotSize - 3, y0 + slotSize - 3.5);
+                ctx.lineWidth = 1;
+            }
         }
     }
 
@@ -1997,35 +1886,14 @@
             camX = follow(self.x, VW, worldW);
             camY = follow(self.y, VH, worldH);
 
-            const startTX = Math.floor(camX / tileSize) - 1;
-            const startTY = Math.floor(camY / tileSize) - 1;
-            const endTX = Math.ceil((camX + VW) / tileSize) + 1;
-            const endTY = Math.ceil((camY + VH) / tileSize) + 1;
-
-            for (let ty = startTY; ty <= endTY; ty++) {
-                for (let tx = startTX; tx <= endTX; tx++) {
-                    drawTile(getTile(tx, ty), tx * tileSize - camX, ty * tileSize - camY, tx, ty);
-                }
-            }
-
-            drawZones();
-            drawMineOverlay();
-            drawGround();
-            drawNPCs();
-            drawAnimals();
-            drawMobs();
-            drawProjectiles();
-
-            for (const [id, pos] of others) {
-                const v = viewPos(pos, now);
-                const sx = v.x - camX;
-                const sy = v.y - camY;
-                if (sx < -playerW || sx > VW + playerW ||
-                    sy < -playerH || sy > VH + playerH) continue;
-                drawPlayer(sx, sy, colorFor(id), id, false, pos.vehicle);
-            }
-
-            drawPlayer(self.x - camX, self.y - camY, '#6cf', me.id, true, myVehicle);
+            const target = hoverTarget();
+            drawTerrain();
+            drawWaterGlints(now);
+            drawPlotOutline();
+            drawTarget(target, now);
+            drawStanding(self, target, now);
+            drawProjectiles(now);
+            drawMineProgress();
 
             // Day/night tint (M25): a deep-blue overlay scaled by darkness
             // (peaks at midnight, none at noon). Drawn over the world, under

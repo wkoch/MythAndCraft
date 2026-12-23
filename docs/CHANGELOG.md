@@ -581,3 +581,17 @@ polish UI (craft bar wrap, durability bar), produção: TLS/WSS + rate-limit log
   para a interface (`setLayer`). A câmera para nas bordas do mapa.
 - Log vira mensagens que somem; dados de depuração só com F3.
 - Aviso de ação ("Pressione B…") não fica mais atrás da barra de itens.
+
+## M28 — Arte própria, ilustrada (sem pixel art) ✅
+- `web/js/art.js`: toda a arte é desenhada em vetor, por código. Sem imagens,
+  sem licença de terceiros, nítida em qualquer zoom.
+- Terreno com bordas orgânicas entre os 7 tipos de chão, pintado em blocos de
+  8×8 tiles com cache (`drawTerrain`, `groundChanged`).
+- Tudo que fica em pé é ordenado pela profundidade dos pés (`drawStanding`);
+  árvores e construções ficam translúcidas quando cobrem o jogador.
+- Personagens em 4 direções com caminhada, golpe de ferramenta e montaria;
+  aparência definida pelo id. NPCs, animais, 7 monstros e 29 ícones de item.
+- Lotes marcados com estacas e placa de venda no lugar do tracejado.
+- Barraca e enfermaria ocupam 3 tiles de largura (colisão no servidor).
+- Removidos os atlases PNG e `tools/build_atlases.py`. Os originais continuam em
+  `docs/art/`. `docs/sprite-prompts.md` descreve o formato antigo.

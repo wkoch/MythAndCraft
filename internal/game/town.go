@@ -20,10 +20,13 @@ func (w *World) setupTown() {
 	stx := int(w.tmap.SpawnX()) / tilemap.TileSize
 	sty := int(w.tmap.SpawnY()) / tilemap.TileSize
 	// Market east of spawn, hospital west — both inside the safe zone.
-	w.authorTile(stx+3, sty, tilemap.TileMarket)
-	w.marketTiles = append(w.marketTiles, [2]int{stx + 3, sty})
-	w.authorTile(stx-3, sty, tilemap.TileHospital)
-	w.hospitalTiles = append(w.hospitalTiles, [2]int{stx - 3, sty})
+	// Each is three tiles wide, listed middle first.
+	for _, dx := range []int{0, -1, 1} {
+		w.authorTile(stx+3+dx, sty, tilemap.TileMarket)
+		w.marketTiles = append(w.marketTiles, [2]int{stx + 3 + dx, sty})
+		w.authorTile(stx-3+dx, sty, tilemap.TileHospital)
+		w.hospitalTiles = append(w.hospitalTiles, [2]int{stx - 3 + dx, sty})
+	}
 	w.setupHouses(stx, sty)
 	w.setupFarms(stx, sty)
 	w.setupNPCs(stx, sty)
