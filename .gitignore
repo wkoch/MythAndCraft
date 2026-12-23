@@ -1,0 +1,11 @@
+# Saves / banco
+*.db
+*.db-shm
+*.db-wal
+# Binários e temporários
+/server
+/mythandcraft
+/tmp/
+# Local
+.claude/settings.local.json
+Chat IA do Projeto.txt

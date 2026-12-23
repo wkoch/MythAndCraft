@@ -1,0 +1,269 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+    height: 100%;
+    background: #111;
+    color: #ddd;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    overflow: hidden;
+}
+
+main {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+#game {
+    background: #222;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    border: 1px solid #333;
+    max-width: 100%;
+}
+
+#log {
+    width: 800px;
+    max-width: 100%;
+    height: 140px;
+    overflow-y: auto;
+    padding: 8px;
+    background: #1a1a1a;
+    border: 1px solid #333;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.log-in  { color: #8fe; }
+.log-out { color: #fc8; }
+.log-sys { color: #aaa; }
+.log-err { color: #f88; }
+
+/* --- Login overlay (M13) --- */
+#auth {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10, 10, 12, 0.92);
+    z-index: 10;
+}
+
+#auth .card {
+    width: 320px;
+    max-width: 90%;
+    background: #1a1a1e;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+#auth h1 {
+    font-size: 20px;
+    text-align: center;
+    margin-bottom: 4px;
+    color: #eee;
+}
+
+#auth input {
+    padding: 9px 10px;
+    background: #111;
+    border: 1px solid #3a3a40;
+    border-radius: 4px;
+    color: #eee;
+    font: inherit;
+    font-size: 14px;
+}
+
+#auth input:focus { outline: none; border-color: #5a8; }
+
+#auth .row { display: flex; gap: 8px; }
+
+#auth button {
+    flex: 1;
+    padding: 9px 10px;
+    background: #2a6;
+    color: #04130b;
+    border: none;
+    border-radius: 4px;
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#auth button.secondary { background: #345; color: #cde; }
+#auth button:hover { filter: brightness(1.1); }
+
+#auth #btn-guest {
+    background: none;
+    color: #889;
+    font-weight: normal;
+    text-decoration: underline;
+    padding: 2px;
+}
+
+#auth .msg { min-height: 16px; font-size: 12px; color: #f88; text-align: center; }
+#auth .hint { font-size: 11px; color: #667; text-align: center; }
+
+/* --- Chest panel (M12.5) --- */
+#chest {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(8, 8, 10, 0.55);
+    z-index: 9;
+}
+
+#chest .cpanel {
+    width: 460px;
+    max-width: 92%;
+    background: #181820;
+    border: 1px solid #3a3a44;
+    border-radius: 8px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+#chest .chead {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 15px;
+    color: #eee;
+}
+
+#chest .chead button {
+    background: #345;
+    color: #cde;
+    border: none;
+    border-radius: 4px;
+    padding: 4px 10px;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+#chest .ccols { display: flex; gap: 12px; }
+#chest .ccol { flex: 1; min-width: 0; }
+#chest .ctitle { font-size: 12px; color: #889; margin-bottom: 6px; }
+
+#chest .clist {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 60px;
+    max-height: 260px;
+    overflow-y: auto;
+    background: #111;
+    border: 1px solid #2a2a32;
+    border-radius: 4px;
+    padding: 6px;
+}
+
+#chest .citem {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #222;
+    border: 1px solid #333;
+    border-radius: 4px;
+    padding: 5px 8px;
+    color: #ddd;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    text-align: left;
+}
+
+#chest .citem:hover { background: #2d2d36; border-color: #4a4a55; }
+#chest .csw { width: 12px; height: 12px; border-radius: 2px; flex: none; }
+#chest .chint { font-size: 11px; color: #667; text-align: center; }
+#chest .citem.dim { opacity: 0.4; } /* can't afford */
+
+/* NPC dialogue panel (M22). Reuses #chest overlay + .cpanel styling. */
+#chest .dlgbody { display: flex; flex-direction: column; gap: 6px; }
+#chest .dlgline { margin: 0; font-size: 13px; color: #cdd; line-height: 1.4; }
+
+/* Chat (M25). */
+.log-chat { color: #9cf; }
+#chatbox {
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    width: 520px;
+    max-width: 86%;
+    display: none;
+    padding: 9px 12px;
+    background: #12121a;
+    border: 1px solid #3a3a55;
+    border-radius: 6px;
+    color: #dde;
+    font: 14px ui-monospace, monospace;
+    outline: none;
+    z-index: 11;
+}
+#chatbox::placeholder { color: #667; }
+
+/* Help screen (M-extra): ? / F1. Scrollable multi-column guide. */
+#help {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(8, 8, 10, 0.72);
+    z-index: 12;
+}
+#help .hpanel {
+    width: 880px;
+    max-width: 94%;
+    max-height: 88vh;
+    overflow-y: auto;
+    background: #16161e;
+    border: 1px solid #3a3a55;
+    border-radius: 8px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+#help .hcols {
+    column-width: 380px;
+    column-gap: 22px;
+}
+#help .hsec {
+    break-inside: avoid;
+    margin-bottom: 14px;
+}
+#help .htitle {
+    color: #ffd877;
+    font-size: 13px;
+    font-weight: bold;
+    margin-bottom: 6px;
+    border-bottom: 1px solid #333;
+    padding-bottom: 3px;
+}
+#help .hrow {
+    display: flex;
+    gap: 10px;
+    font-size: 12px;
+    line-height: 1.5;
+}
+#help .hkey {
+    flex: 0 0 150px;
+    color: #9cf;
+    font-family: ui-monospace, monospace;
+}
+#help .hdesc { color: #cdd; flex: 1; }

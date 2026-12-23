@@ -1,0 +1,560 @@
+# Histórico de Desenvolvimento — MythAndCraft
+
+Registro cronológico do que foi entregue, marco a marco (M0→M11).
+Minerado do log `Chat IA do Projeto.txt` + leitura do código atual.
+
+> Convenção: marcos são **append-only**. IDs de wire (tiles, itens, mobs,
+> recipes) nunca são renumerados — só se adiciona ao final.
+
+---
+
+## M0 — Andaime ✅
+- `go.mod`, servidor HTTP servindo `web/` estático.
+- WebSocket echo placeholder (`internal/transport/ws.go`).
+- Cliente conecta e loga no console.
+
+## M1 — Mundo vivo ✅
+- Game loop autoritativo (tick `50ms` = 20 Hz).
+- Player entity, movimentação autoritativa.
+- Client prediction + server reconciliation (ack via `seq`).
+- Render do player no Canvas. Spawn em centro do mapa.
+
+## M2 — Tilemap e chunks ✅
+- Mapa procedural determinístico por seed, 16×16 chunks (512×512 tiles).
+- Chunks 32×32, geração lazy (`EnsureChunk`).
+- Colisão AABB autoritativa contra tiles sólidos (`internal/tilemap/collide.go`).
+- Envio de chunks por *interest* (`VisRadius = 2` chunks), câmera no cliente.
+
+## M3 — Multiplayer ✅
+- Múltiplos players no mesmo mundo.
+- Broadcast de outros jogadores dentro do raio de visibilidade.
+- Join/leave, tick bifásico (snapshot consistente).
+
+## M4 — Destruição ✅
+- HP por tile (`tile.go`: tree=40, rock=60, plank wall=80, stone wall=200).
+- Mineração com mouse, propagação `chunk_delta` aos vizinhos.
+- Drop de itens ao quebrar (`dropTable`), inventário em memória.
+
+## M5 — Persistência ✅
+- SQLite (driver puro `modernc.org/sqlite`, sem CGO).
+- Migrations versionadas via `PRAGMA user_version` (`store/migrations.go`).
+- Persiste: world config (seed/dims), tile overrides, players (pos+inventário+XP).
+- Persister em goroutine própria, flush em shutdown gracioso.
+- Identidade via query param `?name=` (auth real fica para futuro).
+
+## M6 — Crafting + construção ✅
+- Recipes (`items.go`), validação server-side em `tryCraft`.
+- Place/break simétrico: item dropado pode ser recolocado como o mesmo tile.
+- `placeTable` inverso de `dropTable` — sem transformações mágicas.
+
+## M7–M8 — Mobs + IA + combate ✅
+- Mobs hostis com AI (chase/idle/wander).
+- Combate melee do player (swing, cooldown, range).
+- HP do player, regen fora de combate, respawn (mantém inventário+XP).
+- Drops de mob → ground items com TTL e auto-pickup por proximidade.
+
+## M9 — Loot / XP / Progressão ✅
+- XP por kill (`mobXPTable`), níveis (`levelFromXP`, 20 XP/nível).
+- Level-up escala MaxHP (+10) e dano (+1), heal parcial no level-up.
+- Cap de inventário (64); overflow cai no chão.
+- Consumível: bandagem (cura 30 HP), craftada de slime gel.
+- Probe: `probe_m9_test.go`.
+
+## M10 — Variedade de mobs + ranged ✅
+- 4 tipos: Slime, Wolf (rápido), Skeleton (ranged/projéteis), Ogre (boss raro).
+- Projéteis com física, colisão contra terreno/player, TTL.
+- Spawn ponderado por bioma (`biomeSpawnTable`).
+- Probe: `probe_m10_test.go`.
+
+## M11 — Ferramentas (tier madeira) ✅
+- Picareta / machado / espada de madeira, auto-equip (ter no inventário = bônus).
+- Picareta 3× em rocha/parede; machado 3× em árvore/plank; espada +5 dano.
+- Mismatch de categoria cai em 1/tick (sem penalidade).
+- Durabilidade **não** implementada (ferramenta permanente por ora).
+- Probe: `probe_m11_test.go`.
+
+## M12 — Estruturas funcionais: portas + camas ✅
+*(Baús ficaram para M12.5 — storage+UI é peso próprio.)*
+- Novos tiles: `TileDoorClosed` (14, sólido), `TileDoorOpen` (15, não-sólido),
+  `TileBed` (16, não-sólido/andável). Todos mineráveis (HP 40) → recuperam o item.
+- Novos itens: `ItemDoor` (13), `ItemBed` (14). Placeable + craftável.
+- Recipes: id 6 `4 prancha → porta`; id 7 `2 prancha + 2 pelagem → cama`.
+- Primitiva **`interact`** (proto `TypeInteract` + `World.Interact`):
+  - Porta: alterna aberta/fechada. Não fecha com jogador em cima do tile.
+  - Cama: fixa **ponto de respawn pessoal** (`Player.HasSpawn/SpawnX/SpawnY`),
+    persistido (migration **v3**: colunas `has_spawn/spawn_x/spawn_y`).
+- `respawnDead` usa spawn pessoal quando definido, senão centro do mapa.
+- `tryPlace` relaxado: aceita placeable não-sólido (cama); checagem de overlap
+  com jogador só roda para resultado sólido.
+- Cliente: tecla **E** interage com tile sob o cursor; render distinto de
+  porta/cama; nomes/cores de item; `craftKeys` estendido (`x`=porta, `f`=cama).
+  Hotbar e craft bar geram os novos slots automaticamente via welcome.
+- Probe: `probe_m12_test.go` (place→toggle porta, place cama→bind spawn→respawn).
+- Verificado: build/vet/test limpos; migration v3 aplica em DB v2 existente
+  (246 overrides preservados); servidor sobe e serve HTTP 200.
+
+## M13 — Contas & autenticação ✅
+- Substitui `?name=` (takeover anônimo) por login real com senha.
+- Dependência nova: `golang.org/x/crypto/bcrypt` (decisão do usuário — padrão-ouro
+  vs. regra "só stdlib"; mantém front zero-dep).
+- Pacote **`internal/auth`**: `HashPassword`/`CheckPassword` (bcrypt cost 12),
+  `ValidateName`, e `Sessions` (registro token→nome, em memória, `crypto/rand`).
+- Tokens **não** persistidos — restart invalida, cliente re-loga (trade aceito).
+- Store: migration **v4** tabela `accounts(name, password_hash, created_at)`;
+  `CreateAccount` (detecta duplicata driver-agnóstico) + `GetAccountHash`.
+- Transport: handlers HTTP `POST /api/register` e `/api/login` → `{token, name}`.
+  Falhas de login genéricas (401) para não vazar existência de nome.
+  WS resolve `?token=` → nome; sem/invalid token = sessão anônima efêmera.
+- Cliente: overlay de login (`index.html`, zero-dep fetch+DOM); só injeta
+  `main.js` após autenticar (nunca abre socket anônimo atrás do overlay).
+  Token em `sessionStorage`; WS conecta com `?token=`. Botão "convidado".
+- Testes: `auth_test.go` (hash/check, validação, sessões), `transport/auth_test.go`
+  (fluxo register/login/dup/senha-fraca/401/405 via httptest).
+- Verificado: suite verde; smoke curl (register 200, dup 409, login 200,
+  wrong 401, weak 400); browser E2E (register no overlay → token → WS
+  autenticado → jogo carrega com `welcome id=p1`).
+- **Limitações conhecidas** (dev): sem TLS (senha em claro no fio — produção
+  exige HTTPS); sem rate-limit em login; players pré-M13 ficam inacessíveis
+  até registrar o nome.
+
+## M12.5 — Baús / storage ✅
+- Novo tile `TileChest` (17, sólido, minerável), item `ItemChest` (15),
+  recipe id 8 (`8 prancha → baú`).
+- `internal/game/container.go`: `Container` (inventário próprio), `ContainerKey`
+  (por tile), `ChestCap=64`.
+- World: `containers map[ContainerKey]*Container`. Colocar baú → cria container;
+  minerar baú → **derrama conteúdo no chão** + remove container + recupera item.
+- `tryChestTransfer` (deposit/withdraw) — clamp por estoque da origem e
+  capacidade do destino (`min3`); reusa `inventoryTotal`. Interagir (E) com baú →
+  `sendChestState` (stateless, sem rastrear "quem está vendo").
+- Proto: `TypeChestState` (server→cliente, conteúdo) + `TypeChestXfer`
+  (cliente→server, item/count/to_chest). Reusa a primitiva `interact` do M12.
+- Persistência: migration **v5** tabela `containers(tx,ty,inventory)`;
+  `LoadContainers`/`UpsertContainers`/`DeleteContainer`; persister ganhou canal
+  de containers (upsert + delete por flush). Boot carrega containers após
+  overrides (tiles de baú já existem).
+- Cliente: painel DOM (zero-dep, construído via DOM API — sem `innerHTML`),
+  duas colunas (Baú / Você), clique = move pilha, shift+clique = 1. Abre via E,
+  fecha por Esc/E/sair de alcance/baú minerado. Render do tile + nome/cor do item.
+  `craftKeys` estendido (`g`=baú).
+- Testes: `probe_m125_test.go` (place→deposit→withdraw→clamp-capacidade→
+  minerar-derrama). Build/vet/test verdes.
+- Verificado browser E2E: hotbar mostra baú (slot 7); painel renderiza colunas,
+  swatches, contagem e cap corretos (mensagens `inv`+`chest` injetadas, pois
+  craftar baú real exige minerar 24 madeira — round-trip de transfer coberto
+  pelo probe server-side).
+
+## M14 — Economia / moeda ✅
+*(Metade "venda" do loop. Compra fica gated no mercado da cidade — M16.)*
+- `Player.Money` (int) — moeda in-game, persistida (migration **v6**, coluna `money`).
+- `internal/game/economy.go`: `sellPrices` (madeira 1, pedra 2, gel 3, osso 4,
+  pelagem 5, prancha 3, tijolo 6, coração ogro 50). `SellPrice(id)`.
+  Itens ausentes = não vendáveis (ferramentas/estruturas sem revenda por ora).
+- `trySell` (+ `World.Sell` + `sellCmd`): remove itens (clamp ao estoque),
+  credita `n×preço`. No-op silencioso p/ item sem preço. Money viaja no `Tick`.
+- Proto: `TypeSell` (cliente→server), `Tick.Money` + `Welcome.PlayerMoney`.
+- Persistência: `RecordPlayer` + `PlayerRecord` + queries ganharam `money`;
+  restaurado no join.
+- Cliente: HUD mostra `$N` em dourado; tecla **K** vende a pilha inteira do
+  slot ativo do hotbar (venda "global" temporária até o mercado).
+- Testes: `probe_m14_test.go` (venda credita preço, oversell clampa, item sem
+  preço no-op, money acumula). Build/vet/test verdes.
+- Verificado browser: HUD renderiza `$0` em dourado (autoritativo do server),
+  tecla K sem crash. Incremento real de venda coberto pelo probe server-side
+  (browser não tem inventário real sem minerar).
+- **Limitação consciente:** vender em qualquer lugar contraria o design
+  cidade-segura-com-mercado; é primitiva temporária a ser gated no M16.
+
+## M15 — Zonas autoradas ✅
+*(Camada de regiões fixas sobre o mapa procedural. Fecha a Fase A.)*
+- `internal/game/zone.go`: `Zone` (retângulo de tiles + tipo + dono), `ZoneType`
+  (`Wild`=0 default, `Safe`=1, `Farm`=2). World tem `zones []*Zone`.
+- **Zona segura** criada no boot ao redor do spawn (`spawnSafeZone`, raio
+  `SafeZoneRadiusTiles=12`, casa com o clearing do terreno).
+- Gating server-side:
+  - `canEditTile(p,tx,ty)`: wild=livre, safe=ninguém, farm=só o dono (nome).
+  - `canSpawnAt(tx,ty)`: mobs só em wild (cidade/fazendas pacíficas).
+  - Hooks: `canMine` (bloqueia mineração), `tryPlace` (bloqueia construção),
+    `trySpawnMobs` (pula tiles não-spawnáveis).
+- Proto: `Welcome.Zones []Zone` ship das regiões ao cliente.
+- Cliente: render das zonas (tint + borda tracejada — verde safe, âmbar farm);
+  `editBlocked(tx,ty)` espelha o gate em `hoverTarget`/`placeTarget` (sem barra
+  de mineração nem ghost de construção em área protegida).
+- Farm plots (ownership dinâmico) e prédios da cidade reusam esta camada —
+  M16/M17.
+- Testes: `probe_m15_test.go` (safe bloqueia edit+spawn, wild libera, farm
+  owner-gated, mineração/place em safe no-op). Probes pré-M15 (M11/M12/M12.5)
+  ganharam `w.zones = nil` — testam mecânica de edit no spawn, sem gating.
+- Verificado browser: borda tracejada verde da zona segura renderiza ao redor
+  do spawn; edição prevista bloqueada dentro. Build/vet/test verdes.
+
+## M16 — Cidade: Mercado ✅
+*(Fase B começa. Fecha a metade "compra" do M14. Hospital + 20 casas → M16.5/M16.7.)*
+- Novo tile `TileMarket` (18, sólido, **indestrutível** HP 0). Autorado no boot
+  via `AddOverride` (pré-gen), 3 tiles a leste do spawn, dentro da zona segura.
+- `internal/game/town.go`: `setupTown` (autora fixtures + grava coords),
+  `nearMarket(p)` (proximidade `MarketReach=MineRange`). World `marketTiles`.
+- `economy.go`: `buyPrices` (catálogo: madeira 3, pedra 4, bandagem 12,
+  ferramentas 25, porta 20, cama 40, baú 45). `BuyPrice`, `BuyCatalog`/
+  `SellCatalog` (ordem estável p/ welcome).
+- `tryBuy`: gated por `nearMarket`; clamp por dinheiro (afford) + espaço de
+  inventário (`min3`); debita money, concede item. `ShopTx`/`shopTxCmd` roteia
+  buy→`tryBuy`, sell→`trySell` (reusa preços M14). Interagir com mercado →
+  `sendShopOpen`.
+- Proto: `Welcome.ShopBuy/ShopSell` (`PriceItem`), `TypeShopOpen` ("shop",
+  server→cliente), `TypeShopTx` ("shop_tx", cliente→server).
+- Cliente: render do stall (toldo listrado); painel de loja (reusa estilo do
+  baú) — coluna **Comprar** (catálogo + preços, itens inacessíveis com `.dim`)
+  e **Vender** (inventário vendável + preços, clique=pilha, shift=1). Abre via E
+  no mercado; fecha Esc/E/sair de alcance. Money no header, refresh em inv/tick.
+- Testes: `probe_m16_test.go` (buy debita+clampa por afford, proximity-gate
+  no-op longe, sell credita). Probe M10 ganhou limpeza de fixtures (tile do
+  mercado, sólido, absorvia o projétil do esqueleto no path do teste).
+- Verificado browser: stall renderiza; player anda até o mercado, painel abre
+  e **permanece** (proximidade real ao tile confirmada); catálogo (9 itens) +
+  preços + estado dim ($0) + coluna vender (3 itens) corretos. Build/vet/test verdes.
+
+## M16.5 — Hospital ✅
+*(Cura paga. Completa a dupla mercado+hospital da cidade. Casas → M16.7.)*
+- Novo tile `TileHospital` (19, sólido, indestrutível). Autorado a oeste do
+  spawn (mercado a leste), dentro da zona segura.
+- `town.go`: `HealCostPerHP=1`; `nearTile` generalizado (nearMarket+nearHospital
+  reusam); `hospitalTiles`.
+- `tryHeal(p)`: gated por `nearHospital`; cura `min(missing, money/custo)` HP,
+  debita o custo. No-op se longe / HP cheio / sem dinheiro. Instant via interação
+  (E no hospital) — sem painel novo, reusa a primitiva `interact`. HP+money
+  sobem/descem via Tick.
+- Cliente: render do prédio (branco + cruz vermelha). Interação já wired.
+- Testes: `probe_m165_test.go` (cura debita+clampa por dinheiro, gates de
+  proximidade/HP-cheio/sem-dinheiro). Build/vet/test verdes.
+- Verificado browser: cidade renderiza hospital (oeste) + mercado (leste)
+  flanqueando o spawn; cruz vermelha visível.
+
+## M16.7 — 20 Casas ✅
+*(Fecha a cidade. Exercita ownership de zona — base reusada por M17 fazendas.)*
+- `ZoneType.ZoneHouse` (3) + `Zone.ID` (identificador estável p/ ownership
+  persistida). `ownerOnly()` agrupa farm+house no gating owner-only.
+- `town.go`: `setupHouses` autora 20 zonas (grid 5×4, 4×4 tiles, ao sul da zona
+  segura p/ não serem sombreadas por ela em `zoneAt`). IDs 1..20. `ApplyHouseOwners`
+  restaura dono por ID no boot.
+- `tryClaim(p)`: jogador nomeado, dentro de casa não-possuída, sem já ter casa →
+  vira dono. `broadcastZoneOwner` notifica todos (overlay/predição). `Claim`/`claimCmd`.
+- Persistência: migration **v7** `houses(id, owner)`; `LoadHouses`/`SetHouseOwner`;
+  canal `houses` no persister (upsert). Boot aplica via `ApplyHouseOwners`.
+- Proto: `Welcome.Name` (cliente agora sabe seu nome → gate de ownership client-side,
+  gap deixado no M15), `Zone.ID`, `ZoneUpdate` (server→cliente), `TypeClaim`.
+- Cliente: `myName` do welcome; `editBlocked` agora respeita ownership de
+  casa/fazenda (bloqueado salvo `z.owner === myName`); tecla **P** reivindica;
+  `zone_update` atualiza dono ao vivo; `drawZones` colore por dono (minha=verde,
+  alheia=vermelho, livre=âmbar).
+- Testes: `probe_m167_test.go` (20 casas, claim, owner-edita/intruso-não,
+  uma-por-jogador, anon-rejeitado, restore por ID). Build/vet/test verdes.
+- Verificação browser: server-side coberto por probe; render reusa o path do
+  `drawZones` já validado no M15 (zona segura). Navegação até a banda das casas
+  via walk não foi pixel-capturada — overshoot por latência de input no harness,
+  não defeito de código.
+
+## M17 — 20 Fazendas compráveis ✅
+*(Fecha a cidade do lado ownership pago. Reusa toda a base de casas M16.7 +
+economia M14. Base p/ farming M18 + animais M19.)*
+- `ZoneFarm` (2) já existia (M15); agora autorado de fato. Compra **paga**
+  (vs. claim grátis de casa) é a única diferença mecânica real.
+- `town.go`: `setupFarms` autora 20 zonas `ZoneFarm` (grid 5×4, **6×6 tiles** —
+  maiores que casas p/ caber plantio M18; a **leste** da zona segura, casas ao
+  sul). IDs **101..120** (`FarmIDBase=100`) — offset dos IDs de casa (1..20) p/
+  o espaço de ID compartilhado do `ZoneUpdate` não colidir no cliente.
+  `ApplyFarmOwners` restaura dono por ID no boot.
+- `tryBuyFarm(p)`: jogador nomeado, dentro de fazenda livre, sem já ter fazenda,
+  com `Money >= FarmPrice` → debita `FarmPrice` (**100**, `economy.go`), vira dono,
+  `broadcastZoneOwner`, persiste fazenda **e** money. No-op silencioso senão.
+  `BuyFarm`/`buyFarmCmd`/`TypeBuyFarm`.
+- Edição owner-only reusa `ownerOnly()` (já cobria `ZoneFarm`) — zero código novo
+  de gating server nem client (`editBlocked` type 2 já tratava fazenda).
+- Persistência: migration **v8** `farms(id, owner)`; `LoadFarms`/`SetFarmOwner`
+  (espelho de houses); canal `farms` no persister (reusa `houseSnapshot`, tabela
+  própria p/ schema autodocumentado). Boot aplica via `ApplyFarmOwners`.
+- Cliente: tecla **B** compra a fazenda onde está; `drawZonePrompt` mostra CTA
+  centralizado ao pisar em casa/fazenda livre ("Pressione B para comprar... $100").
+  Welcome já enviava as zonas farm → overlay/predição funcionam sem mudança.
+- Testes: `probe_m17_test.go` (20 fazendas, compra debita exato, falha-sem-dinheiro
+  não-cobra, owner-edita/intruso-não, uma-por-jogador, anon-rejeitado, restore por
+  ID). Ajustado `probe_m15_test.go`: tile "wild" movido p/ o norte (banda leste
+  agora tem fazendas — assertiva antiga de "sem zona a leste" virou falsa).
+  Build/vet/test verdes. Migration v7→v8 validada em db real (user_version=8).
+
+## M18 — Farming ✅
+*(Dá função à fazenda M17. Fecha o loop econômico: semente→trigo→venda.)*
+- Tiles (`tilemap/tile.go`): `TileSoil` (20) + 3 estágios de trigo
+  `TileWheat1/2/3` (21/22/23). Todos não-sólidos + HP 0 (não mineráveis —
+  geridos pelo sistema de farming, não pelo loop de mineração).
+- Itens (`items.go`): `ItemWheatSeed` (16, plantável) + `ItemWheat` (17,
+  produto vendável). `plantTable`/`PlantFor` (semente→trigo1), distinto de
+  `placeTable` porque planta só em solo + registra crop. Semente entra em
+  `PlaceableItemInfos` (hotbar, ghost = sprout).
+- Economia (`economy.go`): semente comprável ($5, mercado), trigo vendível
+  ($8). Colheita `CropYield=3` → 3×8=24 vs 5 = lucro claro.
+- Estado de crop (`crop.go`): `Crop{PlantedAt}`; estágio **derivado do tempo
+  decorrido** (`GrowStageDuration=15s`, 2 estágios → maduro em 30s). Encodar
+  crescimento como tempo (não tick-count) faz crops continuarem maturando com
+  o servidor **desligado** — persistência guarda só `PlantedAt`, estágio
+  recomputado no load.
+- Mecânica (`world.go`): **arar** via `interact` (E) em grama/terra → soil
+  (gated por `canEditTile`); **plantar** = ramo seed em `tryPlace`→`tryPlant`
+  (exige `TileSoil` + estoque); **crescer** = `tickCrops` (a cada
+  `CropTickInterval=10` ticks) avança tile + broadcast + persist ao cruzar
+  estágio; **colher** via `interact` em trigo maduro→`tryHarvest` (rende
+  `CropYield` trigo, volta a soil, limpa crop). Guard: plantar estrutura sobre
+  crop deleta o crop (senão `tickCrops` sobrescreveria o tile colocado).
+- Persistência: migration **v9** `crops(tx,ty,planted)`; `LoadCrops`/
+  `UpsertCrops`/`DeleteCrop` (espelho de containers); canal `crops` no
+  persister (`cropSnapshot`, upsert+delete em lote). Boot via `AddCrop`
+  (recomputa estágio + seta tile). Helper `recordTile`.
+- Cliente: render de soil (sulcos) + trigo (talos que crescem/douram por
+  estágio); nomes/cores p/ semente+trigo; `farmHint` (hint contextual sob o
+  cursor: arar/plantar/colher) com prioridade no `drawZonePrompt`. Interact (E)
+  e place (clique) já wired desde M12 — zero mudança de transporte.
+- Testes: `probe_m18_test.go` (arar→plantar→crescer→colher→vender + restore;
+  rejeita plantar fora de solo, colher solo vazio). Build/vet/test verdes.
+  Migration v8→v9 validada em db real (user_version=9). Browser: carga limpa,
+  sem erros JS no loop de render, semente no hotbar. Loop server coberto por
+  probe (verificação browser do ciclo completo impedida por mobs no wild +
+  crescimento de 30s — reforça que farming pede plot seguro M17).
+
+## M19 — Animais / Livestock ✅
+*(Produção passiva na fazenda. 2º loop econômico: comprar animal → coletar
+produto → vender. Entidade separada do Mob p/ não tocar combate.)*
+- Entidade `Animal` (`animal.go`): struct própria + `animals map[uint32]*Animal`
+  + `nextAnimalID`. NÃO reusa Mob (evita enroscar aggro/projétil/loot/XP). Reusa
+  wander (`pickWanderTarget`), readiness-por-tempo (como crops) e shape de
+  persistência (como containers). Tipos: `AnimalChicken`(1, ovo, 20s),
+  `AnimalCow`(2, leite, 40s). `AnimalSpec{Item,Produce,ProduceInterval,Speed,Size}`.
+- Itens (`items.go`): `ItemChicken`(18)/`ItemCow`(19) compráveis+placeable;
+  `ItemEgg`(20)/`ItemMilk`(21) produto vendável. Ghost tiles **render-only**
+  90/91 (nunca viram tile no mapa — só ícone no hotbar/ghost).
+- Economia: galinha $30/cow $80 (compra); ovo $6/leite $14 (venda). Paga-se em
+  ~5-6 produtos.
+- **Sem novos tipos de mensagem**: comprar = `ShopTx`; soltar = `Place`
+  (ramo `AnimalForItem`→`tryDeployAnimal`); coletar = `Interact`.
+- Mecânica (`world.go`): **deploy** `tryDeployAnimal` gated por `ownsPlotAt`
+  (zona owner-only do jogador — fazenda/casa própria) + range + tile não-sólido
+  + estoque → spawna entidade, consome item, persiste. **Wander** `tickAnimals`
+  (passivo, sem aggro). **Coletar** `tryCollectAnimal` no topo de `tryInteract`
+  (animais ficam em tiles comuns → checar antes do switch): se `ready` (elapsed
+  ≥ interval) concede 1 produto + reseta timer + persiste. `visibleAnimals`
+  (culling por chunk, flag `Ready`) → `Tick.Animals`.
+- Persistência: migration **v10** `animals(id,type,x,y,owner,last_produce)`;
+  `LoadAnimals`/`UpsertAnimals`/`DeleteAnimal`; canal `animals` no persister
+  (`animalSnapshot`, upsert+delete lote). Boot via `AddAnimal` (avança
+  `nextAnimalID`, readiness do `last_produce` → produz mesmo offline).
+- Proto: `AnimalTypeInfo` (Welcome, size+produce_seconds), `AnimalState`
+  (Tick, x/y/ready). Transport monta ambos.
+- Cliente: `animals`+`animalTypes` maps; parse welcome/tick (replace+prune como
+  mobs); `drawAnimals` (corpo+bico, bolha "!" quando ready); ghost 90/91 no
+  drawTile; nomes/cores ovo/leite/galinha/vaca; `farmHint` ganha "coletar"
+  (animal ready sob cursor) prioritário.
+- Testes: `probe_m19_test.go` (deploy gated por ownership, consome item,
+  produz após interval, coleta concede+reseta, 2ª coleta nada, econ buy/sell,
+  restore com timer + nextAnimalID). Build/vet/test verdes. Migration v9→v10
+  validada em db real (user_version=10). Browser: carga limpa, sem erros JS,
+  hotbar mostra galinha(9)+vaca(10). Loop server coberto por probe (deploy em
+  browser pede $130 — guest tem $0).
+
+## M20 — Biomas de aventura + gating ambiental ✅  *(Fase C começa)*
+*(Lado "aventura". 2 biomas novos + 3 mobs + DoT ambiental gated por item.)*
+- Biomas (`tilemap/gen.go`): `BiomeSnow` + `BiomeSwamp`. Tiles base `TileSnow`(24)
+  /`TileSwamp`(25) walkable. `BiomeAt` re-particionado p/ a faixa REAL do fBm
+  (~[0.33,0.83], NÃO [0,1] — 1ª tentativa c/ threshold <0.18 gerou 0 tiles de
+  swamp). `biomeSpecs` entries (neve: pinheiros+gelo; pântano: árvores mortas).
+- Mobs (`mob.go`): `MobYeti`(5, neve, tank lento HP140), `MobVampire`(6, pântano,
+  bruiser rápido), `MobGhost`(7, pântano, ranged). Specs+XP+loot (yeti→2 frost
+  hide; vampire→3 osso; ghost→2 gel). **Refatorado** `biomeSpawnWeights` struct→
+  `[]mobWeight{mob,weight}` (lista ponderada por bioma; append em vez de overload
+  de slots). `pickMobTypeForBiome` roda roleta sobre a lista.
+- Itens (`items.go`): `ItemColdCoat`(22, anti-frio enquanto CARREGADO, não
+  equipado), `ItemFrostHide`(23, loot yeti). Receita 9: 3 frost hide→casaco.
+- Economia: casaco comprável $40 (mercado, prep antes do frio) + craftável;
+  frost hide vendível $20.
+- **Gating ambiental** (`world.go` `applyEnvironment`): jogador em **tile**
+  `TileSnow` sem casaco → DoT `ColdDamagePerSecond=3` (acumulador, ~30s do cheio
+  à morte). Reusa `applyMobHit` (corta HP + reseta regen). `p.Cold`/`p.ColdAccum`
+  (session-only). **BUG corrigido**: gate por TILE (não `BiomeAt` região) — senão
+  clareira-de-spawn forçada-grama DENTRO de bioma neve congelaria o jogador no
+  spawn (pegou via flakiness do M11). Proto `Tick.Cold` p/ overlay cliente.
+- Cliente: TILE_COLOR+drawTile neve(24)/swamp(25); MOB_STYLE yeti/vampire/ghost;
+  nomes/cores casaco+frost hide; overlay azul pulsante + aviso "❄ FRIO! compre
+  Casaco" quando `tick.cold`.
+- Testes: `probe_m20_test.go` (ambos biomas geram, 3 mobs c/ spec+loot+XP, viés
+  de spawn por bioma, DoT sem casaco / sem-DoT com casaco, econ+craft). Sem nova
+  migration (biomas procedurais, mobs/frio efêmeros — db fica v10). Build/vet/test
+  verdes 5× (sem flake após fix). Browser: carga limpa, sem erros JS; movimento
+  in-page não alcançou neve (limitação overshoot do harness) — biomas+frio
+  cobertos por probe (`findBiomeTile` prova geração).
+
+## M21 — Veículos ✅
+*(Mount → multiplicador de velocidade. Estado efêmero, item persiste.)*
+- `vehicle.go`: `VehicleType` (none/horse(1)/moto(2)/car(3)) + `VehicleSpec
+  {Item,SpeedMult}`. Registry slow→fast: cavalo ×1.6, moto ×2.2, carro ×2.8.
+  `VehicleForItem`, `speedMultFor`, `VehicleSpecs`.
+- Itens (`items.go`): `ItemHorse`(24)/`ItemMoto`(25)/`ItemCar`(26) compráveis,
+  NÃO consumidos. Economia: $120/$300/$600 (escalam c/ velocidade).
+- `Player.Vehicle` (session-only; item fica no inventário persistido).
+  `EffectiveSpeed()` = base × `speedMultFor(Vehicle)`; `movePlayer` usa ela.
+- Mount: tecla **M** → `TypeMount` (sem arg) → `tryToggleMount`: se montado
+  desmonta; senão monta o **melhor veículo possuído** (registry slow→fast).
+  `ToggleMount`/`mountCmd`. Sem plumbing de item-arg.
+- Wire: `Tick.Speed` (efetiva, p/ predição cliente ficar em sync ao montar) +
+  `Tick.Vehicle`; `OtherState.Vehicle` (render de outros montados). Sem
+  Welcome catalog novo (compra via mercado já existente).
+- Cliente: tecla M envia mount; tick atualiza `speed` (predição) + `myVehicle`;
+  `drawPlayer` ganha param vehicle → plataforma colorida + 2 rodas sob o rider;
+  others montados via `OtherState.vehicle`; nomes/cores cavalo/moto/carro.
+- Testes: `probe_m21_test.go` (EffectiveSpeed foot/montado, toggle mount/dismount,
+  no-op sem veículo, monta o mais rápido possuído, econ escalona). Sem nova
+  migration (mount efêmero, itens no inventário). Build/vet/test verdes. Browser:
+  carga limpa, sem erros JS, tecla M no-op seguro sem veículo (guest $0 → compra
+  coberta por probe).
+
+---
+
+## M22 — NPCs ✅
+*(Habitantes fixos na cidade + diálogo. Gancho p/ quests futuras.)*
+- `npc.go`: struct `NPC{ID,Name,TX,TY,Dialogue[]}`. 3 inhabitantes autorados
+  determinísticamente do spawn em `setupNPCs` (chamado de setupTown): Prefeita
+  Ovis (N), Comerciante Greta (SE, perto do mercado), Doutor Alvin (SW, perto
+  do hospital). Não movem, não lutam, não persistem — re-autorados a cada boot
+  como fixtures de tile. Diálogo estático hoje; struct é o gancho p/ quests.
+- `tryTalkNPC(p,tx,ty)` no topo de `tryInteract` (NPCs ficam em chão comum →
+  checar antes do switch de tile, como animais). Match exato de tile → envia
+  `NPCDialogue`. `sendNPCDialogue` espelha `sendShopOpen`.
+- Wire: `Welcome.NPCs []NPCInfo{ID,Name,X,Y}` (estático, NPCs nunca movem →
+  one-shot welcome, não per-tick). `NPCDialogue{Name,Lines}` server→client
+  (`TypeNPCDialogue`). `CenterX/CenterY` (px) exportados p/ transport.
+- Cliente: parse `welcome.npcs`; `drawNPCs` (figura roxa robada + nome sempre
+  visível); painel de diálogo DOM (`showDialogue`/`closeDialoguePanel`, reusa
+  `id='chest'` p/ herdar CSS de overlay+cpanel, + `.dlgbody/.dlgline`); case
+  `npc_dialogue`; Esc/E fecham; `farmHint` ganha "Pressione E para falar com X".
+- **BUG corrigido** (afetava M17+M21): `craftKeys` continha `'b'` e `'m'` — mesmas
+  teclas de buy-farm (M17) e mount (M21). Check de craft roda ANTES → B craftava
+  tijolo, M craftava machado; ações ficavam sombreadas (dead code). Fix: craftKeys
+  `b→r`, `m→t` (rebind sem renumerar recipe IDs).
+- Testes: `probe_m22_test.go` (NPCs autorados c/ nome+diálogo, tiles distintos,
+  talk via interact entrega mensagem, no-op fora de tile). Sem migration (NPCs
+  efêmeros/autorados). Build/vet/test verdes. Browser: 3 NPCs renderizam c/
+  labels; diálogo round-trip confirmado (painel criado ao interagir via WS real).
+
+## M23 — Tiers de ferramenta + durabilidade ✅  *(Fase D começa)*
+*(Wood→stone tier + ferramentas quebram com uso. Fecha pendência do M11.)*
+- Tiers (`tools.go`): `ToolSpec` ganha `Durability`. Stone tier (M23) >
+  wood em poder + durabilidade: picareta/machado MineMul 3→6, espada bonus
+  5→10; durabilidade wood ~50-60, stone 120-150. `toolSpecs` append puro
+  (Category reusada, `bestTool` já escolhe o mais forte).
+- Itens (`items.go`): `ItemStonePickaxe`(27)/`StoneAxe`(28)/`StoneSword`(29).
+  Recipes 10-12: stone+plank (craftáveis, não compráveis — exigem minerar pedra).
+- Durabilidade (`world.go`): `Player.ToolWear map[ItemID]int16` (session-only —
+  "repara" no relog). `wearTool(p,item)`: +1 uso; ao atingir `Durability` consome
+  1 do stack + reseta wear + `sendSysMsg` ("ferramenta quebrou"). `bestToolItem`
+  (novo) retorna o item escolhido p/ aplicar wear. Hooks: `wearMiningTool` por
+  tick de mineração com tool casando o tile; sword por golpe que conecta.
+- Wire: `SysMsg{Text}` server→client (`TypeSysMsg`) — notice leve reusável.
+- Cliente: case `sys_msg`→`log`; nomes/cores stone tools; **craftKeys estendido
+  p/ 13** (c,v,r,n,t,z,x,f,g,**q,i,o,u**) pois agora há 13 recipes — stone tools
+  nas teclas i/o/u (rótulos podem ficar fora da tela à direita, mas a tecla
+  funciona). Sem live-durability-bar (wear é session-only) — break via toast.
+- Testes: `probe_m23_test.go` (stone>wood + craftável, bestTool/mineDamageFor
+  usam stone, wear→break consome+reseta+notifica, stack handoff, último some,
+  sword desgasta no golpe). Sem migration (wear session-only). Build/vet/test
+  verdes. Browser: craft bar reflete rebind ([R] bandagem, [N] picareta), sem
+  erros JS.
+- **Polish adiado p/ M24**: rótulos do craft bar truncam com 13 recipes;
+  barra de durabilidade ao vivo. Teclas funcionam mesmo sem rótulo visível.
+
+## M24 — Áudio + textura (apresentação) ✅
+*(Substituir o "jogo mudo" + flat rects. ESCOPO: zero-dep, sem build, SEM
+assets de arte disponíveis → áudio sintetizado + textura procedural; PNG
+sprites verdadeiros adiados por falta de fonte de arte.)*
+- **Áudio (WebAudio sintetizado, 0 asset files)**: engine no `main.js` —
+  `ensureAudio` cria/resume AudioContext no 1º gesto (keydown/mousedown, pois
+  browser bloqueia áudio antes); `tone(freq,dur,type,gain,slideTo)` (oscilador
+  + envelope) + `noise(dur,gain)` (buffer branco decaindo). `SFX{}`: mine, dig,
+  hit, hurt, levelup, pickup, coin, breaktool, talk. `sfx(name)` best-effort.
+- Hooks de evento (cliente): hurt (HP cai), levelup (msg.level↑), hit (mob.hp
+  cai), dig (chunk_delta), pickup/coin (inv total↑, coin se loja aberta),
+  breaktool (sys_msg M23), talk (showDialogue), mine (tick de mineração,
+  throttle 1/4). Mute tecla **J**.
+- **Textura procedural**: `tileSpeckle(t,sx,sy,tx,ty)` — pontos escuros/claros
+  determinísticos via hash de `(tx,ty)` (estável em world-space, não tremula
+  ao mover câmera) nos tiles de chão (grass/dirt/sand/stone/water/snow/swamp).
+  `drawTile` ganha params tx,ty (callers de hotbar/ghost passam undefined →
+  sem textura, ok). Dá grão "tileset" aos flat fills.
+- Sem Go/probe (milestone puro cliente). Verificação browser: AudioContext liga
+  no gesto sem erro, mute toggle loga, textura renderiza (grão visível vs flat
+  antigo), zero erros JS.
+- **Adiado** (precisa fonte de arte, fora do zero-dep sem pipeline): PNG sprite
+  sheets / tilesets reais, música. Polish do M23 (craft bar wrap, durability bar)
+  permanece aberto.
+
+## M25 — Chat + ciclo dia/noite ✅  *(Fase D / roadmap original completos)*
+*(Social + mundo vivo. Fecha o escopo de design original.)*
+- **Ciclo dia/noite** (`world.go`): `TimeOfDay()` = `tickCount % DayLengthTicks
+  / DayLengthTicks` (0..1, 0=meia-noite, 0.5=meio-dia) — DERIVADO do contador
+  de tick, zero estado/persistência. `DayLengthTicks=12000` (~10min @20Hz).
+  `nightFactor` (cosseno suave, 1 meia-noite→0 meio-dia); `spawnChanceNow` =
+  base × (1+0.9·night) → mobs até ~1.9× mais frequentes à noite. `Tick.TimeOfDay`
+  ao cliente.
+- **Chat** (`world.go`): `Chat(id,text)`→`chatCmd`→`tryChat`: `sanitizeChat`
+  (trim + tira chars de controle <0x20/0x7f incl. newline/tab + clampa
+  `MaxChatLen=200`) → `broadcastChat` a TODOS. Guest sem nome → "convidado-pN".
+  Proto `Chat{Text}` (client→server, `TypeChat`) + `ChatMsg{From,Text}`
+  (server→all, `TypeChatMsg`). Dispatch em ws.go.
+- Cliente: input DOM `#chatbox` (Enter abre/envia, Esc cancela; captura teclado
+  sem mover player — handler retorna cedo sem preventDefault → char vai pro
+  input); `chat_msg`→`log('chat',...)` (azul); **tint dia/noite** overlay
+  azul-escuro escalado por `darkness=(cos(2π·tod)+1)/2` (sob o HUD, UI legível);
+  `tod` parseado do tick.
+- Testes: `probe_m25_test.go` (TimeOfDay avança+wrap, night spawn>day, chat
+  broadcast a 2 players, sanitize tira control+clampa, vazio dropa, guest
+  fallback). Sem migration (tempo derivado, chat efêmero). Build/vet/test verdes.
+  Browser: tint noturno visível (boot @ tick0=meia-noite), chat enviado→broadcast
+  →render ("convidado-p1: olá mundo da vila!"), zero erros JS.
+
+---
+
+## Estado de qualidade (verificado em 2026-05-31)
+- `go build ./...` — limpo.
+- `go vet ./...` — limpo.
+- `go test ./...` — todos passam (`game`, `tilemap`; probes M9–M23 + M25 verdes; M24 é cliente-only).
+- Frontend: vanilla JS, zero dependências (restrição arquitetural mantida). Áudio = WebAudio sintetizado, sem arquivos.
+
+---
+
+## Extra — Scaffolding de sprites (PNG opcional) ✅
+- **Loader de atlas** (`main.js`): `loadAtlas(name,src,cols)` carrega PNGs de
+  `/assets/` via `Image()` (zero-dep, sem build); `blitSprite(name,idx,...)`
+  desenha célula 32×32 com `drawImage`, retorna false se o atlas não carregou
+  → **fallback procedural** em todo draw. Wired em tiles/mobs/animais/player/
+  NPC/itens-no-chão. Sem PNG = render procedural (M24) intacto; com PNG = sprites.
+  Mapas ID→célula: `TILE_SPRITE`/`MOB_SPRITE`/`ANIMAL_SPRITE`/`PLAYER_SPRITE`/
+  `NPC_SPRITE`/`itemSpriteIndex`. Nenhuma mudança de wire/Go (servidor já serve
+  `web/` estático; assets em `web/assets/`).
+- **`docs/sprite-prompts.md`**: prompts de IA prontos p/ gerar os 5 atlases
+  (tiles/mobs/animals/entities/items) com TODAS as specs (grade 32px exata, sem
+  gutter, transparência, ordem row-major = mapa do código). Só dropar os PNGs.
+- Verificado: sem os PNGs, jogo roda procedural sem erro JS (só 404 de rede
+  inofensivos → `naturalWidth===0` → fallback).
+
+## Extra — Tela de ajuda + `docs/ideias.md` ✅
+- **Tela de ajuda** (cliente): painel DOM rolável aberto por **?** ou **F1**
+  (Esc/clique fecham). Guia completo de controles + sistemas em colunas
+  (movimento, mouse, interagir E, fazendas/casas, itens, social, craft com
+  todas as teclas, dicas). Hint persistente "? ajuda" no canto da HUD.
+  `HELP_SECTIONS` (dados→DOM) deve ser mantido em sync com o keydown + recipes.
+- **`docs/ideias.md`**: backlog organizado de extensões/polish/dívida técnica
+  + padrões reusáveis. Tudo fora do escopo original (que está completo).
+
+## 🎉 Roadmap de design original COMPLETO (M0–M25)
+Todos os sistemas da visão (Stardew+Minecraft) implementados: sandbox+combate+
+progressão, economia 2-loops, cidade+casas+fazendas+farming+livestock+NPCs,
+biomas de aventura+gating ambiental, veículos, tiers+durabilidade, áudio, chat+
+dia/noite. **Aberto** (extensões, não escopo original): PNG sprites reais (sem
+assets de arte), tier ferro (precisa minério/smelting), quests (gancho NPC pronto),
+polish UI (craft bar wrap, durability bar), produção: TLS/WSS + rate-limit login.

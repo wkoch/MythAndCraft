@@ -1,0 +1,418 @@
+// Package proto defines the JSON wire format between client and server.
+//
+// Every message has a string type tag in the "t" field. Decode by first
+// unmarshalling into Envelope to read t, then into the concrete type.
+package proto
+
+const (
+	TypeWelcome     = "welcome"
+	TypeInput       = "input"
+	TypeTick        = "tick"
+	TypeChunk       = "chunk"
+	TypeChunkDelta  = "chunk_delta"
+	TypeInventory   = "inv"
+	TypePlace       = "place"
+	TypeCraft       = "craft"
+	TypeUse         = "use"
+	TypeInteract    = "interact"
+	TypeChestState  = "chest"
+	TypeChestXfer   = "chest_xfer"
+	TypeSell        = "sell"
+	TypeShopOpen    = "shop"
+	TypeShopTx      = "shop_tx"
+	TypeClaim       = "claim"
+	TypeBuyFarm     = "buy_farm"
+	TypeMount       = "mount"
+	TypeNPCDialogue = "npc_dialogue"
+	TypeSysMsg      = "sys_msg"
+	TypeChat        = "chat"     // client → server: send a chat line
+	TypeChatMsg     = "chat_msg" // server → clients: a broadcast chat line
+	TypeZoneUpdate  = "zone_update"
+)
+
+// Envelope is used to peek the message type before full decoding.
+type Envelope struct {
+	T string `json:"t"`
+}
+
+// MineableTile tells the client the HP of a mineable tile type so it
+// can render progress bars locally.
+type MineableTile struct {
+	ID uint16 `json:"id"`
+	HP int    `json:"hp"`
+}
+
+// PlaceableItem maps an inventory item to the tile it produces when
+// placed. Sent in Welcome so the client can build its hotbar and
+// placement ghost without hardcoded tables.
+type PlaceableItem struct {
+	Item uint16 `json:"item"`
+	Tile uint16 `json:"tile"`
+}
+
+// RecipeItem is a (item, count) pair in a recipe.
+type RecipeItem struct {
+	Item  uint16 `json:"item"`
+	Count int    `json:"count"`
+}
+
+// Recipe describes a crafting conversion. IDs are stable across
+// versions; new recipes append.
+type Recipe struct {
+	ID      uint8        `json:"id"`
+	Inputs  []RecipeItem `json:"inputs"`
+	Outputs []RecipeItem `json:"outputs"`
+}
+
+// Welcome is sent once on connect with all the sim parameters the
+// client needs for local prediction.
+type Welcome struct {
+	T      string  `json:"t"`
+	ID     string  `json:"id"`
+	Name   string  `json:"name"`
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	Speed  float64 `json:"speed"`
+	TickMS int     `json:"tick_ms"`
+	WorldW float64 `json:"world_w"`
+	WorldH float64 `json:"world_h"`
+
+	ChunkSize int `json:"chunk_size"`
+	TileSize  int `json:"tile_size"`
+	MapCW     int `json:"map_cw"`
+	MapCH     int `json:"map_ch"`
+
+	PlayerW float64 `json:"player_w"`
+	PlayerH float64 `json:"player_h"`
+
+	SolidTiles     []uint16        `json:"solid_tiles"`
+	MineableTiles  []MineableTile  `json:"mineable_tiles"`
+	PlaceableItems []PlaceableItem `json:"placeable_items"`
+	Recipes        []Recipe        `json:"recipes"`
+	MineRange      float64         `json:"mine_range"`
+
+	// Combat parameters.
+	MobTypes    []MobTypeInfo `json:"mob_types"`
+	PlayerMaxHP int16         `json:"player_max_hp"`
+	AttackRange float64       `json:"attack_range"`
+
+	// Livestock (M19): stats so the client can render animals + readiness.
+	AnimalTypes []AnimalTypeInfo `json:"animal_types"`
+
+	// Progression + inventory management. PlayerXP/Level/MaxHP/AttackDamage
+	// reflect the current player's state; they replace the static values
+	// above for this session.
+	InventoryCap    int   `json:"inventory_cap"`
+	PlayerXP        int   `json:"player_xp"`
+	PlayerLevel     int   `json:"player_level"`
+	PlayerAttackDmg int16 `json:"player_attack_dmg"`
+	XPPerLevel      int   `json:"xp_per_level"`
+	PlayerMoney     int   `json:"player_money"`
+
+	// Authored zones overlaid on the map (M15): safe town, farm plots.
+	Zones []Zone `json:"zones"`
+
+	// Town inhabitants (M22): static NPCs the client renders + can talk to.
+	NPCs []NPCInfo `json:"npcs"`
+
+	// Market price tables (M16). Static; the client renders the shop from
+	// these + the player's live inventory/money.
+	ShopBuy  []PriceItem `json:"shop_buy"`
+	ShopSell []PriceItem `json:"shop_sell"`
+}
+
+// PriceItem is an (item, price) pair for a shop catalog.
+type PriceItem struct {
+	Item  uint16 `json:"item"`
+	Price int    `json:"price"`
+}
+
+// ShopOpen (server → client) tells the client to open the market panel,
+// triggered by interacting with a market tile.
+type ShopOpen struct {
+	T  string `json:"t"`
+	TX int    `json:"tx"`
+	TY int    `json:"ty"`
+}
+
+// ShopTx (client → server) is a market transaction: buy=true purchases,
+// false sells. The server re-checks proximity, money, and stock.
+type ShopTx struct {
+	T     string `json:"t"`
+	Item  uint16 `json:"item"`
+	Count int    `json:"count"`
+	Buy   bool   `json:"buy"`
+}
+
+// NPCInfo is a town inhabitant's static position + name, shipped in Welcome
+// (M22). NPCs never move, so they ride the one-shot welcome, not per-tick.
+type NPCInfo struct {
+	ID   int     `json:"id"`
+	Name string  `json:"name"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+}
+
+// NPCDialogue (server → client) carries an NPC's lines in reply to talking
+// to it (interact on its tile). The client shows a dialogue panel.
+type NPCDialogue struct {
+	T     string   `json:"t"`
+	Name  string   `json:"name"`
+	Lines []string `json:"lines"`
+}
+
+// SysMsg (server → client) is a one-line system notice the client logs,
+// e.g. "your tool broke" (M23). Lightweight + reusable for future events.
+type SysMsg struct {
+	T    string `json:"t"`
+	Text string `json:"text"`
+}
+
+// Chat (client → server) is a player-typed chat line (M25). The server
+// clamps length, strips control chars, and broadcasts a ChatMsg.
+type Chat struct {
+	T    string `json:"t"`
+	Text string `json:"text"`
+}
+
+// ChatMsg (server → clients) is a broadcast chat line attributed to its
+// sender (M25).
+type ChatMsg struct {
+	T    string `json:"t"`
+	From string `json:"from"`
+	Text string `json:"text"`
+}
+
+// Zone is an authored region the client renders + uses to gate edit
+// prediction. Type: 0 wild, 1 safe, 2 farm, 3 house. Bounds inclusive tiles.
+type Zone struct {
+	ID    int    `json:"id"`
+	Type  uint8  `json:"type"`
+	MinTX int    `json:"min_tx"`
+	MinTY int    `json:"min_ty"`
+	MaxTX int    `json:"max_tx"`
+	MaxTY int    `json:"max_ty"`
+	Owner string `json:"owner,omitempty"`
+}
+
+// ZoneUpdate (server → client) announces a zone's owner changed (e.g. a
+// house was claimed), so clients refresh their overlay + edit prediction.
+type ZoneUpdate struct {
+	T     string `json:"t"`
+	ID    int    `json:"id"`
+	Owner string `json:"owner"`
+}
+
+// Claim (client → server) requests claiming the house the player stands in.
+type Claim struct {
+	T string `json:"t"`
+}
+
+// BuyFarm (client → server) requests purchasing the farm plot the player
+// stands in. The server re-checks the plot is unowned and that the player
+// can afford it.
+type BuyFarm struct {
+	T string `json:"t"`
+}
+
+// GroundItemState is a loot drop visible to the client.
+type GroundItemState struct {
+	ID    uint32  `json:"id"`
+	Item  uint16  `json:"item"`
+	Count int     `json:"count"`
+	X     float64 `json:"x"`
+	Y     float64 `json:"y"`
+}
+
+// MobTypeInfo tells the client a mob kind's stats so it can render HP
+// bars, range indicators, and damage numbers without hardcoded tables.
+type MobTypeInfo struct {
+	ID         uint8   `json:"id"`
+	MaxHP      int16   `json:"max_hp"`
+	Speed      float64 `json:"speed"`
+	Damage     int16   `json:"damage"`
+	MeleeRange float64 `json:"melee_range"`
+	AggroRange float64 `json:"aggro_range"`
+	Size       float64 `json:"size"`
+}
+
+// MobState is a single mob's snapshot for a tick. Only mobs within the
+// recipient's visibility radius are shipped.
+type MobState struct {
+	ID   uint32  `json:"id"`
+	Type uint8   `json:"type"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	HP   int16   `json:"hp"`
+}
+
+// AnimalTypeInfo tells the client an animal kind's stats (size + produce
+// cadence) so it can render the entity and its readiness without hardcoded
+// tables.
+type AnimalTypeInfo struct {
+	ID             uint8   `json:"id"`
+	Size           float64 `json:"size"`
+	ProduceSeconds float64 `json:"produce_seconds"`
+}
+
+// AnimalState is a single livestock entity's snapshot for a tick. Ready
+// signals harvestable produce so the client can show an indicator. Only
+// animals within the recipient's visibility radius are shipped.
+type AnimalState struct {
+	ID    uint32  `json:"id"`
+	Type  uint8   `json:"type"`
+	X     float64 `json:"x"`
+	Y     float64 `json:"y"`
+	Ready bool    `json:"ready"`
+}
+
+// ProjectileState is a live in-flight projectile. Position only — the
+// client interpolates locally between tick snapshots. Type identifies
+// the visual style (e.g. arrow vs bolt) via mob-type lookup.
+type ProjectileState struct {
+	ID   uint32  `json:"id"`
+	Type uint8   `json:"type"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+}
+
+// Place is a one-shot client → server action: "build item at (tx, ty)".
+// The server validates range, target cell vacancy, inventory and
+// player-overlap before applying.
+type Place struct {
+	T    string `json:"t"`
+	TX   int    `json:"tx"`
+	TY   int    `json:"ty"`
+	Item uint16 `json:"item"`
+}
+
+// Craft is a one-shot client → server action: "run recipe rid once".
+// The server validates recipe existence and input availability before
+// consuming inputs and granting outputs.
+type Craft struct {
+	T        string `json:"t"`
+	RecipeID uint8  `json:"rid"`
+}
+
+// Use is a one-shot client → server action: "consume one of item".
+// The server validates the item is consumable and present before
+// applying the effect (e.g. healing).
+type Use struct {
+	T    string `json:"t"`
+	Item uint16 `json:"item"`
+}
+
+// Interact is a one-shot client → server action: "use the tile at
+// (tx, ty)". The server decides what that means per tile (toggle a door,
+// bind a bed as the player's respawn point) after a range check.
+type Interact struct {
+	T  string `json:"t"`
+	TX int    `json:"tx"`
+	TY int    `json:"ty"`
+}
+
+// ChestState (server → client) ships a chest's full contents in reply to
+// opening it (via interact) or after a transfer. TX/TY identify which
+// chest so the client can ignore stale states for a closed panel.
+type ChestState struct {
+	T     string    `json:"t"`
+	TX    int       `json:"tx"`
+	TY    int       `json:"ty"`
+	Cap   int       `json:"cap"`
+	Items []InvItem `json:"items"`
+}
+
+// ChestTransfer (client → server) moves `count` of `item` between the
+// player and the chest at (tx, ty). ToChest deposits; otherwise withdraws.
+// The server clamps by source stock and destination capacity.
+type ChestTransfer struct {
+	T       string `json:"t"`
+	TX      int    `json:"tx"`
+	TY      int    `json:"ty"`
+	Item    uint16 `json:"item"`
+	Count   int    `json:"count"`
+	ToChest bool   `json:"to_chest"`
+}
+
+// Sell (client → server) sells `count` of `item` for money at the
+// server's price table. The server clamps to the player's stock.
+type Sell struct {
+	T     string `json:"t"`
+	Item  uint16 `json:"item"`
+	Count int    `json:"count"`
+}
+
+// Input is the client's per-tick held-key + mining state.
+// MineX, MineY are in world-tile coordinates and only used when Mine is true.
+type Input struct {
+	T     string `json:"t"`
+	Seq   uint32 `json:"seq"`
+	Up    bool   `json:"u"`
+	Down  bool   `json:"d"`
+	Left  bool   `json:"l"`
+	Right bool   `json:"r"`
+	Mine  bool   `json:"m"`
+	MineX int    `json:"mx"`
+	MineY int    `json:"my"`
+}
+
+// Tick is the server's per-tick message to a single client.
+type Tick struct {
+	T           string            `json:"t"`
+	Seq         uint32            `json:"seq"`
+	X           float64           `json:"x"`
+	Y           float64           `json:"y"`
+	HP          int16             `json:"hp"`
+	MaxHP       int16             `json:"max_hp"`
+	XP          int               `json:"xp"`
+	Level       int               `json:"level"`
+	Money       int               `json:"money"`
+	AttackDmg   int16             `json:"attack_dmg"`
+	Cold        bool              `json:"cold,omitempty"`    // in snow without a coat (M20)
+	Speed       float64           `json:"speed,omitempty"`   // effective speed incl. mount (M21)
+	Vehicle     uint8             `json:"vehicle,omitempty"` // own mount type (M21)
+	TimeOfDay   float64           `json:"tod"`               // 0..1 day cycle, 0=midnight (M25)
+	Others      []OtherState      `json:"others"`
+	Mobs        []MobState        `json:"mobs"`
+	Animals     []AnimalState     `json:"animals,omitempty"`
+	GroundItems []GroundItemState `json:"ground_items"`
+	Projectiles []ProjectileState `json:"projectiles,omitempty"`
+}
+
+// OtherState is a remote player's position snapshot.
+type OtherState struct {
+	ID      string  `json:"id"`
+	X       float64 `json:"x"`
+	Y       float64 `json:"y"`
+	Vehicle uint8   `json:"vehicle,omitempty"` // mount type (M21); 0 = on foot
+}
+
+// Chunk ships a full chunk of tiles, row-major.
+type Chunk struct {
+	T     string   `json:"t"`
+	CX    int      `json:"cx"`
+	CY    int      `json:"cy"`
+	Tiles []uint16 `json:"tiles"`
+}
+
+// ChunkDelta updates a single tile in a chunk the client already has.
+type ChunkDelta struct {
+	T    string `json:"t"`
+	CX   int    `json:"cx"`
+	CY   int    `json:"cy"`
+	LX   int    `json:"lx"`
+	LY   int    `json:"ly"`
+	Tile uint16 `json:"tile"`
+}
+
+// InvItem is a (itemID, count) pair in an Inventory snapshot.
+type InvItem struct {
+	ID    uint16 `json:"id"`
+	Count int    `json:"count"`
+}
+
+// Inventory is a full replacement of the player's item counts.
+type Inventory struct {
+	T     string    `json:"t"`
+	Items []InvItem `json:"items"`
+}

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+    <title>Myth&amp;Craft</title>
+    <link rel="stylesheet" href="/css/game.css">
+</head>
+<body>
+    <main>
+        <canvas id="game" width="800" height="600"></canvas>
+        <section id="log" aria-live="polite"></section>
+    </main>
+
+    <!-- Login overlay (M13). Blocks the game until the player logs in,
+         registers, or chooses to play as an ephemeral guest. -->
+    <div id="auth">
+        <div class="card">
+            <h1>Myth&amp;Craft</h1>
+            <input id="auth-name" type="text" placeholder="nome" autocomplete="username" autofocus>
+            <input id="auth-pass" type="password" placeholder="senha" autocomplete="current-password">
+            <div class="row">
+                <button id="btn-login">Entrar</button>
+                <button id="btn-register" class="secondary">Criar conta</button>
+            </div>
+            <div class="msg" id="auth-msg"></div>
+            <button id="btn-guest">jogar como convidado (sem salvar)</button>
+            <div class="hint">conta salva posição, inventário e progresso</div>
+        </div>
+    </div>
+
+    <script>
+    // Auth gate: collect credentials, get a session token, then load the
+    // game. main.js is injected only after this resolves so it never opens
+    // an anonymous socket behind the overlay. Zero dependencies — plain
+    // fetch + DOM.
+    (function () {
+        const nameEl = document.getElementById('auth-name');
+        const passEl = document.getElementById('auth-pass');
+        const msgEl = document.getElementById('auth-msg');
+        const overlay = document.getElementById('auth');
+
+        function startWith(token) {
+            if (token) sessionStorage.setItem('mc_token', token);
+            else sessionStorage.removeItem('mc_token');
+            overlay.remove();
+            const s = document.createElement('script');
+            s.src = '/js/main.js';
+            document.body.appendChild(s);
+        }
+
+        async function authCall(path) {
+            const name = nameEl.value.trim();
+            const password = passEl.value;
+            if (!name || !password) { msgEl.textContent = 'preencha nome e senha'; return; }
+            msgEl.style.color = '#889';
+            msgEl.textContent = 'conectando...';
+            try {
+                const r = await fetch(path, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, password }),
+                });
+                const data = await r.json().catch(() => ({}));
+                if (!r.ok) {
+                    msgEl.style.color = '#f88';
+                    msgEl.textContent = data.error || ('erro ' + r.status);
+                    return;
+                }
+                startWith(data.token);
+            } catch (e) {
+                msgEl.style.color = '#f88';
+                msgEl.textContent = 'falha de rede';
+            }
+        }
+
+        document.getElementById('btn-login').onclick = () => authCall('/api/login');
+        document.getElementById('btn-register').onclick = () => authCall('/api/register');
+        document.getElementById('btn-guest').onclick = () => startWith('');
+        passEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') authCall('/api/login'); });
+    })();
+    </script>
+</body>
+</html>
