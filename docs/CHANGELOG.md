@@ -573,3 +573,11 @@ polish UI (craft bar wrap, durability bar), produção: TLS/WSS + rate-limit log
 - **Cliente**: tecla 0 e roda do mouse alcançam o slot 10 (vaca).
 - Entrar no jogo dentro de um tile sólido move o jogador para o mais próximo livre.
 - Testes: `game/fixes_test.go`, `tilemap/lake_test.go`.
+
+## M27 — Movimento suave e tela cheia ✅
+- Câmera, jogadores, mobs, animais e projéteis são interpolados entre os ticks
+  (`moveTo`/`viewPos`); a simulação e a predição seguem em 20 Hz.
+- Canvas ocupa a janela, com zoom inteiro (~17 tiles de altura) e escala própria
+  para a interface (`setLayer`). A câmera para nas bordas do mapa.
+- Log vira mensagens que somem; dados de depuração só com F3.
+- Aviso de ação ("Pressione B…") não fica mais atrás da barra de itens.

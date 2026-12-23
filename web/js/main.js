@@ -6,12 +6,44 @@
     const ctx = canvas.getContext('2d');
     const logEl = document.getElementById('log');
 
+    // --- View: full-window canvas ---
+    // The backing store matches physical pixels. The world is drawn at a whole
+    // number of device pixels per world pixel (crisp pixel art); the HUD has
+    // its own scale. setLayer switches between them: VW/VH are always the
+    // visible size in the current layer's units.
+    const TARGET_TILES_HIGH = 17;
+    let zoom = 1, uiScale = 1, layerScale = 1;
+    let VW = 0, VH = 0;
+    let camX = 0, camY = 0; // world position of the view's top-left corner
+
+    function resizeView() {
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(1, Math.round(innerWidth * dpr));
+        const h = Math.max(1, Math.round(innerHeight * dpr));
+        if (canvas.width !== w) canvas.width = w;
+        if (canvas.height !== h) canvas.height = h;
+        zoom = Math.max(1, Math.round(h / (TARGET_TILES_HIGH * 32)));
+        uiScale = Math.max(1, Math.round(h / 400) / 2);
+        setLayer(zoom);
+    }
+    function setLayer(scale) {
+        layerScale = scale;
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+        VW = canvas.width / scale;
+        VH = canvas.height / scale;
+    }
+    // snap rounds a coordinate to a whole device pixel in the current layer.
+    const snap = (v) => Math.round(v * layerScale) / layerScale;
+    addEventListener('resize', resizeView);
+    resizeView();
+
     function log(kind, msg) {
         const line = document.createElement('div');
         line.className = 'log-' + kind;
         line.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg;
         logEl.appendChild(line);
-        logEl.scrollTop = logEl.scrollHeight;
+        while (logEl.childElementCount > 8) logEl.firstElementChild.remove();
+        setTimeout(() => line.classList.add('fade'), kind === 'chat' ? 15000 : 7000);
     }
 
     // --- Audio (M24) ---
@@ -111,6 +143,8 @@
             e.preventDefault();
             return;
         }
+        // F3: network/debug readout.
+        if (e.key === 'F3') { debugOpen = !debugOpen; e.preventDefault(); return; }
         const k = keyMap[e.key.toLowerCase()];
         if (k) { keys[k] = true; e.preventDefault(); return; }
         // Mute toggle: J silences all SFX.
@@ -345,6 +379,31 @@
         state.y = ny;
     }
 
+    // --- Smooth motion ---
+    // Simulation runs at the server's 20 Hz; drawing runs at the display rate.
+    // Each step glides from wherever the entity is currently drawn to its new
+    // position, so motion never jumps, even with network jitter. rec.x/y stay
+    // the true position: game logic must keep using those.
+    const GLIDE = 1.15;     // slightly over one tick, to absorb late packets
+    const SNAP_DIST = 96;   // farther than this is a teleport: don't glide
+
+    function beginGlide(rec, now) {
+        const v = viewPos(rec, now);
+        rec.fx = v.x; rec.fy = v.y; rec.t0 = now;
+    }
+    function moveTo(rec, x, y, now) {
+        if (rec.x !== undefined) beginGlide(rec, now);
+        rec.x = x; rec.y = y;
+    }
+    function viewPos(rec, now) {
+        if (rec.t0 === undefined ||
+            Math.abs(rec.x - rec.fx) > SNAP_DIST || Math.abs(rec.y - rec.fy) > SNAP_DIST) {
+            return { x: rec.x, y: rec.y };
+        }
+        const k = Math.min(1, (now - rec.t0) / (tickMS * GLIDE));
+        return { x: rec.fx + (rec.x - rec.fx) * k, y: rec.fy + (rec.y - rec.fy) * k };
+    }
+
     // --- Client state ---
     let me = null;
     let serverAck = 0;
@@ -376,9 +435,7 @@
     // --- Coord helpers ---
     function mouseWorld() {
         if (!me) return null;
-        const camX = me.x - canvas.width / 2;
-        const camY = me.y - canvas.height / 2;
-        return { x: mouseScreenX + camX, y: mouseScreenY + camY };
+        return { x: mouseScreenX / zoom + camX, y: mouseScreenY / zoom + camY };
     }
 
     // mobAtTile returns a mob whose AABB overlaps tile (tx, ty), or null.
@@ -748,6 +805,7 @@
     // Static guide of every control + system, built once into a scrollable
     // DOM panel. Pure DOM (no innerHTML) so there's no injection surface.
     let helpOpen = false;
+    let debugOpen = false; // F3
     let helpPanel = null;
 
     // Sections: [title, [[keys, description], ...]]. Keep in sync with the
@@ -787,6 +845,7 @@
             ['Enter', 'abrir o chat / enviar mensagem (Esc cancela)'],
             ['J', 'ligar/desligar o som'],
             ['?  ou  F1', 'abrir/fechar esta ajuda'],
+            ['F3', 'mostrar/ocultar dados de depuração'],
             ['Esc', 'fechar painéis abertos'],
         ]],
         ['Craft — teclas (recursos → resultado)', [
@@ -844,10 +903,13 @@
 
     function updateOthers(list) {
         const seen = new Set();
+        const now = performance.now();
         for (const o of list) {
             seen.add(o.id);
-            if (!others.has(o.id)) log('sys', 'entra: ' + o.id);
-            others.set(o.id, { x: o.x, y: o.y, vehicle: o.vehicle || 0 });
+            if (!others.has(o.id)) { log('sys', 'entra: ' + o.id); others.set(o.id, {}); }
+            const rec = others.get(o.id);
+            moveTo(rec, o.x, o.y, now);
+            rec.vehicle = o.vehicle || 0;
         }
         for (const id of Array.from(others.keys())) {
             if (!seen.has(id)) {
@@ -1002,8 +1064,7 @@
                     const record = prev || { prevHP: mob.hp, flashUntil: 0 };
                     if (prev && mob.hp < prev.hp) { record.flashUntil = now + 140; sfx('hit'); }
                     record.type = mob.type;
-                    record.x = mob.x;
-                    record.y = mob.y;
+                    moveTo(record, mob.x, mob.y, now);
                     record.prevHP = record.hp != null ? record.hp : mob.hp;
                     record.hp = mob.hp;
                     mobs.set(mob.id, record);
@@ -1017,7 +1078,11 @@
                 const seenAnimals = new Set();
                 for (const a of (msg.animals || [])) {
                     seenAnimals.add(a.id);
-                    animals.set(a.id, { type: a.type, x: a.x, y: a.y, ready: a.ready });
+                    const rec = animals.get(a.id) || {};
+                    moveTo(rec, a.x, a.y, now);
+                    rec.type = a.type;
+                    rec.ready = a.ready;
+                    animals.set(a.id, rec);
                 }
                 for (const id of Array.from(animals.keys())) {
                     if (!seenAnimals.has(id)) animals.delete(id);
@@ -1028,14 +1093,12 @@
                 const seenProj = new Set();
                 for (const pj of (msg.projectiles || [])) {
                     seenProj.add(pj.id);
-                    const prev = projectiles.get(pj.id);
-                    projectiles.set(pj.id, {
-                        type: pj.type,
-                        x: pj.x,
-                        y: pj.y,
-                        prevX: prev ? prev.x : pj.x,
-                        prevY: prev ? prev.y : pj.y,
-                    });
+                    const rec = projectiles.get(pj.id) || { x: pj.x, y: pj.y };
+                    rec.type = pj.type;
+                    rec.prevX = rec.x;
+                    rec.prevY = rec.y;
+                    moveTo(rec, pj.x, pj.y, now);
+                    projectiles.set(pj.id, rec);
                 }
                 for (const id of Array.from(projectiles.keys())) {
                     if (!seenProj.has(id)) projectiles.delete(id);
@@ -1113,6 +1176,7 @@
                 my: target ? target.ty : 0,
             };
             pending.push({ seq, u: keys.u, d: keys.d, l: keys.l, r: keys.r });
+            beginGlide(me, performance.now());
             stepPhysics(me, input, tickMS / 1000);
 
             // Auto-close the chest panel if we walked out of reach or the
@@ -1273,7 +1337,7 @@
         const row = (index / a.cols) | 0;
         ctx.imageSmoothingEnabled = false; // pixel art não borra
         ctx.drawImage(a.img, col * SPRITE_CELL, row * SPRITE_CELL, SPRITE_CELL, SPRITE_CELL,
-            Math.round(dx), Math.round(dy), dw, dh);
+            snap(dx), snap(dy), dw, dh);
         return true;
     }
 
@@ -1475,7 +1539,7 @@
     // drawGround renders every visible ground item as a small coloured
     // diamond with a count badge. Gentle bounce gives them enough
     // motion to stand out against the tile grid.
-    function drawGround(camX, camY) {
+    function drawGround() {
         const now = performance.now() / 1000;
         for (const [id, g] of ground) {
             const sx = g.x - camX;
@@ -1510,13 +1574,14 @@
 
     // drawAnimals renders passive livestock (M19): a rounded body with a
     // beak/snout, and a bobbing "!" bubble when produce is ready to collect.
-    function drawAnimals(camX, camY) {
+    function drawAnimals() {
         const now = performance.now();
         for (const a of animals.values()) {
             const info = animalTypes.get(a.type);
             const size = info ? info.size : 20;
-            const sx = a.x - camX;
-            const sy = a.y - camY;
+            const v = viewPos(a, now);
+            const sx = v.x - camX;
+            const sy = v.y - camY;
             const r = size / 2;
             if (!blitActor('animals', ANIMAL_SPRITE[a.type], sx, sy + 2, size, false)) {
                 ctx.fillStyle = a.type === 1 ? '#ececec' : '#c8a878'; // chicken / cow
@@ -1541,10 +1606,10 @@
 
     // drawNPCs renders town inhabitants (M22): a robed figure with the name
     // always shown above. Static positions came in welcome.
-    function drawNPCs(camX, camY) {
+    function drawNPCs() {
         for (const n of npcs) {
             const sx = n.x - camX, sy = n.y - camY;
-            if (sx < -40 || sx > canvas.width + 40 || sy < -40 || sy > canvas.height + 40) continue;
+            if (sx < -40 || sx > VW + 40 || sy < -40 || sy > VH + 40) continue;
             // Sprite, senão figura robada procedural.
             if (!blitSprite('entities', NPC_SPRITE, sx - 16, sy - 16, 32, 32)) {
                 ctx.fillStyle = '#6a5acd';
@@ -1569,14 +1634,15 @@
     // drawMobs renders all visible mobs as coloured circles with a
     // floating HP bar + hit-flash overlay when they recently took damage.
     // Body + trim come from MOB_STYLE keyed by mob type.
-    function drawMobs(camX, camY) {
+    function drawMobs() {
         const now = performance.now();
         for (const m of mobs.values()) {
             const info = mobTypes.get(m.type);
             if (!info) continue;
             const style = MOB_STYLE[m.type] || { body: '#4ea84e', trim: '#223' };
-            const sx = m.x - camX;
-            const sy = m.y - camY;
+            const v = viewPos(m, now);
+            const sx = v.x - camX;
+            const sy = v.y - camY;
             const r = info.size / 2;
             // Sprite (com flash de dano), senão círculo procedural.
             if (!blitActor('mobs', MOB_SPRITE[m.type], sx, sy + 2, info.size, m.flashUntil > now)) {
@@ -1605,10 +1671,12 @@
     // their last known velocity. Velocity isn't on the wire, so we
     // approximate direction from movement between ticks; falling back to
     // a dot when no history exists yet.
-    function drawProjectiles(camX, camY) {
+    function drawProjectiles() {
+        const now = performance.now();
         for (const p of projectiles.values()) {
-            const sx = p.x - camX;
-            const sy = p.y - camY;
+            const v = viewPos(p, now);
+            const sx = v.x - camX;
+            const sy = v.y - camY;
             let dx = 0, dy = 0;
             if (p.prevX !== undefined) { dx = p.x - p.prevX; dy = p.y - p.prevY; }
             const len = Math.hypot(dx, dy);
@@ -1634,7 +1702,7 @@
         const hurt = performance.now() < playerHurtUntil;
         const w = 160, h = 14;
         const x = 8;
-        const y = canvas.height - 22 - 22 - 2 - 30 - 4 - 20 - 4 - h - 4;
+        const y = VH - 22 - 22 - 2 - 30 - 4 - 20 - 4 - h - 4;
         ctx.fillStyle = 'rgba(0,0,0,0.6)';
         ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
         const pct = Math.max(0, playerHP / playerMaxHP);
@@ -1657,7 +1725,7 @@
     function drawXP() {
         const w = 160, h = 8;
         const x = 8;
-        const y = canvas.height - 22 - 22 - 2 - 30 - 4 - 20 - 4 - 14 - 4 - h - 4;
+        const y = VH - 22 - 22 - 2 - 30 - 4 - 20 - 4 - 14 - 4 - h - 4;
         const xpInto = ((playerXP % xpPerLevel) + xpPerLevel) % xpPerLevel;
         const pct = Math.max(0, Math.min(1, xpInto / xpPerLevel));
         ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -1684,13 +1752,13 @@
     // drawZones tints + outlines authored regions so players can see the
     // protected town (and later farm plots). Drawn over terrain, under
     // entities. Safe = green, farm = amber.
-    function drawZones(camX, camY) {
+    function drawZones() {
         for (const z of zones) {
             const sx = z.min_tx * tileSize - camX;
             const sy = z.min_ty * tileSize - camY;
             const w = (z.max_tx - z.min_tx + 1) * tileSize;
             const h = (z.max_ty - z.min_ty + 1) * tileSize;
-            if (sx > canvas.width || sy > canvas.height || sx + w < 0 || sy + h < 0) continue;
+            if (sx > VW || sy > VH || sx + w < 0 || sy + h < 0) continue;
             // Color: safe = green, mine = green, someone else's = red,
             // unowned house/farm = amber.
             let rgb;
@@ -1732,8 +1800,8 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'alphabetic';
         const w = ctx.measureText(msg).width + 20;
-        const x = canvas.width / 2;
-        const y = canvas.height - 64;
+        const x = VW / 2;
+        const y = VH - 150; // clear of the craft bar, hotbar and HP/XP bars
         ctx.fillStyle = 'rgba(0,0,0,0.6)';
         ctx.fillRect(x - w / 2, y - 16, w, 22);
         ctx.fillStyle = '#fd8';
@@ -1773,7 +1841,7 @@
         return null;
     }
 
-    function drawMineOverlay(camX, camY) {
+    function drawMineOverlay() {
         // Mine/attack highlight takes priority — if the cursor is on a
         // mineable tile or an attackable mob, skip the place ghost.
         const target = hoverTarget();
@@ -1822,10 +1890,10 @@
     function drawCraftBar() {
         if (recipes.length === 0) return;
         const h = 20;
-        // Above the hotbar (which sits at canvas.height - 22 - 22 - 2 - 30 - 4).
-        const y0 = canvas.height - 22 - 22 - 2 - 30 - 4 - h - 4;
+        // Above the hotbar (which sits at VH - 22 - 22 - 2 - 30 - 4).
+        const y0 = VH - 22 - 22 - 2 - 30 - 4 - h - 4;
         ctx.fillStyle = 'rgba(0,0,0,0.55)';
-        ctx.fillRect(0, y0, canvas.width, h);
+        ctx.fillRect(0, y0, VW, h);
         ctx.font = '11px ui-monospace, monospace';
         ctx.textBaseline = 'alphabetic';
         ctx.textAlign = 'left';
@@ -1839,7 +1907,7 @@
         const widths = labels.map(l => ctx.measureText(l).width);
         const gap = 20;
         const total = widths.reduce((a, b) => a + b, 0) + gap * (labels.length - 1);
-        let x = Math.max(8, Math.floor((canvas.width - total) / 2));
+        let x = Math.max(8, Math.floor((VW - total) / 2));
         for (let i = 0; i < recipes.length; i++) {
             ctx.fillStyle = canCraft(recipes[i]) ? '#8dd58d' : '#666';
             ctx.fillText(labels[i], x, y0 + 14);
@@ -1852,8 +1920,8 @@
         const slotSize = 30;
         const gap = 4;
         const totalW = placeableSlots.length * slotSize + (placeableSlots.length - 1) * gap;
-        const x0 = Math.floor((canvas.width - totalW) / 2);
-        const y0 = canvas.height - 22 - 22 - 2 - slotSize - 4;
+        const x0 = Math.floor((VW - totalW) / 2);
+        const y0 = VH - 22 - 22 - 2 - slotSize - 4;
         for (let i = 0; i < placeableSlots.length; i++) {
             const slot = placeableSlots[i];
             const sx = x0 + i * (slotSize + gap);
@@ -1887,9 +1955,9 @@
 
     function drawInventory() {
         const h = 22;
-        const y = canvas.height - 22 - h - 2;
+        const y = VH - 22 - h - 2;
         ctx.fillStyle = 'rgba(0,0,0,0.55)';
-        ctx.fillRect(0, y, canvas.width, h);
+        ctx.fillRect(0, y, VW, h);
         ctx.font = '11px ui-monospace, monospace';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
@@ -1916,17 +1984,23 @@
     }
 
     function render() {
+        setLayer(zoom);
         ctx.fillStyle = '#000';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, VW, VH);
 
         if (me) {
-            const camX = me.x - canvas.width / 2;
-            const camY = me.y - canvas.height / 2;
+            // Camera: centered on the player, stopping at the map's edges.
+            const now = performance.now();
+            const self = viewPos(me, now);
+            const follow = (p, view, world) => snap(view >= world ? (world - view) / 2
+                : Math.max(0, Math.min(world - view, p - view / 2)));
+            camX = follow(self.x, VW, worldW);
+            camY = follow(self.y, VH, worldH);
 
             const startTX = Math.floor(camX / tileSize) - 1;
             const startTY = Math.floor(camY / tileSize) - 1;
-            const endTX = Math.ceil((camX + canvas.width) / tileSize) + 1;
-            const endTY = Math.ceil((camY + canvas.height) / tileSize) + 1;
+            const endTX = Math.ceil((camX + VW) / tileSize) + 1;
+            const endTY = Math.ceil((camY + VH) / tileSize) + 1;
 
             for (let ty = startTY; ty <= endTY; ty++) {
                 for (let tx = startTX; tx <= endTX; tx++) {
@@ -1934,23 +2008,24 @@
                 }
             }
 
-            drawZones(camX, camY);
-            drawMineOverlay(camX, camY);
-            drawGround(camX, camY);
-            drawNPCs(camX, camY);
-            drawAnimals(camX, camY);
-            drawMobs(camX, camY);
-            drawProjectiles(camX, camY);
+            drawZones();
+            drawMineOverlay();
+            drawGround();
+            drawNPCs();
+            drawAnimals();
+            drawMobs();
+            drawProjectiles();
 
             for (const [id, pos] of others) {
-                const sx = pos.x - camX;
-                const sy = pos.y - camY;
-                if (sx < -playerW || sx > canvas.width + playerW ||
-                    sy < -playerH || sy > canvas.height + playerH) continue;
+                const v = viewPos(pos, now);
+                const sx = v.x - camX;
+                const sy = v.y - camY;
+                if (sx < -playerW || sx > VW + playerW ||
+                    sy < -playerH || sy > VH + playerH) continue;
                 drawPlayer(sx, sy, colorFor(id), id, false, pos.vehicle);
             }
 
-            drawPlayer(canvas.width / 2, canvas.height / 2, '#6cf', me.id, true, myVehicle);
+            drawPlayer(self.x - camX, self.y - camY, '#6cf', me.id, true, myVehicle);
 
             // Day/night tint (M25): a deep-blue overlay scaled by darkness
             // (peaks at midnight, none at noon). Drawn over the world, under
@@ -1958,26 +2033,28 @@
             const dark = (Math.cos(2 * Math.PI * timeOfDay) + 1) / 2; // 1 midnight, 0 noon
             if (dark > 0.02) {
                 ctx.fillStyle = 'rgba(8,12,40,' + (dark * 0.55).toFixed(3) + ')';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillRect(0, 0, VW, VH);
             }
 
             // Full-screen red flash when hurt. Stays under the HUD.
             if (performance.now() < playerHurtUntil) {
                 ctx.fillStyle = 'rgba(255,0,0,0.18)';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillRect(0, 0, VW, VH);
             }
+
+            setLayer(uiScale); // everything below is HUD
 
             // Cold overlay (M20): blue vignette + warning while freezing in
             // the snow without a coat.
             if (playerCold) {
                 const pulse = 0.10 + 0.05 * Math.sin(performance.now() / 250);
                 ctx.fillStyle = 'rgba(120,170,230,' + pulse.toFixed(3) + ')';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillRect(0, 0, VW, VH);
                 ctx.fillStyle = '#bfe0ff';
                 ctx.font = 'bold 16px ui-monospace, monospace';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'alphabetic';
-                ctx.fillText('❄ FRIO! compre um Casaco de Frio no mercado', canvas.width / 2, 40);
+                ctx.fillText('❄ FRIO! compre um Casaco de Frio no mercado', VW / 2, 40);
             }
 
             drawZonePrompt();
@@ -1987,31 +2064,35 @@
             drawHotbar();
             drawInventory();
 
-            ctx.fillStyle = 'rgba(0,0,0,0.55)';
-            ctx.fillRect(0, canvas.height - 22, canvas.width, 22);
-            ctx.fillStyle = '#ccc';
-            ctx.font = '11px ui-monospace, monospace';
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'alphabetic';
-            ctx.fillText(
-                'id=' + me.id +
-                '  x=' + me.x.toFixed(1) + ' y=' + me.y.toFixed(1) +
-                '  chunks=' + chunks.size +
-                '  others=' + others.size +
-                '  seq=' + seq + ' ack=' + serverAck +
-                '  pending=' + pending.length,
-                8, canvas.height - 7
-            );
+            if (debugOpen) {
+                ctx.fillStyle = 'rgba(0,0,0,0.55)';
+                ctx.fillRect(0, VH - 22, VW, 22);
+                ctx.fillStyle = '#ccc';
+                ctx.font = '11px ui-monospace, monospace';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'alphabetic';
+                ctx.fillText(
+                    'id=' + me.id +
+                    '  x=' + me.x.toFixed(1) + ' y=' + me.y.toFixed(1) +
+                    '  chunks=' + chunks.size +
+                    '  others=' + others.size +
+                    '  seq=' + seq + ' ack=' + serverAck +
+                    '  pending=' + pending.length,
+                    8, VH - 7
+                );
+            }
             // Persistent hint so players discover the help screen.
             ctx.fillStyle = '#9cf';
             ctx.textAlign = 'right';
-            ctx.fillText('? ajuda', canvas.width - 8, canvas.height - 7);
+            ctx.font = '11px ui-monospace, monospace';
+            ctx.textBaseline = 'alphabetic';
+            ctx.fillText('? ajuda', VW - 8, VH - 7);
             ctx.textAlign = 'left';
         } else {
             ctx.fillStyle = '#666';
             ctx.font = '20px ui-monospace, monospace';
             ctx.textAlign = 'center';
-            ctx.fillText('Conectando...', canvas.width / 2, canvas.height / 2);
+            ctx.fillText('Conectando...', VW / 2, VH / 2);
         }
 
         requestAnimationFrame(render);
