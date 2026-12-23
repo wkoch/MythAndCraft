@@ -22,6 +22,11 @@ const (
 	MobYeti    MobType = 5 // snow: slow melee tank
 	MobVampire MobType = 6 // swamp: fast melee bruiser
 	MobGhost   MobType = 7 // swamp: ranged drifter
+
+	// Night animals: out from NightHour to dawn.
+	MobBoar   MobType = 8  // quick charger
+	MobBear   MobType = 9  // slow, very strong
+	MobJaguar MobType = 10 // fastest hunter
 )
 
 // MobKind distinguishes melee attackers (close to MeleeRange and swing)
@@ -151,6 +156,56 @@ var mobTypes = map[MobType]MobTypeSpec{
 		IdealRange:      180,
 		ProjectileSpeed: 220,
 	},
+	MobBoar: {
+		Type:       MobBoar,
+		Kind:       MobKindMelee,
+		MaxHP:      45,
+		Speed:      130,
+		Damage:     7,
+		AttackCD:   1000 * time.Millisecond,
+		MeleeRange: 32,
+		AggroRange: 200,
+		Size:       26,
+	},
+	MobBear: {
+		Type:       MobBear,
+		Kind:       MobKindMelee,
+		MaxHP:      130,
+		Speed:      105,
+		Damage:     16,
+		AttackCD:   1500 * time.Millisecond,
+		MeleeRange: 40,
+		AggroRange: 240,
+		Size:       36,
+	},
+	MobJaguar: {
+		Type:       MobJaguar,
+		Kind:       MobKindMelee,
+		MaxHP:      60,
+		Speed:      165,
+		Damage:     9,
+		AttackCD:   1000 * time.Millisecond,
+		MeleeRange: 32,
+		AggroRange: 280,
+		Size:       26,
+	},
+}
+
+// nightBeast marks the animals that go back to their dens at dawn.
+var nightBeast = map[MobType]bool{MobBoar: true, MobBear: true, MobJaguar: true}
+
+// mobSpecNow returns a mob's stats at this hour: at night they notice players
+// from farther away and hit harder. By day the night animals leave people
+// alone, so nobody wakes up to an attack.
+func (w *World) mobSpecNow(t MobType) MobTypeSpec {
+	s := mobTypes[t]
+	if w.isNight() {
+		s.AggroRange *= 1.4
+		s.Damage += s.Damage * 3 / 10
+	} else if nightBeast[t] {
+		s.AggroRange = 0
+	}
+	return s
 }
 
 // MobTypeSpecs returns every registered mob type in stable ID order.
@@ -201,13 +256,11 @@ type Mob struct {
 // Player combat tuning lives on the game package because it gates both
 // attack processing and the wire format advertised in Welcome.
 const (
-	PlayerMaxHP            int16         = 100
-	PlayerHPRegenPerSecond float64       = 1.0
-	PlayerRegenDelay       time.Duration = 3 * time.Second
-	AttackRange            float64       = MineRange // reuse mine reach for UX parity
-	attackRangeSq          float64       = MineRange * MineRange
-	AttackDamage           int16         = 10
-	AttackCooldown         time.Duration = 400 * time.Millisecond
+	PlayerMaxHP    int16         = 100
+	AttackRange    float64       = MineRange // reuse mine reach for UX parity
+	attackRangeSq  float64       = MineRange * MineRange
+	AttackDamage   int16         = 10
+	AttackCooldown time.Duration = 400 * time.Millisecond
 
 	// ColdDamagePerSecond is the snow-biome damage-over-time applied to a
 	// coatless player (M20). At 3/s, a full-HP player has ~30s in the snow
@@ -224,6 +277,7 @@ const (
 	MobSpawnInterval int     = 40   // 40 × 50ms = 2s
 	MobSpawnChance   float64 = 0.30 // per active, under-cap chunk per interval
 	MobChunkCap      int     = 2
+	MobNightChunkCap int     = 3
 	MobPlayerKeepout float64 = 128.0
 )
 
@@ -236,6 +290,9 @@ const (
 	LootXPYeti     = 60
 	LootXPVampire  = 40
 	LootXPGhost    = 25
+	LootXPBoar     = 15
+	LootXPBear     = 45
+	LootXPJaguar   = 35
 )
 
 // mobXPTable maps mob type → XP awarded on kill. Mobs absent yield 0.
@@ -247,6 +304,9 @@ var mobXPTable = map[MobType]int{
 	MobYeti:     LootXPYeti,
 	MobVampire:  LootXPVampire,
 	MobGhost:    LootXPGhost,
+	MobBoar:     LootXPBoar,
+	MobBear:     LootXPBear,
+	MobJaguar:   LootXPJaguar,
 }
 
 // MobDrop is the (item, count) a mob yields when killed.
@@ -268,10 +328,13 @@ var mobLootTable = map[MobType]MobDrop{
 	MobYeti:    {Item: ItemFrostHide, Count: 2},
 	MobVampire: {Item: ItemBone, Count: 3},
 	MobGhost:   {Item: ItemSlimeGel, Count: 2},
+	MobBoar:    {Item: ItemMeat, Count: 1},
+	MobBear:    {Item: ItemMeat, Count: 3},
+	MobJaguar:  {Item: ItemWolfPelt, Count: 2},
 }
 
 // mobWeight is one entry in a biome's spawn distribution: a mob kind and
-// its relative weight. Weights need not sum to 1 — pickMobTypeForBiome
+// its relative weight. Weights need not sum to 1 — pickMobType
 // normalizes by the total.
 type mobWeight struct {
 	mob    MobType
@@ -291,13 +354,19 @@ var biomeSpawnTable = map[tilemap.Biome][]mobWeight{
 	tilemap.BiomeSwamp:  {{MobSlime, 0.15}, {MobVampire, 0.50}, {MobGhost, 0.35}},
 }
 
-// pickMobTypeForBiome rolls a mob type weighted by biomeSpawnTable.
-// Unknown/empty biome falls back to Slime for safety.
-func pickMobTypeForBiome(b tilemap.Biome, rng *rand.Rand) MobType {
-	list, ok := biomeSpawnTable[b]
-	if !ok || len(list) == 0 {
-		return MobSlime
-	}
+// nightSpawnTable replaces biomeSpawnTable from NightHour to dawn.
+var nightSpawnTable = map[tilemap.Biome][]mobWeight{
+	tilemap.BiomePlains: {{MobWolf, 0.40}, {MobBoar, 0.30}, {MobJaguar, 0.12}, {MobSkeleton, 0.10}, {MobBear, 0.08}},
+	tilemap.BiomeForest: {{MobWolf, 0.35}, {MobJaguar, 0.25}, {MobBear, 0.22}, {MobBoar, 0.13}, {MobOgre, 0.05}},
+	tilemap.BiomeQuarry: {{MobSkeleton, 0.50}, {MobJaguar, 0.20}, {MobBear, 0.15}, {MobOgre, 0.15}},
+	tilemap.BiomeCave:   {{MobSkeleton, 0.50}, {MobOgre, 0.25}, {MobBear, 0.25}},
+	tilemap.BiomeSnow:   {{MobYeti, 0.60}, {MobWolf, 0.40}},
+	tilemap.BiomeSwamp:  {{MobVampire, 0.45}, {MobJaguar, 0.30}, {MobGhost, 0.25}},
+}
+
+// pickMobType rolls a mob type from a weighted list. An empty list (unknown
+// biome) falls back to Slime for safety.
+func pickMobType(list []mobWeight, rng *rand.Rand) MobType {
 	total := 0.0
 	for _, e := range list {
 		total += e.weight

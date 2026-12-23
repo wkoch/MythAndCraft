@@ -44,13 +44,22 @@ type Player struct {
 	// the stack and wear resets. Session-only — tools "repair" on relog.
 	ToolWear map[ItemID]int16
 
-	// Combat state — session-only, never persisted. HP tops out at
-	// the player's effective MaxHP (level-scaled) and regenerates at
-	// PlayerHPRegenPerSecond after PlayerRegenDelay without damage.
+	// HP is the player's energy, the only bar there is (see day.go). It tops
+	// out at MaxHP, which grows with the level. Persisted.
 	HP           int16
-	LastDamageAt time.Time
 	NextAttackAt time.Time // cooldown on the player's own melee swing
-	HPRegenAccum float64   // fractional HP accumulator, resets as HP increments
+
+	// Sleep. SleepTime is how long this nap has lasted and GroundRest how
+	// much energy sleeping in the open gave this night. SleptDay is the last
+	// day whose night was slept; only that one is persisted.
+	Sleep      SleepState
+	SleepTime  float64
+	RestAccum  float64
+	GroundRest int16
+	SleptDay   int
+
+	// Debt is what the player owes the hospital. Persisted.
+	Debt int
 
 	// Environmental cold (M20). ColdAccum is a fractional damage
 	// accumulator for standing on snow without a coat; Cold mirrors the
@@ -70,9 +79,7 @@ type Player struct {
 	// spent at the town market (M16+).
 	Money int
 
-	// Personal respawn point (M12). Set by interacting with a bed and
-	// persisted; when HasSpawn is true, respawn uses (SpawnX, SpawnY)
-	// instead of the map's central spawn.
+	// Home: the last bed slept in (M12). Persisted.
 	HasSpawn       bool
 	SpawnX, SpawnY float64
 

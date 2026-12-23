@@ -113,6 +113,25 @@
         talk: () => tone(440, 0.05, 'triangle', 0.08, 560),
     };
 
+    // The rain is a loop of noise whose volume follows the weather.
+    let rainGain = null;
+    function rainSound(level) {
+        if (!audioCtx || (!rainGain && level < 0.01)) return;
+        if (!rainGain) {
+            const n = audioCtx.sampleRate * 2, buf = audioCtx.createBuffer(1, n, audioCtx.sampleRate), d = buf.getChannelData(0);
+            for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+            const src = audioCtx.createBufferSource(), low = audioCtx.createBiquadFilter();
+            rainGain = audioCtx.createGain();
+            src.buffer = buf; src.loop = true;
+            low.type = 'lowpass'; low.frequency.value = 1800;
+            rainGain.gain.value = 0;
+            src.connect(low).connect(rainGain).connect(audioCtx.destination);
+            src.start();
+        }
+        rainGain.gain.setTargetAtTime(audioMuted ? 0 : level * 0.06, audioCtx.currentTime, 0.4);
+    }
+    Sky.onThunder = (close) => { noise(close ? 0.9 : 1.4, close ? 0.35 : 0.07); tone(70, 0.8, 'triangle', close ? 0.3 : 0.1, 32); };
+
     function sfx(name) {
         const f = SFX[name];
         if (f) { try { f(); } catch (e) { /* audio is best-effort */ } }
@@ -138,7 +157,7 @@
             else if (e.key === 'Escape') { closeChat(); e.preventDefault(); }
             return;
         }
-        // The character creator owns the keyboard until the player is done.
+        // The character creator and the hospital notice own the keyboard.
         if (UI.creating) return;
         // With a window open, Enter and Tab belong to its buttons.
         const windowOpen = UI.menuOpen || openChest || openShop || openDialogue;
@@ -171,9 +190,16 @@
             }
             return;
         }
-        // Consumable hotkey: H = use bandage (item id 6).
+        // H = eat whatever fits best.
         if (e.key.toLowerCase() === 'h') {
-            tryUse(6);
+            const best = bestFood();
+            if (best) tryUse(best); else log('sys', 'Você não tem comida nem bandagem.');
+            e.preventDefault();
+            return;
+        }
+        // Z = lie down right here, or get up.
+        if (e.key.toLowerCase() === 'z') {
+            if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'sleep' }));
             e.preventDefault();
             return;
         }
@@ -291,6 +317,11 @@
     let playerCold = false; // in snow without a coat (M20) → frost overlay
     let myVehicle = 0;      // own mount type (M21); 0 = on foot
     let timeOfDay = 0.5;    // 0..1 day cycle (M25); 0.5 = noon
+    let sky = { day: 1, season: 0, weather: 0 };
+    let playerDebt = 0;     // owed to the hospital
+    let mySleep = 0;        // 1 in bed, 2 on the ground
+    let food = new Map();   // item -> energy it gives
+    const canSleep = () => timeOfDay >= 18 / 24 || timeOfDay < 6 / 24;
 
     // Progression.
     let playerXP = 0;
@@ -524,6 +555,14 @@
     function tryCraft(rid) {
         if (ws.readyState !== WebSocket.OPEN) return;
         ws.send(JSON.stringify({ t: 'craft', rid }));
+    }
+
+    // bestFood picks the biggest food that isn't partly wasted, or the smallest.
+    function bestFood() {
+        const missing = playerMaxHP - playerHP;
+        const have = [...food].filter(([id]) => inventory.get(id) > 0).sort((a, b) => b[1] - a[1]);
+        const pick = have.find(([, gives]) => gives <= missing) || have[have.length - 1];
+        return pick && pick[0];
     }
 
     function tryUse(itemID) {
@@ -795,6 +834,7 @@
             rec.work = o.m ? { tx: o.mx || 0, ty: o.my || 0 } : null;
             moveTo(rec, o.x, o.y, now);
             rec.vehicle = o.vehicle || 0;
+            rec.sleep = o.sleep || 0;
         }
         for (const id of Array.from(others.keys())) {
             if (!seen.has(id)) {
@@ -846,6 +886,7 @@
                 shopBuy = msg.shop_buy || [];
                 shopSell = new Map((msg.shop_sell || []).map((s) => [s.item, s.price]));
                 recipes = msg.recipes || [];
+                food = new Map((msg.food || []).map((f) => [f.item, f.price]));
                 activeSlot = 0;
                 mineRange = msg.mine_range;
                 mineRangeSq = mineRange * mineRange;
@@ -924,15 +965,17 @@
                 const dt = tickMS / 1000;
                 for (const inp of pending) stepPhysics(me, inp, dt);
                 updateOthers(msg.others || []);
-                // HP tracking + hit flash.
+                // Energy, and a flash when it drops at once (work costs 1 or 2).
                 if (typeof msg.hp === 'number') {
-                    if (msg.hp < playerHP) { playerHurtUntil = performance.now() + 180; sfx('hurt'); }
+                    if (msg.hp <= playerHP - 3) { playerHurtUntil = performance.now() + 180; sfx('hurt'); }
                     playerHPPrev = playerHP;
                     playerHP = msg.hp;
                 }
                 if (typeof msg.max_hp === 'number') playerMaxHP = msg.max_hp;
                 if (typeof msg.attack_dmg === 'number') playerAttackDmg = msg.attack_dmg;
                 playerCold = !!msg.cold;
+                playerDebt = msg.debt || 0;
+                mySleep = msg.sleep || 0;
                 // Mount (M21): the server ships our effective speed so client
                 // prediction matches while mounted; vehicle drives the render.
                 if (typeof msg.speed === 'number' && msg.speed > 0) speed = msg.speed;
@@ -940,7 +983,7 @@
                 if (typeof msg.tod === 'number') timeOfDay = msg.tod;
                 // Progression: detect level-up for a user-visible log line.
                 if (typeof msg.level === 'number' && msg.level > playerLevel) {
-                    log('sys', 'Você chegou ao nível ' + msg.level + '! Mais vida e mais força.');
+                    log('sys', 'Você chegou ao nível ' + msg.level + '! Mais energia e mais força.');
                     sfx('levelup');
                 }
                 if (typeof msg.level === 'number') playerLevel = msg.level;
@@ -1051,6 +1094,22 @@
                 sfx('breaktool');
                 break;
 
+            case 'sky':
+                sky = msg;
+                Sky.set(msg.weather, performance.now());
+                if (Art.setSeason(msg.season)) blocks.clear();
+                break;
+
+            case 'bolt':
+                Sky.strike(msg.x, msg.y, msg.r, msg.ms, performance.now());
+                break;
+
+            case 'fainted':
+                closePanels();
+                UI.closeMenu();
+                UI.hospital(msg);
+                break;
+
             case 'chat_msg':
                 log('chat', msg.from.replace(/^convidado-p/, GUEST + ' ') + ': ' + msg.text);
                 for (const p of [me, ...others.values()]) {
@@ -1140,7 +1199,7 @@
     const GROUND_KIND = {
         1: Art.GRASS, 2: Art.DIRT, 3: Art.SAND, 4: Art.STONE, 5: Art.WATER,
         20: Art.GRASS, 21: Art.GRASS, 22: Art.GRASS, 23: Art.GRASS,
-        24: Art.SNOW, 25: Art.SWAMP,
+        24: Art.SNOW, 25: Art.SWAMP, 26: Art.GRASS, 27: Art.GRASS,
     };
     const GUESS_RADIUS = 4;
 
@@ -1162,7 +1221,8 @@
         }
         return Art.GRASS;
     }
-    const isSoil = (tx, ty) => { const t = getTile(tx, ty); return t >= 20 && t <= 23; };
+    // isSoil: 0 no, 1 dry, 2 watered.
+    const isSoil = (tx, ty) => { const t = getTile(tx, ty); return t === 26 || t === 27 ? 2 : t >= 20 && t <= 23 ? 1 : 0; };
 
     // --- Ground blocks ---
     const BLOCK = 8;             // tiles per side
@@ -1272,10 +1332,13 @@
         23: { half: 20, up: 42, z: 24, wind: 0.06, draw: (c, v) => Art.wheat(c, 3, v), varied: true },
     };
 
+    OBJECTS[26] = OBJECTS[21];
+    OBJECTS[27] = OBJECTS[22];
+
     function stampObject(t, tx, ty, skew) {
         const o = OBJECTS[t];
         const v = o.varied ? Art.hash(tx, ty, 9) * 10 | 0 : 0;
-        const k = o.varied && t < 20 ? groundKind(tx, ty) : 0;
+        const k = t === 10 || t === 11 ? groundKind(tx, ty) : 0;
         Art.stamp(ctx, zoom, t + '.' + v + '.' + k, o.half, o.up, 10, (c) => o.draw(c, v, k),
             tx * tileSize + 16 - camX, ty * tileSize + (o.foot || 32) - camY, skew);
     }
@@ -1331,6 +1394,23 @@
         if (pct <= 0) return;
         ctx.fillStyle = color;
         ctx.beginPath(); ctx.roundRect(sx - w / 2, sy, Math.max(3, w * pct), 3, 1.5); ctx.fill();
+    }
+
+    // drawSleeper draws someone lying down, with floating Zs.
+    function drawSleeper(rec, v, how, now) {
+        const feet = v.y + playerH / 2 - camY + (how === 1 ? 4 : 0), x = v.x - camX;
+        at(x, feet, (c) => Art.sleeper(c, Art.decodeLook(rec.look), how === 1, now / 1000));
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        for (let i = 0; i < 3; i++) {
+            const k = (now / 2600 + i / 3) % 1;
+            ctx.globalAlpha = Math.sin(k * Math.PI);
+            ctx.font = '800 ' + (7 + k * 6).toFixed(1) + 'px ' + FONT;
+            const zx = x + (how === 1 ? 10 : -18) + k * 12 + Math.sin(k * 6) * 3, zy = feet - (how === 1 ? 36 : 18) - k * 24;
+            ctx.lineWidth = 2.6; ctx.strokeStyle = 'rgba(52,34,40,0.8)'; ctx.strokeText('Z', zx, zy);
+            ctx.fillStyle = '#fff6e4'; ctx.fillText('Z', zx, zy);
+        }
+        ctx.globalAlpha = 1;
     }
 
     // drawPerson draws a player, mounted or on foot. action: {dir, swing, tool, tier}.
@@ -1522,13 +1602,14 @@
         for (const o of others.values()) {
             const v = viewPos(o, now);
             if (!onScreen(v.x, v.y)) continue;
-            add(v.y + playerH / 2, () => drawPerson(o, v, o.vehicle, now, workAction(o.work, v, now)));
+            add(v.y + playerH / 2, () => (o.sleep ? drawSleeper(o, v, o.sleep, now) : drawPerson(o, v, o.vehicle, now, workAction(o.work, v, now))));
             const top = v.y - (o.vehicle ? 60 : 44) - camY;
             names.push(() => drawLabel(o.name, v.x - camX, top));
             speech.push(() => drawSpeech(o, v.x - camX, top - 12, now));
         }
         const action = swingAction(target, self, now);
         add(self.y + playerH / 2, () => {
+            if (mySleep) { drawSleeper(me, self, mySleep, now); return; }
             drawPerson(me, self, myVehicle, now, action);
             if (action) me.dir = action.dir;
         });
@@ -1589,8 +1670,10 @@
     // actionPrompt says what a key would do right now. The tile under the
     // cursor comes first, then the plot the player stands on.
     function actionPrompt() {
+        if (mySleep) return mySleep === 1 ? 'Dormindo na cama… ande para levantar' : 'Dormindo no chão… ande para levantar';
         const hint = farmHint();
         if (hint) return hint;
+        if (canSleep() && playerHP < playerMaxHP / 2) return 'Z: dormir no chão (uma cama descansa bem mais)';
         const z = zoneAt(Math.floor(me.x / tileSize), Math.floor(me.y / tileSize));
         if (!z || z.owner) return '';
         if (z.type === 3) return 'P: ficar com esta casa';
@@ -1625,7 +1708,15 @@
             }
         }
         const t = getTile(tx, ty);
+        if (t === 16) return canSleep() ? 'E: dormir' : 'Dá para dormir das 18h às 6h';
+        if (t === 19) {
+            if (playerDebt) return 'E: pagar a dívida ($ ' + playerDebt + ')';
+            return playerHP < playerMaxHP ? 'E: tratamento ($ 1 por ponto de energia)' : null;
+        }
         if (t === 23 && !editBlocked(tx, ty)) return 'E: colher';
+        if ((t === 21 || t === 22) && !editBlocked(tx, ty)) {
+            return inventory.get(30) ? 'E: regar' : 'Está seca: precisa de um regador';
+        }
         if (t === 20 && !editBlocked(tx, ty)) return 'Botão direito: plantar a semente escolhida';
         if ((t === 1 || t === 2) && !editBlocked(tx, ty)) return 'E: arar a terra';
         return null;
@@ -1649,19 +1740,28 @@
             drawTerrain();
             drawWaterGlints(now);
             drawPlotOutline();
+            Sky.drawWarnings(ctx, camX, camY, now);
             drawTarget(target, now);
             drawStanding(self, target, now);
             drawProjectiles(now);
-            drawMineProgress();
+            if (!mySleep) drawMineProgress();
 
-            // Day/night tint (M25): a deep-blue overlay scaled by darkness
-            // (peaks at midnight, none at noon). Drawn over the world, under
-            // the HUD, so UI stays readable.
-            const dark = (Math.cos(2 * Math.PI * timeOfDay) + 1) / 2; // 1 midnight, 0 noon
-            if (dark > 0.02) {
-                ctx.fillStyle = 'rgba(8,12,40,' + (dark * 0.55).toFixed(3) + ')';
-                ctx.fillRect(0, 0, VW, VH);
+            const inView = (x, y) => x > camX - 260 && x < camX + VW + 260 && y > camY - 260 && y < camY + VH + 260;
+            const lights = [];
+            const light = (x, y, r, power) => { if (inView(x, y)) lights.push([x - camX, y - camY, r, power]); };
+            if (Sky.darkness(timeOfDay) > 0) {
+                light(self.x, self.y - 8, 150, 0.8);
+                for (const o of others.values()) { const v = viewPos(o, now); light(v.x, v.y - 8, 120, 0.7); }
+                // The village keeps its lamps on.
+                for (const n of npcs) light(n.x, n.y - 24, 190, 0.85);
             }
+            Sky.draw(ctx, {
+                x: camX, y: camY, w: VW, h: VH, tod: timeOfDay, now, lights,
+                cold: groundKind(Math.floor(me.x / tileSize), Math.floor(me.y / tileSize)) === Art.SNOW,
+                me: { x: self.x - camX, y: self.y - camY },
+            });
+            rainSound(Sky.wetness(now));
+            if (mySleep) { ctx.fillStyle = 'rgba(14,12,40,0.45)'; ctx.fillRect(0, 0, VW, VH); }
 
             // Full-screen red flash when hurt. Stays under the HUD.
             if (performance.now() < playerHurtUntil) {
@@ -1675,7 +1775,7 @@
                 look: me.look, name: myName, level: playerLevel,
                 hp: playerHP, maxHP: playerMaxHP,
                 xp: ((playerXP % xpPerLevel) + xpPerLevel) % xpPerLevel, xpNeed: xpPerLevel,
-                money: playerMoney, time: timeOfDay, cold: playerCold,
+                money: playerMoney, debt: playerDebt, sky, food, time: timeOfDay, cold: playerCold,
                 prompt: UI.menuOpen || openChest || openShop || openDialogue ? '' : actionPrompt(),
                 slots: placeableSlots, active: activeSlot,
                 bag: inventory, cap: inventoryCap, sell: shopSell, recipes,

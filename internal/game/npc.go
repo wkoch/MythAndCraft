@@ -45,8 +45,8 @@ func (w *World) setupNPCs(stx, sty int) {
 		{
 			ID: 3, Name: "Doutor Alvin", TX: stx - 3, TY: sty + 2,
 			Dialogue: []string{
-				"Ferido? O hospital te cura por algumas moedas.",
-				"Uma cama na sua casa vira ponto de renascimento.",
+				"Quem fica sem energia acorda aqui, e a conta é de $ 40.",
+				"Durma numa cama toda noite. No chão se descansa bem pouco.",
 				"Os pântanos a leste escondem vampiros e fantasmas...",
 			},
 		},

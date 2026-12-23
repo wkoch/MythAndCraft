@@ -1,17 +1,16 @@
 package store
 
-// CropRecord is a persisted crop: its world-tile position and the Unix
-// timestamp it was planted. Growth stage is derived from elapsed time by
-// the game package, so it isn't stored — a crop keeps maturing across
-// restarts.
+// CropRecord is a persisted crop: its world-tile position, how many seconds
+// it has grown and whether its soil is wet.
 type CropRecord struct {
-	TX, TY  int
-	Planted int64
+	TX, TY int
+	Grown  int64
+	Wet    bool
 }
 
 // LoadCrops returns every persisted crop. Called once at boot.
 func (s *Store) LoadCrops() ([]CropRecord, error) {
-	rows, err := s.db.Query(`SELECT tx, ty, planted FROM crops`)
+	rows, err := s.db.Query(`SELECT tx, ty, grown, wet FROM crops`)
 	if err != nil {
 		return nil, err
 	}
@@ -19,7 +18,7 @@ func (s *Store) LoadCrops() ([]CropRecord, error) {
 	var out []CropRecord
 	for rows.Next() {
 		var c CropRecord
-		if err := rows.Scan(&c.TX, &c.TY, &c.Planted); err != nil {
+		if err := rows.Scan(&c.TX, &c.TY, &c.Grown, &c.Wet); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -37,14 +36,14 @@ func (s *Store) UpsertCrops(batch []CropRecord) error {
 		return err
 	}
 	defer tx.Rollback()
-	stmt, err := tx.Prepare(`INSERT INTO crops(tx, ty, planted) VALUES(?,?,?)
-		ON CONFLICT(tx, ty) DO UPDATE SET planted = excluded.planted`)
+	stmt, err := tx.Prepare(`INSERT INTO crops(tx, ty, grown, wet) VALUES(?,?,?,?)
+		ON CONFLICT(tx, ty) DO UPDATE SET grown = excluded.grown, wet = excluded.wet`)
 	if err != nil {
 		return err
 	}
 	defer stmt.Close()
 	for _, c := range batch {
-		if _, err := stmt.Exec(c.TX, c.TY, c.Planted); err != nil {
+		if _, err := stmt.Exec(c.TX, c.TY, c.Grown, c.Wet); err != nil {
 			return err
 		}
 	}

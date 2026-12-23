@@ -147,6 +147,8 @@ func (s *Server) HandleWS(w http.ResponseWriter, r *http.Request) {
 			s.World.Claim(player.ID)
 		case proto.TypeBuyFarm:
 			s.World.BuyFarm(player.ID)
+		case proto.TypeSleep:
+			s.World.Sleep(player.ID)
 		case proto.TypeMount:
 			s.World.ToggleMount(player.ID)
 		case proto.TypeChat:
@@ -306,6 +308,10 @@ func (s *Server) resolveJoinParams(name string) game.JoinParams {
 		HasSpawn:  rec.HasSpawn,
 		SpawnX:    rec.SpawnX,
 		SpawnY:    rec.SpawnY,
+		Energy:    rec.Energy,
+		Debt:      rec.Debt,
+		Day:       rec.Day,
+		SleptDay:  rec.SleptDay,
 	}
 }
 
@@ -426,6 +432,7 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 		NPCs:            pnpcs,
 		ShopBuy:         mkPrices(game.BuyCatalog()),
 		ShopSell:        mkPrices(game.SellCatalog()),
+		Food:            mkPrices(game.ConsumableList()),
 	}
 }
 

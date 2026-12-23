@@ -70,7 +70,14 @@ button:focus-visible, input:focus-visible { outline: 0.2rem solid var(--orange);
 .clock { position: absolute; right: 1rem; top: 1rem; display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 1rem; font-size: 1.35rem; }
 .sky { width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #f6c64f; box-shadow: 0 0 0 0.14rem var(--ink), 0 0 0 0.38rem rgba(246, 198, 79, 0.35); margin: 0 0.3rem; }
 .sky.night { background: radial-gradient(circle at 72% 32%, #3a4470 0 45%, #f4ecc8 48%); box-shadow: 0 0 0 0.14rem var(--ink); }
-.money { font-weight: 800; color: #96601a; padding-left: 0.8rem; border-left: 0.14rem solid var(--wood-light); }
+.date { display: flex; flex-direction: column; font-size: 0.95rem; line-height: 1.15; font-weight: 700; color: var(--soft); }
+.sky.dull:not(.night) { background: #c3ccd6; box-shadow: 0 0 0 0.14rem var(--ink); }
+.money { display: flex; flex-direction: column; line-height: 1.15; font-weight: 800; color: #96601a; padding-left: 0.8rem; border-left: 0.14rem solid var(--wood-light); }
+.debt { font-size: 0.9rem; color: #b23c32; }
+.debt:empty { display: none; }
+.wake .main { margin-top: 0.7rem; }
+.wake { animation: wake 1.6s ease-out; }
+@keyframes wake { from { background: #0e0c28; } }
 .cold {
     position: absolute; inset: 0; display: none; justify-content: center; padding-top: 7rem;
     font-size: 1.4rem; font-weight: 800; color: #fff; text-shadow: 0 0 0.4rem #2f5a8a, 0 0 0.2rem #2f5a8a;

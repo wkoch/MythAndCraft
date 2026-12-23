@@ -30,7 +30,7 @@ func TestOnlyOwnerHarvests(t *testing.T) {
 	f.Owner = "dona"
 	tx, ty := f.MinTX, f.MinTY
 	w.tmap.SetTile(tx, ty, tilemap.TileSoil)
-	w.AddCrop(tx, ty, time.Now().Add(-time.Hour))
+	w.AddCrop(tx, ty, time.Hour, false)
 	w.AddAnimal(1, AnimalChicken, 0, 0, "dona", time.Now().Add(-time.Hour))
 	standOn(thief, tx, ty)
 	standOn(owner, tx, ty)

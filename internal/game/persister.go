@@ -29,6 +29,7 @@ type Persister struct {
 	farms      chan houseSnapshot
 	crops      chan cropSnapshot
 	animals    chan animalSnapshot
+	clock      chan store.Clock
 	done       chan struct{}
 }
 
@@ -47,7 +48,7 @@ type animalSnapshot struct {
 // means "remove this crop's row" (harvested or overwritten).
 type cropSnapshot struct {
 	TX, TY  int
-	Planted time.Time
+	Crop    Crop
 	Deleted bool
 }
 
@@ -68,14 +69,8 @@ type containerSnapshot struct {
 }
 
 type playerSnapshot struct {
-	Name      string
-	X, Y      float64
-	Inventory map[ItemID]int
-	XP        int
-	Money     int
-
-	HasSpawn       bool
-	SpawnX, SpawnY float64
+	store.PlayerRecord // Inventory is filled in at flush time
+	Items              map[ItemID]int
 }
 
 // NewPersister builds a persister attached to the given store. Call Run
@@ -90,6 +85,7 @@ func NewPersister(st *store.Store) *Persister {
 		farms:      make(chan houseSnapshot, 64),
 		crops:      make(chan cropSnapshot, 256),
 		animals:    make(chan animalSnapshot, 256),
+		clock:      make(chan store.Clock, 4),
 		done:       make(chan struct{}),
 	}
 }
@@ -109,12 +105,12 @@ func (p *Persister) RecordAnimal(id uint32, typ uint8, x, y float64, owner strin
 
 // RecordCrop enqueues a crop plant (deleted=false) or harvest/removal
 // (deleted=true). Non-blocking.
-func (p *Persister) RecordCrop(tx, ty int, planted time.Time, deleted bool) {
+func (p *Persister) RecordCrop(tx, ty int, c Crop, deleted bool) {
 	if p == nil {
 		return
 	}
 	select {
-	case p.crops <- cropSnapshot{TX: tx, TY: ty, Planted: planted, Deleted: deleted}:
+	case p.crops <- cropSnapshot{TX: tx, TY: ty, Crop: c, Deleted: deleted}:
 	default:
 		log.Printf("persister: crop queue full, dropping (%d,%d)", tx, ty)
 	}
@@ -180,22 +176,38 @@ func (p *Persister) RecordTile(cx, cy, lx, ly int, tile uint16) {
 	}
 }
 
-// RecordPlayer enqueues a player snapshot. Copies the inventory so the
-// world goroutine can keep mutating the original map.
-func (p *Persister) RecordPlayer(name string, x, y float64, inv map[ItemID]int, xp, money int, hasSpawn bool, spawnX, spawnY float64) {
-	if p == nil || name == "" {
+// RecordClock enqueues the date and weather. Non-blocking.
+func (p *Persister) RecordClock(c store.Clock) {
+	if p == nil {
 		return
 	}
-	cp := make(map[ItemID]int, len(inv))
-	for k, v := range inv {
+	select {
+	case p.clock <- c:
+	default: // the next one will do
+	}
+}
+
+// RecordPlayer enqueues a player snapshot. Copies the inventory so the
+// world goroutine can keep mutating the original map.
+func (p *Persister) RecordPlayer(pl *Player, day int) {
+	if p == nil || pl.Name == "" {
+		return
+	}
+	cp := make(map[ItemID]int, len(pl.Inventory))
+	for k, v := range pl.Inventory {
 		if v != 0 {
 			cp[k] = v
 		}
 	}
+	rec := store.PlayerRecord{
+		Name: pl.Name, X: pl.X, Y: pl.Y, XP: pl.XP, Money: pl.Money,
+		HasSpawn: pl.HasSpawn, SpawnX: pl.SpawnX, SpawnY: pl.SpawnY,
+		Energy: int(pl.HP), Debt: pl.Debt, Day: day, SleptDay: pl.SleptDay,
+	}
 	select {
-	case p.players <- playerSnapshot{Name: name, X: x, Y: y, Inventory: cp, XP: xp, Money: money, HasSpawn: hasSpawn, SpawnX: spawnX, SpawnY: spawnY}:
+	case p.players <- playerSnapshot{PlayerRecord: rec, Items: cp}:
 	default:
-		log.Printf("persister: player queue full, dropping name=%s", name)
+		log.Printf("persister: player queue full, dropping name=%s", pl.Name)
 	}
 }
 
@@ -216,8 +228,16 @@ func (p *Persister) Run(ctx context.Context) {
 	farmBuf := make(map[int]string)
 	cropBuf := make(map[[2]int]cropSnapshot)
 	animalBuf := make(map[uint32]animalSnapshot)
+	var clock *store.Clock
 
 	flush := func() {
+		if clock != nil {
+			if err := p.store.SetClock(*clock); err != nil {
+				log.Printf("persister: clock flush failed: %v", err)
+			} else {
+				clock = nil
+			}
+		}
 		if len(tileBuf) > 0 {
 			batch := make([]store.TileOverride, 0, len(tileBuf))
 			for _, v := range tileBuf {
@@ -232,12 +252,13 @@ func (p *Persister) Run(ctx context.Context) {
 		if len(playerBuf) > 0 {
 			batch := make([]store.PlayerRecord, 0, len(playerBuf))
 			for _, v := range playerBuf {
-				raw, err := marshalInventory(v.Inventory)
+				raw, err := marshalInventory(v.Items)
 				if err != nil {
 					log.Printf("persister: marshal inv for %s: %v", v.Name, err)
 					continue
 				}
-				batch = append(batch, store.PlayerRecord{Name: v.Name, X: v.X, Y: v.Y, Inventory: raw, XP: v.XP, Money: v.Money, HasSpawn: v.HasSpawn, SpawnX: v.SpawnX, SpawnY: v.SpawnY})
+				v.PlayerRecord.Inventory = raw
+				batch = append(batch, v.PlayerRecord)
 			}
 			if err := p.store.UpsertPlayers(batch); err != nil {
 				log.Printf("persister: player flush failed (%d rows): %v", len(batch), err)
@@ -311,7 +332,7 @@ func (p *Persister) Run(ctx context.Context) {
 					dels = append(dels, k)
 					continue
 				}
-				ups = append(ups, store.CropRecord{TX: v.TX, TY: v.TY, Planted: v.Planted.Unix()})
+				ups = append(ups, store.CropRecord{TX: v.TX, TY: v.TY, Grown: int64(v.Crop.Grown / time.Second), Wet: v.Crop.Wet})
 			}
 			err := p.store.UpsertCrops(ups)
 			if err == nil {
@@ -375,6 +396,8 @@ func (p *Persister) Run(ctx context.Context) {
 				cropBuf[[2]int{cr.TX, cr.TY}] = cr
 			case an := <-p.animals:
 				animalBuf[an.ID] = an
+			case c := <-p.clock:
+				clock = &c
 			default:
 				return
 			}
@@ -401,6 +424,8 @@ func (p *Persister) Run(ctx context.Context) {
 			cropBuf[[2]int{cr.TX, cr.TY}] = cr
 		case an := <-p.animals:
 			animalBuf[an.ID] = an
+		case c := <-p.clock:
+			clock = &c
 		case <-ticker.C:
 			flush()
 		}

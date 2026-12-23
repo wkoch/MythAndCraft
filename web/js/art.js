@@ -87,9 +87,27 @@ window.Art = (() => {
         { base: '#b38659', rim: '#8a6342', hi: '#c49a6b', lo: '#a0754c' },
         { base: '#aeaaa3', rim: '#85807d', hi: '#c0bcb3', lo: '#9b9692' },
         { base: '#66754a', rim: '#475437', hi: '#768656', lo: '#566440' },
-        { base: '#86b655', rim: '#5d8a3f', hi: '#9cc765', lo: '#74a54a' },
+        null, // grass: see GRASSES
         { base: '#eff4fa', rim: '#b9cbe0', hi: '#ffffff', lo: '#dce7f3' },
     ];
+
+    // Seasons change the grass and the leaves: 0 spring, 1 summer, 2 autumn, 3 winter.
+    let season = 0;
+    const GRASSES = [
+        { base: '#86b655', rim: '#5d8a3f', hi: '#9cc765', lo: '#74a54a', tufts: ['#659645', '#aed476'], flowers: 0.13 },
+        { base: '#8fb04a', rim: '#64843a', hi: '#a9c25a', lo: '#7b9c40', tufts: ['#6c8c3a', '#bccd6c'], flowers: 0.07 },
+        { base: '#b9a653', rim: '#8b7238', hi: '#cdb965', lo: '#a58f45', tufts: ['#8d7a38', '#dcc678'], flowers: 0.015 },
+        { base: '#b4c5ac', rim: '#8ba08c', hi: '#ccd9c6', lo: '#a0b49b', tufts: ['#84997f', '#dbe6d6'], flowers: 0 },
+    ];
+    GROUND[GRASS] = GRASSES[0];
+    // setSeason returns true if anything has to be repainted.
+    function setSeason(n) {
+        if (n === season) return false;
+        season = n;
+        GROUND[GRASS] = GRASSES[n];
+        cache.clear();
+        return true;
+    }
 
     // cellBlob adds one tile, inflated by e plus a wobble, to the current path.
     function cellBlob(c, tx, ty, e) {
@@ -149,8 +167,13 @@ window.Art = (() => {
         const px = () => x + 4 + r() * 24, py = () => y + 5 + r() * 23;
         if (kind === GRASS) {
             const n = 1 + (r() * 3 | 0);
-            for (let i = 0; i < n; i++) tuft(c, px(), py(), 0.7 + r() * 0.4, r() < 0.65 ? '#659645' : '#aed476', 3);
-            if (r() < 0.09) {
+            for (let i = 0; i < n; i++) tuft(c, px(), py(), 0.7 + r() * 0.4, g.tufts[r() < 0.65 ? 0 : 1], 3);
+            if (season === 2 && r() < 0.5) for (let i = 0; i < 3; i++) ell(c, px(), py(), 2, 1.1, ['#c8642f', '#dd9338', '#a5502e'][i], null, 0, r() * TAU);
+            if (season === 3 && r() < 0.6) {
+                const a = px(), b = py(), w = 5 + r() * 8;
+                smooth(c, [a - w, b, a - w * 0.3, b - w * 0.5, a + w * 0.8, b - w * 0.3, a + w, b + w * 0.2, a, b + w * 0.4], '#eef4f7');
+            }
+            if (r() < g.flowers) {
                 const [petal, eye] = FLOWERS[Math.min(3, noise(tx / 9, ty / 9, 3) * 4 | 0)];
                 const k = 2 + (r() * 3 | 0);
                 for (let i = 0; i < k; i++) {
@@ -258,6 +281,7 @@ window.Art = (() => {
                     line(c, [x * T + 1, yy + 2.4, x * T + 16, yy + 1.4 + w, x * T + 31, yy + 2.4], '#66432c', 2.6);
                     line(c, [x * T + 1, yy, x * T + 16, yy - 1 + w, x * T + 31, yy], '#9a6c48', 1.5);
                 }
+                if (soilAt(x, y) === 2) { box(c, x * T + 0.5, y * T + 0.5, T - 1, T - 1, 7, 'rgba(38,22,34,0.6)'); ell(c, x * T + 9, y * T + 8, 4, 1.2, 'rgba(170,200,230,0.4)'); ell(c, x * T + 22, y * T + 24, 5, 1.3, 'rgba(170,200,230,0.35)'); }
             }
         }
     }
@@ -269,7 +293,12 @@ window.Art = (() => {
         oak: ['#2f5a34', '#417a3d', '#5f9e47', '#8cc25a'],
         lime: ['#46662c', '#5f8a34', '#86b144', '#b5d464'],
         swamp: ['#2f4640', '#42605a', '#5b7d6c', '#83a386'],
-        autumn: ['#7a3f25', '#a85a2c', '#d58338', '#f0b254'],
+        dark: ['#2f5630', '#42743a', '#5b9444', '#83b552'],
+        blossom: ['#8a4f6a', '#cf7f9d', '#eda9bd', '#fbd9e0'],
+        orange: ['#7a3f25', '#a85a2c', '#d58338', '#f0b254'],
+        red: ['#6d2f2a', '#9c4030', '#c65b3c', '#e58c57'],
+        gold: ['#7d5a22', '#aa8230', '#d3ac40', '#efd272'],
+        frost: ['#5d6f70', '#7d9290', '#a7bab6', '#f0f6f8'],
     };
 
     function foliage(c, blobs, pal, seed) {
@@ -336,12 +365,20 @@ window.Art = (() => {
         }
     }
 
+    // Broadleaf trees by season; one is picked per tree.
+    const SEASON_LEAVES = [
+        [LEAVES.oak, LEAVES.lime, LEAVES.blossom, LEAVES.oak],
+        [LEAVES.oak, LEAVES.lime, LEAVES.dark, LEAVES.dark],
+        [LEAVES.orange, LEAVES.gold, LEAVES.red, LEAVES.orange],
+        [LEAVES.frost, LEAVES.frost, LEAVES.frost, LEAVES.frost],
+    ];
+
     // tree picks a species from the ground it stands on.
     function tree(c, v, kind) {
         if (kind === SNOW) return pine(c, v, true);
         if (kind === SWAMP) return swampTree(c, v);
-        if (v % 5 === 3) return pine(c, v, false);
-        broadleaf(c, v, v % 5 === 1 ? LEAVES.lime : LEAVES.oak);
+        if (v % 5 === 3) return pine(c, v, season === 3);
+        broadleaf(c, v, SEASON_LEAVES[season][v % 5 === 4 ? 3 : v % 5]);
     }
 
     function rock(c, v, kind) {
@@ -526,7 +563,7 @@ window.Art = (() => {
         const s = pose.moving ? Math.sin(pose.t) : 0, co = pose.moving ? Math.cos(pose.t) : 0;
         const bob = pose.moving ? -Math.abs(co) * 1.5 : Math.sin((pose.idle || 0) * 2.2) * 0.45;
         c.save(); c.lineCap = c.lineJoin = 'round';
-        if (!pose.seated) shadow(c, 11, 4, 0, 0);
+        if (!pose.seated && !pose.asleep) shadow(c, 11, 4, 0, 0);
         if (dir === 'left') c.scale(-1, 1);
         const boots = look.boots || '#6b4636', skirt = look.outfit === 'dress';
         const pants = skirt ? look.skin : look.pants || '#5d6c94';
@@ -619,7 +656,7 @@ window.Art = (() => {
         ell(c, 0, 0, side ? 9.6 : 10.2, 9.7, look.skin, INK, 1.4);
         if (!back) {
             const ex = side ? [4.4] : [-4, 4];
-            const blink = ((pose.idle || 0) % 3.7) < 0.12;
+            const blink = pose.asleep || ((pose.idle || 0) % 3.7) < 0.12;
             for (const x of ex) {
                 if (blink) line(c, [x - 1.6, 1.4, x + 1.6, 1.4], INK, 1.2);
                 else { ell(c, x, 1.2, 1.6, 2.3, '#3b2a2e'); ell(c, x - 0.5, 0.3, 0.6, 0.75, '#fff'); }
@@ -807,6 +844,22 @@ window.Art = (() => {
         wheel(c, -16, 6.4, t); wheel(c, 17, 6.4, t); ell(c, 26, -13, 2, 2.6, '#fbe9a8', INK, 1); poly(c, [9, -20, 14, -29, 16, -29, 13, -20], 'rgba(200,232,236,0.8)', INK, 1.1);
     }
 
+    // sleeper draws someone lying down. In bed the origin is the bed's; the
+    // blanket hides everything below the shoulders.
+    function sleeper(c, look, inBed, idle) {
+        const pose = { dir: 'down', asleep: true, idle };
+        c.save();
+        if (inBed) {
+            c.beginPath(); c.rect(-30, -70, 60, 48.5); c.clip();
+            c.translate(0, 1.5);
+        } else {
+            shadow(c, 24, 6, -6, 1);
+            c.translate(17, -8); c.rotate(-Math.PI / 2);
+        }
+        human(c, look, pose);
+        c.restore();
+    }
+
     // =====================================================================
     // Creatures (facing right). t is a running phase.
     // =====================================================================
@@ -896,8 +949,55 @@ window.Art = (() => {
         for (const x of [-3.6, 4.4]) { ell(c, x, -24, 2.3, 3.4, '#46527c'); ell(c, x - 0.6, -25.4, 0.8, 1, '#fff'); } ell(c, 0.4, -17, 2.2, 2.8, '#46527c'); for (const x of [-7, 7.6]) ell(c, x, -19.6, 1.9, 1.1, 'rgba(240,150,190,0.45)');
         c.restore();
     }
-    const MOBS = { 1: slime, 2: wolf, 3: skeleton, 4: ogre, 5: yeti, 6: vampire, 7: ghost };
-    const MOB_TOP = { 1: 24, 2: 37, 3: 43, 4: 76, 5: 74, 6: 50, 7: 48 };
+    // Night animals.
+    function boar(c, t, moving) {
+        const s = moving ? Math.sin(t) : 0, f = '#7d5a48', lo = '#5c4038', hi = '#a07a5e';
+        shadow(c, 18, 5, 0, 0);
+        for (const [x, k, col] of [[-7, -1, lo], [8, 1, lo], [-11, 1, f], [4, -1, f]]) { limb(c, x, -8, x + s * k * 4, -2.4, 3.6, col); ell(c, x + s * k * 4 + 0.6, -1.4, 2.4, 1.5, '#3d2c2c', INK, 0.8); }
+        line(c, [-17, -17, -22, -19, -21, -14], INK, 2.8); line(c, [-17, -17, -22, -19, -21, -14], f, 1.2);
+        smooth(c, [-17, -20, -8, -26, 6, -27, 15, -20, 13, -8, 2, -5.5, -13, -7], f, INK, 1.5);
+        smooth(c, [-12, -10, 0, -12, 11, -11, 8, -7, -2, -6.2], hi);
+        // Bristles down the back.
+        poly(c, [-13, -21, -13, -27, -8, -24.6, -7, -30, -2, -25.6, 0, -31.6, 4, -26, 8, -30, 10, -23, 3, -22, -6, -21.4], lo, INK, 1.2);
+        poly(c, [9, -24, 9, -32, 15, -25], lo, INK, 1.2);
+        smooth(c, [7, -24, 15, -25, 22, -19, 27, -16, 26, -9.6, 18, -8, 9, -9], f, INK, 1.5);
+        ell(c, 26, -12.6, 2.8, 3.8, '#d99a8c', INK, 1.2); for (const y of [-13.8, -11.2]) ell(c, 26.6, y, 0.6, 0.8, INK);
+        smooth(c, [18, -10, 19, -17, 22.4, -19, 21.4, -11], '#fdf6e4', INK, 1);
+        ell(c, 15.4, -18.4, 1.7, 1.5, '#ffb25c', INK, 0.8); ell(c, 15.9, -18.4, 0.7, 1.1, '#33262b'); line(c, [12.4, -21.4, 17.6, -19.6], INK, 1.5);
+    }
+    function bear(c, t, moving) {
+        const s = moving ? Math.sin(t * 0.8) : 0, f = '#6f4c39', lo = '#50362d', hi = '#94694c', br = Math.sin(t * 0.3) * 0.5;
+        shadow(c, 28, 7, 0, 0);
+        for (const [x, k, col] of [[-12, -1, lo], [11, 1, lo], [-18, 1, f], [5, -1, f]]) {
+            const fx = x + s * k * 5; limb(c, x, -14, fx, -4, 8.4, col); ell(c, fx + 1.6, -2.8, 6, 3.4, col, INK, 1.3);
+            for (const d of [3, 5, 7]) line(c, [fx + d, -3, fx + d + 1, -1], '#f3e6cc', 1);
+        }
+        c.translate(0, br);
+        ell(c, -26, -27, 3.6, 3.4, f, INK, 1.4);
+        smooth(c, [-26, -32, -12, -39, 2, -41, 15, -42, 22, -30, 18, -14, 4, -10, -16, -11, -27, -18], f, INK, 1.7);
+        smooth(c, [-20, -16, -6, -19, 12, -20, 13, -14, 2, -11, -14, -12], lo); smooth(c, [-16, -34, -4, -37, 6, -36, -2, -32, -14, -30], hi);
+        ell(c, 14, -52, 4.6, 4.6, lo, INK, 1.4); ell(c, 27, -52, 4.6, 4.6, f, INK, 1.4); ell(c, 27, -51.6, 2.2, 2.3, '#c08a72');
+        smooth(c, [9, -48, 20, -53, 31, -48, 34, -37, 28, -27, 15, -27, 8, -36], f, INK, 1.7);
+        smooth(c, [22, -40, 32, -41, 38, -35, 35, -28, 26, -27, 21, -32], hi, INK, 1.2); ell(c, 35.6, -36.6, 2.8, 2.2, '#33262b');
+        smooth(c, [24, -31, 34, -31.6, 32, -26.6, 26, -26.4], '#8e3a3e', INK, 1); for (const x of [26, 32]) poly(c, [x - 1.2, -31, x, -28, x + 1.2, -31], '#fff');
+        ell(c, 24, -42, 2, 1.8, '#ffb25c', INK, 0.9); ell(c, 24.6, -42, 0.8, 1.3, '#33262b'); line(c, [20, -46, 27, -43.6], INK, 1.9);
+    }
+    function jaguar(c, t, moving) {
+        const s = moving ? Math.sin(t) : 0, f = '#e3a648', lo = '#bd7f34', hi = '#fbe9c2', sp = '#5b3426';
+        shadow(c, 21, 5, 0, 0);
+        for (const [x, k, col] of [[-9, -1, lo], [10, 1, lo], [-13, 1, f], [6, -1, f]]) { limb(c, x, -11, x + s * k * 6, -2.6, 4, col); ell(c, x + s * k * 6 + 1.4, -1.8, 3.4, 2, hi, INK, 1); }
+        const w = Math.sin(t * 0.4) * 2.4;
+        line(c, [-17, -17, -29, -14, -29, -27 + w], INK, 5); line(c, [-17, -17, -29, -14, -29, -27 + w], f, 2.8); ell(c, -29, -27 + w, 2.1, 2.6, sp);
+        smooth(c, [-18, -20, -6, -21, 8, -23, 15, -20, 13, -9, 2, -8, -8, -7.4, -18, -10], f, INK, 1.5); smooth(c, [-10, -10, 2, -12, 11, -12, 8, -8.6, -4, -8], hi);
+        for (const [x, y] of [[-14, -16], [-9, -18.4], [-8.6, -13], [-3.6, -17], [1, -19.6], [1.6, -14], [6.4, -18]]) { ell(c, x, y, 2, 1.6, null, sp, 1.3); }
+        for (const x of [12, 21]) { ell(c, x, -32, 2.8, 2.8, f, INK, 1.2); ell(c, x, -31.8, 1.2, 1.3, sp); }
+        smooth(c, [8, -28, 16, -33, 25, -28, 27, -20, 21, -14.6, 12, -15, 8, -21], f, INK, 1.5); smooth(c, [15, -20.6, 23, -22, 27, -18.6, 21, -15, 15, -15.6], hi);
+        poly(c, [24, -22, 28, -21.6, 26, -19.4], '#c1655c', INK, 0.8); line(c, [25.6, -19.4, 24, -17.4, 20.6, -17.6], INK, 1.1); poly(c, [22, -17.6, 22.8, -14.6, 23.8, -17.8], '#fff', INK, 0.6);
+        for (const [x, y] of [[13.6, -28.6], [17, -29.8], [11, -23.6]]) ell(c, x, y, 1, 0.8, sp);
+        ell(c, 19, -24, 2, 1.8, '#d8ee7a', INK, 0.9, 0.2); ell(c, 19.5, -24, 0.7, 1.4, '#33262b'); line(c, [15.8, -27, 21.6, -25.6], INK, 1.4);
+    }
+    const MOBS = { 8: boar, 9: bear, 10: jaguar, 1: slime, 2: wolf, 3: skeleton, 4: ogre, 5: yeti, 6: vampire, 7: ghost };
+    const MOB_TOP = { 8: 32, 9: 57, 10: 35, 1: 24, 2: 37, 3: 43, 4: 76, 5: 74, 6: 50, 7: 48 };
     const ANIMALS = { 1: chicken, 2: cow };
     const MOUNTS = { 1: horse, 2: moto, 3: car };
     const SEAT = { 1: 19, 2: 11, 3: 9 };
@@ -929,6 +1029,9 @@ window.Art = (() => {
         23: (c) => { smooth(c, [-12, -8, -5, -6, 0, -12, 5, -6, 12, -8, 9, 1, 11, 10, 4, 7, 0, 13, -4, 7, -11, 10, -9, 1], '#eef5fb', '#5b6b8c', 1.5); for (const [x, y] of [[-3, -1], [3, 2], [-1, 6]]) line(c, [x - 2, y, x, y + 2.4, x + 2, y], '#b4c9de', 1.4); },
         24: (c) => fit(c, 0.54, 13, () => horse(c, 0, false)), 25: (c) => fit(c, 0.68, 10, () => moto(c, 0)), 26: (c) => fit(c, 0.52, 7, () => car(c, 0)),
         27: heldTool('pickaxe', 'stone'), 28: heldTool('axe', 'stone'), 29: heldTool('sword', 'stone'),
+        30: (c) => { line(c, [-5, -7, 2, -15, 9, -5], INK, 4.4); line(c, [-5, -7, 2, -15, 9, -5], '#8fb0bd', 2); poly(c, [-6, -1, -13, -8, -15, -5, -6, 6], '#6f97a8', INK, 1.4); poly(c, [-16, -10, -11, -10.6, -15.6, -2.6], '#8fb0bd', INK, 1.3); smooth(c, [-7, -7, 9, -7, 11, 11, 2, 13, -8, 11], '#6f97a8', INK, 1.6); smooth(c, [-4, -4, 0, -4, 0, 8, -4, 8], '#a9c8d2'); ell(c, 1.4, -6.4, 8, 2.2, '#4e7484', INK, 1.2); for (const [x, y] of [[-15, 2], [-12, 7], [-16, 10]]) ell(c, x, y, 1.2, 1.8, '#5fb4e0'); },
+        31: (c) => { limb(c, 5, 5, 11, 11, 3.4, '#f7efdc'); ell(c, 12.4, 9.6, 2.4, 2.4, '#f7efdc', INK, 1.1); ell(c, 9.6, 12.4, 2.4, 2.4, '#f7efdc', INK, 1.1); smooth(c, [-12, -8, -4, -14, 7, -9, 9, 2, 4, 9, -5, 7, -12, 1], '#b9583f', INK, 1.6); smooth(c, [-8, -7, -3, -10, 3, -7, 0, -4, -6, -3], '#de8a66'); line(c, [-6, 1, 0, 3, 4, 0], '#8f3f30', 1.4); },
+        32: (c) => { smooth(c, [-14, 2, -11, -8, 0, -11, 11, -8, 14, 2, 10, 9, -10, 9], '#d8974a', INK, 1.6); smooth(c, [-10, -3, -5, -8, 5, -8, 9, -4, 2, -5], '#f0c07a'); for (const x of [-6, 0, 6]) line(c, [x - 2, -7, x + 1, -3, x + 1.6, 1], '#9b5f2c', 1.8); },
     };
     function icon(c, id) { c.lineCap = c.lineJoin = 'round'; if (ICONS[id]) ICONS[id](c); else ell(c, 0, 0, 9, 9, '#ccc', INK); }
 
@@ -973,6 +1076,6 @@ window.Art = (() => {
         WATER, SAND, DIRT, STONE, SWAMP, GRASS, SNOW, GROUND,
         hash, ground, stamp, clearStamps, iconURL, icon,
         tree, rock, wheat, wall, door, bed, chest, market, hospital, saleSign, stake,
-        human, LOOK, LOOK_FIELDS, decodeLook, NPC_LOOKS, MOBS, MOB_TOP, ANIMALS, MOUNTS, SEAT,
+        setSeason, sleeper, human, LOOK, LOOK_FIELDS, decodeLook, NPC_LOOKS, MOBS, MOB_TOP, ANIMALS, MOUNTS, SEAT,
     };
 })();

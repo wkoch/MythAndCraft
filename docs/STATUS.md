@@ -109,6 +109,6 @@ go run ./cmd/server            # :8080, tick 50ms, db mythandcraft.db
 - `processPickups` é O(players × ground) — ok no alvo (~20 players), revisitar se escalar.
 - Camada de zonas (M15) povoada: cidade (M16), casas (M16.7) e 20 fazendas
   compráveis persistidas (M17) + farming funcional (M18: arar/plantar/colher,
-  crops persistidos que maturam offline). Loop econômico fechado.
+  crescem só com a terra molhada, desde o M30). Loop econômico fechado.
 
 Próximos passos priorizados → ver [ROADMAP.md](ROADMAP.md).

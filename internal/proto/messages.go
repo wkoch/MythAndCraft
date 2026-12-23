@@ -28,6 +28,10 @@ const (
 	TypeChat        = "chat"     // client → server: send a chat line
 	TypeChatMsg     = "chat_msg" // server → clients: a broadcast chat line
 	TypeZoneUpdate  = "zone_update"
+	TypeSleep       = "sleep"    // client → server: lie down or get up
+	TypeSky         = "sky"      // server → client: date and weather
+	TypeBolt        = "bolt"     // server → client: lightning about to land
+	TypeFainted     = "fainted"  // server → client: woke up in the hospital
 	TypeSetLook     = "set_look" // client → server: choose the character look
 )
 
@@ -122,6 +126,9 @@ type Welcome struct {
 	// these + the player's live inventory/money.
 	ShopBuy  []PriceItem `json:"shop_buy"`
 	ShopSell []PriceItem `json:"shop_sell"`
+
+	// Food lists the usable items; Price is the energy each one gives.
+	Food []PriceItem `json:"food"`
 }
 
 // PriceItem is an (item, price) pair for a shop catalog.
@@ -365,11 +372,13 @@ type Tick struct {
 	Seq         uint32            `json:"seq"`
 	X           float64           `json:"x"`
 	Y           float64           `json:"y"`
-	HP          int16             `json:"hp"`
+	HP          int16             `json:"hp"` // energy
 	MaxHP       int16             `json:"max_hp"`
 	XP          int               `json:"xp"`
 	Level       int               `json:"level"`
 	Money       int               `json:"money"`
+	Debt        int               `json:"debt,omitempty"`  // owed to the hospital
+	Sleep       uint8             `json:"sleep,omitempty"` // 1 in bed, 2 on the ground
 	AttackDmg   int16             `json:"attack_dmg"`
 	Cold        bool              `json:"cold,omitempty"`    // in snow without a coat (M20)
 	Speed       float64           `json:"speed,omitempty"`   // effective speed incl. mount (M21)
@@ -380,6 +389,34 @@ type Tick struct {
 	Animals     []AnimalState     `json:"animals,omitempty"`
 	GroundItems []GroundItemState `json:"ground_items"`
 	Projectiles []ProjectileState `json:"projectiles,omitempty"`
+}
+
+// Sky (server → client) carries the date and the weather. Sent on join and
+// whenever either changes. Day counts from 1 within the season.
+type Sky struct {
+	T       string `json:"t"`
+	Day     int    `json:"day"`
+	Season  uint8  `json:"season"`
+	Weather uint8  `json:"weather"`
+}
+
+// Bolt (server → client) warns that lightning lands at (x, y) in MS
+// milliseconds, hitting whoever is within R pixels.
+type Bolt struct {
+	T  string  `json:"t"`
+	X  float64 `json:"x"`
+	Y  float64 `json:"y"`
+	R  float64 `json:"r"`
+	MS int     `json:"ms"`
+}
+
+// Fainted (server → client) says the player ran out of energy and was taken
+// to the hospital. Debt is the total owed now.
+type Fainted struct {
+	T    string `json:"t"`
+	Bill int    `json:"bill"`
+	Paid int    `json:"paid"`
+	Debt int    `json:"debt"`
 }
 
 // SetLook (client → server) changes the player's character look.
@@ -400,6 +437,7 @@ type OtherState struct {
 	X       float64 `json:"x"`
 	Y       float64 `json:"y"`
 	Vehicle uint8   `json:"vehicle,omitempty"` // mount type (M21); 0 = on foot
+	Sleep   uint8   `json:"sleep,omitempty"`   // 1 in bed, 2 on the ground
 }
 
 // Chunk ships a full chunk of tiles, row-major.

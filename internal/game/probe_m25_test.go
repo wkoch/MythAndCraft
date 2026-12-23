@@ -19,23 +19,23 @@ func TestM25_ChatAndDayNight(t *testing.T) {
 	})
 
 	// 1. TimeOfDay: 0 at tick 0, ~0.5 at half a day, wraps at a full day.
-	w.tickCount = 0
+	w.clock = 0
 	if tod := w.TimeOfDay(); tod != 0 {
 		t.Fatalf("tick 0 should be midnight (0), got %v", tod)
 	}
-	w.tickCount = DayLengthTicks / 2
+	w.clock = DayLengthTicks / 2
 	if tod := w.TimeOfDay(); tod < 0.49 || tod > 0.51 {
 		t.Fatalf("half a day should be ~noon (0.5), got %v", tod)
 	}
-	w.tickCount = DayLengthTicks // full wrap → back to 0
+	w.clock = DayLengthTicks // full wrap → back to 0
 	if tod := w.TimeOfDay(); tod != 0 {
 		t.Fatalf("a full day should wrap to 0, got %v", tod)
 	}
 
 	// 2. Night (midnight) spawn chance beats noon.
-	w.tickCount = 0 // midnight
+	w.clock = 0 // midnight
 	night := w.spawnChanceNow()
-	w.tickCount = DayLengthTicks / 2 // noon
+	w.clock = DayLengthTicks / 2 // noon
 	day := w.spawnChanceNow()
 	if night <= day {
 		t.Fatalf("night spawn chance (%v) should exceed day (%v)", night, day)

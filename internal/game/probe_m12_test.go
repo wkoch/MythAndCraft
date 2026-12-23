@@ -111,15 +111,5 @@ func TestM12_Structures(t *testing.T) {
 		t.Fatalf("bed spawn: expected (%.0f,%.0f), got (%.0f,%.0f)", wantX, wantY, p.SpawnX, p.SpawnY)
 	}
 
-	// Kill and respawn — should land on the bed, not map center.
-	p.HP = 0
-	w.respawnDead()
-	if p.X != wantX || p.Y != wantY {
-		t.Fatalf("respawn at bed: expected (%.0f,%.0f), got (%.0f,%.0f)", wantX, wantY, p.X, p.Y)
-	}
-	if p.HP != p.MaxHP() {
-		t.Fatalf("respawn HP: expected %d, got %d", p.MaxHP(), p.HP)
-	}
-
 	t.Logf("M12 probe passed: door toggle + bed personal spawn at (%.0f,%.0f)", wantX, wantY)
 }

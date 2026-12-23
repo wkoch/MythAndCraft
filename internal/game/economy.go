@@ -16,11 +16,11 @@ var sellPrices = map[ItemID]int{
 	ItemPlank:     3,
 	ItemBrick:     6,
 	ItemOgreHeart: 50,
-	// Farming produce (M18): a ripe wheat crop yields CropYield wheat, so
-	// at 4 each a harvest (3) returns 12 against a 5-coin seed. A full 6×6
-	// plot nets ~250 per 4-minute cycle: steady income, but a vehicle still
-	// takes a few harvests.
-	ItemWheat: 4,
+	// Farming produce (M18): a harvest (3) returns 18 against a 5-coin seed
+	// and a day of watering.
+	ItemWheat: 6,
+	ItemBread: 20,
+	ItemMeat:  7,
 	// Livestock produce (M19): passive income from animals on a farm.
 	// Eggs are frequent + cheap, milk slower + pricier — the chicken pays
 	// back its 30 in ~5 eggs, the cow its 80 in ~6 milk.
@@ -55,7 +55,9 @@ var buyPrices = map[ItemID]int{
 	ItemBed:         40,
 	ItemChest:       45,
 	// Seeds (M18): cheap input to the farming loop, gated to the market.
-	ItemWheatSeed: 5,
+	ItemWheatSeed:   5,
+	ItemWateringCan: 20,
+	ItemBread:       25,
 	// Livestock (M19): capital purchases that generate passive produce.
 	ItemChicken: 30,
 	ItemCow:     80,

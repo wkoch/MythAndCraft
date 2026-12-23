@@ -66,16 +66,23 @@ func TestM18_Farming(t *testing.T) {
 		t.Fatalf("failed plant must not consume the seed")
 	}
 
-	// 3. Grow: backdate the planting so the crop is mid-growth, then tick.
-	crop.PlantedAt = time.Now().Add(-GrowStageDuration - time.Second)
-	w.tickCrops(time.Now())
-	if got := w.tmap.GetTile(tx, ty); got != tilemap.TileWheat2 {
+	// 3. Grow: nothing happens on dry soil; watered, it reaches stage 1.
+	w.tickCrops(GrowStageDuration)
+	if crop.Grown != 0 {
+		t.Fatalf("a dry crop should not grow")
+	}
+	w.tryHarvest(p, tx, ty) // no watering can yet
+	if crop.Wet {
+		t.Fatalf("watering should need a watering can")
+	}
+	p.Inventory[ItemWateringCan] = 1
+	w.tryHarvest(p, tx, ty)
+	w.tickCrops(GrowStageDuration)
+	if got := w.tmap.GetTile(tx, ty); got != tilemap.TileWheat2Wet {
 		t.Fatalf("growth to stage 1 failed: tile = %d, want wheat2", got)
 	}
 
-	// Backdate past ripe and tick again.
-	crop.PlantedAt = time.Now().Add(-GrowStageDuration*CropStages - time.Second)
-	w.tickCrops(time.Now())
+	w.tickCrops(GrowStageDuration)
 	if got := w.tmap.GetTile(tx, ty); got != tilemap.TileWheat3 {
 		t.Fatalf("growth to ripe failed: tile = %d, want wheat3", got)
 	}
@@ -108,10 +115,10 @@ func TestM18_Farming(t *testing.T) {
 		t.Fatalf("wheat should be sellable")
 	}
 
-	// 6. Restore: a crop planted two stages ago comes back ripe.
+	// 6. Restore: a fully grown crop comes back ripe.
 	w2 := NewWorld(Config{TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 8, MapCH: 8})
 	w2.tmap.SetTile(tx, ty, tilemap.TileSoil)
-	w2.AddCrop(tx, ty, time.Now().Add(-GrowStageDuration*CropStages-time.Second))
+	w2.AddCrop(tx, ty, GrowStageDuration*CropStages, false)
 	if got := w2.tmap.GetTile(tx, ty); got != tilemap.TileWheat3 {
 		t.Fatalf("AddCrop should restore a ripe crop, tile = %d", got)
 	}

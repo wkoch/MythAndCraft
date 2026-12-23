@@ -66,6 +66,10 @@ const (
 	ItemStonePickaxe ItemID = 27
 	ItemStoneAxe     ItemID = 28
 	ItemStoneSword   ItemID = 29
+
+	ItemWateringCan ItemID = 30 // waters crops while carried
+	ItemMeat        ItemID = 31 // boar and bear drop; food
+	ItemBread       ItemID = 32 // baked from wheat; food
 )
 
 // InventoryCap limits the total number of items a player can carry
@@ -74,7 +78,7 @@ const (
 const InventoryCap = 64
 
 // ConsumableEffect describes what happens when a player uses an item.
-// HealHP > 0 restores player HP (up to effective MaxHP).
+// HealHP > 0 restores the player's energy (up to MaxHP).
 type ConsumableEffect struct {
 	HealHP int16
 }
@@ -83,6 +87,19 @@ type ConsumableEffect struct {
 // map cannot be used — the server silently rejects the Use command.
 var consumables = map[ItemID]ConsumableEffect{
 	ItemBandage: {HealHP: 30},
+	ItemEgg:     {HealHP: 10},
+	ItemMilk:    {HealHP: 20},
+	ItemMeat:    {HealHP: 20},
+	ItemBread:   {HealHP: 30},
+}
+
+// ConsumableList returns every usable item and the energy it gives, by ID.
+func ConsumableList() []PriceEntry {
+	m := make(map[ItemID]int, len(consumables))
+	for id, e := range consumables {
+		m[id] = int(e.HealHP)
+	}
+	return priceList(m)
 }
 
 // ConsumableFor returns the effect of using an item, if any.
@@ -267,6 +284,16 @@ var recipes = []Recipe{
 		ID:      12,
 		Inputs:  []RecipeItem{{ItemStone, 2}, {ItemPlank, 2}},
 		Outputs: []RecipeItem{{ItemStoneSword, 1}},
+	},
+	{
+		ID:      13,
+		Inputs:  []RecipeItem{{ItemStone, 3}, {ItemPlank, 1}},
+		Outputs: []RecipeItem{{ItemWateringCan, 1}},
+	},
+	{
+		ID:      14,
+		Inputs:  []RecipeItem{{ItemWheat, 3}},
+		Outputs: []RecipeItem{{ItemBread, 1}},
 	},
 }
 

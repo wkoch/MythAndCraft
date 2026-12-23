@@ -56,14 +56,14 @@ func TestM20_AdventureBiomes(t *testing.T) {
 	// 3. Biome spawn bias. Roll many times; the themed mob should dominate.
 	counts := map[MobType]int{}
 	for i := 0; i < 400; i++ {
-		counts[pickMobTypeForBiome(tilemap.BiomeSnow, mobRNG)]++
+		counts[pickMobType(biomeSpawnTable[tilemap.BiomeSnow], mobRNG)]++
 	}
 	if counts[MobYeti] < counts[MobSlime] {
 		t.Fatalf("snow should spawn mostly yetis, got yeti=%d slime=%d", counts[MobYeti], counts[MobSlime])
 	}
 	swampCounts := map[MobType]int{}
 	for i := 0; i < 400; i++ {
-		swampCounts[pickMobTypeForBiome(tilemap.BiomeSwamp, mobRNG)]++
+		swampCounts[pickMobType(biomeSpawnTable[tilemap.BiomeSwamp], mobRNG)]++
 	}
 	if swampCounts[MobVampire]+swampCounts[MobGhost] < swampCounts[MobSlime] {
 		t.Fatalf("swamp should spawn mostly vampires/ghosts")
@@ -82,11 +82,10 @@ func TestM20_AdventureBiomes(t *testing.T) {
 	p.HP = p.MaxHP()
 	start := p.HP
 
-	now := time.Now()
 	// Simulate ~2s of standing in the snow (one call accumulates dt-worth;
 	// drive enough ticks to cross the 1-HP accumulator threshold).
 	for i := 0; i < 40; i++ {
-		w.applyEnvironment(0.05, now)
+		w.applyEnvironment(0.05)
 	}
 	if p.HP >= start {
 		t.Fatalf("coatless player in snow should take cold damage: hp %d → %d", start, p.HP)
@@ -101,7 +100,7 @@ func TestM20_AdventureBiomes(t *testing.T) {
 	p.Inventory[ItemColdCoat] = 1
 	healthy := p.HP
 	for i := 0; i < 40; i++ {
-		w.applyEnvironment(0.05, now)
+		w.applyEnvironment(0.05)
 	}
 	if p.HP != healthy {
 		t.Fatalf("coated player should not take cold damage: hp %d → %d", healthy, p.HP)

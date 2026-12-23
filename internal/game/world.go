@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/wkoch/MythAndCraft/internal/proto"
+	"github.com/wkoch/MythAndCraft/internal/store"
 	"github.com/wkoch/MythAndCraft/internal/tilemap"
 )
 
@@ -47,6 +48,14 @@ type World struct {
 	players   map[string]*Player
 	nextID    int
 	tickCount uint64
+
+	// Calendar and weather (day.go, weather.go). clock counts ticks from the
+	// midnight before day 1 and is saved, so the date survives restarts.
+	clock        uint64
+	weather      Weather
+	weatherUntil uint64
+	bolts        []bolt
+
 	persister *Persister
 
 	mobs      map[uint32]*Mob
@@ -72,16 +81,18 @@ type World struct {
 
 func NewWorld(cfg Config) *World {
 	w := &World{
-		cfg:         cfg,
-		tmap:        tilemap.NewMap(cfg.MapCW, cfg.MapCH, cfg.Seed),
-		commands:    make(chan command, 256),
-		players:     make(map[string]*Player),
-		mobs:        make(map[uint32]*Mob),
-		ground:      make(map[uint32]*GroundItem),
-		projectiles: make(map[uint32]*Projectile),
-		containers:  make(map[ContainerKey]*Container),
-		crops:       make(map[CropKey]*Crop),
-		animals:     make(map[uint32]*Animal),
+		cfg:          cfg,
+		clock:        (DawnHour + 1) * HourTicks,
+		weatherUntil: 14 * HourTicks,
+		tmap:         tilemap.NewMap(cfg.MapCW, cfg.MapCH, cfg.Seed),
+		commands:     make(chan command, 256),
+		players:      make(map[string]*Player),
+		mobs:         make(map[uint32]*Mob),
+		ground:       make(map[uint32]*GroundItem),
+		projectiles:  make(map[uint32]*Projectile),
+		containers:   make(map[ContainerKey]*Container),
+		crops:        make(map[CropKey]*Crop),
+		animals:      make(map[uint32]*Animal),
 	}
 	// The spawn town is a safe zone from the start. Farm plots (M17)
 	// append more zones later.
@@ -110,14 +121,11 @@ func (w *World) AddContainer(tx, ty int, inv map[ItemID]int) {
 	w.containers[ContainerKey{TX: tx, TY: ty}] = newContainer(inv)
 }
 
-// AddCrop restores a persisted crop at (tx, ty) planted at plantedAt.
-// Called during boot before Run. Sets the tile to the crop's current
-// growth stage (recomputed from elapsed time) so a crop that ripened
-// while the server was down comes back ready to harvest.
-func (w *World) AddCrop(tx, ty int, plantedAt time.Time) {
-	c := &Crop{PlantedAt: plantedAt}
+// AddCrop restores a persisted crop. Called during boot before Run.
+func (w *World) AddCrop(tx, ty int, grown time.Duration, wet bool) {
+	c := &Crop{Grown: grown, Wet: wet}
 	w.crops[CropKey{TX: tx, TY: ty}] = c
-	w.tmap.SetTile(tx, ty, cropTileForStage(c.stage(time.Now())))
+	w.tmap.SetTile(tx, ty, c.tile())
 }
 
 // AddAnimal restores a persisted animal at boot. id keeps the stored
@@ -144,6 +152,10 @@ type JoinParams struct {
 	Inventory map[ItemID]int
 	XP        int
 	Money     int
+	Debt      int
+	Energy    int // 0 = unknown, start full
+	Day       int // calendar day of the save
+	SleptDay  int // last day whose night was slept
 
 	// Personal respawn point restored from persistence (M12).
 	HasSpawn       bool
@@ -238,6 +250,9 @@ func (w *World) SetLook(id, look string) {
 	w.commands <- setLookCmd{id: id, look: look}
 }
 
+// Sleep lies the player down on the ground, or wakes them up.
+func (w *World) Sleep(id string) { w.commands <- sleepCmd{id: id} }
+
 func (w *World) Run(ctx context.Context) {
 	ticker := time.NewTicker(w.cfg.TickRate)
 	defer ticker.Stop()
@@ -260,14 +275,15 @@ func (w *World) Run(ctx context.Context) {
 
 // tick drives one simulation step. Phases are ordered so every client
 // snapshot reflects the same logical instant:
+//  0. clock, weather and sleepers
 //  1. player movement
 //  2. player combat (swing attacks) — if a swing connects, mining is
 //     skipped this tick; mining resumes next tick when the swing ends
 //  3. player mining
 //  4. mob AI (chase/idle + melee swings, ranged shots against players)
 //  5. projectile physics + player collisions
-//  6. player HP regeneration
-//  7. player respawn (if HP <= 0)
+//  6. cold and lightning
+//  7. hospital, for whoever ran out of energy
 //  8. ground-item auto-pickup + TTL despawn
 //  9. snapshot dispatch (tick + chunk shipping)
 //  10. periodic spawning + persistence
@@ -275,6 +291,8 @@ func (w *World) tick() {
 	w.tickCount++
 	dt := w.cfg.TickRate.Seconds()
 	now := time.Now()
+	w.tickClock()
+	w.tickSleep(dt)
 	for _, p := range w.players {
 		w.movePlayer(p, dt)
 	}
@@ -288,12 +306,12 @@ func (w *World) tick() {
 	w.tickMobs(dt, now)
 	w.tickProjectiles(dt, now)
 	if w.tickCount%CropTickInterval == 0 {
-		w.tickCrops(now)
+		w.tickCrops(CropTickInterval * w.cfg.TickRate)
 	}
 	w.tickAnimals(dt, now)
-	w.applyEnvironment(dt, now)
-	w.applyPlayerRegen(dt, now)
-	w.respawnDead()
+	w.applyEnvironment(dt)
+	w.tickStorm()
+	w.sendFaintedToHospital()
 	w.processPickups()
 	w.expireGroundItems(now)
 	for _, p := range w.players {
@@ -305,6 +323,15 @@ func (w *World) tick() {
 	}
 	if w.persister != nil && w.tickCount%PlayerPersistInterval == 0 {
 		w.snapshotNamedPlayers()
+		w.saveCrops()
+		w.persister.RecordClock(store.Clock{Ticks: w.clock, Weather: uint8(w.weather), WeatherUntil: w.weatherUntil})
+	}
+}
+
+// savePlayer queues a snapshot of a named player's progress.
+func (w *World) savePlayer(p *Player) {
+	if w.persister != nil && p.Name != "" {
+		w.persister.RecordPlayer(p, w.Day())
 	}
 }
 
@@ -397,14 +424,14 @@ func (w *World) awardXP(p *Player, amount int) {
 // from crash/kill still preserve recent progress.
 func (w *World) snapshotNamedPlayers() {
 	for _, p := range w.players {
-		if p.Name == "" {
-			continue
-		}
-		w.persister.RecordPlayer(p.Name, p.X, p.Y, p.Inventory, p.XP, p.Money, p.HasSpawn, p.SpawnX, p.SpawnY)
+		w.savePlayer(p)
 	}
 }
 
 func (w *World) movePlayer(p *Player, dt float64) {
+	if p.Sleep != Awake {
+		return
+	}
 	var dx, dy float64
 	if p.Input.Left {
 		dx -= 1
@@ -461,6 +488,7 @@ func (w *World) processMining(p *Player) {
 	w.wearMiningTool(p, tile)
 	if p.MineDamage >= tile.HP() {
 		w.breakTile(p, tx, ty, tile)
+		w.drain(p, EnergyBreak)
 		p.MineActive = false
 		p.MineDamage = 0
 	}
@@ -630,7 +658,7 @@ func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
 	if ckey := (CropKey{TX: tx, TY: ty}); w.crops[ckey] != nil {
 		delete(w.crops, ckey)
 		if w.persister != nil {
-			w.persister.RecordCrop(tx, ty, time.Time{}, true)
+			w.persister.RecordCrop(tx, ty, Crop{}, true)
 		}
 	}
 	w.tmap.SetTile(tx, ty, newTile)
@@ -669,23 +697,17 @@ func (w *World) tryPlant(p *Player, tx, ty int, item ItemID) {
 	if p.Inventory[item] <= 0 {
 		return
 	}
-	sprout, ok := PlantFor(item)
-	if !ok {
+	if _, ok := PlantFor(item); !ok {
 		return
 	}
 	p.Inventory[item]--
 	if p.Inventory[item] == 0 {
 		delete(p.Inventory, item)
 	}
-	now := time.Now()
-	w.crops[CropKey{TX: tx, TY: ty}] = &Crop{PlantedAt: now}
-	w.tmap.SetTile(tx, ty, sprout)
-	w.broadcastTileChange(tx, ty, sprout)
+	c := &Crop{Wet: w.weather.wet()}
+	w.crops[CropKey{TX: tx, TY: ty}] = c
+	w.showCrop(CropKey{TX: tx, TY: ty}, c)
 	w.sendInventory(p)
-	if w.persister != nil {
-		w.persister.RecordCrop(tx, ty, now, false)
-		w.recordTile(tx, ty, sprout)
-	}
 }
 
 // recordTile persists a tile override at world-tile (tx, ty). Small helper
@@ -705,7 +727,8 @@ func (w *World) tryHarvest(p *Player, tx, ty int) {
 	if !ok {
 		return
 	}
-	if !c.ripe(time.Now()) {
+	if !c.ripe() {
+		w.tryWater(p, key, c)
 		return
 	}
 	// On an owned plot only the owner reaps; wild crops are anyone's.
@@ -719,28 +742,8 @@ func (w *World) tryHarvest(p *Player, tx, ty int) {
 	w.broadcastTileChange(tx, ty, tilemap.TileSoil)
 	w.sendInventory(p)
 	if w.persister != nil {
-		w.persister.RecordCrop(tx, ty, time.Time{}, true)
+		w.persister.RecordCrop(tx, ty, Crop{}, true)
 		w.recordTile(tx, ty, tilemap.TileSoil)
-	}
-}
-
-// tickCrops advances growing crops to their current time-derived stage,
-// broadcasting + persisting the tile when a crop crosses a stage boundary.
-// Ripe crops are skipped (no further growth). Runs every CropTickInterval
-// world ticks — sub-second cadence is pointless for stages measured in
-// seconds.
-func (w *World) tickCrops(now time.Time) {
-	for key, c := range w.crops {
-		stage := c.stage(now)
-		want := cropTileForStage(stage)
-		if w.tmap.GetTile(key.TX, key.TY) == want {
-			continue
-		}
-		w.tmap.SetTile(key.TX, key.TY, want)
-		w.broadcastTileChange(key.TX, key.TY, want)
-		if w.persister != nil {
-			w.recordTile(key.TX, key.TY, want)
-		}
 	}
 }
 
@@ -975,6 +978,8 @@ func (w *World) sendTick(p *Player) {
 		XP:          p.XP,
 		Level:       p.Level(),
 		Money:       p.Money,
+		Debt:        p.Debt,
+		Sleep:       uint8(p.Sleep),
 		AttackDmg:   p.AttackDamage(),
 		Cold:        p.Cold,
 		Speed:       p.EffectiveSpeed(),
@@ -1103,12 +1108,13 @@ func (w *World) processCombat(p *Player, now time.Time) bool {
 // With no target, all kinds wander around their spawn origin.
 func (w *World) tickMobs(dt float64, now time.Time) {
 	for _, m := range w.mobs {
-		spec := mobTypes[m.Type]
-		// Aggro check: nearest non-dead player inside AggroRange.
+		spec := w.mobSpecNow(m.Type)
+		// Aggro check: nearest player inside AggroRange who isn't safe in
+		// the village or in bed.
 		var nearest *Player
 		best := spec.AggroRange * spec.AggroRange
 		for _, p := range w.players {
-			if p.HP <= 0 {
+			if p.HP <= 0 || p.Sleep == SleepBed || w.inSafeZone(p.X, p.Y) {
 				continue
 			}
 			dx := p.X - m.X
@@ -1144,8 +1150,7 @@ func (w *World) tickMobs(dt float64, now time.Time) {
 			if step > d {
 				step = d
 			}
-			m.X, m.Y = tilemap.Move(w.tmap, m.X, m.Y, spec.Size, spec.Size,
-				dx/d*step, dy/d*step)
+			w.moveMob(m, spec, dx/d*step, dy/d*step)
 		}
 	}
 }
@@ -1155,12 +1160,11 @@ func (w *World) tickMobs(dt float64, now time.Time) {
 func (w *World) tickMeleeMob(m *Mob, spec MobTypeSpec, target *Player, dx, dy, d, dt float64, now time.Time) {
 	if d > spec.MeleeRange && d > 0 {
 		step := spec.Speed * dt
-		m.X, m.Y = tilemap.Move(w.tmap, m.X, m.Y, spec.Size, spec.Size,
-			dx/d*step, dy/d*step)
+		w.moveMob(m, spec, dx/d*step, dy/d*step)
 		return
 	}
 	if now.After(m.NextAttackAt) {
-		w.applyMobHit(target, spec.Damage, now)
+		w.applyMobHit(target, spec.Damage)
 		m.NextAttackAt = now.Add(spec.AttackCD)
 	}
 }
@@ -1181,8 +1185,7 @@ func (w *World) tickRangedMob(m *Mob, spec MobTypeSpec, target *Player, dx, dy, 
 		}
 		if dir != 0 {
 			step := spec.Speed * dt * dir
-			m.X, m.Y = tilemap.Move(w.tmap, m.X, m.Y, spec.Size, spec.Size,
-				dx/d*step, dy/d*step)
+			w.moveMob(m, spec, dx/d*step, dy/d*step)
 		}
 	}
 	if now.Before(m.NextAttackAt) {
@@ -1190,7 +1193,7 @@ func (w *World) tickRangedMob(m *Mob, spec MobTypeSpec, target *Player, dx, dy, 
 	}
 	// Melee bite when the player has closed the gap.
 	if d > 0 && d <= spec.MeleeRange {
-		w.applyMobHit(target, spec.Damage, now)
+		w.applyMobHit(target, spec.Damage)
 		m.NextAttackAt = now.Add(spec.AttackCD)
 		return
 	}
@@ -1201,15 +1204,20 @@ func (w *World) tickRangedMob(m *Mob, spec MobTypeSpec, target *Player, dx, dy, 
 	}
 }
 
-// applyMobHit deals `damage` to the player, clamps to zero, and resets
-// their regen window. Factored out so melee and ranged paths share it.
-func (w *World) applyMobHit(p *Player, damage int16, now time.Time) {
-	p.HP -= damage
-	if p.HP < 0 {
-		p.HP = 0
+// applyMobHit takes energy from the player and wakes them up. Factored out
+// so melee, ranged and lightning hits share it.
+func (w *World) applyMobHit(p *Player, damage int16) {
+	w.drain(p, damage)
+	p.Sleep = Awake
+}
+
+// moveMob moves a mob, keeping it out of the village.
+func (w *World) moveMob(m *Mob, spec MobTypeSpec, dx, dy float64) {
+	x, y := tilemap.Move(w.tmap, m.X, m.Y, spec.Size, spec.Size, dx, dy)
+	if w.inSafeZone(x, y) && !w.inSafeZone(m.X, m.Y) {
+		return
 	}
-	p.LastDamageAt = now
-	p.HPRegenAccum = 0
+	m.X, m.Y = x, y
 }
 
 // spawnProjectile creates a shot traveling at (dirX, dirY) unit-vector
@@ -1261,13 +1269,13 @@ func (w *World) tickProjectiles(dt float64, now time.Time) {
 		// Terrain stop — walls etc. absorb arrows.
 		tx := int(pr.X) / tilemap.TileSize
 		ty := int(pr.Y) / tilemap.TileSize
-		if w.tmap.IsSolid(tx, ty) {
+		if w.tmap.IsSolid(tx, ty) || w.inSafeZone(pr.X, pr.Y) {
 			delete(w.projectiles, id)
 			continue
 		}
 		// Player hit: first overlap wins.
 		for _, p := range w.players {
-			if p.HP <= 0 {
+			if p.HP <= 0 || p.Sleep == SleepBed {
 				continue
 			}
 			pl := p.X - p.W/2 - ProjectileHitbox
@@ -1275,7 +1283,7 @@ func (w *World) tickProjectiles(dt float64, now time.Time) {
 			pr2 := p.X + p.W/2 + ProjectileHitbox
 			pb := p.Y + p.H/2 + ProjectileHitbox
 			if pr.X >= pl && pr.X <= pr2 && pr.Y >= pt && pr.Y <= pb {
-				w.applyMobHit(p, pr.Damage, now)
+				w.applyMobHit(p, pr.Damage)
 				delete(w.projectiles, id)
 				break
 			}
@@ -1311,82 +1319,22 @@ func (w *World) visibleProjectiles(p *Player) []proto.ProjectileState {
 	return out
 }
 
-// applyEnvironment applies biome environmental effects (M20). Today that's
-// the snow cold DoT: a player standing in the snow biome without a cold
-// coat takes ColdDamagePerSecond, accumulated so the 20Hz tick deals
-// sub-integer damage smoothly. The coat (carried, not equipped) negates it.
-// p.Cold mirrors the state for the client's frost overlay.
-func (w *World) applyEnvironment(dt float64, now time.Time) {
+// applyEnvironment applies the cold: snow ground is harsh, falling snow is
+// mild, and a coat (carried, not equipped) stops both. The accumulator lets
+// the 20 Hz tick take fractions of energy. p.Cold drives the frost overlay.
+func (w *World) applyEnvironment(dt float64) {
 	for _, p := range w.players {
-		if p.HP <= 0 {
-			p.Cold = false
+		rate := w.coldRate(p)
+		p.Cold = rate >= ColdDamagePerSecond
+		if rate == 0 {
 			p.ColdAccum = 0
 			continue
 		}
-		tx := int(p.X) / tilemap.TileSize
-		ty := int(p.Y) / tilemap.TileSize
-		// Gate on the actual snow tile, not the biome region: forced-grass
-		// spawn clearings and authored town tiles inside a snow biome must
-		// not freeze the player — only standing on snow ground does.
-		cold := w.tmap.GetTile(tx, ty) == tilemap.TileSnow && p.Inventory[ItemColdCoat] <= 0
-		p.Cold = cold
-		if !cold {
-			p.ColdAccum = 0
-			continue
+		p.ColdAccum += dt * rate
+		if n := int16(p.ColdAccum); n > 0 {
+			p.ColdAccum -= float64(n)
+			w.drain(p, n)
 		}
-		p.ColdAccum += dt * ColdDamagePerSecond
-		if p.ColdAccum >= 1 {
-			dmg := int16(p.ColdAccum)
-			p.ColdAccum -= float64(dmg)
-			w.applyMobHit(p, dmg, now) // reduces HP + resets regen window
-		}
-	}
-}
-
-// applyPlayerRegen grants PlayerHPRegenPerSecond while the player has
-// been out of combat for at least PlayerRegenDelay. Accumulator pattern
-// so the 20Hz tick can award sub-integer HP smoothly.
-func (w *World) applyPlayerRegen(dt float64, now time.Time) {
-	for _, p := range w.players {
-		max := p.MaxHP()
-		if p.HP <= 0 || p.HP >= max {
-			continue
-		}
-		if !p.LastDamageAt.IsZero() && now.Sub(p.LastDamageAt) < PlayerRegenDelay {
-			continue
-		}
-		p.HPRegenAccum += dt * PlayerHPRegenPerSecond
-		if p.HPRegenAccum >= 1 {
-			add := int16(p.HPRegenAccum)
-			p.HP += add
-			if p.HP > max {
-				p.HP = max
-			}
-			p.HPRegenAccum -= float64(add)
-		}
-	}
-}
-
-// respawnDead teleports dead players back to spawn with full (effective)
-// HP. The current design preserves inventory and XP — dying is a
-// movement-and-time penalty, not a progression loss.
-func (w *World) respawnDead() {
-	for _, p := range w.players {
-		if p.HP > 0 {
-			continue
-		}
-		if p.HasSpawn {
-			p.X = p.SpawnX
-			p.Y = p.SpawnY
-		} else {
-			p.X = w.tmap.SpawnX()
-			p.Y = w.tmap.SpawnY()
-		}
-		p.HP = p.MaxHP()
-		p.LastDamageAt = time.Time{}
-		p.HPRegenAccum = 0
-		p.MineActive = false
-		p.MineDamage = 0
 	}
 }
 
@@ -1533,6 +1481,10 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 	if dx*dx+dy*dy > mineRangeSq {
 		return
 	}
+	if p.Sleep != Awake {
+		p.Sleep = Awake
+		return
+	}
 	// Livestock collection takes priority: animals stand on ordinary
 	// (non-interactive) ground, so check them before the tile switch.
 	if w.tryCollectAnimal(p, tx, ty) {
@@ -1553,13 +1505,10 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 		}
 		w.setStructureTile(tx, ty, tilemap.TileDoorClosed)
 	case tilemap.TileBed:
-		// Bind the player's personal respawn point to this bed's center.
-		p.HasSpawn = true
-		p.SpawnX = cx
-		p.SpawnY = cy
-		if w.persister != nil && p.Name != "" {
-			w.persister.RecordPlayer(p.Name, p.X, p.Y, p.Inventory, p.XP, p.Money, p.HasSpawn, p.SpawnX, p.SpawnY)
-		}
+		// Sleep here. The last bed used is remembered as the player's home.
+		p.HasSpawn, p.SpawnX, p.SpawnY = true, cx, cy
+		w.trySleep(p, SleepBed, cx, cy)
+		w.savePlayer(p)
 	case tilemap.TileChest:
 		// Opening a chest is stateless on the server: reply with the
 		// current contents. The client shows a panel; transfers come as
@@ -1570,20 +1519,21 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 		// Welcome; buy/sell come as ShopTx messages, re-gated by proximity.
 		w.sendShopOpen(p, tx, ty)
 	case tilemap.TileHospital:
-		// Instant paid heal: restore as much HP as money allows.
+		// Pay the debt first, then treatment.
 		w.tryHeal(p)
 	case tilemap.TileGrass, tilemap.TileDirt:
 		// Till bare ground into farmland (M18). Gated to editable tiles so
 		// you can only till where you're allowed to build.
 		if w.canEditTile(p, tx, ty) {
+			w.drain(p, EnergyFarm)
 			w.tmap.SetTile(tx, ty, tilemap.TileSoil)
 			w.broadcastTileChange(tx, ty, tilemap.TileSoil)
 			if w.persister != nil {
 				w.recordTile(tx, ty, tilemap.TileSoil)
 			}
 		}
-	case tilemap.TileWheat1, tilemap.TileWheat2, tilemap.TileWheat3:
-		// Harvest if ripe (no-op on immature crops).
+	case tilemap.TileWheat1, tilemap.TileWheat2, tilemap.TileWheat3, tilemap.TileWheat1Wet, tilemap.TileWheat2Wet:
+		// Harvest if ripe, water if dry.
 		w.tryHarvest(p, tx, ty)
 	}
 }
@@ -1593,6 +1543,20 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 // not near a hospital, already at full HP, or out of money.
 func (w *World) tryHeal(p *Player) {
 	if !w.nearHospital(p) {
+		return
+	}
+	if p.Debt > 0 {
+		paid := p.payDebt(p.Money)
+		p.Money -= paid
+		switch {
+		case paid == 0:
+			w.sendSysMsg(p, fmt.Sprintf("Você deve $ %d ao hospital e está sem dinheiro.", p.Debt))
+		case p.Debt > 0:
+			w.sendSysMsg(p, fmt.Sprintf("Você pagou $ %d. Ainda deve $ %d ao hospital.", paid, p.Debt))
+		default:
+			w.sendSysMsg(p, fmt.Sprintf("Você pagou $ %d e quitou sua dívida!", paid))
+		}
+		w.savePlayer(p)
 		return
 	}
 	missing := int(p.MaxHP() - p.HP)
@@ -1610,9 +1574,7 @@ func (w *World) tryHeal(p *Player) {
 	p.Money -= heal * HealCostPerHP
 	// HP + money ride the next Tick to the client; persist money/HP isn't
 	// needed for HP (session-only) but money change should be saved.
-	if w.persister != nil && p.Name != "" {
-		w.persister.RecordPlayer(p.Name, p.X, p.Y, p.Inventory, p.XP, p.Money, p.HasSpawn, p.SpawnX, p.SpawnY)
-	}
+	w.savePlayer(p)
 }
 
 // spillContainer drops every stack in the chest at (tx, ty) onto the
@@ -1775,11 +1737,11 @@ func (w *World) trySell(p *Player, item ItemID, count int) {
 	if p.Inventory[item] <= 0 {
 		delete(p.Inventory, item)
 	}
-	p.Money += n * price
+	// Half of every sale goes to the hospital debt, if there is one.
+	earned := n * price
+	p.Money += earned - p.payDebt((earned+1)/2)
 	w.sendInventory(p)
-	if w.persister != nil && p.Name != "" {
-		w.persister.RecordPlayer(p.Name, p.X, p.Y, p.Inventory, p.XP, p.Money, p.HasSpawn, p.SpawnX, p.SpawnY)
-	}
+	w.savePlayer(p)
 }
 
 // tryBuy purchases up to `count` of a catalog item, gated to being near a
@@ -1805,9 +1767,7 @@ func (w *World) tryBuy(p *Player, item ItemID, count int) {
 	p.Money -= n * price
 	p.Inventory[item] += n
 	w.sendInventory(p)
-	if w.persister != nil && p.Name != "" {
-		w.persister.RecordPlayer(p.Name, p.X, p.Y, p.Inventory, p.XP, p.Money, p.HasSpawn, p.SpawnX, p.SpawnY)
-	}
+	w.savePlayer(p)
 }
 
 // sendShopOpen tells the client to open the market panel. The catalog +
@@ -1908,8 +1868,8 @@ func (w *World) tryBuyFarm(p *Player) {
 	w.broadcastZoneOwner(z)
 	if w.persister != nil {
 		w.persister.RecordFarm(z.ID, z.Owner)
-		w.persister.RecordPlayer(p.Name, p.X, p.Y, p.Inventory, p.XP, p.Money, p.HasSpawn, p.SpawnX, p.SpawnY)
 	}
+	w.savePlayer(p)
 	log.Printf("world: %s bought farm %d for %d", p.Name, z.ID, FarmPrice)
 }
 
@@ -1979,31 +1939,9 @@ func (w *World) broadcastZoneOwner(z *Zone) {
 	}
 }
 
-// DayLengthTicks is how many world ticks make a full day/night cycle
-// (M25). At 20Hz, 12000 ticks ≈ 10 minutes of real time per day.
-const DayLengthTicks = 12000
-
-// TimeOfDay returns the current point in the day cycle as 0..1, where
-// 0 = midnight, 0.25 = dawn, 0.5 = noon, 0.75 = dusk. Derived from the
-// tick counter, so it needs no separate state or persistence.
-func (w *World) TimeOfDay() float64 {
-	return float64(w.tickCount%uint64(DayLengthTicks)) / float64(DayLengthTicks)
-}
-
-// nightFactor returns 0 in full daylight and ramps toward 1 in the dead of
-// night, used to scale spawn rates. Smooth so dusk/dawn feel transitional.
-func (w *World) nightFactor() float64 {
-	tod := w.TimeOfDay()
-	// Darkness peaks at midnight (0/1), zero around noon (0.5). A cosine
-	// gives a smooth ramp: cos(2π·tod) is +1 at midnight, -1 at noon.
-	d := (math.Cos(2*math.Pi*tod) + 1) / 2 // 1 at midnight, 0 at noon
-	return d
-}
-
-// spawnChanceNow scales the base spawn chance by night (mobs get bolder
-// after dark — up to ~1.9× at midnight).
+// spawnChanceNow scales the base spawn chance by night, up to 3x at midnight.
 func (w *World) spawnChanceNow() float64 {
-	return MobSpawnChance * (1.0 + 0.9*w.nightFactor())
+	return MobSpawnChance * (1 + 2*w.nightFactor())
 }
 
 // trySpawnMobs is called every MobSpawnInterval ticks. It enumerates
@@ -2034,9 +1972,17 @@ func (w *World) trySpawnMobs() {
 		mcy := int(m.Y) / chunkPx
 		per[tilemap.ChunkKey{CX: mcx, CY: mcy}]++
 	}
+	limit := MobChunkCap
+	biomeTable := biomeSpawnTable
+	if w.isNight() {
+		limit = MobNightChunkCap
+		biomeTable = nightSpawnTable
+	} else {
+		w.sendBeastsHome(per)
+	}
 	keepoutSq := MobPlayerKeepout * MobPlayerKeepout
 	for key := range active {
-		if per[key] >= MobChunkCap {
+		if per[key] >= limit {
 			continue
 		}
 		if mobRNG.Float64() >= w.spawnChanceNow() {
@@ -2072,10 +2018,30 @@ func (w *World) trySpawnMobs() {
 			// forests with wolves, quarries/caves with skeletons, and
 			// ogres occasionally show up as a rare event everywhere.
 			biome := w.tmap.BiomeAt(tx, ty)
-			kind := pickMobTypeForBiome(biome, mobRNG)
+			kind := pickMobType(biomeTable[biome], mobRNG)
 			w.nextMobID++
 			w.mobs[w.nextMobID] = newMob(w.nextMobID, kind, x, y)
 			break
+		}
+	}
+}
+
+// sendBeastsHome removes, by day, the night animals and the mobs beyond the
+// day limit of a chunk, as long as nobody is close enough to see them go.
+func (w *World) sendBeastsHome(per map[tilemap.ChunkKey]int) {
+	const chunkPx = tilemap.ChunkSize * tilemap.TileSize
+	for id, m := range w.mobs {
+		key := tilemap.ChunkKey{CX: int(m.X) / chunkPx, CY: int(m.Y) / chunkPx}
+		if !nightBeast[m.Type] && per[key] <= MobChunkCap {
+			continue
+		}
+		seen := false
+		for _, p := range w.players {
+			seen = seen || near(p.X, p.Y, m.X, m.Y, 700)
+		}
+		if !seen {
+			delete(w.mobs, id)
+			per[key]--
 		}
 	}
 }
@@ -2097,7 +2063,7 @@ func (w *World) visibleOthers(p *Player) []proto.OtherState {
 		if dcx < -rr || dcx > rr || dcy < -rr || dcy > rr {
 			continue
 		}
-		o := proto.OtherState{ID: q.ID, Name: q.Name, Look: q.Look, X: q.X, Y: q.Y, Vehicle: uint8(q.Vehicle)}
+		o := proto.OtherState{ID: q.ID, Name: q.Name, Look: q.Look, X: q.X, Y: q.Y, Vehicle: uint8(q.Vehicle), Sleep: uint8(q.Sleep)}
 		if q.Input.Mine {
 			o.Mine, o.MineX, o.MineY = true, q.Input.MineX, q.Input.MineY
 		}
@@ -2206,6 +2172,8 @@ func (c joinCmd) apply(w *World) {
 		if c.params.Money > 0 {
 			p.Money = c.params.Money
 		}
+		p.Debt = max(0, c.params.Debt)
+		p.SleptDay = c.params.SleptDay
 		if c.params.HasSpawn {
 			p.HasSpawn = true
 			p.SpawnX = c.params.SpawnX
@@ -2215,8 +2183,15 @@ func (c joinCmd) apply(w *World) {
 		p.X = w.tmap.SpawnX()
 		p.Y = w.tmap.SpawnY()
 	}
-	// Start at full HP scaled to the player's level.
+	// Energy continues from the save, plus some rest for each night away.
 	p.HP = p.MaxHP()
+	away := w.Day() - c.params.Day
+	if e := c.params.Energy; e > 0 {
+		p.HP = int16(min(int(p.HP), e+max(0, away)*int(p.HP)*GroundRestPct/100))
+	}
+	if away > 0 && w.isNight() {
+		p.SleptDay = w.Day() // arriving late doesn't count as staying up
+	}
 	w.players[id] = p
 	log.Printf("world: join %s name=%q saved=%v pos=(%.0f,%.0f) inv=%d xp=%d lv=%d (total=%d)",
 		id, c.params.Name, c.params.HasSaved, p.X, p.Y, len(p.Inventory),
@@ -2226,6 +2201,7 @@ func (c joinCmd) apply(w *World) {
 	if len(p.Inventory) > 0 {
 		w.sendInventory(p)
 	}
+	w.send(p, w.skyMsg())
 	c.resp <- p
 }
 
@@ -2233,9 +2209,7 @@ type leaveCmd struct{ id string }
 
 func (c leaveCmd) apply(w *World) {
 	if p, ok := w.players[c.id]; ok {
-		if w.persister != nil && p.Name != "" {
-			w.persister.RecordPlayer(p.Name, p.X, p.Y, p.Inventory, p.XP, p.Money, p.HasSpawn, p.SpawnX, p.SpawnY)
-		}
+		w.savePlayer(p)
 		close(p.Outbound)
 		delete(w.players, c.id)
 		log.Printf("world: leave %s name=%q (total=%d)", c.id, p.Name, len(w.players))

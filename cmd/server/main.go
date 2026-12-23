@@ -108,14 +108,20 @@ func main() {
 		log.Printf("server: loaded %d farm purchases", len(farms))
 	}
 
-	// Restore planted crops; AddCrop recomputes each crop's growth stage
-	// from elapsed time and sets the tile, so crops keep maturing offline.
+	// The date and weather continue where they stopped.
+	if clock, ok, err := st.GetClock(); err != nil {
+		log.Fatalf("store: load clock: %v", err)
+	} else if ok {
+		world.RestoreClock(clock)
+	}
+
+	// Restore planted crops at the stage they had reached.
 	crops, err := st.LoadCrops()
 	if err != nil {
 		log.Fatalf("store: load crops: %v", err)
 	}
 	for _, c := range crops {
-		world.AddCrop(c.TX, c.TY, time.Unix(c.Planted, 0))
+		world.AddCrop(c.TX, c.TY, time.Duration(c.Grown)*time.Second, c.Wet)
 	}
 	if len(crops) > 0 {
 		log.Printf("server: loaded %d crops", len(crops))

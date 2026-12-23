@@ -101,6 +101,18 @@ var migrations = []string{
 	// v11: character look. A short code owned by the game package; empty
 	// until the player creates their character.
 	`ALTER TABLE accounts ADD COLUMN look TEXT NOT NULL DEFAULT '';`,
+
+	// v12: energy, hospital debt and sleep. Crops now store how long they
+	// have grown (seconds) instead of when they were planted; stages went
+	// from 2 to 5 minutes, so old progress is scaled by 5/2.
+	`ALTER TABLE players ADD COLUMN energy INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE players ADD COLUMN debt INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE players ADD COLUMN day INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE players ADD COLUMN slept_day INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE crops ADD COLUMN grown INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE crops ADD COLUMN wet INTEGER NOT NULL DEFAULT 0;
+	UPDATE crops SET grown = MAX(0, CAST(strftime('%s','now') AS INTEGER) - planted) * 5 / 2;
+	ALTER TABLE crops DROP COLUMN planted;`,
 }
 
 func migrate(db *sql.DB) error {

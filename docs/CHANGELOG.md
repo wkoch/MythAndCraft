@@ -610,3 +610,26 @@ polish UI (craft bar wrap, durability bar), produção: TLS/WSS + rate-limit log
 - Criar itens agora é por clique na janela (C). As 13 letras de atalho saíram.
 - Aviso quando não dá para construir (vila, terreno alheio ou à venda).
 - Testes: `game/look_test.go`, `store/look_test.go`.
+
+## M30 — Dias, energia, clima e noites perigosas ✅
+- **Calendário** (`internal/game/day.go`): dia de 20 min, 4 estações de 7 dias,
+  data muda às 6h. O tempo nunca espera ninguém e fica salvo (`world.clock`).
+- **Energia**: a antiga vida virou a única barra. Trabalhar (1–2), frio e
+  golpes gastam; comida, bandagem e sono devolvem. Não há mais regeneração
+  passiva, e a energia fica salva ao sair.
+- **Sono** (18h–6h): cama recupera tudo (~25 s) e é segura; no chão (tecla Z)
+  recupera no máximo 25% por noite e dá para ser atacado; noite em claro custa
+  20% da barra ao amanhecer.
+- **Hospital**: energia 0 → acorda no hospital descansado, conta de $ 40; o que
+  faltar vira dívida. Metade de cada venda paga a dívida, ou E no hospital.
+- **Noite** (20h–6h): javali, urso e onça (mobs 8–10), mais monstros por área,
+  30% mais dano e visão maior. De dia as feras vão embora. Monstros não entram
+  na vila nem atacam quem dorme em cama.
+- **Clima** (`weather.go`): sol, nublado, chuva, tempestade, neve e neblina,
+  sorteado por estação a cada 3–7 h. Chuva rega; raios avisam 1,3 s antes; neve
+  caindo esfria devagar; no bioma de neve a chuva aparece como neve.
+- **Rega**: regador (30), carne (31) e pão (32). Trigo só cresce com a terra
+  molhada, que seca ao amanhecer; no inverno cresce na metade da velocidade.
+- Cliente: `web/js/sky.js` (chuva, neve, neblina, raios, escuridão com luzes),
+  cores por estação e pessoas dormindo em `art.js`, data/clima/dívida no HUD.
+- Migração v12: `players.energy/debt/day/slept_day`, `crops.grown/wet`.

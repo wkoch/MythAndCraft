@@ -120,7 +120,6 @@ func TestM9_LootXPProgression(t *testing.T) {
 
 	// --- Assertion 4: use bandage heals and is consumed ---
 	p.HP = 10
-	p.LastDamageAt = time.Now() // block regen so the heal is attributable
 	useCmd{id: p.ID, item: ItemBandage}.apply(w)
 	if p.Inventory[ItemBandage] != 0 {
 		t.Fatalf("expected bandage consumed, still have %d", p.Inventory[ItemBandage])

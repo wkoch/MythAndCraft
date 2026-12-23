@@ -10,18 +10,20 @@ window.UI = (() => {
         13: 'Porta', 14: 'Cama', 15: 'Baú', 16: 'Semente de trigo', 17: 'Trigo', 18: 'Galinha',
         19: 'Vaca', 20: 'Ovo', 21: 'Leite', 22: 'Casaco de frio', 23: 'Pele de yeti',
         24: 'Cavalo', 25: 'Moto', 26: 'Carro', 27: 'Picareta de pedra', 28: 'Machado de pedra', 29: 'Espada de pedra',
+        30: 'Regador', 31: 'Carne', 32: 'Pão',
     };
     const ITEM_INFO = {
         1: 'Vem das árvores. Base de quase tudo.', 2: 'Vem das rochas.', 3: 'Bom para paredes resistentes.',
-        4: 'Bom para paredes, portas e móveis.', 5: 'Deixado pelos slimes.', 6: 'Recupera 30 de vida.',
+        4: 'Bom para paredes, portas e móveis.', 5: 'Deixado pelos slimes.', 6: 'Remédio para quando a energia estiver baixa.',
         7: 'Deixada pelos lobos. Serve para fazer uma cama.', 8: 'Deixado pelos esqueletos.', 9: 'Troféu raro de um ogro.',
         10: 'Quebra rochas mais rápido.', 11: 'Corta árvores mais rápido.', 12: 'Aumenta o dano nos monstros.',
-        13: 'Abre e fecha com E.', 14: 'Use com E para renascer ali.', 15: 'Guarda itens. Abre com E.',
-        16: 'Plante em terra arada.', 17: 'Venda no mercado.', 18: 'Solte na sua fazenda. Bota ovos.',
-        19: 'Solte na sua fazenda. Dá leite.', 20: 'Venda no mercado.', 21: 'Venda no mercado.',
-        22: 'Protege do frio na neve só de estar na mochila.', 23: 'Deixada pelos yetis. Serve para fazer um casaco.',
+        13: 'Abre e fecha com E.', 14: 'Durma nela à noite para recuperar toda a energia.', 15: 'Guarda itens. Abre com E.',
+        16: 'Plante em terra arada e regue todo dia.', 17: 'Venda no mercado ou faça pão.', 18: 'Solte na sua fazenda. Bota ovos.',
+        19: 'Solte na sua fazenda. Dá leite.', 20: 'Coma ou venda no mercado.', 21: 'Beba ou venda no mercado.',
+        22: 'Protege do frio e da nevasca só de estar na mochila.', 23: 'Deixada pelos yetis. Serve para fazer um casaco.',
         24: 'Monte com M.', 25: 'Monte com M.', 26: 'Monte com M.',
         27: 'Mais forte e durável que a de madeira.', 28: 'Mais forte e durável que o de madeira.', 29: 'Mais forte e durável que a de madeira.',
+        30: 'Regue as plantas com E. Elas só crescem com a terra molhada.', 31: 'Deixada por javalis e ursos.', 32: 'Feito de trigo. Dá bastante energia.',
     };
     const itemName = (id) => ITEM_NAME[id] || 'Item ' + id;
 
@@ -33,12 +35,14 @@ window.UI = (() => {
             ['1 a 0, ou a roda', 'escolher o item da barra'],
             ['E', 'usar o que está sob o cursor: porta, cama, baú, loja, morador, animal'],
             ['M', 'montar ou desmontar'],
-            ['H', 'usar uma bandagem'],
+            ['H', 'comer algo ou usar uma bandagem'],
+            ['Z', 'dormir no chão, à noite'],
         ]],
         ['Fazenda', [
             ['B', 'comprar a fazenda onde você está ($100, uma por jogador)'],
             ['P', 'ficar com a casa onde você está (grátis, uma por jogador)'],
             ['E na grama', 'arar a terra da sua fazenda'],
+            ['E na planta seca', 'regar (precisa do regador na mochila); a chuva rega sozinha'],
             ['E no trigo maduro', 'colher'],
             ['Balãozinho', 'o animal tem ovo ou leite: chegue perto e use E'],
         ]],
@@ -50,10 +54,20 @@ window.UI = (() => {
             ['J', 'ligar ou desligar o som'],
             ['K', 'vender a pilha escolhida na barra'],
         ]],
+        ['Energia e sono', [
+            ['Energia', 'trabalhar, passar frio e levar golpes gasta; comer e dormir recupera'],
+            ['Cama', 'entre 18h e 6h, use E: recupera tudo, e nenhum monstro ataca'],
+            ['Chão', 'Z: recupera no máximo um quarto, e as feras podem te achar'],
+            ['Sem dormir', 'você amanhece com menos energia'],
+            ['Energia zero', 'você acorda no hospital, descansado, e a conta é de $ 40'],
+            ['Dívida', 'metade de cada venda vai para o hospital; ou pague lá com E'],
+        ]],
         ['Dicas', [
             ['Ferramentas', 'quebram com o uso; as de pedra duram mais'],
-            ['Neve', 'sem o casaco de frio você perde vida'],
-            ['Noite', 'os monstros aparecem mais'],
+            ['Neve', 'sem o casaco de frio você perde energia'],
+            ['Noite', 'das 20h às 6h saem ursos, onças e javalis; na vila eles não entram'],
+            ['Tempestade', 'saia de onde o chão brilhar: ali vai cair um raio'],
+            ['Inverno', 'as plantas crescem na metade da velocidade'],
             ['Mercado', 'compra sementes e animais, vende o que você produzir'],
         ]],
     ];
@@ -94,6 +108,9 @@ window.UI = (() => {
         return k;
     }
 
+    const SEASONS = ['primavera', 'verão', 'outono', 'inverno'];
+    const WEATHERS = ['Sol', 'Nublado', 'Chuva', 'Tempestade', 'Neve', 'Neblina'];
+
     let on = {}; // handlers from main.js
 
     // =====================================================================
@@ -119,8 +136,10 @@ window.UI = (() => {
         const status = button('panel status', [hud.face, el('div', 'stats', [el('div', 'who', [hud.name, hud.level]), hud.hp.root, hud.xp.root])],
             () => openMenu('look'), 'Seu personagem');
 
-        hud.sky = el('i', 'sky'); hud.time = el('b'); hud.money = el('span', 'money');
-        const clock = el('div', 'panel clock', [hud.sky, hud.time, hud.money]);
+        hud.sky = el('i', 'sky'); hud.time = el('b'); hud.money = el('span'); hud.debt = el('small', 'debt');
+        hud.date = el('span'); hud.weather = el('span');
+        const clock = el('div', 'panel clock', [hud.sky, hud.time, el('div', 'date', [hud.date, hud.weather]),
+            el('div', 'money', [hud.money, hud.debt])]);
 
         hud.prompt = el('div', 'prompt');
         hud.cold = el('div', 'cold', ['Que frio! Compre um casaco no mercado.']);
@@ -143,7 +162,7 @@ window.UI = (() => {
         const hp = Math.max(0, s.hp);
         if (changed('hp', hp + '/' + s.maxHP)) {
             hud.hp.fill.style.width = 100 * hp / s.maxHP + '%';
-            hud.hp.text.textContent = hp + ' / ' + s.maxHP;
+            hud.hp.text.textContent = hp + ' / ' + s.maxHP + ' de energia';
             hud.hp.root.classList.toggle('low', hp < s.maxHP * 0.3);
         }
         if (changed('xp', s.xp + '/' + s.xpNeed)) {
@@ -151,10 +170,16 @@ window.UI = (() => {
             hud.xp.text.textContent = s.xp + ' / ' + s.xpNeed + ' de experiência';
         }
         if (changed('money', s.money)) hud.money.textContent = '$ ' + s.money;
+        if (changed('debt', s.debt)) hud.debt.textContent = s.debt ? 'deve $ ' + s.debt : '';
+        if (changed('date', s.sky.day + '/' + s.sky.season)) hud.date.textContent = 'Dia ' + s.sky.day + ' de ' + SEASONS[s.sky.season];
+        if (changed('weather', s.sky.weather)) {
+            hud.weather.textContent = WEATHERS[s.sky.weather];
+            hud.sky.classList.toggle('dull', s.sky.weather !== 0);
+        }
         const min = Math.floor(s.time * 144) * 10;
         if (changed('time', min)) {
             hud.time.textContent = String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
-            hud.sky.classList.toggle('night', s.time < 0.23 || s.time > 0.79);
+            hud.sky.classList.toggle('night', s.time < 6 / 24 || s.time >= 19 / 24);
         }
         if (changed('prompt', s.prompt || '')) {
             hud.prompt.textContent = s.prompt || '';
@@ -239,8 +264,9 @@ window.UI = (() => {
         if (picked) {
             card.append(itemIcon(picked), el('h3', '', [itemName(picked)]), el('p', '', [ITEM_INFO[picked] || '']));
             if (s.sell.has(picked)) card.append(el('p', 'price', ['Vale $ ' + s.sell.get(picked) + ' no mercado']));
-            if (picked === 6) {
-                const b = button('main', ['Usar'], () => on.use(6));
+            if (s.food.has(picked)) {
+                card.append(el('p', '', ['Dá ' + s.food.get(picked) + ' de energia']));
+                const b = button('main', [picked === 6 ? 'Usar' : 'Comer'], () => on.use(picked));
                 b.disabled = s.hp >= s.maxHP;
                 card.append(b);
             }
@@ -361,11 +387,28 @@ window.UI = (() => {
     function stopCreator() { if (creator) { creator.stop(); creator = null; } }
 
     // welcome opens the creator over the game, for a player without a look.
+    const DOCTOR = 2; // his place among the villagers
     let first = null;
     function newCharacter(code) {
         const made = buildCreator(code, 'Jogar', (look) => { made.stop(); first.remove(); first = null; on.look(look); });
         first = el('div', 'overlay show', [el('div', 'panel window menu', [el('h2', '', ['Crie seu personagem']), el('div', 'body', [made.root])])]);
         document.body.append(first);
+    }
+
+    // hospital tells the player what running out of energy cost them.
+    function hospital(m) {
+        if (first) return;
+        const lines = ['Sua energia acabou e alguém te trouxe para cá. Agora você está descansado.',
+            'A conta foi de $ ' + m.bill + '. ' + (m.paid === m.bill ? 'Você já pagou tudo.'
+                : m.paid ? 'Você pagou $ ' + m.paid + ' e ficou devendo o resto.' : 'Você não tinha dinheiro e ficou devendo.')];
+        if (m.debt) lines.push('Sua dívida é de $ ' + m.debt + '. Metade de cada venda vai para pagá-la, ou pague aqui no hospital com E.');
+        const done = button('main big', ['Levantar'], () => { first.remove(); first = null; });
+        first = el('div', 'overlay show wake', [el('div', 'panel window talkbox', [
+            person(Art.NPC_LOOKS[DOCTOR], 'head', 300),
+            el('div', 'grow', [el('h2', '', ['Você acordou no hospital']), ...lines.map((l) => el('p', 'dlgline', [l])), done]),
+        ])]);
+        document.body.append(first);
+        done.focus();
     }
 
     // =====================================================================
@@ -408,7 +451,7 @@ window.UI = (() => {
     }
 
     return {
-        el, button, itemIcon, itemName, person, start, update, refresh, newCharacter, titleScene,
+        el, button, itemIcon, itemName, person, start, update, refresh, newCharacter, hospital, titleScene,
         openMenu, closeMenu, toggleMenu,
         get menuOpen() { return !!tab; },
         get creating() { return !!first; },

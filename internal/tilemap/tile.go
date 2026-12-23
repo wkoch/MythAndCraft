@@ -41,6 +41,10 @@ const (
 	// regions. Snow applies cold damage-over-time to coatless players.
 	TileSnow  Tile = 24 // snow biome floor
 	TileSwamp Tile = 25 // swamp biome floor
+
+	// Watered crops. They grow until the soil dries at dawn.
+	TileWheat1Wet Tile = 26
+	TileWheat2Wet Tile = 27
 )
 
 type props struct {
@@ -81,10 +85,12 @@ var table = map[Tile]props{
 
 	// Farming tiles (M18): walkable, not mineable. Soil/crops are managed
 	// by the farming system (till/plant/harvest), not the mining loop.
-	TileSoil:   {Solid: false, HP: 0},
-	TileWheat1: {Solid: false, HP: 0},
-	TileWheat2: {Solid: false, HP: 0},
-	TileWheat3: {Solid: false, HP: 0},
+	TileSoil:      {Solid: false, HP: 0},
+	TileWheat1:    {Solid: false, HP: 0},
+	TileWheat2:    {Solid: false, HP: 0},
+	TileWheat3:    {Solid: false, HP: 0},
+	TileWheat1Wet: {Solid: false, HP: 0},
+	TileWheat2Wet: {Solid: false, HP: 0},
 
 	// Adventure biome floors (M20): walkable, not mineable.
 	TileSnow:  {Solid: false, HP: 0},

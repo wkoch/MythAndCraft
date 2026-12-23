@@ -1,6 +1,9 @@
 package store
 
 import (
+	"database/sql"
+	"errors"
+	"fmt"
 	"strconv"
 )
 
@@ -74,4 +77,37 @@ func (s *Store) SetWorldConfig(cfg WorldConfig) error {
 		}
 	}
 	return tx.Commit()
+}
+
+// Clock is the saved date and weather. Ticks counts from the midnight before
+// day 1; the meaning of the numbers belongs to the game package.
+type Clock struct {
+	Ticks        uint64
+	Weather      uint8
+	WeatherUntil uint64
+}
+
+// GetClock returns (clock, true, nil) if one was saved.
+func (s *Store) GetClock() (Clock, bool, error) {
+	var raw string
+	err := s.db.QueryRow(`SELECT value FROM world WHERE key = 'clock'`).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Clock{}, false, nil
+	}
+	if err != nil {
+		return Clock{}, false, err
+	}
+	var c Clock
+	if _, err := fmt.Sscan(raw, &c.Ticks, &c.Weather, &c.WeatherUntil); err != nil {
+		return Clock{}, false, fmt.Errorf("read clock %q: %w", raw, err)
+	}
+	return c, true, nil
+}
+
+// SetClock saves the date and weather.
+func (s *Store) SetClock(c Clock) error {
+	_, err := s.db.Exec(`INSERT INTO world(key, value) VALUES('clock', ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+		fmt.Sprint(c.Ticks, " ", c.Weather, " ", c.WeatherUntil))
+	return err
 }
