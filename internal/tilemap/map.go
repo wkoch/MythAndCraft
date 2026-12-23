@@ -1,0 +1,113 @@
+package tilemap
+
+// Map is the authoritative tilemap. It lazily generates chunks on first
+// access using the supplied generator. All access is expected to happen
+// from a single goroutine (the world loop).
+type Map struct {
+	WidthChunks  int
+	HeightChunks int
+
+	chunks map[ChunkKey]*Chunk
+	gen    *Generator
+
+	// overrides holds tiles that differ from the generator's output, keyed
+	// by chunk. Populated once at startup from persisted storage; applied
+	// in EnsureChunk right after procedural generation. Not updated at
+	// runtime — live edits mutate the chunk directly and are re-loaded
+	// from DB on next startup.
+	overrides map[ChunkKey]map[int]Tile // chunk -> localIndex -> tile
+}
+
+// NewMap creates a map of the given dimensions (in chunks). The spawn
+// clearing is used by the generator to guarantee an obstacle-free spawn.
+func NewMap(widthChunks, heightChunks int, seed int64) *Map {
+	wt := widthChunks * ChunkSize
+	ht := heightChunks * ChunkSize
+	return &Map{
+		WidthChunks:  widthChunks,
+		HeightChunks: heightChunks,
+		chunks:       make(map[ChunkKey]*Chunk),
+		gen:          NewGenerator(seed, wt/2, ht/2, 12),
+		overrides:    make(map[ChunkKey]map[int]Tile),
+	}
+}
+
+func (m *Map) WidthTiles() int   { return m.WidthChunks * ChunkSize }
+func (m *Map) HeightTiles() int  { return m.HeightChunks * ChunkSize }
+func (m *Map) WidthPx() float64  { return float64(m.WidthTiles() * TileSize) }
+func (m *Map) HeightPx() float64 { return float64(m.HeightTiles() * TileSize) }
+
+// SpawnX, SpawnY return the world-pixel center of the spawn clearing.
+func (m *Map) SpawnX() float64 { return m.WidthPx() / 2 }
+func (m *Map) SpawnY() float64 { return m.HeightPx() / 2 }
+
+// AddOverride records a persisted tile edit. Must be called before the
+// target chunk is first generated (i.e. during startup), otherwise the
+// override has no effect on that already-materialized chunk.
+func (m *Map) AddOverride(cx, cy, lx, ly int, t Tile) {
+	if cx < 0 || cy < 0 || cx >= m.WidthChunks || cy >= m.HeightChunks {
+		return
+	}
+	if lx < 0 || ly < 0 || lx >= ChunkSize || ly >= ChunkSize {
+		return
+	}
+	key := ChunkKey{CX: cx, CY: cy}
+	bucket, ok := m.overrides[key]
+	if !ok {
+		bucket = make(map[int]Tile)
+		m.overrides[key] = bucket
+	}
+	bucket[ly*ChunkSize+lx] = t
+}
+
+// EnsureChunk returns the chunk at (cx, cy), generating it on first access.
+// Returns nil if the coordinates are out of bounds.
+func (m *Map) EnsureChunk(cx, cy int) *Chunk {
+	if cx < 0 || cy < 0 || cx >= m.WidthChunks || cy >= m.HeightChunks {
+		return nil
+	}
+	key := ChunkKey{cx, cy}
+	if c, ok := m.chunks[key]; ok {
+		return c
+	}
+	c := &Chunk{CX: cx, CY: cy}
+	m.gen.Generate(c)
+	if bucket, ok := m.overrides[key]; ok {
+		for idx, t := range bucket {
+			c.Tiles[idx] = t
+		}
+	}
+	m.chunks[key] = c
+	return c
+}
+
+// GetTile returns the tile at world-tile coordinates (tx, ty).
+// Out-of-bounds queries return TileWall so collision treats the world
+// edge as impassable.
+func (m *Map) GetTile(tx, ty int) Tile {
+	if tx < 0 || ty < 0 || tx >= m.WidthTiles() || ty >= m.HeightTiles() {
+		return TileWall
+	}
+	cx, cy := tx/ChunkSize, ty/ChunkSize
+	lx, ly := tx%ChunkSize, ty%ChunkSize
+	c := m.EnsureChunk(cx, cy)
+	return c.Get(lx, ly)
+}
+
+// SetTile writes a tile. Silently ignores out-of-bounds writes.
+func (m *Map) SetTile(tx, ty int, t Tile) {
+	if tx < 0 || ty < 0 || tx >= m.WidthTiles() || ty >= m.HeightTiles() {
+		return
+	}
+	cx, cy := tx/ChunkSize, ty/ChunkSize
+	lx, ly := tx%ChunkSize, ty%ChunkSize
+	c := m.EnsureChunk(cx, cy)
+	c.Set(lx, ly, t)
+}
+
+func (m *Map) IsSolid(tx, ty int) bool { return m.GetTile(tx, ty).IsSolid() }
+
+// BiomeAt returns the biome the generator would produce at world-tile
+// (tx, ty). Pure function of seed + coords — does not materialize the
+// containing chunk. Used by spawn logic to bias mob selection.
+func (m *Map) BiomeAt(tx, ty int) Biome { return m.gen.BiomeAt(tx, ty) }

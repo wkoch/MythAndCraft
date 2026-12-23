@@ -1,0 +1,58 @@
+package tilemap
+
+import "math"
+
+// epsilon is a tiny subtraction to make right/bottom edges exclusive
+// when computing which tiles an AABB overlaps, so an AABB sitting
+// exactly on a tile boundary does not over-report into the next tile.
+const epsilon = 0.001
+
+// SolidAt reports whether an AABB centered at (x, y) with size (w, h)
+// overlaps any solid tile in m.
+func SolidAt(m *Map, x, y, w, h float64) bool {
+	x0 := x - w/2
+	y0 := y - h/2
+	x1 := x + w/2 - epsilon
+	y1 := y + h/2 - epsilon
+	tx0 := int(math.Floor(x0 / TileSize))
+	ty0 := int(math.Floor(y0 / TileSize))
+	tx1 := int(math.Floor(x1 / TileSize))
+	ty1 := int(math.Floor(y1 / TileSize))
+	for ty := ty0; ty <= ty1; ty++ {
+		for tx := tx0; tx <= tx1; tx++ {
+			if m.IsSolid(tx, ty) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Move applies (dx, dy) to an AABB centered at (x, y) with size (w, h),
+// resolving collisions against m along each axis independently. The
+// axis-separated approach gives automatic sliding against walls.
+//
+// Returns the resolved (x, y).
+func Move(m *Map, x, y, w, h, dx, dy float64) (float64, float64) {
+	nx := x + dx
+	if SolidAt(m, nx, y, w, h) {
+		if dx > 0 {
+			edge := math.Floor((nx+w/2)/TileSize) * TileSize
+			nx = edge - w/2 - epsilon
+		} else if dx < 0 {
+			edge := math.Ceil((nx-w/2)/TileSize) * TileSize
+			nx = edge + w/2 + epsilon
+		}
+	}
+	ny := y + dy
+	if SolidAt(m, nx, ny, w, h) {
+		if dy > 0 {
+			edge := math.Floor((ny+h/2)/TileSize) * TileSize
+			ny = edge - h/2 - epsilon
+		} else if dy < 0 {
+			edge := math.Ceil((ny-h/2)/TileSize) * TileSize
+			ny = edge + h/2 + epsilon
+		}
+	}
+	return nx, ny
+}
