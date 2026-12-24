@@ -150,7 +150,7 @@ func TestReturningPlayerEnergy(t *testing.T) {
 func TestRainWatersAndDawnDries(t *testing.T) {
 	w := dayWorld()
 	w.tmap.SetTile(5, 5, tilemap.TileSoil)
-	w.AddCrop(5, 5, 0, false)
+	w.AddCrop(5, 5, CropWheat, 0, false)
 	c := w.crops[CropKey{5, 5}]
 	w.setWeather(Rain, 1000)
 	if !c.Wet || w.tmap.GetTile(5, 5) != tilemap.TileWheat1Wet {

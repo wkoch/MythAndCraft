@@ -216,7 +216,7 @@ func (w *World) setupCity() {
 	w.fence(-41, -13, -28, -6, -36, -33)
 	for y := -12; y <= -7; y += 2 {
 		for x := -40; x <= -29; x++ {
-			w.put(x, y, []tilemap.Tile{tilemap.TileWheat1, tilemap.TileWheat2, tilemap.TileWheat3}[(y+12)/2])
+			w.put(x, y, tilemap.TileSoil) // see dressGarden
 			w.gardenTiles = append(w.gardenTiles, [2]int{w.centerX + x, w.centerY + y})
 		}
 	}

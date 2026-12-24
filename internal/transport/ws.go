@@ -359,6 +359,15 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 		ptools = append(ptools, proto.Tool{Item: uint16(t.Item), Kind: uint8(t.Category), Power: int(t.Power)})
 	}
 
+	var pcrops []proto.Crop
+	for _, t := range game.CropTypes() {
+		c := proto.Crop{Seed: uint16(t.Seed), Item: uint16(t.Item), Grow: int(t.Grow.Minutes()), Again: int(t.Again.Minutes()), Yield: t.Yield}
+		for _, s := range t.Seasons {
+			c.Seasons = append(c.Seasons, int(s))
+		}
+		pcrops = append(pcrops, c)
+	}
+
 	placeables := game.PlaceableItemInfos()
 	pplace := make([]proto.PlaceableItem, len(placeables))
 	for i, pi := range placeables {
@@ -483,6 +492,7 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 		ShopBuy:         mkPrices(game.BuyCatalog()),
 		ShopSell:        mkPrices(game.SellCatalog()),
 		Food:            mkPrices(game.ConsumableList()),
+		Crops:           pcrops,
 	}
 }
 

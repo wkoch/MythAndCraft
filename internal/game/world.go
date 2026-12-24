@@ -109,6 +109,7 @@ func NewWorld(cfg Config) *World {
 	}
 	w.setupMine()
 	w.setupTown()
+	w.dressGarden()
 	return w
 }
 
@@ -145,8 +146,11 @@ func (w *World) AddContainer(tx, ty int, inv map[ItemID]int) {
 }
 
 // AddCrop restores a persisted crop. Called during boot before Run.
-func (w *World) AddCrop(tx, ty int, grown time.Duration, wet bool) {
-	c := &Crop{Grown: grown, Wet: wet}
+func (w *World) AddCrop(tx, ty int, kind CropKind, grown time.Duration, wet bool) {
+	if int(kind) >= len(cropTypes) {
+		kind = CropWheat
+	}
+	c := &Crop{Kind: kind, Grown: grown, Wet: wet}
 	w.crops[CropKey{TX: tx, TY: ty}] = c
 	w.tmap.SetTile(tx, ty, c.tile())
 }
@@ -638,8 +642,8 @@ func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
 	}
 	// Seeds take the planting path (gated to tilled soil), not the generic
 	// structure-placement path below.
-	if _, ok := PlantFor(item); ok {
-		w.tryPlant(p, tx, ty, item)
+	if kind, ok := CropForSeed(item); ok {
+		w.tryPlant(p, tx, ty, item, kind)
 		return
 	}
 	// Animal items release a livestock entity (gated to an owned plot),
@@ -717,7 +721,7 @@ func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
 // already checked by tryPlace; here we re-check range, that the target is
 // bare soil, and stock. On success the soil becomes a stage-0 crop, the
 // seed is consumed, and the crop is registered + persisted.
-func (w *World) tryPlant(p *Player, tx, ty int, item ItemID) {
+func (w *World) tryPlant(p *Player, tx, ty int, item ItemID, kind CropKind) {
 	cx := float64(tx)*tilemap.TileSize + tilemap.TileSize/2
 	cy := float64(ty)*tilemap.TileSize + tilemap.TileSize/2
 	dx := cx - p.X
@@ -731,14 +735,15 @@ func (w *World) tryPlant(p *Player, tx, ty int, item ItemID) {
 	if p.Inventory[item] <= 0 {
 		return
 	}
-	if _, ok := PlantFor(item); !ok {
+	if t := cropTypes[kind]; !t.growsIn(w.SeasonNow()) {
+		w.sendSysMsg(p, t.Name+" só cresce "+t.seasonsText()+".")
 		return
 	}
 	p.Inventory[item]--
 	if p.Inventory[item] == 0 {
 		delete(p.Inventory, item)
 	}
-	c := &Crop{Wet: w.weather.wet()}
+	c := &Crop{Kind: kind, Wet: w.weather.wet()}
 	w.crops[CropKey{TX: tx, TY: ty}] = c
 	w.showCrop(CropKey{TX: tx, TY: ty}, c)
 	w.sendInventory(p)
@@ -752,37 +757,22 @@ func (w *World) recordTile(tx, ty int, t tilemap.Tile) {
 	w.persister.RecordTile(cx, cy, lx, ly, uint16(t))
 }
 
-// tryHarvest reaps a ripe crop at (tx, ty): grants CropYield produce,
-// reverts the tile to bare soil (replantable), and clears the crop +
-// persistence. No-op if the crop isn't ripe yet.
+// tryHarvest uses the plant at (tx, ty): picks it if ripe, waters it if it is
+// growing, or takes it out if this isn't its season.
 func (w *World) tryHarvest(p *Player, tx, ty int) {
 	key := CropKey{TX: tx, TY: ty}
 	c, ok := w.crops[key]
-	if !ok {
-		return
-	}
-	if !c.ripe() {
-		w.tryWater(p, key, c)
-		return
-	}
+	switch {
+	case !ok:
 	// On an owned plot only the owner reaps; wild crops are anyone's.
-	if !w.canEditTile(p, tx, ty) {
+	case !w.canEditTile(p, tx, ty):
 		w.sendSysMsg(p, "Esta plantação não é sua.")
-		return
-	}
-	delete(w.crops, key)
-	yield := CropYield
-	if p.hasPerk(npcGardener) {
-		yield++
-	}
-	w.grantOrDrop(p, ItemWheat, yield, time.Now())
-	p.Life.Wheat += yield
-	w.tmap.SetTile(tx, ty, tilemap.TileSoil)
-	w.broadcastTileChange(tx, ty, tilemap.TileSoil)
-	w.sendInventory(p)
-	if w.persister != nil {
-		w.persister.RecordCrop(tx, ty, Crop{}, true)
-		w.recordTile(tx, ty, tilemap.TileSoil)
+	case c.ripe():
+		w.harvest(p, key, c)
+	case !c.kind().growsIn(w.SeasonNow()):
+		w.uproot(p, key, c)
+	default:
+		w.tryWater(p, key, c)
 	}
 }
 
@@ -1599,9 +1589,10 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 				w.recordTile(tx, ty, tilemap.TileSoil)
 			}
 		}
-	case tilemap.TileWheat1, tilemap.TileWheat2, tilemap.TileWheat3, tilemap.TileWheat1Wet, tilemap.TileWheat2Wet:
-		// Harvest if ripe, water if dry.
-		w.tryHarvest(p, tx, ty)
+	default:
+		if w.tmap.GetTile(tx, ty).IsCrop() {
+			w.tryHarvest(p, tx, ty)
+		}
 	}
 }
 
@@ -1822,6 +1813,10 @@ func (w *World) tryBuy(p *Player, item ItemID, count int) {
 		return
 	}
 	if !w.nearMarket(p) {
+		return
+	}
+	// Only seeds of the season are on the shelves.
+	if kind, ok := CropForSeed(item); ok && !cropTypes[kind].growsIn(w.SeasonNow()) {
 		return
 	}
 	price = p.priceFor(price)

@@ -708,3 +708,25 @@ polish UI (craft bar wrap, durability bar), produção: TLS/WSS + rate-limit log
 - Mensagens: `talk`, `gift`, `friends`; `tick.npcs` leva só quem mudou, e todos uma
   vez por segundo. `Welcome.npcs` agora só tem nome, casa e aniversário.
 - Testes: `npc_test.go` (inclui uma semana inteira de rotina).
+
+## M34 — Mais plantas e cozinha ✅
+- **12 plantas** (`game/plants.go`): trigo, cenoura, batata, morango, tomate,
+  milho, melancia, abóbora, berinjela, girassol, couve e alho. Cada uma tem suas
+  estações, tempo de terra molhada, rendimento e preços. Morango, tomate, milho e
+  berinjela dão de novo sem replantar.
+- **Estações**: só se planta, e o mercado só vende, o que cresce na estação. Fora
+  dela a planta para de crescer e espera; o que está maduro ainda pode ser
+  colhido, e E arranca o resto devolvendo a semente. Avisos na véspera e na
+  virada. O trigo cresce o ano todo, no inverno pela metade.
+- **8 pratos**: sopa, geleia, pizza, bolo de milho, torta de abóbora, berinjela
+  recheada, cozido e pão de alho. Valem mais do que os ingredientes.
+- A horta da cidade muda com a estação. Os moradores têm gosto por colheitas e
+  pratos. A ajuda da Dona Flora vale para qualquer planta (as de um fruto só
+  rendem dois em 1 de cada 4 colheitas). O objetivo de 30 trigos conta tudo.
+- Cliente: 4 fases desenhadas por planta, murchas fora da estação; aba Plantas
+  (L); mercado com as sementes primeiro; receitas de comida à parte. Segurar E ara,
+  rega ou colhe em sequência; segurar o botão direito planta em sequência. A
+  barra mostra só o que se carrega, em páginas de dez. H come o que custa menos.
+- Tiles 100 a 187: 8 por planta (`tilemap.CropTile`). Itens 61 a 90, receitas 29 a
+  36. Migração v14: `crops.kind`. `Welcome.crops`.
+- Testes: `plants_test.go` (equilíbrio, estações, horta, pratos).

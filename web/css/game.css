@@ -164,6 +164,10 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
 .citem:not(:disabled):hover { background: #fffaf0; }
 .citem .icon { width: 2.5rem; height: 2.5rem; flex: none; }
 .citem.dim { opacity: 0.5; }
+.citem small { display: block; font-weight: 600; color: var(--soft); }
+.cost { color: #96601a; white-space: nowrap; }
+.clist .sort { padding: 0.2rem 0.4rem 0; color: var(--soft); }
+.clist .citem + .sort { margin-top: 0.5rem; }
 .chint { text-align: center; color: var(--soft); }
 
 .boardbox { width: 44rem; gap: 0.6rem; }
@@ -178,6 +182,17 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
 .minebox { width: 30rem; text-align: center; }
 .floors { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
 .floors .quit { grid-column: 1 / -1; }
+.plant .icon { width: 4.6rem; height: 4.6rem; }
+.plant p { line-height: 1.4; }
+.when { display: flex; gap: 0.3rem; margin: 0.25rem 0; }
+.when span { font-size: 0.8rem; font-weight: 800; padding: 0.05rem 0.5rem; border-radius: 0.8rem; color: var(--soft); opacity: 0.4; box-shadow: inset 0 0 0 0.1rem var(--soft); }
+.when .on { opacity: 1; color: #fff; box-shadow: none; }
+.when .s0.on { background: #c65a86; }
+.when .s1.on { background: #4f8a3c; }
+.when .s2.on { background: #b9601f; }
+.when .s3.on { background: #4a77a8; }
+.recipes + .chint { margin-top: 1rem; }
+.pages { align-self: center; padding: 0 0.3rem; font-weight: 800; color: var(--soft); }
 .group { margin: 0.2rem 0 0.6rem; }
 .recipes + .group { margin-top: 1.1rem; }
 .toast .icon { display: block; width: 6rem; height: 6rem; margin: 0 auto 0.3rem; }
@@ -249,6 +264,11 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
 #auth .msg.wait { color: var(--soft); }
 #btn-guest { color: var(--soft); text-decoration: underline; padding: 0.3rem; }
 
+/* Where the hotbar and the buttons don't fit side by side. */
+@media (max-width: 1240px), (max-aspect-ratio: 33/20) {
+    .dock { bottom: 6.6rem; }
+    .prompt { margin-bottom: 2.6rem; }
+}
 @media (max-width: 700px) {
     .recipes, .folk { grid-template-columns: 1fr; }
     .help { columns: 1; }
@@ -256,5 +276,4 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
     .detail, .creator .left { width: 100%; }
     .stage { max-height: 16rem; }
     #log { bottom: 9rem; width: 60vw; }
-    .dock { bottom: 6.4rem; }
 }

@@ -337,7 +337,7 @@ func (p *Persister) Run(ctx context.Context) {
 					dels = append(dels, k)
 					continue
 				}
-				ups = append(ups, store.CropRecord{TX: v.TX, TY: v.TY, Grown: int64(v.Crop.Grown / time.Second), Wet: v.Crop.Wet})
+				ups = append(ups, store.CropRecord{TX: v.TX, TY: v.TY, Kind: uint8(v.Crop.Kind), Grown: int64(v.Crop.Grown / time.Second), Wet: v.Crop.Wet})
 			}
 			err := p.store.UpsertCrops(ups)
 			if err == nil {

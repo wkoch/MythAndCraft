@@ -138,7 +138,7 @@ func main() {
 		log.Fatalf("store: load crops: %v", err)
 	}
 	for _, c := range crops {
-		world.AddCrop(c.TX, c.TY, time.Duration(c.Grown)*time.Second, c.Wet)
+		world.AddCrop(c.TX, c.TY, game.CropKind(c.Kind), time.Duration(c.Grown)*time.Second, c.Wet)
 	}
 	if len(crops) > 0 {
 		log.Printf("server: loaded %d crops", len(crops))

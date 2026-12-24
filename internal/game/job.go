@@ -60,7 +60,7 @@ type Life struct {
 	Done    uint16 `json:"done,omitempty"`     // bit per JobKind finished that day
 	Jobs    int    `json:"jobs,omitempty"`     // finished in all
 	Goal    int    `json:"goal,omitempty"`     // index into the story, see goals
-	Wheat   int    `json:"wheat,omitempty"`    // harvested in all
+	Wheat   int    `json:"wheat,omitempty"`    // harvested in all, of any crop
 	Talked  bool   `json:"talked,omitempty"`   // met the mayor
 	Slept   bool   `json:"slept,omitempty"`    // slept in a bed
 	Yeti    bool   `json:"yeti,omitempty"`     // beat one

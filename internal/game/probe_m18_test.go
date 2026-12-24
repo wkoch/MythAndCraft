@@ -12,11 +12,12 @@ import (
 //  1. Till: interact on grass turns it into soil.
 //  2. Plant: placing a seed on soil consumes it and creates a stage-0 crop.
 //  3. Grow: tickCrops advances the crop tile as time elapses.
-//  4. Harvest: interact on a ripe crop yields CropYield wheat, reverts the
+//  4. Harvest: interact on a ripe crop yields wheat, reverts the
 //     tile to soil, and clears the crop.
 //  5. Economy: seed is buyable, wheat is sellable.
 //  6. Restore: AddCrop rebuilds a crop's stage from elapsed time.
 func TestM18_Farming(t *testing.T) {
+	wheat := cropTypes[CropWheat]
 	w := NewWorld(Config{
 		TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 16, MapCH: 16,
 	})
@@ -65,7 +66,7 @@ func TestM18_Farming(t *testing.T) {
 	}
 
 	// 3. Grow: nothing happens on dry soil; watered, it reaches stage 1.
-	w.tickCrops(GrowStageDuration)
+	w.tickCrops(wheat.Grow / 2)
 	if crop.Grown != 0 {
 		t.Fatalf("a dry crop should not grow")
 	}
@@ -75,12 +76,12 @@ func TestM18_Farming(t *testing.T) {
 	}
 	p.Inventory[ItemWateringCan] = 1
 	w.tryHarvest(p, tx, ty)
-	w.tickCrops(GrowStageDuration)
+	w.tickCrops(wheat.Grow / 2)
 	if got := w.tmap.GetTile(tx, ty); got != tilemap.TileWheat2Wet {
 		t.Fatalf("growth to stage 1 failed: tile = %d, want wheat2", got)
 	}
 
-	w.tickCrops(GrowStageDuration)
+	w.tickCrops(wheat.Grow / 2)
 	if got := w.tmap.GetTile(tx, ty); got != tilemap.TileWheat3 {
 		t.Fatalf("growth to ripe failed: tile = %d, want wheat3", got)
 	}
@@ -88,8 +89,8 @@ func TestM18_Farming(t *testing.T) {
 	// 4. Harvest the ripe crop.
 	before := p.Inventory[ItemWheat]
 	w.tryHarvest(p, tx, ty)
-	if got := p.Inventory[ItemWheat] - before; got != CropYield {
-		t.Fatalf("harvest yield = %d, want %d", got, CropYield)
+	if got := p.Inventory[ItemWheat] - before; got != wheat.Yield {
+		t.Fatalf("harvest yield = %d, want %d", got, wheat.Yield)
 	}
 	if got := w.tmap.GetTile(tx, ty); got != tilemap.TileSoil {
 		t.Fatalf("harvest should revert to soil, got %d", got)
@@ -116,7 +117,7 @@ func TestM18_Farming(t *testing.T) {
 	// 6. Restore: a fully grown crop comes back ripe.
 	w2 := NewWorld(Config{TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 16, MapCH: 16})
 	w2.tmap.SetTile(tx, ty, tilemap.TileSoil)
-	w2.AddCrop(tx, ty, GrowStageDuration*CropStages, false)
+	w2.AddCrop(tx, ty, CropWheat, wheat.Grow, false)
 	if got := w2.tmap.GetTile(tx, ty); got != tilemap.TileWheat3 {
 		t.Fatalf("AddCrop should restore a ripe crop, tile = %d", got)
 	}

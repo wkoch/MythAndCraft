@@ -480,6 +480,227 @@ window.Art = (() => {
         }
     }
 
+    // leaf: a pointed leaf from (x, y), len long, turned by a (0 = up).
+    function leaf(c, x, y, len, wide, a, fill, vein) {
+        c.save(); c.translate(x, y); c.rotate(a);
+        c.beginPath(); c.moveTo(0, 0);
+        c.bezierCurveTo(-wide, -len * 0.3, -wide * 0.8, -len * 0.75, 0, -len);
+        c.bezierCurveTo(wide * 0.8, -len * 0.75, wide, -len * 0.3, 0, 0);
+        paint(c, fill, '#33602f', 0.8);
+        if (vein) line(c, [0, -1, 0, -len * 0.8], vein, 0.7);
+        c.restore();
+    }
+
+    // What each plant bears, centered on the origin in a 24×24 box. Used on
+    // the plants (scaled down), in the icons and on the seed bags. By kind,
+    // the order of internal/game/plants.go.
+    const PRODUCE = [
+        null,
+        (c) => { // carrot
+            for (const [a, l] of [[-0.55, 8], [0.55, 8], [-0.15, 10], [0.2, 10]]) leaf(c, 3.4, -5, l, 2.4, a + 0.6, '#5f9b41');
+            smooth(c, [1, -8, 6.6, -4, 4, 2, -4, 8.4, -11, 12, -8, 4, -3, -4], '#ee8434', INK, 1.4);
+            smooth(c, [1, -6, 3, -4, -1, 1, -5, 5, -3, -1], '#f9b067');
+            for (const [x, y] of [[1.4, 0], [-3.4, 4.4]]) line(c, [x, y, x + 2.4, y + 1.6], '#b9581f', 1);
+        },
+        (c) => { // potato
+            smooth(c, [-10, -1, -7, -7, 1, -9, 8, -7, 11, 0, 8, 7, 0, 9, -8, 7], '#c99a5f', INK, 1.4);
+            smooth(c, [-7, -2, -4, -6, 2, -7, 4, -4, -1, -2], '#e2bd88');
+            for (const [x, y] of [[-3, 2], [4, -1], [2, 5], [7, 3], [-6, 3.6]]) line(c, [x - 1, y, x + 1, y + 0.6], '#8f6335', 1.2);
+        },
+        (c) => { // strawberry
+            smooth(c, [0, -6, 8, -7, 10, 0, 4, 8, 0, 12, -4, 8, -10, 0, -8, -7], '#dc3b41', INK, 1.4);
+            smooth(c, [-6, -4, -2, -5, -3, 1, -6, 2], '#f2827c');
+            for (const [x, y] of [[-3, -1], [2, -2], [6, -1], [-5, 3], [0, 3], [4, 3], [-1, 7], [2, 7]]) ell(c, x, y, 0.7, 1.1, '#f9dc8c');
+            for (const a of [-1.5, -0.8, 0, 0.8, 1.5]) leaf(c, 0, -5.4, 6.4, 2, a, '#5f9b41');
+        },
+        (c) => { // tomato
+            ell(c, 0, 1.4, 10.4, 9, '#dd4a36', INK, 1.4);
+            ell(c, -4, -2, 3, 2.2, '#f39a7c', null, 0, -0.5);
+            for (let i = 0; i < 5; i++) leaf(c, 0, -6, 6, 1.7, i * 1.25 - 2.5, '#5f9b41');
+            line(c, [0, -6, 0.6, -10.6], '#47752f', 2);
+        },
+        (c) => { // corn
+            smooth(c, [0, -13, 5, -8, 5.4, 3, 2, 10, -2, 10, -5.4, 3, -5, -8], '#f5cf4e', INK, 1.4);
+            for (let y = -8; y < 6; y += 3) for (let x = -3; x <= 3; x += 3) ell(c, x, y, 1.2, 1.2, (x + y) % 2 ? '#e0a62f' : '#fce58d');
+            smooth(c, [-1, 12, -8, 8, -8.6, -2, -5, 0, -2, 6], '#7db14e', INK, 1.2);
+            smooth(c, [1, 12, 8, 8, 8.6, -3, 5, 0, 2, 6], '#5f9b41', INK, 1.2);
+        },
+        (c) => { // watermelon
+            ell(c, 0, 1, 12.4, 10, '#4c9a4a', INK, 1.5);
+            for (const x of [-7, -2.4, 2.4, 7]) { line(c, [x * 0.7, -7.4, x * 1.5, 1, x * 0.7, 9.2], '#2b6638', 2); }
+            ell(c, -4.6, -4, 2.6, 1.5, 'rgba(230,255,210,0.55)', null, 0, -0.5);
+            line(c, [0, -9, 1, -12, 4, -12.6], '#47752f', 1.8);
+        },
+        (c) => { // pumpkin
+            ell(c, -6.6, 2, 5.8, 8, '#d9702a', INK, 1.4); ell(c, 6.6, 2, 5.8, 8, '#d9702a', INK, 1.4);
+            ell(c, 0, 2, 6.2, 9, '#ee8c3a', INK, 1.4); ell(c, -1.8, -2.4, 1.7, 3.4, '#f9b973');
+            line(c, [-8.8, -2, -9.6, 2, -8.4, 6], '#f0a05a', 1.2);
+            line(c, [0, -6.6, 0.4, -10, 3.6, -12], INK, 4.4); line(c, [0, -6.6, 0.4, -10, 3.4, -11.8], '#6d9a48', 2.4);
+        },
+        (c) => { // eggplant
+            smooth(c, [3, -7, 7.4, -2, 5, 5, -1, 11.4, -8, 10, -9.4, 3, -4, -3, 0, -8], '#6d3f86', INK, 1.4);
+            smooth(c, [-6.4, 3, -3, -1, -2.4, 2, -5.8, 7], '#a577bd');
+            for (const a of [-1.6, -0.9, 2.2, 3]) leaf(c, 3.4, -6.4, 5.4, 1.9, a + 0.4, '#5f9b41');
+            line(c, [3.4, -6.4, 6, -12], '#47752f', 2.4);
+        },
+        (c) => { // sunflower
+            for (let i = 0; i < 14; i++) { c.save(); c.rotate(i * TAU / 14); smooth(c, [-2.2, -5, 0, -13.4, 2.2, -5, 0, -4], i % 2 ? '#f0ae2c' : '#fbd04c', '#96642a', 0.8); c.restore(); }
+            ell(c, 0, 0, 5.8, 5.8, '#7b4a2b', INK, 1.2);
+            for (let i = 0; i < 9; i++) ell(c, Math.cos(i * 2.4) * i * 0.46, Math.sin(i * 2.4) * i * 0.46, 0.7, 0.7, '#b9834f');
+        },
+        (c) => { // kale
+            for (const [a, l, w, col] of [[-0.75, 17, 7, '#3f7d42'], [0.75, 17, 7, '#4a8b48'], [-0.28, 21, 7.4, '#5a9d52'], [0.3, 20, 7, '#6db05c']]) {
+                c.save(); c.translate(0, 10); c.rotate(a);
+                smooth(c, [0, 0, -w * 0.7, -l * 0.3, -w, -l * 0.55, -w * 0.75, -l * 0.8, -w * 0.3, -l * 1.02, w * 0.3, -l * 1.02, w * 0.75, -l * 0.8, w, -l * 0.55, w * 0.7, -l * 0.3], col, '#2b5a33', 1.1);
+                line(c, [0, 1, 0, -l * 0.8], '#d6edc0', 1.3);
+                for (const k of [0.35, 0.58]) { line(c, [0, -l * k, w * 0.55, -l * (k + 0.16)], '#b9dca2', 0.7); line(c, [0, -l * k, -w * 0.55, -l * (k + 0.16)], '#b9dca2', 0.7); }
+                c.restore();
+            }
+        },
+        (c) => { // garlic
+            smooth(c, [-1.6, -12, 1.6, -12, 2.4, -6, 8.6, -1, 9, 6, 4, 10, -4, 10, -9, 6, -8.6, -1, -2.4, -6], '#f7f0e6', INK, 1.4);
+            line(c, [-1, -6, -5.4, 0, -4, 9], '#cbb9ca', 1.1); line(c, [1, -6, 5.4, 0, 4, 9], '#cbb9ca', 1.1); line(c, [0, -6, 0, 9], '#dccfda', 1);
+            for (const x of [-2, 0, 2]) line(c, [x, 10, x * 1.3, 12], '#a98f6c', 1);
+        },
+    ];
+
+    // produce draws one of those at (x, y), k times its size.
+    function produce(c, kind, x, y, k, rot) { c.save(); c.translate(x, y); c.rotate(rot || 0); c.scale(k, k); PRODUCE[kind](c); c.restore(); }
+
+    const GREEN = ['#4f8a3c', '#6fab48', '#8cc25a'];
+    const mound = (c, x, y, w) => ell(c, x, y + 0.6, w || 5, (w || 5) * 0.4, 'rgba(50,28,20,0.35)');
+    function sprout(c, x, y) {
+        mound(c, x, y, 4.2);
+        line(c, [x, y, x, y - 4], GREEN[0], 1.6);
+        leaf(c, x, y - 3.4, 5.6, 1.9, -0.95, GREEN[1]); leaf(c, x, y - 3.4, 6, 1.9, 0.85, GREEN[2]);
+    }
+    const PAIR = [[-7.4, -9], [7.4, -7]], FOUR = [[-8, -16], [6.6, -17.4], [-6.6, -4], [8, -5]];
+
+    // Plants of kinds 1 and up at stage 0 to 3 (ripe), from the bottom edge
+    // of the tile like wheat. r is a random source for small variations.
+    const PLANTS = [
+        null,
+        (c, s, r) => { // carrot
+            for (const [x, y] of FOUR) {
+                mound(c, x, y, 4.6);
+                if (s === 3) { smooth(c, [x - 3, y - 2.6, x + 3, y - 2.6, x + 2.4, y + 1.4, x - 2.4, y + 1.4], '#ee8434', INK, 1); line(c, [x - 1.4, y - 0.6, x + 1, y - 0.4], '#b9581f', 0.8); }
+                const l = [0, 8, 11, 13][s];
+                for (const a of [-0.75, 0.75, -0.35, 0.4, 0]) { leaf(c, x, y - (s === 3 ? 2 : 0), l * (1 - Math.abs(a) * 0.15), 1.7, a + (r() - 0.5) * 0.2, a ? GREEN[a < 0 ? 0 : 1] : GREEN[2]); }
+            }
+        },
+        (c, s, r) => { // potato
+            for (const [x, y] of FOUR) {
+                const k = [0, 0.7, 1, 1][s];
+                mound(c, x, y, 6);
+                for (const [a, l] of [[-1.15, 9], [1.15, 9], [-0.6, 11], [0.6, 11], [0, 11]]) leaf(c, x, y, l * k, 3.2 * k, a + (r() - 0.5) * 0.2, s === 3 && a < 0 ? '#a5a34a' : GREEN[Math.abs(a) > 1 ? 0 : a ? 1 : 2], 'rgba(230,250,190,0.6)');
+                if (s === 2) for (const [dx, dy] of [[-2, -10], [2.6, -9]]) { ell(c, x + dx, y + dy, 2.1, 1.9, '#f6eefb', '#9a83ad', 0.7); ell(c, x + dx, y + dy, 0.7, 0.7, '#f0b93a'); }
+                if (s === 3) { produce(c, 2, x - 3, y + 0.4, 0.3, 0.3); produce(c, 2, x + 3.4, y + 1, 0.34, -0.3); }
+            }
+        },
+        (c, s, r) => { // strawberry
+            for (const [x, y] of FOUR) {
+                const k = [0, 0.7, 1, 1][s];
+                mound(c, x, y, 6);
+                for (const a of [-1.35, 1.35, -0.7, 0.7, 0]) leaf(c, x, y, 9 * k, 3.4 * k, a + (r() - 0.5) * 0.2, GREEN[Math.abs(a) > 1 ? 0 : a ? 1 : 2], 'rgba(230,250,190,0.6)');
+                if (s === 2) for (const [dx, dy] of [[-4, -5], [3.6, -7]]) { for (let i = 0; i < 5; i++) ell(c, x + dx + Math.cos(i * 1.26) * 1.5, y + dy + Math.sin(i * 1.26) * 1.5, 1.2, 1.2, '#fff'); ell(c, x + dx, y + dy, 1, 1, '#f0b93a'); }
+                if (s === 3) { produce(c, 3, x - 5, y - 1, 0.32, 0.2); produce(c, 3, x + 4.8, y - 0.4, 0.34, -0.2); produce(c, 3, x + 0.4, y - 5.6, 0.3); }
+            }
+        },
+        (c, s, r) => { // tomato, on stakes
+            for (const [x, y] of PAIR) {
+                const h = [0, 15, 26, 28][s];
+                mound(c, x, y, 5.4);
+                line(c, [x, y, x, y - h - 3], INK, 3.2); line(c, [x, y, x, y - h - 3], '#b98552', 1.7);
+                for (let i = 0, n = s === 1 ? 3 : 5; i < n; i++) {
+                    const yy = y - 3 - i * (h - 4) / n, l = 9 - i * 0.7;
+                    leaf(c, x, yy, l, 2.8, -1.2 + (r() - 0.5) * 0.3, GREEN[0]); leaf(c, x, yy - 1.4, l, 2.8, 1.2 + (r() - 0.5) * 0.3, GREEN[1]);
+                }
+                leaf(c, x, y - h + 2, 6, 2.4, -0.4, GREEN[2]); leaf(c, x, y - h + 2, 6, 2.4, 0.5, GREEN[2]);
+                if (s === 2) for (const [dx, dy] of [[-4, -9], [4, -15], [-3, -20]]) { ell(c, x + dx, y + dy, 1.6, 1.6, '#f7d44c', '#b98a2a', 0.6); }
+                if (s === 3) for (const [dx, dy, k] of [[-4.4, -7, 0.31], [4.2, -11, 0.33], [-3.8, -16, 0.31], [3.4, -21, 0.27]]) produce(c, 4, x + dx, y + dy, k);
+            }
+        },
+        (c, s, r) => { // corn
+            for (const [x, y] of [[-9, -13], [2, -15], [10, -11], [-4, -3], [7, -2]].slice(0, s ? 5 : 3)) {
+                const h = [0, 15, 29, 33][s];
+                mound(c, x, y, 4.4);
+                line(c, [x, y, x, y - h], '#3c6b30', 3.2); line(c, [x, y, x, y - h], '#7db14e', 1.9);
+                for (let i = 0, n = s === 1 ? 2 : 4; i < n; i++) {
+                    const yy = y - h * (0.15 + i * 0.2), d = i % 2 ? 1 : -1, l = 10 - i;
+                    c.beginPath(); c.moveTo(x, yy); c.quadraticCurveTo(x + d * l * 0.5, yy - l * 0.9, x + d * l, yy - l * 0.15 + r()); c.quadraticCurveTo(x + d * l * 0.5, yy - l * 0.45, x, yy + 2.4); paint(c, GREEN[i % 3], '#33602f', 0.7);
+                }
+                if (s >= 2) for (const a of [-0.5, 0, 0.5]) line(c, [x, y - h + 1, x + Math.sin(a) * 6.4, y - h - Math.cos(a) * 6.4], '#d9b45c', 1.4);
+                if (s === 3) produce(c, 5, x + (x < 0 ? 2.6 : -2.6), y - 17, 0.44, x < 0 ? 0.25 : -0.25);
+                else leaf(c, x, y - h + 2, 7, 1.8, 0.2, GREEN[2]);
+            }
+        },
+        (c, s, r) => vine(c, s, r, 6),
+        (c, s, r) => vine(c, s, r, 7),
+        (c, s, r) => { // eggplant
+            for (const [x, y] of PAIR) {
+                const k = [0, 0.65, 1, 1][s];
+                mound(c, x, y, 6);
+                line(c, [x, y, x, y - 15 * k], '#5b4a6d', 2);
+                for (const [a, l, yy] of [[-1.5, 11, 5], [1.5, 11, 6], [-1.1, 11, 10], [1.1, 11, 11], [-0.5, 10, 14], [0.55, 10, 14], [0, 9, 14]]) leaf(c, x, y - yy * k, l * k, 3.8 * k, a + (r() - 0.5) * 0.2, GREEN[Math.abs(a) > 1.2 ? 0 : a ? 1 : 2], '#a98ac0');
+                if (s === 2) for (const [dx, dy] of [[-5, -9], [5, -13]]) { for (let i = 0; i < 5; i++) ell(c, x + dx + Math.cos(i * 1.26) * 1.6, y + dy + Math.sin(i * 1.26) * 1.6, 1.3, 1.3, '#b48fd0'); ell(c, x + dx, y + dy, 1, 1, '#f3cf4a'); }
+                if (s === 3) { produce(c, 8, x - 4.6, y - 6, 0.46, -0.45); produce(c, 8, x + 5, y - 8.6, 0.46, -0.8); }
+            }
+        },
+        (c, s, r) => { // sunflower
+            for (const [x, y, big] of [[-6.6, -12, 1], [7.4, -5, 0.88]]) {
+                const h = [0, 14, 29, 33][s] * big;
+                mound(c, x, y, 5);
+                line(c, [x, y, x, y - h], '#3c6b30', 3.4); line(c, [x, y, x, y - h], '#6fab48', 2);
+                for (let i = 0, n = s === 1 ? 2 : 4; i < n; i++) leaf(c, x, y - h * (0.18 + i * 0.18), 9 - i * 0.6, 3.4, (i % 2 ? 1 : -1) * (1.05 + r() * 0.25), GREEN[i % 3], 'rgba(230,250,190,0.6)');
+                if (s === 1) { leaf(c, x, y - h + 2, 6, 2.4, -0.5, GREEN[2]); leaf(c, x, y - h + 2, 6, 2.4, 0.5, GREEN[2]); }
+                if (s === 2) { ell(c, x, y - h - 1, 4.4, 4.6, '#7db14e', '#33602f', 1); for (const a of [-0.6, 0, 0.6]) leaf(c, x, y - h + 1, 7, 1.6, a, '#a6c94f'); }
+                if (s === 3) produce(c, 9, x, y - h - 2, 0.72 * big, r() * 0.4);
+            }
+        },
+        (c, s, r) => { // kale
+            for (const [x, y] of FOUR) {
+                const k = [0, 0.32, 0.46, 0.6][s];
+                mound(c, x, y, 5 + s);
+                if (s > 1) for (const a of [-1.3, 1.3]) leaf(c, x, y, 16 * k, 6 * k, a, '#3f7d42', '#b9dca2');
+                produce(c, 10, x, y - 9 * k, k, (r() - 0.5) * 0.2);
+            }
+        },
+        (c, s, r) => { // garlic
+            for (const [x, y] of FOUR) {
+                mound(c, x, y, 4.6);
+                if (s === 3) produce(c, 11, x, y - 2.4, 0.42);
+                const l = [0, 9, 14, 13][s], y0 = y - (s === 3 ? 6 : 0);
+                for (const [i, a] of [-0.6, 0.6, -0.22, 0.25].entries()) {
+                    const tx = x + Math.sin(a) * l * 1.15, ty = y0 - Math.cos(a) * l * (s === 3 ? 0.7 : 1);
+                    line(c, [x, y0, x + Math.sin(a) * l * 0.3, y0 - l * 0.6, tx, ty + (r() - 0.5) * 1.5], s === 3 ? ['#a5a34a', '#b9b35a', '#8aa04a', '#c4bd6a'][i] : GREEN[i % 3], 2);
+                }
+            }
+        },
+    ];
+
+    // vine: melons and pumpkins, a creeper with one big fruit.
+    function vine(c, s, r, kind) {
+        const k = s === 1 ? 0.7 : 1;
+        mound(c, 0, -9, s === 1 ? 7 : 12);
+        line(c, [-12 * k, -6, -4, -14, 0, -9], '#47752f', 1.8); line(c, [12 * k, -13, 5, -4, 0, -9], '#47752f', 1.8);
+        for (const [x, y, a] of [[-11, -7, -1.3], [11, -13, 1], [-7, -15, -0.6], [7, -17, 0.4], [9, -4, 1.7], [-6, -3, -2]]) {
+            const w = (r() * 1 + 5.6) * k;
+            c.save(); c.translate(x * k, -9 + (y + 9) * k); c.rotate(a);
+            smooth(c, [0, 1, -w, 0, -w * 1.1, -w * 0.9, -w * 0.4, -w * 1.1, 0, -w * 1.7, w * 0.4, -w * 1.1, w * 1.1, -w * 0.9, w, 0], GREEN[r() * 3 | 0], '#33602f', 0.9);
+            line(c, [0, 0, 0, -w * 1.1], 'rgba(230,250,190,0.6)', 0.8); c.restore();
+        }
+        if (s === 2) { for (const [x, y] of [[-5, -9], [7, -12]]) { for (let i = 0; i < 5; i++) ell(c, x + Math.cos(i * 1.26) * 2.1, y + Math.sin(i * 1.26) * 2.1, 1.7, 1.7, '#f9c93c', '#b98a2a', 0.5); ell(c, x, y, 1.1, 1.1, '#d98e24'); } produce(c, kind, 1, -5, 0.34); }
+        if (s === 3) produce(c, kind, 0.6, -10.5, 0.98);
+    }
+
+    // crop draws any plant. Out of season (dry) it looks withered.
+    function crop(c, kind, stage, v, dry) {
+        if (!kind) wheat(c, stage === 3 ? 3 : stage + 1, v);
+        else if (!stage) for (const [x, y] of kind === 6 || kind === 7 ? [[0, -9]] : kind === 4 || kind === 8 || kind === 9 ? PAIR : FOUR) sprout(c, x, y);
+        else PLANTS[kind](c, stage, rng(v * 7 + kind * 31 + stage));
+        if (dry) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(150,112,62,0.62)'; c.fillRect(0, 0, c.canvas.width, c.canvas.height); c.restore(); }
+    }
+
     // =====================================================================
     // Structures (origin: middle of the tile's bottom edge)
     // =====================================================================
@@ -1495,6 +1716,33 @@ window.Art = (() => {
         58: heldTool('pickaxe', 'gold'), 59: heldTool('axe', 'gold'), 60: heldTool('sword', 'gold'),
     };
     for (const id of [34, 35, 36, 37, 38, 39, 40, 41]) ICONS[id] = (c) => fish(c, id);
+    // Harvests are items 72 to 82 and their seeds 61 to 71, by crop kind.
+    for (let k = 1; k <= 11; k++) {
+        ICONS[71 + k] = (c) => produce(c, k, 0, 0, 1.14);
+        ICONS[60 + k] = (c) => {
+            smooth(c, [-9, -7, 0, -9, 9, -7, 11, 6, 7, 12, -7, 12, -11, 6], '#d9b07a', INK, 1.5);
+            smooth(c, [-7, -8, 0, -12, 7, -8, 0, -6], '#8a5d39', INK, 1.2);
+            ell(c, 0, 3.4, 7.8, 7.4, '#fbf0d6', '#a87a48', 0.9);
+            produce(c, k, 0, 3.4, 0.52);
+        };
+    }
+    function plate(c) { ell(c, 0, 6, 14.6, 7.6, '#cfd9de', INK, 1.5); ell(c, 0, 5, 11.6, 5.4, '#f4f8f8'); }
+    function steam(c, y) { for (const x of [-4, 3]) line(c, [x, y, x + 3, y - 3, x, y - 6], 'rgba(255,255,255,0.85)', 1.6); }
+    function bowl(c, fill, broth) {
+        smooth(c, [-14, -2, 14, -2, 12, 7, 6, 12, -6, 12, -12, 7], fill, INK, 1.6);
+        ell(c, 0, -2, 13.4, 5, '#f4ead6', INK, 1.4); ell(c, 0, -1.6, 11, 3.6, broth);
+        line(c, [-9, 4, -6, 9], 'rgba(255,255,255,0.45)', 2);
+    }
+    Object.assign(ICONS, {
+        83: (c) => { bowl(c, '#5f97b8', '#e8a24a'); for (const [x, y, col] of [[-6, -2, '#ee6f2c'], [5, -2.6, '#ee6f2c'], [0, -0.6, '#f6e2a4'], [-1.6, -3.4, '#5a9d52'], [7, -0.6, '#5a9d52']]) ell(c, x, y, 1.9, 1.2, col); steam(c, -7); },
+        84: (c) => { box(c, -9, -6, 18, 18, 4, '#d8404a', INK, 1.5); box(c, -7, -4, 3, 13, 1.5, 'rgba(255,255,255,0.4)'); box(c, -5, 0, 11, 8, 1.4, '#fbf0d6', INK, 0.9); produce(c, 3, 0.5, 4, 0.32); smooth(c, [-10, -12, 10, -12, 11, -6, 7, -4.6, 3, -6, -3, -4.6, -7, -6, -11, -6], '#f0c9a0', INK, 1.4); line(c, [-8, -8, 8, -8], '#c65b4e', 1.4); },
+        85: (c) => { poly(c, [-12, -7, 12, -9, 1, 13], '#f5cb58', INK, 1.6); smooth(c, [-14, -6, -11, -11, 0, -12.6, 12, -12, 14, -8, 0, -7], '#cf8f4a', INK, 1.5); for (const [x, y] of [[-3, -2], [5, -3], [1.6, 4.6]]) { ell(c, x, y, 2.9, 2.6, '#d8473a', '#96302a', 0.8); } for (const [x, y, a] of [[1, -4, 0.6], [-1, 3, -0.8]]) leaf(c, x, y, 4, 1.4, a, '#5f9b41'); line(c, [-9, -9.4, 8, -10], '#e8b776', 1.4); },
+        86: (c) => { plate(c); smooth(c, [-11, 3, -11, -5, 0, -9, 11, -5, 11, 3, 0, 8], '#eebb48', INK, 1.5); ell(c, 0, -4.6, 9.6, 4, '#f9dc7e', '#b98a2a', 0.8); for (const [x, y] of [[-4, -5], [1, -6], [4, -3.6], [-1, -3]]) ell(c, x, y, 1, 0.8, '#d99a2a'); line(c, [2, 6.4, 2, -1], '#c98f30', 1); line(c, [2, -1, 10, 2], '#c98f30', 1); },
+        87: (c) => { smooth(c, [-14, 0, 14, 0, 11, 9, 0, 12, -11, 9], '#b9b4c0', INK, 1.5); ell(c, 0, 0, 14, 7, '#d8974a', INK, 1.5); ell(c, 0, -0.4, 10.6, 4.8, '#e8762c', '#a5502e', 0.8); for (let i = 0; i < 12; i++) ell(c, Math.cos(i * TAU / 12) * 12.4, Math.sin(i * TAU / 12) * 6, 1.7, 1.3, '#f0c07a', '#9b5f2c', 0.6); smooth(c, [-4, -1, -2, -5, 0, -8, 3, -5, 4, -1, 0, 1], '#fffaf0', '#cdbfae', 1); },
+        88: (c) => { plate(c); smooth(c, [-13, 3, -9, -4, 3, -6, 12, -2, 11, 4, 0, 8, -9, 7], '#6d3f86', INK, 1.5); smooth(c, [-9, 2, -6, -2, 3, -4, 9, -1, 7, 2.4, 0, 5], '#f1ddb0'); for (const [x, y, col] of [[-5, 1, '#a4563a'], [-1, -1, '#d8473a'], [3, 1, '#a4563a'], [6, -0.6, '#d8473a'], [0, 2.4, '#a4563a']]) ell(c, x, y, 2, 1.5, col); leaf(c, 2, -1, 4.6, 1.5, 0.7, '#5f9b41'); line(c, [11, -1, 14.6, -5], '#47752f', 2.4); },
+        89: (c) => { box(c, -15.4, -1, 5, 4.6, 2, '#59616e', INK, 1.3); box(c, 10.4, -1, 5, 4.6, 2, '#59616e', INK, 1.3); bowl(c, '#6b7482', '#a5602f'); for (const [x, y, col] of [[-6, -2, '#f1d79a'], [4, -3, '#f1d79a'], [0, -0.6, '#7a3c24'], [7, -1, '#ee6f2c'], [-2, -3.6, '#ee6f2c']]) ell(c, x, y, 2.2, 1.4, col); steam(c, -7); },
+        90: (c) => { for (const [x, y] of [[-5, 3], [3, -2]]) { smooth(c, [x - 8, y + 1, x - 5, y - 6, x + 5, y - 7, x + 9, y - 1, x + 6, y + 6, x - 5, y + 7], '#d8974a', INK, 1.5); smooth(c, [x - 5.4, y + 0.6, x - 3, y - 4, x + 4, y - 4.6, x + 6.4, y - 0.8, x + 3.8, y + 3.6, x - 3.4, y + 4.4], '#f9dfa0'); for (const [a, b] of [[-2, -1], [2, 1], [3, -2], [-1, 2]]) line(c, [x + a, y + b, x + a + 1.4, y + b - 0.8], '#5f9b41', 1.3); } produce(c, 11, 9, 8, 0.44); },
+    });
     function icon(c, id) { c.lineCap = c.lineJoin = 'round'; if (ICONS[id]) ICONS[id](c); else ell(c, 0, 0, 9, 9, '#ccc', INK); }
 
     // =====================================================================
@@ -1537,7 +1785,7 @@ window.Art = (() => {
     return {
         WATER, SAND, DIRT, STONE, SWAMP, GRASS, SNOW, PATH, FLOOR, CAVE, GROUND,
         hash, ground, stamp, clearStamps, iconURL, icon,
-        tree, rock, wheat, wall, door, bed, chest, market, hospital, saleSign,
+        tree, rock, wheat, crop, wall, door, bed, chest, market, hospital, saleSign,
         house, room, hall, clockHands, carpenter, fountain, fountainWater, board, lamp, fence, litter, arrowDown, trestle, umbrella, heart,
         ore, ladderUp, ladderDown, mineEntrance, forge, forgeFire, bobber,
         setSeason, sleeper, human, LOOK, LOOK_FIELDS, decodeLook, NPC_LOOKS, MOBS, MOB_TOP, ANIMALS, MOUNTS, SEAT,

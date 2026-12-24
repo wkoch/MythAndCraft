@@ -117,6 +117,12 @@ func (w *World) newDay() {
 		}
 		p.Sleep, p.SleepTime, p.RestAccum, p.GroundRest = Awake, 0, 0, 0
 	}
+	if (w.Day()-1)%SeasonDays == 0 {
+		w.broadcastSys(w.seasonNews())
+		w.dressGarden()
+	} else if (w.Day()-1)%SeasonDays == SeasonDays-1 {
+		w.broadcastSys("Último dia da estação: amanhã, as plantas que são só dela param de crescer.")
+	}
 	w.dryCrops()
 	w.broadcastSky()
 }

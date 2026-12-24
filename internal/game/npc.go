@@ -68,7 +68,7 @@ func (w *World) setupNPCs() {
 	add(npcMayor, "Prefeita Ovis")
 	add(npcMerchant, "Comerciante Greta",
 		"No mercado você compra sementes, animais e até veículos.",
-		"E eu compro quase tudo: madeira, pedra, trigo, ovos, leite...",
+		"E eu compro quase tudo: madeira, pedra, colheitas, ovos, leite...",
 		"Um cavalo deixa as viagens bem mais rápidas.")
 	add(npcDoctor, "Doutor Alvin",
 		"Quem fica sem energia acorda aqui no hospital, e a conta é de $ 40.",

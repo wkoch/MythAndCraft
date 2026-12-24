@@ -25,7 +25,7 @@ func TestClockAndPlayerDayFields(t *testing.T) {
 	if err := s.UpsertPlayers([]PlayerRecord{p}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.UpsertCrops([]CropRecord{{TX: 1, TY: 2, Grown: 77, Wet: true}}); err != nil {
+	if err := s.UpsertCrops([]CropRecord{{TX: 1, TY: 2, Kind: 7, Grown: 77, Wet: true}}); err != nil {
 		t.Fatal(err)
 	}
 	s.Close()
@@ -39,7 +39,7 @@ func TestClockAndPlayerDayFields(t *testing.T) {
 	if got, err := s.GetPlayer("ana"); err != nil || got != p {
 		t.Fatalf("player: %+v %v", got, err)
 	}
-	if c, err := s.LoadCrops(); err != nil || len(c) != 1 || c[0].Grown != 77 || !c[0].Wet {
+	if c, err := s.LoadCrops(); err != nil || len(c) != 1 || c[0].Kind != 7 || c[0].Grown != 77 || !c[0].Wet {
 		t.Fatalf("crops: %+v %v", c, err)
 	}
 }

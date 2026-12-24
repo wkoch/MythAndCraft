@@ -195,4 +195,5 @@ func (w *World) RestoreClock(c store.Clock) {
 		w.weather = Weather(c.Weather)
 	}
 	w.placeNPCs()
+	w.dressGarden()
 }

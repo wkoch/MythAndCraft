@@ -16,11 +16,18 @@ var sellPrices = map[ItemID]int{
 	ItemPlank:     3,
 	ItemBrick:     6,
 	ItemOgreHeart: 50,
-	// Farming produce (M18): a harvest (3) returns 18 against a 5-coin seed
-	// and a day of watering.
-	ItemWheat: 6,
-	ItemBread: 20,
-	ItemMeat:  7,
+	// The harvest is in plants.go. Dishes are worth a bit more than what goes
+	// in them.
+	ItemSoup:            50,
+	ItemJam:             54,
+	ItemPizza:           70,
+	ItemCornCake:        68,
+	ItemPumpkinPie:      200,
+	ItemStuffedEggplant: 50,
+	ItemStew:            58,
+	ItemGarlicBread:     60,
+	ItemBread:           20,
+	ItemMeat:            7,
 	// Livestock produce (M19): passive income from animals on a farm.
 	// Eggs are frequent + cheap, milk slower + pricier — the chicken pays
 	// back its 30 in ~5 eggs, the cow its 80 in ~6 milk.
@@ -74,8 +81,7 @@ var buyPrices = map[ItemID]int{
 	ItemDoor:        20,
 	ItemBed:         40,
 	ItemChest:       45,
-	// Seeds (M18): cheap input to the farming loop, gated to the market.
-	ItemWheatSeed:   5,
+	// Seeds are in plants.go.
 	ItemWateringCan: 20,
 	ItemRod:         25,
 	ItemBread:       25,

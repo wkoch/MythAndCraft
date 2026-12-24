@@ -158,6 +158,19 @@ type Welcome struct {
 
 	// Food lists the usable items; Price is the energy each one gives.
 	Food []PriceItem `json:"food"`
+
+	Crops []Crop `json:"crops"` // by kind
+}
+
+// Crop is what the client needs to know about a plant. Kind k > 0 uses the
+// tile IDs from tilemap.TileCrops + 8*(k-1).
+type Crop struct {
+	Seed    uint16 `json:"seed"`
+	Item    uint16 `json:"item"`
+	Seasons []int  `json:"seasons"`
+	Grow    int    `json:"grow"`            // minutes on wet soil
+	Again   int    `json:"again,omitempty"` // minutes between harvests
+	Yield   int    `json:"yield"`
 }
 
 // PriceItem is an (item, price) pair for a shop catalog.

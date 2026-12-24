@@ -45,6 +45,7 @@ Recursos novos que aprofundam os sistemas existentes.
 - ✅ Feito no M32: cobre, ferro e ouro, com mina e forja.
 
 ### Mais culturas + animais
+- ✅ Plantas feitas no M34 (faltam mais animais).
 - M18/M19 são extensíveis por tabela. Adicionar: cenoura/abóbora (tempos e
   preços diferentes), ovelha (lã)/porco. Sazonalidade (acoplar ao dia/noite ou
   a um futuro sistema de estações).

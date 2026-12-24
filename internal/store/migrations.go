@@ -116,6 +116,9 @@ var migrations = []string{
 
 	// v13: jobs and story progress, as JSON owned by the game package.
 	`ALTER TABLE players ADD COLUMN life TEXT NOT NULL DEFAULT '';`,
+
+	// v14: what each crop is (game.CropKind). Everything so far is wheat, 0.
+	`ALTER TABLE crops ADD COLUMN kind INTEGER NOT NULL DEFAULT 0;`,
 }
 
 func migrate(db *sql.DB) error {

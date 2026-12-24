@@ -80,9 +80,9 @@ go run ./cmd/server            # :8080, tick 50ms, db mythandcraft.db
 - ✅ **Pesca** (M32): 8 peixes por água, hora, estação e clima
 - ✅ **Mina e forja** (M32): 15 andares, 6 minérios, ferramentas de cobre, ferro
   e ouro
-- ✅ **Farming** (M18): arar (E) → solo; plantar semente; crescer por tempo
-  (15s/estágio); colher (E) → trigo. Loop econômico fechado (semente $5 →
-  3 trigo × $8). Crops persistidos (v9), maturam offline
+- ✅ **Plantas** (M18, ampliado no M34): arar, plantar, regar e colher 12 plantas,
+  cada uma com suas estações, e 8 pratos feitos com elas. Só crescem com a terra
+  molhada e com o servidor ligado
 - ✅ **Animais** (M19): galinha/vaca compráveis, soltas no plot próprio,
   produzem ovo/leite por tempo (20s/40s), coleta via E. 2º loop econômico.
   Entidade `Animal` separada do Mob; persist (v10), produzem offline
@@ -97,7 +97,7 @@ go run ./cmd/server            # :8080, tick 50ms, db mythandcraft.db
 - ✅ **Economia / dinheiro** — moeda + venda (M14) + compra/mercado (M16)
 - ✅ **Cidade segura** — mercado (M16) + hospital (M16.5) + 20 casas (M16.7)
 - ✅ **20 fazendas compráveis** (ownership de área) — M17
-- ✅ **Farming**: plantar / crescer / colher — M18 (trigo; extensível p/ +culturas)
+- ✅ **Farming**: plantar / crescer / colher — M18; 12 plantas e estações no M34
 - ✅ **Animais** de produção (galinha/vaca) — M19 (pets futuros)
 - ✅ **Biomas de aventura**: Neve (yeti), Pântano (vampiro, fantasma) — M20
 - ✅ **Gating ambiental**: DoT na neve sem "Casaco de Frio" — M20

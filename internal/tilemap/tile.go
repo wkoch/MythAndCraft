@@ -67,7 +67,45 @@ const (
 	TileDiamond    Tile = 43
 	TileMineDoor   Tile = 44 // entrance, in the city
 	TileForge      Tile = 45 // the blacksmith's; smelting happens next to it
+
+	// Every crop but wheat (game/plants.go) takes 8 IDs from here on: four
+	// stages dry, then the first three watered. 90 and 91 are taken by the
+	// client's animal ghosts.
+	TileCrops    Tile = 100
+	tilesPerCrop      = 8
+	MaxCropKind       = 11
+	RipeStage         = 3
 )
+
+// CropTile returns how a crop looks. Stages go from 0 (sprout) to RipeStage.
+// Wheat, kind 0, came first and has its own IDs: it skips stage 2.
+func CropTile(kind uint8, stage int, wet bool) Tile {
+	wet = wet && stage < RipeStage
+	if kind == 0 {
+		switch {
+		case stage >= RipeStage:
+			return TileWheat3
+		case stage == 0 && wet:
+			return TileWheat1Wet
+		case stage == 0:
+			return TileWheat1
+		case wet:
+			return TileWheat2Wet
+		}
+		return TileWheat2
+	}
+	t := TileCrops + Tile(kind-1)*tilesPerCrop + Tile(stage)
+	if wet {
+		t += 4
+	}
+	return t
+}
+
+// IsCrop reports whether something is planted there.
+func (t Tile) IsCrop() bool {
+	return (t >= TileWheat1 && t <= TileWheat3) || t == TileWheat1Wet || t == TileWheat2Wet ||
+		(t >= TileCrops && t < TileCrops+MaxCropKind*tilesPerCrop)
+}
 
 type props struct {
 	Solid bool

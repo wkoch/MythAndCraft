@@ -102,6 +102,40 @@ const (
 	ItemGoldPickaxe   ItemID = 58
 	ItemGoldAxe       ItemID = 59
 	ItemGoldSword     ItemID = 60
+
+	// Seeds and what they grow into (plants.go).
+	ItemCarrotSeed     ItemID = 61
+	ItemPotatoSeed     ItemID = 62
+	ItemStrawberrySeed ItemID = 63
+	ItemTomatoSeed     ItemID = 64
+	ItemCornSeed       ItemID = 65
+	ItemMelonSeed      ItemID = 66
+	ItemPumpkinSeed    ItemID = 67
+	ItemEggplantSeed   ItemID = 68
+	ItemSunflowerSeed  ItemID = 69
+	ItemKaleSeed       ItemID = 70
+	ItemGarlicSeed     ItemID = 71
+	ItemCarrot         ItemID = 72
+	ItemPotato         ItemID = 73
+	ItemStrawberry     ItemID = 74
+	ItemTomato         ItemID = 75
+	ItemCorn           ItemID = 76
+	ItemMelon          ItemID = 77
+	ItemPumpkin        ItemID = 78
+	ItemEggplant       ItemID = 79
+	ItemSunflower      ItemID = 80
+	ItemKale           ItemID = 81
+	ItemGarlic         ItemID = 82
+
+	// Dishes made from the harvest.
+	ItemSoup            ItemID = 83
+	ItemJam             ItemID = 84
+	ItemPizza           ItemID = 85
+	ItemCornCake        ItemID = 86
+	ItemPumpkinPie      ItemID = 87
+	ItemStuffedEggplant ItemID = 88
+	ItemStew            ItemID = 89
+	ItemGarlicBread     ItemID = 90
 )
 
 // InventoryCap limits the total number of items a player can carry
@@ -125,6 +159,22 @@ var consumables = map[ItemID]ConsumableEffect{
 	ItemBread:   {HealHP: 30},
 
 	ItemFriedFish: {HealHP: 35},
+
+	ItemCarrot:     {HealHP: 8},
+	ItemStrawberry: {HealHP: 8},
+	ItemTomato:     {HealHP: 8},
+	ItemCorn:       {HealHP: 10},
+	ItemKale:       {HealHP: 8},
+	ItemMelon:      {HealHP: 50},
+
+	ItemSoup:            {HealHP: 55},
+	ItemJam:             {HealHP: 30},
+	ItemPizza:           {HealHP: 75},
+	ItemCornCake:        {HealHP: 65},
+	ItemPumpkinPie:      {HealHP: 100},
+	ItemStuffedEggplant: {HealHP: 60},
+	ItemStew:            {HealHP: 70},
+	ItemGarlicBread:     {HealHP: 50},
 }
 
 // ConsumableList returns every usable item and the energy it gives, by ID.
@@ -189,30 +239,10 @@ func PlaceFor(item ItemID) (tilemap.Tile, bool) {
 	return t, ok
 }
 
-// plantTable maps a seed item to the first-stage crop tile it becomes.
-// Distinct from placeTable because planting is gated to TileSoil (not any
-// non-solid tile) and registers a growing crop, not a static structure.
-var plantTable = map[ItemID]tilemap.Tile{
-	ItemWheatSeed: tilemap.TileWheat1,
-}
-
-// PlantFor returns the first-stage crop tile a seed produces, if it's a
-// plantable seed.
-func PlantFor(item ItemID) (tilemap.Tile, bool) {
-	t, ok := plantTable[item]
-	return t, ok
-}
-
 // PlaceableItemInfos returns the placement table in a stable order.
 // Used by the transport layer to build Welcome.PlaceableItems.
-func PlaceableItemInfos() []struct {
-	Item ItemID
-	Tile tilemap.Tile
-} {
-	return []struct {
-		Item ItemID
-		Tile tilemap.Tile
-	}{
+func PlaceableItemInfos() []PlaceableItem {
+	out := []PlaceableItem{
 		{ItemWood, tilemap.TileTree},
 		{ItemStone, tilemap.TileRock},
 		{ItemPlank, tilemap.TilePlankWall},
@@ -220,15 +250,23 @@ func PlaceableItemInfos() []struct {
 		{ItemDoor, tilemap.TileDoorClosed},
 		{ItemBed, tilemap.TileBed},
 		{ItemChest, tilemap.TileChest},
-		// Seeds show in the hotbar with the sprout tile as their ghost;
-		// the server only allows planting them on tilled soil.
-		{ItemWheatSeed, tilemap.TileWheat1},
 		// Livestock items (M19) aren't tiles — they spawn entities. The
 		// ghost tile IDs below are render-only hints the client maps to an
 		// animal icon; they're never written to the map.
 		{ItemChicken, GhostChickenTile},
 		{ItemCow, GhostCowTile},
 	}
+	// Seeds show their sprout; they only go on tilled soil.
+	for k, t := range cropTypes {
+		out = append(out, PlaceableItem{t.Seed, tilemap.CropTile(uint8(k), 0, false)})
+	}
+	return out
+}
+
+// PlaceableItem is an item and the tile it becomes.
+type PlaceableItem struct {
+	Item ItemID
+	Tile tilemap.Tile
 }
 
 // Render-only ghost tile IDs for placeable animal items (M19). These are
@@ -359,6 +397,18 @@ var recipes = []Recipe{
 		Inputs:  []RecipeItem{{ItemPlank, 3}, {ItemSlimeGel, 1}},
 		Outputs: []RecipeItem{{ItemRod, 1}},
 	},
+	dish(29, ItemSoup, RecipeItem{ItemCarrot, 1}, RecipeItem{ItemPotato, 1}, RecipeItem{ItemKale, 1}),
+	dish(30, ItemJam, RecipeItem{ItemStrawberry, 3}),
+	dish(31, ItemPizza, RecipeItem{ItemWheat, 3}, RecipeItem{ItemTomato, 2}, RecipeItem{ItemMilk, 1}),
+	dish(32, ItemCornCake, RecipeItem{ItemCorn, 2}, RecipeItem{ItemEgg, 1}, RecipeItem{ItemMilk, 1}),
+	dish(33, ItemPumpkinPie, RecipeItem{ItemPumpkin, 1}, RecipeItem{ItemWheat, 2}, RecipeItem{ItemEgg, 1}),
+	dish(34, ItemStuffedEggplant, RecipeItem{ItemEggplant, 1}, RecipeItem{ItemTomato, 1}, RecipeItem{ItemMeat, 1}),
+	dish(35, ItemStew, RecipeItem{ItemPotato, 2}, RecipeItem{ItemCarrot, 1}, RecipeItem{ItemMeat, 1}),
+	dish(36, ItemGarlicBread, RecipeItem{ItemBread, 1}, RecipeItem{ItemGarlic, 1}),
+}
+
+func dish(id uint8, out ItemID, in ...RecipeItem) Recipe {
+	return Recipe{ID: id, Inputs: in, Outputs: []RecipeItem{{out, 1}}}
 }
 
 func forged(id uint8, out ItemID, in ...RecipeItem) Recipe {

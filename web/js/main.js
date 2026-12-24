@@ -168,7 +168,7 @@
         const windowOpen = UI.menuOpen || UI.boardOpen || openChest || openShop || talking;
         if (windowOpen && (e.key === 'Enter' || (e.key === 'Tab' && !UI.menuOpen))) return;
         if (e.key === 'Enter') { openChat(); e.preventDefault(); return; }
-        const tab = { '?': 'help', f1: 'help', i: 'bag', tab: 'bag', c: 'craft', n: 'map', v: 'folk' }[e.key.toLowerCase()];
+        const tab = { '?': 'help', f1: 'help', i: 'bag', tab: 'bag', c: 'craft', n: 'map', v: 'folk', l: 'plants' }[e.key.toLowerCase()];
         if (tab) {
             closePanels();
             UI.toggleMenu(tab);
@@ -188,11 +188,8 @@
         }
         // Hotbar: 1..9 select slots 1-9, 0 selects slot 10.
         if (/^[0-9]$/.test(e.key)) {
-            const n = (parseInt(e.key, 10) + 9) % 10;
-            if (n < placeableSlots.length) {
-                activeSlot = n;
-                e.preventDefault();
-            }
+            pickSlot(Math.floor(activeSlot / 10) * 10 + (parseInt(e.key, 10) + 9) % 10);
+            e.preventDefault();
             return;
         }
         // H = eat whatever fits best.
@@ -242,18 +239,19 @@
             else if (openShop) closeShopPanel();
             else if (talking) closeDialoguePanel();
             else if (UI.boardOpen) UI.closeBoard();
-            else tryInteract();
+            else { startSweep(); tryInteract(); }
             return;
         }
     });
     addEventListener('keyup', (e) => {
         const k = keyMap[e.key.toLowerCase()];
         if (k) { keys[k] = false; e.preventDefault(); }
-        if (e.key.toLowerCase() === 'e') reel(false);
+        if (e.key.toLowerCase() === 'e') { reel(false); sweep = null; }
     });
     addEventListener('blur', () => {
         keys.u = keys.d = keys.l = keys.r = false;
-        mouseHeld = false;
+        mouseHeld = planting = false;
+        sweep = null;
         reel(false);
     });
 
@@ -275,19 +273,20 @@
             mouseHeld = true;
             return;
         }
-        if (e.button === 2) { updateMouse(e); explainBlocked(); tryPlace(); e.preventDefault(); }
+        if (e.button === 2) { updateMouse(e); explainBlocked(); tryPlace(); planting = !!cropOfSeed(slotItem()); e.preventDefault(); }
     });
     addEventListener('mouseup', (e) => {
         if (e.button === 0) { mouseHeld = false; reel(false); }
+        if (e.button === 2) planting = false;
     });
     // Wheel cycles the hotbar, so every slot is reachable without the keyboard.
     canvas.addEventListener('wheel', (e) => {
         e.preventDefault();
         const n = placeableSlots.length;
-        if (n && e.deltaY) activeSlot = (activeSlot + (e.deltaY > 0 ? 1 : -1) + n) % n;
+        if (n && e.deltaY) pickSlot((activeSlot + (e.deltaY > 0 ? 1 : -1) + n) % n);
     }, { passive: false });
     canvas.addEventListener('mousemove', updateMouse);
-    canvas.addEventListener('mouseleave', () => { mouseHeld = false; });
+    canvas.addEventListener('mouseleave', () => { mouseHeld = planting = false; });
 
     function updateMouse(e) {
         const rect = canvas.getBoundingClientRect();
@@ -311,8 +310,11 @@
     let tools = [];             // [{item, kind, power}]; kinds: 1 pickaxe, 2 axe, 3 sword
     let mineRange = 96, mineRangeSq = 96 * 96;
 
-    // Hotbar: welcome.placeable_items, in order. activeSlot indexes it.
+    // Hotbar: what the player carries that can be placed, in the order it was
+    // picked up. activeSlot indexes it.
+    let placeables = [];     // welcome.placeable_items: [{item, tile}, ...]
     let placeableSlots = []; // [{item, tile}, ...]
+    let crops = [];          // welcome.crops, by kind
     let zones = [];          // [{id, type, min_tx, min_ty, max_tx, max_ty, owner}]
     let buildings = [];      // [{kind, zone, tx, ty, w, h}]; kinds 1 and 2 can be entered
     let farmPrice = 0;
@@ -553,6 +555,65 @@
         return { kind: 'tile', tx, ty, tile, hp: mineableHP.get(tile) };
     }
 
+    const slotItem = () => (placeableSlots[activeSlot] || {}).item;
+    // syncSlots follows the inventory. The chosen item stays when it runs out,
+    // so the next click doesn't place something else.
+    function syncSlots() {
+        const chosen = slotItem(), has = (s) => inventory.get(s.item) > 0;
+        const kept = placeableSlots.filter((s) => has(s) || s.item === chosen);
+        placeableSlots = kept.concat(placeables.filter((s) => has(s) && !kept.some((k) => k.item === s.item)));
+        activeSlot = Math.max(0, placeableSlots.findIndex((s) => s.item === chosen));
+    }
+    function pickSlot(i) {
+        if (i >= placeableSlots.length) return;
+        activeSlot = i;
+        syncSlots();
+    }
+
+    // --- Plants ---
+    // Kinds 1 and up take 8 tile IDs each from CROPS (tilemap.CropTile): four
+    // stages dry, then the first three watered. Wheat, 0, has its own.
+    const CROPS = 100, RIPE = 3;
+    const WHEAT = { 21: [0, false], 22: [1, false], 23: [RIPE, false], 26: [0, true], 27: [1, true] };
+    function cropAt(tx, ty) { return cropOf(getTile(tx, ty)); }
+    function cropOf(t) {
+        if (WHEAT[t]) return { kind: 0, stage: WHEAT[t][0], wet: WHEAT[t][1] };
+        const n = t - CROPS;
+        return n >= 0 && n < 88 ? { kind: 1 + (n >> 3), stage: n & 3, wet: (n & 4) > 0 } : null;
+    }
+    const cropOfSeed = (item) => crops.find((c) => c.seed === item);
+    const inSeason = (crop) => crop.seasons.includes(sky.season);
+
+    // Holding E goes on doing the same chore on every tile the cursor passes,
+    // and holding the right button goes on planting.
+    let sweep = null, planting = false; // sweep: {chore, last}
+    function choreAt(tx, ty) {
+        const c = cropAt(tx, ty), t = getTile(tx, ty);
+        if (editBlocked(tx, ty) || floorOf(me.x, me.y)) return '';
+        if (!c) return t === 1 || t === 2 ? 'till' : '';
+        return c.stage === RIPE ? 'pick' : !c.wet && inventory.get(30) && crops[c.kind] && inSeason(crops[c.kind]) ? 'water' : '';
+    }
+    function tileInReach() {
+        const w = me && mouseWorld();
+        if (!w) return null;
+        const tx = Math.floor(w.x / tileSize), ty = Math.floor(w.y / tileSize);
+        const dx = (tx + 0.5) * tileSize - me.x, dy = (ty + 0.5) * tileSize - me.y;
+        return dx * dx + dy * dy > mineRangeSq ? null : [tx, ty];
+    }
+    function startSweep() {
+        const at = !talkTarget() && tileInReach(), chore = at && choreAt(at[0], at[1]);
+        sweep = chore ? { chore, last: at.join() } : null;
+    }
+    function keepWorking() {
+        const at = (sweep || planting) && tileInReach();
+        if (!at || UI.menuOpen || UI.boardOpen || openChest || openShop || talking || chatOpen) return;
+        if (planting && cropOfSeed(slotItem()) && getTile(at[0], at[1]) === 20) tryPlace();
+        if (sweep && at.join() !== sweep.last && choreAt(at[0], at[1]) === sweep.chore) {
+            sweep.last = at.join();
+            ws.send(JSON.stringify({ t: 'interact', tx: at[0], ty: at[1] }));
+        }
+    }
+
     // Find a valid placement target: hovered tile that is non-solid,
     // within MineRange, not overlapping the player, and the active slot
     // has stock. Returns {tx, ty, item, tile} or null (with `reason`
@@ -576,6 +637,9 @@
         const cy = ty * tileSize + tileSize / 2;
         const dx = cx - me.x, dy = cy - me.y;
         if (dx * dx + dy * dy > mineRangeSq) return null;
+        const crop = cropOfSeed(slot.item);
+        if (crop) return getTile(tx, ty) === 20 && inSeason(crop) ? { tx, ty, item: slot.item, tile: slot.tile } : null;
+        if (cropAt(tx, ty)) return null; // don't build over a plant by accident
         // Player AABB vs tile AABB (self only; server checks all players).
         const tl = tx * tileSize, tt = ty * tileSize;
         const tr = tl + tileSize, tb = tt + tileSize;
@@ -585,12 +649,17 @@
         return { tx, ty, item: slot.item, tile: slot.tile };
     }
 
-    // explainBlocked tells why nothing can be placed on someone else's land.
+    // explainBlocked tells why nothing can be placed there.
     function explainBlocked() {
         const slot = placeableSlots[activeSlot], w = me && mouseWorld();
         if (!w || !slot || !inventory.get(slot.item)) return;
         const tx = Math.floor(w.x / tileSize), ty = Math.floor(w.y / tileSize);
-        if (!editBlocked(tx, ty)) return;
+        if (!editBlocked(tx, ty)) {
+            const crop = cropOfSeed(slot.item);
+            if (crop && !inSeason(crop)) log('sys', UI.itemName(crop.item) + ' só cresce ' + UI.seasonsOf(crop) + '.');
+            else if (crop && [1, 2].includes(getTile(tx, ty))) log('sys', 'Antes de plantar, are a terra: aponte para ela e aperte E.');
+            return;
+        }
         const z = zoneAt(tx, ty);
         log('sys', !z || z.type === 1 ? 'A cidade é de todos: aqui não dá para construir.'
             : z.owner ? 'Este terreno é de ' + z.owner + '.' : 'Este terreno está à venda. Compre antes de construir.');
@@ -610,11 +679,14 @@
         ws.send(JSON.stringify({ t: 'craft', rid }));
     }
 
-    // bestFood picks the biggest food that isn't partly wasted, or the smallest.
+    // bestFood picks the cheapest food for what it gives, out of those that
+    // aren't partly wasted. If all are, the smallest.
     function bestFood() {
         const missing = playerMaxHP - playerHP;
-        const have = [...food].filter(([id]) => inventory.get(id) > 0).sort((a, b) => b[1] - a[1]);
-        const pick = have.find(([, gives]) => gives <= missing) || have[have.length - 1];
+        const have = [...food].filter(([id]) => inventory.get(id) > 0).sort((a, b) => a[1] - b[1]);
+        const cost = ([id, gives]) => (shopSell.get(id) || 9) / gives;
+        const fits = have.filter(([, gives]) => gives <= missing).sort((a, b) => cost(a) - cost(b));
+        const pick = fits[0] || have[0];
         return pick && pick[0];
     }
 
@@ -801,8 +873,8 @@
         return root;
     }
 
-    function priceButton(id, label, onClick) {
-        return UI.button('citem', [UI.itemIcon(id), label], onClick);
+    function priceButton(id, label, note, price, onClick) {
+        return UI.button('citem', [UI.itemIcon(id), el('span', 'grow', [label, el('small', '', [note])]), el('b', 'cost', [price])], onClick);
     }
 
     function refreshShopPanel() {
@@ -812,24 +884,31 @@
         shopMoneyEl.textContent = '($' + playerMoney + ')';
         shopBuyEl.replaceChildren();
         shopSellEl.replaceChildren();
-        for (const entry of shopBuy) {
+        // Seeds of the season first; the others aren't on the shelves.
+        const shelf = [{ text: 'Sementes ' + (sky.season ? 'do ' : 'da ') + UI.seasonName(sky.season) },
+            ...shopBuy.filter((s) => cropOfSeed(s.item) && inSeason(cropOfSeed(s.item))),
+            { text: 'Ferramentas, animais e mais' }, ...shopBuy.filter((s) => !cropOfSeed(s.item))];
+        for (const entry of shelf) {
+            if (entry.text) { shopBuyEl.appendChild(el('b', 'sort', [entry.text])); continue; }
+            const crop = cropOfSeed(entry.item);
             const name = UI.itemName(entry.item), price = priceFor(entry.price);
-            const b = priceButton(entry.item, name + ' — $' + price, () => shopTx(entry.item, 1, true));
+            const b = priceButton(entry.item, name, crop ? 'Cresce em ' + UI.growText(crop) : '', '$\u00a0' + price, () => shopTx(entry.item, 1, true));
             if (playerMoney < price) b.classList.add('dim');
             shopBuyEl.appendChild(b);
         }
         let anySellable = false;
-        for (const [id, count] of inventory.entries()) {
+        const goods = [...inventory].sort((a, b) => shopSell.has(b[0]) - shopSell.has(a[0]) || a[0] - b[0]);
+        for (const [id, count] of goods) {
             if (count <= 0) continue;
             const name = UI.itemName(id);
             if (shopSell.has(id)) {
                 anySellable = true;
-                shopSellEl.appendChild(priceButton(id, name + ' ×' + count + ' — $' + shopSell.get(id),
+                shopSellEl.appendChild(priceButton(id, name + ' ×' + count, '', '$\u00a0' + shopSell.get(id),
                     (e) => shopTx(id, e.shiftKey ? 1 : count, false)));
             } else {
                 // Mostra o item mas desabilitado, p/ o jogador entender que
                 // aquele material não é vendável (em vez de simplesmente sumir).
-                const b = priceButton(id, name + ' ×' + count + ' — não vende', () => {});
+                const b = priceButton(id, name + ' ×' + count, '', 'não vende', () => {});
                 b.classList.add('dim');
                 b.disabled = true;
                 shopSellEl.appendChild(b);
@@ -996,7 +1075,11 @@
                 mineableHP = new Map(msg.mineable_tiles.map((m) => [m.id, m.hp]));
                 mineNeeds = new Map(msg.mineable_tiles.map((m) => [m.id, m.need || 0]));
                 tools = msg.tools || [];
-                placeableSlots = (msg.placeable_items || []).map((p) => ({ item: p.item, tile: p.tile }));
+                crops = msg.crops || [];
+                // Seeds come first.
+                placeables = (msg.placeable_items || []).map((p) => ({ item: p.item, tile: p.tile }))
+                    .sort((a, b) => !cropOfSeed(a.item) - !cropOfSeed(b.item));
+                placeableSlots = [];
                 zones = msg.zones || [];
                 npcs = msg.npcs || [];
                 buildings = msg.buildings || [];
@@ -1030,7 +1113,7 @@
                 myName = msg.name || '';
                 me = { id: msg.id, x: msg.x, y: msg.y, look: msg.look, from: myName || 'convidado-' + msg.id };
                 UI.start({
-                    slot: (i) => { activeSlot = i; },
+                    slot: pickSlot,
                     craft: tryCraft,
                     use: tryUse,
                     job: (kind) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'take_job', kind })); },
@@ -1207,6 +1290,7 @@
                 inventory.clear();
                 let newTotal = 0;
                 for (const it of msg.items) { inventory.set(it.id, it.count); newTotal += it.count; }
+                syncSlots();
                 if (newTotal > prevTotal) sfx(openShop ? 'coin' : 'pickup');
                 if (openChest) refreshChestPanel();
                 if (openShop) refreshShopPanel();
@@ -1262,7 +1346,11 @@
             case 'sky':
                 sky = msg;
                 Sky.set(msg.weather, performance.now());
-                if (Art.setSeason(msg.season)) blocks.clear();
+                if (Art.setSeason(msg.season)) {
+                    blocks.clear();
+                    if (openShop) refreshShopPanel();
+                    UI.refresh();
+                }
                 break;
 
             case 'bolt':
@@ -1319,6 +1407,7 @@
             if (!me || ws.readyState !== WebSocket.OPEN) return;
             seq += 1;
 
+            keepWorking();
             const target = mouseHeld && !fishing ? hoverTarget() : null;
             // Nobody walks in the middle of a fight with a fish.
             const still = fishing && fishing.state === 3;
@@ -1399,6 +1488,7 @@
             if (floor) return Art.CAVE + 2 * Math.min(2, Math.floor((floor - 1) / 5)) + (tile === 35 || tile < 0 || tile === 12 ? 1 : 0);
         }
         if (kind !== undefined) return kind;
+        if (tile >= CROPS) return Art.GRASS;
         // The map only says "tree here": take the commonest land nearby. Trees
         // and rocks don't grow on what people built.
         const wild = tile === 10 || tile === 11;
@@ -1417,7 +1507,7 @@
         return Art.GRASS;
     }
     // isSoil: 0 no, 1 dry, 2 watered.
-    const isSoil = (tx, ty) => { const t = getTile(tx, ty); return t === 26 || t === 27 ? 2 : t >= 20 && t <= 23 ? 1 : 0; };
+    const isSoil = (tx, ty) => { const t = getTile(tx, ty); const c = cropOf(t); return c ? (c.wet ? 2 : 1) : t === 20 ? 1 : 0; };
 
     // --- Ground blocks ---
     const BLOCK = 8;             // tiles per side
@@ -1524,9 +1614,6 @@
         17: { half: 18, up: 31, z: 30, foot: 30, draw: (c) => Art.chest(c) },
         18: { half: 60, up: 86, z: 31, only: middle, draw: (c) => Art.market(c) },
         19: { half: 60, up: 107, z: 31, only: middle, draw: (c) => Art.hospital(c) },
-        21: { half: 20, up: 38, z: 24, wind: 0.03, draw: (c, v) => Art.wheat(c, 1, v), varied: true },
-        22: { half: 20, up: 38, z: 24, wind: 0.05, draw: (c, v) => Art.wheat(c, 2, v), varied: true },
-        23: { half: 20, up: 42, z: 24, wind: 0.06, draw: (c, v) => Art.wheat(c, 3, v), varied: true },
         31: { half: 20, up: 50, z: 24, draw: (c, v) => Art.fence(c, v) },
         32: { half: 40, up: 62, z: 28, dx: 16, only: (tx, ty) => getTile(tx + 1, ty) === 32, draw: (c) => Art.board(c) },
         33: { half: 12, up: 70, z: 24, foot: 24, draw: (c) => Art.lamp(c) },
@@ -1540,15 +1627,20 @@
     const PUBLIC = { 3: Art.hall, 4: Art.carpenter, 5: Art.fountain, 6: Art.mineEntrance, 7: Art.forge };
     const lamps = []; // [x, y] of street lamps in the chunks received
 
-    OBJECTS[26] = OBJECTS[21];
-    OBJECTS[27] = OBJECTS[22];
+    for (const t of [...Object.keys(WHEAT).map(Number), ...Array.from({ length: 88 }, (_, i) => CROPS + i)]) {
+        const p = cropOf(t);
+        OBJECTS[t] = { half: 26, up: [5, 9].includes(p.kind) ? 62 : 46, z: 24, wind: 0.02 + p.stage * 0.012, crop: p, varied: true,
+            draw: (c, v, dry) => Art.crop(c, p.kind, p.stage, v, dry) };
+    }
 
     function stampObject(t, tx, ty, skew) {
         const o = OBJECTS[t];
         const joins = (dx, dy, bit) => (getTile(tx + dx, ty + dy) === 31 ? bit : 0);
         const v = o.varied ? Art.hash(tx, ty, 9) * 10 | 0
             : t === 31 ? joins(-1, 0, 1) + joins(1, 0, 2) + joins(0, -1, 4) + joins(0, 1, 8) : 0;
-        const k = t === 10 || t === 11 ? groundKind(tx, ty) : 0;
+        // A plant that waits for its season looks withered.
+        const k = t === 10 || t === 11 ? groundKind(tx, ty)
+            : o.crop && o.crop.stage < RIPE && crops[o.crop.kind] && !inSeason(crops[o.crop.kind]) ? 1 : 0;
         Art.stamp(ctx, zoom, t + '.' + v + '.' + k, o.half, o.up, 10, (c) => o.draw(c, v, k),
             tx * tileSize + 16 + (o.dx || 0) - camX, ty * tileSize + (o.foot || 32) - camY, skew);
     }
@@ -2047,8 +2139,8 @@
 
     // tileHint returns a call-to-action for the tile under the
     // cursor (within reach), or null. Mirrors the server's interact gates:
-    // grass/dirt → till (E); soil → plant the active seed (click); ripe
-    // wheat → harvest (E).
+    // grass/dirt → till (E); soil → plant the active seed (click); plants →
+    // water, harvest or take out (E).
     function tileHint() {
         if (!me) return null;
         const w = mouseWorld();
@@ -2084,11 +2176,20 @@
             if (playerDebt) return 'E: pagar a dívida ($ ' + playerDebt + ')';
             return playerHP < playerMaxHP ? 'E: tratamento ($ 1 por ponto de energia)' : null;
         }
-        if (t === 23 && !editBlocked(tx, ty)) return 'E: colher';
-        if ((t === 21 || t === 22) && !editBlocked(tx, ty)) {
-            return inventory.get(30) ? 'E: regar' : 'Está seca: precisa de um regador';
+        const plant = cropOf(t), crop = plant && crops[plant.kind];
+        if (crop) {
+            const name = UI.itemName(crop.item);
+            if (editBlocked(tx, ty)) return null;
+            if (plant.stage === RIPE) return 'E: colher (' + name + ')';
+            if (!inSeason(crop)) return name + ' só cresce ' + UI.seasonsOf(crop) + ' (E: arrancar)';
+            if (plant.wet) return name + ': já regada, crescendo';
+            return inventory.get(30) ? 'E: regar (' + name + ')' : name + ' está seca: precisa de um regador';
         }
-        if (t === 20 && !editBlocked(tx, ty)) return 'Botão direito: plantar a semente escolhida';
+        if (t === 20 && !editBlocked(tx, ty)) {
+            const seed = cropOfSeed(slotItem());
+            if (!seed || !inventory.get(seed.seed)) return 'Escolha uma semente na barra para plantar aqui';
+            return inSeason(seed) ? 'Botão direito: plantar ' + UI.itemName(seed.item).toLowerCase() : UI.itemName(seed.item) + ' só cresce ' + UI.seasonsOf(seed);
+        }
         if ((t === 1 || t === 2) && !editBlocked(tx, ty)) return 'E: arar a terra';
         return null;
     }
@@ -2181,7 +2282,7 @@
                 goal, job, map: landMap, myName, me: self, others, guide: guideTo(), floor, forge: nearForge(),
                 prompt: UI.menuOpen || UI.boardOpen || openChest || openShop || talking ? '' : actionPrompt(),
                 slots: placeableSlots, active: activeSlot,
-                bag: inventory, cap: inventoryCap, sell: shopSell, recipes, friends, npcs,
+                bag: inventory, cap: inventoryCap, sell: shopSell, recipes, friends, npcs, crops, prices: shopBuy,
             });
 
             if (debugOpen) {

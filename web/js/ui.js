@@ -15,6 +15,9 @@ window.UI = (() => {
         43: 'Carvão', 44: 'Minério de cobre', 45: 'Minério de ferro', 46: 'Minério de ouro', 47: 'Barra de cobre', 48: 'Barra de ferro', 49: 'Barra de ouro',
         50: 'Ametista', 51: 'Diamante', 52: 'Picareta de cobre', 53: 'Machado de cobre', 54: 'Espada de cobre',
         55: 'Picareta de ferro', 56: 'Machado de ferro', 57: 'Espada de ferro', 58: 'Picareta de ouro', 59: 'Machado de ouro', 60: 'Espada de ouro',
+        61: 'Semente de cenoura', 62: 'Semente de batata', 63: 'Semente de morango', 64: 'Semente de tomate', 65: 'Semente de milho', 66: 'Semente de melancia', 67: 'Semente de abóbora', 68: 'Semente de berinjela', 69: 'Semente de girassol', 70: 'Semente de couve', 71: 'Semente de alho',
+        72: 'Cenoura', 73: 'Batata', 74: 'Morango', 75: 'Tomate', 76: 'Milho', 77: 'Melancia', 78: 'Abóbora', 79: 'Berinjela', 80: 'Girassol', 81: 'Couve', 82: 'Alho',
+        83: 'Sopa de legumes', 84: 'Geleia de morango', 85: 'Pizza', 86: 'Bolo de milho', 87: 'Torta de abóbora', 88: 'Berinjela recheada', 89: 'Cozido', 90: 'Pão de alho',
     };
     const ITEM_INFO = {
         1: 'Vem das árvores. Base de quase tudo.', 2: 'Vem das rochas.', 3: 'Bom para paredes resistentes.',
@@ -22,7 +25,7 @@ window.UI = (() => {
         7: 'Deixada pelos lobos. Serve para fazer uma cama.', 8: 'Deixado pelos esqueletos.', 9: 'Troféu raro de um ogro.',
         10: 'Quebra rochas mais rápido.', 11: 'Corta árvores mais rápido.', 12: 'Aumenta o dano nos monstros.',
         13: 'Abre e fecha com E.', 14: 'Durma nela à noite para recuperar toda a energia.', 15: 'Guarda itens. Abre com E.',
-        16: 'Plante em terra arada e regue todo dia.', 17: 'Venda no mercado ou faça pão.', 18: 'Solte na sua fazenda. Bota ovos.',
+        17: 'Venda no mercado ou faça pão.', 18: 'Solte na sua fazenda. Bota ovos.',
         19: 'Solte na sua fazenda. Dá leite.', 20: 'Coma ou venda no mercado.', 21: 'Beba ou venda no mercado.',
         22: 'Protege do frio e da nevasca só de estar na mochila.', 23: 'Deixada pelos yetis. Serve para fazer um casaco.',
         24: 'Monte com M.', 25: 'Monte com M.', 26: 'Monte com M.',
@@ -36,8 +39,19 @@ window.UI = (() => {
         50: 'Uma pedra bonita. Vale um bom dinheiro.', 51: 'Raríssimo. Só nos andares mais fundos da mina.',
         52: 'Quebra ferro.', 53: 'Corta árvores bem rápido.', 54: 'Corta mais que a de pedra.', 55: 'Quebra ouro e diamante.', 56: 'Corta árvores num instante.', 57: 'Muito afiada.',
         58: 'A melhor picareta que existe.', 59: 'O melhor machado que existe.', 60: 'A melhor espada que existe.',
+        72: 'Boa crua, melhor ainda na sopa.', 73: 'Não se come crua. Vai bem na sopa e no cozido.', 74: 'Doce e vermelho. Três viram um pote de geleia.', 75: 'Vai na pizza e na berinjela recheada.',
+        76: 'Com ovo e leite, vira bolo.', 77: 'Pesada, fresca e valiosa. Uma só já devolve metade da energia.', 78: 'Demora, mas vale muito. Mais ainda como torta.', 79: 'Recheada com carne e tomate, vira um belo prato.',
+        80: 'Um presente que alegra quase todo mundo.', 81: 'Cresce mesmo no frio. Vai na sopa.', 82: 'Deixa qualquer pão melhor.',
+        83: 'Quentinha, com cenoura, batata e couve.', 84: 'Dura o ano inteiro.', 85: 'Massa de trigo, tomate e queijo do seu leite.', 86: 'Fofinho e amarelo.', 87: 'O prato mais caro da cidade.',
+        88: 'Com carne e tomate.', 89: 'Carne, batata e cenoura na panela.', 90: 'O preferido do Seu Nico.',
     };
     const itemName = (id) => ITEM_NAME[id] || 'Item ' + id;
+
+    // Plants. Times come in minutes of wet soil; a day lasts 20.
+    const DAYS = { 10: 'meio dia', 15: 'menos de um dia', 20: '1 dia', 25: '1 dia e pouco', 30: '1 dia e meio', 40: '2 dias', 60: '3 dias' };
+    const days = (min) => DAYS[min] || Math.round(min / 20) + ' dias';
+    const seasonsOf = (crop) => crop.seasons.length > 3 ? 'o ano todo' : crop.seasons.map((s) => (s ? 'no ' : 'na ') + SEASONS[s]).join(' e ');
+    const growText = (crop) => days(crop.grow) + (crop.again ? ', e dá de novo' : '');
 
     const HELP = [
         ['Andar e agir', [
@@ -67,7 +81,11 @@ window.UI = (() => {
             ['B', 'comprar a fazenda onde você está (uma por jogador)'],
             ['E na grama', 'arar a terra da sua fazenda'],
             ['E na planta seca', 'regar (precisa do regador na mochila); a chuva rega sozinha'],
-            ['E no trigo maduro', 'colher'],
+            ['E na planta madura', 'colher; algumas dão de novo sem plantar outra vez'],
+            ['Segurar E', 'e passar o cursor: ara, rega ou colhe um canteiro inteiro'],
+            ['Segurar o botão direito', 'e passar o cursor: planta em sequência'],
+            ['Estações', 'cada planta tem a sua; fora dela, para de crescer e espera (o que está maduro ainda pode ser colhido)'],
+            ['L', 'todas as plantas: quando crescem, quanto demoram e quanto valem'],
             ['Balãozinho', 'o animal tem ovo ou leite: chegue perto e use E'],
         ]],
         ['Pesca', [
@@ -87,6 +105,7 @@ window.UI = (() => {
             ['C', 'criar itens'],
             ['N', 'mapa'],
             ['V', 'moradores'],
+            ['L', 'plantas'],
             ['Enter', 'conversar com todos'],
             ['Esc', 'fechar'],
             ['J', 'ligar ou desligar o som'],
@@ -105,8 +124,9 @@ window.UI = (() => {
             ['Neve', 'sem o casaco de frio você perde energia'],
             ['Noite', 'das 20h às 6h saem ursos, onças e javalis; na cidade eles não entram'],
             ['Tempestade', 'saia de onde o chão brilhar: ali vai cair um raio'],
-            ['Inverno', 'as plantas crescem na metade da velocidade'],
-            ['Mercado', 'compra sementes e animais, vende o que você produzir'],
+            ['Inverno', 'só couve, alho e trigo crescem, e o trigo na metade da velocidade'],
+            ['Mercado', 'vende as sementes da estação e animais, e compra o que você produzir'],
+            ['Cozinha', 'um prato vale mais e dá mais energia do que os ingredientes soltos'],
         ]],
     ];
 
@@ -118,7 +138,7 @@ window.UI = (() => {
         ['O primeiro peixe', 'O Seu Nico, que passa o dia no lago a leste da praça, tem uma vara para você. Pesque alguma coisa.'],
         ['Juntar dinheiro', 'Trabalhe e venda o que encontrar para poder comprar uma fazenda.'],
         ['Sua própria fazenda', 'Entre numa fazenda à venda e aperte B.'],
-        ['As primeiras colheitas', 'Are a terra, plante, regue e colha 30 trigos.'],
+        ['As primeiras colheitas', 'Are a terra, plante, regue e faça 30 colheitas de qualquer planta.'],
         ['Debaixo da terra', 'Desça até o andar 5 da mina, a leste da praça.'],
         ['Companhia na fazenda', 'Compre uma galinha ou uma vaca no mercado e solte na fazenda.'],
         ['Pronto para o frio', 'Consiga um casaco de frio.'],
@@ -331,7 +351,7 @@ window.UI = (() => {
     // What each one does for friends with 5 hearts or more (friend.go).
     const PERKS = {
         1: 'Seus trabalhos pagam 20% a mais', 2: '10% de desconto no mercado', 3: 'Metade da conta do hospital', 4: 'Uma madeira a mais por árvore',
-        5: 'Um trigo a mais por colheita', 6: 'Os peixes mordem mais depressa', 7: 'Suas ferramentas duram 50% mais',
+        5: 'Suas colheitas rendem mais', 6: 'Os peixes mordem mais depressa', 7: 'Suas ferramentas duram 50% mais',
     };
     const PERK_HEARTS = 5;
     const heartURL = {};
@@ -464,20 +484,25 @@ window.UI = (() => {
     }
 
     function drawHotbar(s) {
-        hud.hotbar.replaceChildren(...s.slots.map((slot, i) => {
+        // Ten at a time: the ones next to the chosen slot.
+        const from = Math.floor(s.active / 10) * 10, page = s.slots.slice(from, from + 10);
+        const blank = Array.from({ length: 10 - page.length }, () => el('span', 'slot blank'));
+        const pages = s.slots.length > 10 ? [el('span', 'pages', [from / 10 + 1 + '/' + Math.ceil(s.slots.length / 10)])] : [];
+        hud.hotbar.replaceChildren(...page.map((slot, k) => {
+            const i = from + k;
             const n = s.bag.get(slot.item) || 0;
             const b = button('slot' + (i === s.active ? ' on' : '') + (n ? '' : ' empty'),
                 [el('small', '', [String((i + 1) % 10)]), itemIcon(slot.item)], () => on.slot(i), itemName(slot.item));
             if (n) b.append(el('em', '', [String(n)]));
             b.tabIndex = -1;
             return b;
-        }));
+        }), ...blank, ...pages);
     }
 
     // =====================================================================
     // Menu window
     // =====================================================================
-    const TABS = [['bag', 'Mochila'], ['craft', 'Criar'], ['map', 'Mapa'], ['folk', 'Moradores'], ['look', 'Personagem'], ['help', 'Ajuda']];
+    const TABS = [['bag', 'Mochila'], ['craft', 'Criar'], ['map', 'Mapa'], ['folk', 'Moradores'], ['plants', 'Plantas'], ['look', 'Personagem'], ['help', 'Ajuda']];
     let menu = null, tab = '', picked = 0, creator = null;
 
     function openMenu(name) {
@@ -505,7 +530,7 @@ window.UI = (() => {
     function toggleMenu(name) { if (tab === name) closeMenu(); else openMenu(name); }
 
     // refresh redraws the open tab after the inventory changes.
-    function refresh() { if (tab === 'bag' || tab === 'craft') render(); }
+    function refresh() { if (tab === 'bag' || tab === 'craft' || tab === 'plants') render(); }
 
     function render() {
         const top = menu.body.scrollTop;
@@ -513,6 +538,7 @@ window.UI = (() => {
         else if (tab === 'craft') menu.body.replaceChildren(craftTab());
         else if (tab === 'map') { menu.body.replaceChildren(mapTab()); paintMap(); }
         else if (tab === 'folk') menu.body.replaceChildren(folkTab());
+        else if (tab === 'plants') menu.body.replaceChildren(plantsTab());
         else if (tab === 'help') menu.body.replaceChildren(helpTab());
         else {
             creator = buildCreator(state.look, 'Salvar', (code) => { on.look(code); closeMenu(); });
@@ -536,7 +562,7 @@ window.UI = (() => {
             el('div', 'bar cap' + (total >= s.cap * 0.9 ? ' low' : ''), [fill, el('span', '', [total + ' de ' + s.cap + ' espaços'])])]);
         const card = el('div', 'detail');
         if (picked) {
-            card.append(itemIcon(picked), el('h3', '', [itemName(picked)]), el('p', '', [ITEM_INFO[picked] || '']));
+            card.append(itemIcon(picked), el('h3', '', [itemName(picked)]), el('p', '', [ITEM_INFO[picked] || seedInfo(picked)]));
             if (s.sell.has(picked)) card.append(el('p', 'price', ['Vale $ ' + s.sell.get(picked) + ' no mercado']));
             if (s.food.has(picked)) {
                 card.append(el('p', '', ['Dá ' + s.food.get(picked) + ' de energia']));
@@ -548,6 +574,28 @@ window.UI = (() => {
             if (slot >= 0) card.append(button('main', ['Segurar'], () => { on.slot(slot); closeMenu(); }));
         } else card.append(el('p', '', ['Sua mochila está vazia. Corte árvores e quebre rochas para começar.']));
         return el('div', 'cols', [left, card]);
+    }
+
+    function seedInfo(id) {
+        const c = state.crops.find((x) => x.seed === id);
+        return c ? 'Cresce ' + seasonsOf(c) + ', em ' + growText(c) + '. Plante em terra arada e regue todo dia.' : '';
+    }
+    // plantsTab lists what grows, this season's first.
+    function plantsTab() {
+        const s = state, now = (c) => c.seasons.includes(s.sky.season);
+        const card = (c) => {
+            const price = (s.prices.find((p) => p.item === c.seed) || {}).price;
+            return el('div', 'recipe plant' + (now(c) ? '' : ' no'), [itemIcon(c.item), el('div', 'grow', [
+                el('b', '', [itemName(c.item)]),
+                el('div', 'when', SEASONS.map((n, i) => el('span', 's' + i + (c.seasons.includes(i) ? ' on' : ''), [n]))),
+                el('p', '', ['Leva ' + days(c.grow) + (c.again ? '. Dá de novo a cada ' + days(c.again).replace(/^1 /, '') : '')]),
+                el('p', '', ['Semente $\u00a0' + price + '. Rende ' + c.yield + ', a $\u00a0' + s.sell.get(c.item) + ' cada']),
+            ])]);
+        };
+        const list = (pick) => el('div', 'recipes', s.crops.filter(pick).map(card));
+        return el('div', '', [el('h3', 'group', ['Para plantar agora, ' + (s.sky.season ? 'no ' : 'na ') + SEASONS[s.sky.season]]), list(now),
+            el('h3', 'group', ['Em outras estações']), list((c) => !now(c)),
+            el('p', 'chint', ['O tempo só conta com a terra molhada: regue uma vez por dia, ou deixe a chuva fazer isso.'])]);
     }
 
     function craftTab() {
@@ -566,9 +614,10 @@ window.UI = (() => {
             return el('div', 'recipe' + (can ? '' : ' no'), [itemIcon(out.item),
                 el('div', 'grow', [el('b', '', [itemName(out.item) + (out.count > 1 ? ' ×' + out.count : '')]), el('div', 'needs', needs)]), b]);
         };
-        const group = (forge) => el('div', 'recipes', s.recipes.filter((r) => !!r.forge === forge).map(card));
-        const smith = [el('h3', 'group', [s.forge ? 'Na forja' : 'Na forja da Rosa, a leste da praça']), group(true)];
-        const hand = [el('h3', 'group', ['Em qualquer lugar']), group(false)];
+        const dish = (r) => r.outputs[0].item !== 6 && s.food.has(r.outputs[0].item);
+        const group = (pick) => el('div', 'recipes', s.recipes.filter(pick).map(card));
+        const smith = [el('h3', 'group', [s.forge ? 'Na forja' : 'Na forja da Rosa, a leste da praça']), group((r) => r.forge)];
+        const hand = [el('h3', 'group', ['Em qualquer lugar']), group((r) => !r.forge && !dish(r)), el('h3', 'group', ['Comida']), group(dish)];
         return el('div', '', s.forge ? [...smith, ...hand] : [...hand, ...smith]);
     }
 
@@ -716,7 +765,7 @@ window.UI = (() => {
                 if (Math.abs(x - mid) > 4) add(x + Art.hash(i, 1, 1) * 0.6, 2.2 + Art.hash(i, 2, 1) * 1.4, (k) => Art.tree(k, i, Art.GRASS));
                 if (Math.abs(x - mid) > 13) add(x, 14.6 + Art.hash(i, 3, 1), (k) => Art.tree(k, i + 3, Art.GRASS));
             }
-            for (let y = 10; y <= 12; y++) for (let x = Math.floor(mid) - 11; x < Math.floor(mid) - 6; x++) add(x + 0.5, y + 1, (k) => Art.wheat(k, y - 9, x));
+            for (let y = 10; y <= 12; y++) for (let x = Math.floor(mid) - 11; x < Math.floor(mid) - 6; x++) add(x + 0.5, y + 1, (k) => Art.crop(k, [9, 4, 7][y - 10], 3, x));
             const cast = [[-6.2, 9.1, '014310140', 'right'], [-5, 9.6, '125424144', 'left'], [6, 9.2, '132021131', 'right'], [9.6, 9.4, '041002035', 'left'],
                 [-4.6, 12.8, '156123157', 'left'], [5.4, 12.2, '023614222', 'right']];
             for (const [x, y, code, dir] of cast) add(mid + x, y, (k) => Art.human(k, Art.decodeLook(code), { dir, idle: 1 }));
@@ -729,7 +778,7 @@ window.UI = (() => {
     }
 
     return {
-        el, button, itemIcon, itemName, person, start, update, refresh, newCharacter, hospital, titleScene,
+        el, button, itemIcon, itemName, seasonsOf, growText, seasonName: (i) => SEASONS[i], person, start, update, refresh, newCharacter, hospital, titleScene,
         goalDone, toast, caught, showBoard, showMine, closeBoard, showTalk, closeTalk, refreshFolk,
         openMenu, closeMenu, toggleMenu,
         get menuOpen() { return !!tab; },

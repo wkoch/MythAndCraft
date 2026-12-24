@@ -63,7 +63,7 @@ func (f *Friend) hearts() int { return f.Points / HeartPoints }
 //
 //	mayor: jobs pay 20% more       merchant: 10% off at the market
 //	doctor: half the hospital bill carpenter: one more wood per tree
-//	gardener: one more wheat       fisher: fish bite sooner
+//	gardener: bigger harvests      fisher: fish bite sooner
 //	smith: tools last 50% longer
 func (p *Player) hasPerk(npc int) bool {
 	f := p.Life.Friends[npc]
