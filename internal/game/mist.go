@@ -46,6 +46,7 @@ const (
 	bellLasts  = 84
 	saltReach  = 170.0
 	saltTicks  = 20 * 20
+	sparedFor  = 5 * 20 // ticks to get away after a touch
 	lilyCount  = 14
 	coinsPlate = 30
 
@@ -335,6 +336,9 @@ func (w *World) moveShade(s *Shade, dt float64) bool {
 			}
 			continue
 		}
+		if w.clock < p.Spared {
+			continue
+		}
 		sees := shadeSensesAt
 		if p.moving() {
 			sees = shadeSees
@@ -351,7 +355,7 @@ func (w *World) moveShade(s *Shade, dt float64) bool {
 		}
 	}
 	speed := shadeSpeed
-	if p := w.players[s.Prey]; p != nil && w.clock < s.Until && w.onStreets(p) && w.clock >= p.SaltUntil {
+	if p := w.players[s.Prey]; p != nil && w.clock < s.Until && w.onStreets(p) && w.clock >= max(p.SaltUntil, p.Spared) {
 		s.TX, s.TY, speed = p.X, p.Y, shadeChase
 		if math.Hypot(p.X-s.X, p.Y-s.Y) < shadeReach {
 			w.touched(p)
@@ -373,6 +377,7 @@ func (w *World) moveShade(s *Shade, dt float64) bool {
 
 func (w *World) touched(p *Player) {
 	p.Sleep = Awake
+	p.Spared = w.clock + sparedFor
 	p.worry(25)
 	w.drain(p, shadeEnergy)
 	w.send(p, proto.Omen{T: proto.TypeOmen, Kind: proto.OmenTouch})

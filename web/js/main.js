@@ -116,6 +116,14 @@
         bite: () => { tone(880, 0.07, 'square', 0.1); setTimeout(() => tone(1175, 0.12, 'square', 0.1), 80); },
         catch: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.12, 'triangle', 0.13), i * 85)),
         door: () => { tone(190, 0.09, 'triangle', 0.1, 130); setTimeout(() => noise(0.05, 0.08), 90); },
+        // The temple bell: a low stroke with partials that ring out.
+        bell: () => [[98, 5, 0.2], [196, 4, 0.09], [235, 3.4, 0.07], [294, 2.6, 0.05], [523, 1.4, 0.025]].forEach(([f, d, g]) => tone(f, d, 'sine', g, f * 0.985)),
+        heart: () => { tone(58, 0.13, 'sine', 0.2, 42); setTimeout(() => tone(52, 0.15, 'sine', 0.15, 38), 190); },
+        heard: () => { tone(62, 1.1, 'sawtooth', 0.09, 38); noise(0.5, 0.07); },
+        touched: () => { noise(0.7, 0.2); tone(740, 0.8, 'sawtooth', 0.06, 90); tone(48, 1, 'sine', 0.22, 30); },
+        salt: () => { noise(0.3, 0.09); tone(1568, 0.5, 'sine', 0.05, 2093); },
+        pray: () => { noise(0.04, 0.1); setTimeout(() => noise(0.04, 0.1), 330); setTimeout(() => tone(1175, 1.6, 'sine', 0.06), 700); },
+        rule: () => [294, 311, 220].forEach((f, i) => setTimeout(() => tone(f, 1.2, 'triangle', 0.07), i * 260)),
         stairs: () => [0, 1, 2, 3].forEach((i) => setTimeout(() => tone(210 - i * 22, 0.06, 'square', 0.07), i * 95)),
     };
 
@@ -137,6 +145,24 @@
         rainGain.gain.setTargetAtTime(audioMuted ? 0 : level * 0.06, audioCtx.currentTime, 0.4);
     }
     Sky.onThunder = (close) => { noise(close ? 0.9 : 1.4, close ? 0.35 : 0.07); tone(70, 0.8, 'triangle', close ? 0.3 : 0.1, 32); };
+
+    // A few plucked notes now and then, on a Japanese scale; low tones in the mist.
+    const SCALE = [220, 233, 294, 330, 349, 440, 466, 587];
+    let nextPhrase = 0;
+    function ambience(now, misty) {
+        if (!audioCtx || now < nextPhrase) return;
+        const first = !nextPhrase;
+        nextPhrase = now + (misty ? 7000 + Math.random() * 6000 : 11000 + Math.random() * 13000);
+        if (first) return;
+        if (misty) { tone(55 * (Math.random() < 0.5 ? 1 : 1.06), 5, 'sine', 0.07); if (Math.random() < 0.4) setTimeout(() => tone(233, 2.6, 'sine', 0.018, 220), 1400); return; }
+        let i = Math.random() * SCALE.length | 0, at = 0;
+        for (let n = 3 + (Math.random() * 3 | 0); n > 0; n--) {
+            const f = SCALE[i];
+            setTimeout(() => { tone(f, 1.1, 'triangle', 0.028); tone(f * 2, 0.4, 'sine', 0.01); }, at);
+            at += [260, 390, 520, 780][Math.random() * 4 | 0];
+            i = Math.max(0, Math.min(SCALE.length - 1, i + [-2, -1, 1, 1, 2][Math.random() * 5 | 0]));
+        }
+    }
 
     function sfx(name) {
         const f = SFX[name];
@@ -169,7 +195,7 @@
         const windowOpen = UI.menuOpen || UI.boardOpen || openChest || openShop || talking;
         if (windowOpen && (e.key === 'Enter' || (e.key === 'Tab' && !UI.menuOpen))) return;
         if (e.key === 'Enter') { openChat(); e.preventDefault(); return; }
-        const tab = { '?': 'help', f1: 'help', i: 'bag', tab: 'bag', c: 'craft', n: 'map', v: 'folk', l: 'plants' }[e.key.toLowerCase()];
+        const tab = { '?': 'help', f1: 'help', i: 'bag', tab: 'bag', c: 'craft', n: 'map', v: 'folk', l: 'plants', r: 'rules' }[e.key.toLowerCase()];
         if (tab) {
             closePanels();
             UI.toggleMenu(tab);
@@ -197,6 +223,12 @@
         if (e.key.toLowerCase() === 'h') {
             const best = bestFood();
             if (best) tryUse(best); else log('sys', 'Você não tem comida nem bandagem.');
+            e.preventDefault();
+            return;
+        }
+        // G = throw blessed salt.
+        if (e.key.toLowerCase() === 'g') {
+            if (inventory.get(SALT)) tryUse(SALT); else log('sys', 'Você não tem sal bento. A Greta vende no mercado.');
             e.preventDefault();
             return;
         }
@@ -327,6 +359,24 @@
     let shopBuy = [];        // [{item, price}] market catalog
     let shopSell = new Map(); // item -> sell price
     let activeSlot = 0;
+
+    // The mist (internal/game/mist.go).
+    const SALT = 92;
+    const shades = new Map(); // kind:id -> {k, x, y, h}
+    let calm = 100;
+    let spirit = { faith: 0, owned: [], worn: [], broke: 0, quiet: false, festival: false };
+    let bell = null;          // {at, still, ends}: when it tolled, when to be still, until when
+    let saltUntil = 0, nextBeat = 0;
+    const shrineDo = (what, n) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'shrine', do: what, n: n || 0 })); };
+    // isMisty: the hours when shades walk, on nights without a festival.
+    function isMisty() { const h = timeOfDay * 24; return !spirit.quiet && !spirit.festival && (h >= 23 || h < 5); }
+    // strangerNear is whoever waits under the red umbrella, within reach.
+    function strangerNear() {
+        const n = me && shades.get('2:0');
+        if (!n || Math.hypot(n.x - me.x, n.y - me.y) > mineRange - 4) return null;
+        const w = mouseWorld();
+        return w && Math.abs(w.x - n.x) < 20 && w.y > n.y - 60 && w.y < n.y + 16 || !tileHint() ? n : null;
+    }
 
     let recipes = [];        // [{id, inputs:[{item,count}], outputs:[{item,count}]}]
 
@@ -706,7 +756,7 @@
     function tryUse(itemID) {
         if (ws.readyState !== WebSocket.OPEN) return;
         if ((inventory.get(itemID) || 0) <= 0) return;
-        if (playerHP >= playerMaxHP) return; // avoid wasting heals
+        if (itemID !== SALT && playerHP >= playerMaxHP) return; // avoid wasting heals
         ws.send(JSON.stringify({ t: 'use', item: itemID }));
     }
 
@@ -740,6 +790,8 @@
         if (!me || ws.readyState !== WebSocket.OPEN) return;
         const who = talkTarget();
         if (who) { talkTo(who); return; }
+        const odd = strangerNear();
+        if (odd) { ws.send(JSON.stringify({ t: 'interact', tx: Math.floor(odd.x / tileSize), ty: Math.floor(odd.y / tileSize) })); return; }
         const aim = aimedTile();
         if (!aim) return;
         const [tx, ty] = aim;
@@ -748,6 +800,8 @@
         const dx = cx - me.x, dy = cy - me.y;
         if (dx * dx + dy * dy > mineRangeSq) return;
         if (getTile(tx, ty) === FORGE) { UI.openMenu('craft'); return; }
+        if (getTile(tx, ty) === 66) { UI.showShrine(); return; }
+        if (getTile(tx, ty) === 67) { UI.openMenu('rules'); return; }
         ws.send(JSON.stringify({ t: 'interact', tx, ty }));
     }
 
@@ -1145,6 +1199,7 @@
                     gift: (npc, item) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'gift', npc, item })); },
                     talkClosed: () => { talking = 0; },
                     find: (npc) => { seeking = npc; },
+                    shrine: shrineDo,
                     mine: (floor) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'mine_go', floor })); },
                     look: (code) => {
                         me.look = code;
@@ -1226,6 +1281,16 @@
                 if (typeof msg.speed === 'number' && msg.speed > 0) speed = msg.speed;
                 myVehicle = msg.vehicle || 0;
                 if (typeof msg.tod === 'number') timeOfDay = msg.tod;
+                calm = msg.calm;
+                const about = new Set();
+                for (const n of msg.shades || []) {
+                    const key = n.k + ':' + (n.id || 0), rec = shades.get(key) || { born: performance.now() };
+                    about.add(key);
+                    rec.k = n.k; rec.h = !!n.h;
+                    moveTo(rec, n.x, n.y, performance.now());
+                    shades.set(key, rec);
+                }
+                for (const key of Array.from(shades.keys())) if (!about.has(key)) shades.delete(key);
                 // Progression: detect level-up for a user-visible log line.
                 if (typeof msg.level === 'number' && msg.level > playerLevel) {
                     log('sys', 'Você chegou ao nível ' + msg.level + '! Mais energia e mais força.');
@@ -1389,6 +1454,26 @@
                 UI.hospital(msg);
                 break;
 
+            case 'spirit':
+                spirit = msg;
+                if (spirit.quiet) bell = null;
+                UI.refreshSpirit(spirit);
+                break;
+
+            case 'omen': {
+                const now = performance.now();
+                switch (msg.k) {
+                case 1: bell = { at: now, still: now + msg.wait, ends: now + msg.wait + msg.last }; sfx('bell'); break;
+                case 2: sfx('heard'); UI.toast('Você se mexeu', 'Eles ouviram'); break;
+                case 3: sfx('touched'); playerHurtUntil = now + 420; break;
+                case 4: closePanels(); UI.closeMenu(); UI.showStranger(); sfx('talk'); break;
+                case 5: UI.toast('Você aceitou', UI.itemName(msg.item) + (msg.count > 1 ? ' ×' + msg.count : ''), msg.item); break;
+                case 6: sfx('rule'); UI.ruleBroken(msg.rule || 0); break;
+                case 7: sfx('salt'); saltUntil = now + msg.last; break;
+                }
+                break;
+            }
+
             case 'fish':
                 onFish(msg);
                 break;
@@ -1495,7 +1580,7 @@
     // Pictures come from art.js (window.Art); this part decides what goes
     // where. The ground is painted in blocks and cached; everything standing
     // on it is sorted by its feet, so things overlap in the right order.
-    const FONT = 'system-ui, sans-serif';
+    const FONT = '"Noto Serif", "Source Serif 4", Palatino, Georgia, serif';
 
     // Tile id -> ground kind. Tiles missing here (trees, walls...) stand on
     // whatever ground is around them.
@@ -1503,7 +1588,7 @@
         1: Art.GRASS, 2: Art.DIRT, 3: Art.SAND, 4: Art.STONE, 5: Art.WATER,
         20: Art.GRASS, 21: Art.GRASS, 22: Art.GRASS, 23: Art.GRASS,
         24: Art.SNOW, 25: Art.SWAMP, 26: Art.GRASS, 27: Art.GRASS,
-        28: Art.PATH, 29: Art.FLOOR,
+        28: Art.PATH, 29: Art.FLOOR, 65: Art.GRASS,
     };
     const GUESS_RADIUS = 4;
 
@@ -1639,7 +1724,11 @@
         17: { half: 18, up: 31, z: 30, foot: 30, draw: (c) => Art.chest(c) },
         31: { half: 20, up: 50, z: 24, draw: (c, v) => Art.fence(c, v) },
         32: { half: 40, up: 62, z: 28, dx: 16, only: (tx, ty) => getTile(tx + 1, ty) === 32, draw: (c) => Art.board(c) },
-        33: { half: 12, up: 70, z: 24, foot: 24, draw: (c) => Art.lamp(c) },
+        33: { half: 17, up: 64, z: 24, foot: 24, draw: (c) => Art.lamp(c) },
+        65: { half: 24, up: 34, z: 26, foot: 26, wind: 0.035, draw: (c, v) => Art.lily(c, v), varied: true },
+        67: { half: 46, up: 82, z: 28, dx: 16, only: (tx, ty) => getTile(tx + 1, ty) === 67, draw: (c) => Art.rulesBoard(c) },
+        // A torii is drawn once, from its left post; the other is 3 or 5 tiles away.
+        68: { z: 24, only: (tx, ty) => getTile(tx + 3, ty) === 68 || getTile(tx + 5, ty) === 68 },
     };
 
     OBJECTS[36] = { half: 22, up: 64, z: 22, foot: 26, draw: (c) => Art.ladderUp(c) };
@@ -1669,8 +1758,8 @@
     single(61, 42, Art.anvil);
 
     // Buildings that aren't houses, by kind.
-    const PUBLIC = { 3: Art.hall, 4: Art.carpenter, 5: Art.fountain, 6: Art.mineEntrance, 7: Art.forge, 8: Art.market, 9: Art.hospital };
-    const NAMES = { 3: 'Prefeitura', 4: 'Carpintaria', 7: 'Forja', 8: 'Mercado', 9: 'Hospital' };
+    const PUBLIC = { 3: Art.hall, 4: Art.carpenter, 5: Art.fountain, 6: Art.mineEntrance, 7: Art.forge, 8: Art.market, 9: Art.hospital, 10: Art.shrine };
+    const NAMES = { 3: 'Prefeitura', 4: 'Carpintaria', 7: 'Forja', 8: 'Mercado', 9: 'Clínica', 10: 'Altar da montanha' };
     const lamps = []; // [x, y] of street lamps in the chunks received
 
     for (const t of [...Object.keys(WHEAT).map(Number), ...Array.from({ length: 88 }, (_, i) => CROPS + i)]) {
@@ -1681,6 +1770,11 @@
 
     function stampObject(t, tx, ty, skew) {
         const o = OBJECTS[t];
+        if (t === 68) {
+            const n = getTile(tx + 3, ty) === 68 ? 3 : 5, k = n / 3;
+            Art.stamp(ctx, zoom, '68.' + n, 74 * k, 124 * k, 10, (c) => { c.scale(k, k); Art.torii(c); }, (tx + (n + 1) / 2) * tileSize - camX, ty * tileSize + 26 - camY, 0);
+            return;
+        }
         const joins = (dx, dy, bit) => (getTile(tx + dx, ty + dy) === 31 ? bit : 0);
         if (o.run || o.kind) {
             let n = 1;
@@ -1737,7 +1831,7 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'alphabetic';
         const w = ctx.measureText(text).width + 9;
-        ctx.fillStyle = 'rgba(52,34,40,0.72)';
+        ctx.fillStyle = 'rgba(30,26,36,0.72)';
         ctx.beginPath();
         ctx.roundRect(sx - w / 2, sy - 9.5, w, 12.5, 5);
         ctx.fill();
@@ -1746,7 +1840,7 @@
     }
 
     function drawBar(sx, sy, w, pct, color) {
-        ctx.fillStyle = 'rgba(52,34,40,0.8)';
+        ctx.fillStyle = 'rgba(30,26,36,0.8)';
         ctx.beginPath(); ctx.roundRect(sx - w / 2 - 1.2, sy - 1.2, w + 2.4, 5.4, 2.6); ctx.fill();
         if (pct <= 0) return;
         ctx.fillStyle = color;
@@ -1764,7 +1858,7 @@
             ctx.globalAlpha = Math.sin(k * Math.PI);
             ctx.font = '800 ' + (7 + k * 6).toFixed(1) + 'px ' + FONT;
             const zx = x + (how === 1 ? 10 : -18) + k * 12 + Math.sin(k * 6) * 3, zy = feet - (how === 1 ? 36 : 18) - k * 24;
-            ctx.lineWidth = 2.6; ctx.strokeStyle = 'rgba(52,34,40,0.8)'; ctx.strokeText('Z', zx, zy);
+            ctx.lineWidth = 2.6; ctx.strokeStyle = 'rgba(30,26,36,0.8)'; ctx.strokeText('Z', zx, zy);
             ctx.fillStyle = '#fff6e4'; ctx.fillText('Z', zx, zy);
         }
         ctx.globalAlpha = 1;
@@ -1814,7 +1908,7 @@
         if (!a.ready) return;
         // Speech bubble with the produce that is waiting.
         const y = feet - (a.type === 1 ? 40 : 54) + Math.sin(now / 260) * 1.5;
-        ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#4a3230'; ctx.lineWidth = 1.2;
+        ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#2b2730'; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.roundRect(x - 10, y - 10, 20, 19, 7); ctx.fill(); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(x - 3, y + 8.5); ctx.lineTo(x, y + 13); ctx.lineTo(x + 3, y + 8.5); ctx.fill();
         drawIcon(PRODUCE[a.type], x, y - 0.5, 15, zoom);
@@ -1847,9 +1941,9 @@
                     c.strokeStyle = color; c.lineWidth = w;
                     c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
                 };
-                seg(-9, 0, 7, 0, '#4a3230', 3.4); seg(-9, 0, 7, 0, '#d3a26b', 1.6);
+                seg(-9, 0, 7, 0, '#2b2730', 3.4); seg(-9, 0, 7, 0, '#d3a26b', 1.6);
                 seg(-10, -3, -7, 0, '#fff6e4', 1.6); seg(-10, 3, -7, 0, '#fff6e4', 1.6);
-                c.fillStyle = '#dfe6ee'; c.strokeStyle = '#4a3230'; c.lineWidth = 1;
+                c.fillStyle = '#dfe6ee'; c.strokeStyle = '#2b2730'; c.lineWidth = 1;
                 c.beginPath(); c.moveTo(11, 0); c.lineTo(5, -3); c.lineTo(5, 3); c.closePath(); c.fill(); c.stroke();
             });
         }
@@ -1894,7 +1988,7 @@
         if (line.state !== 2) return;
         const top = v.y - 58 - camY - Math.abs(Math.sin(now / 90)) * 5;
         ctx.font = '900 26px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-        ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#4a3230'; ctx.strokeText('!', v.x - camX, top);
+        ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#2b2730'; ctx.strokeText('!', v.x - camX, top);
         ctx.fillStyle = '#ffcf4d'; ctx.fillText('!', v.x - camX, top);
     }
     // drawFight shows the bar the player moves, the fish and the progress.
@@ -1906,13 +2000,13 @@
         const x = self.x - camX + (right ? 50 : -50 - W - 12), y = Math.max(70, Math.min(VH - H - 60, self.y - camY - H / 2 - 24));
         const pos = mix('pos'), bar = mix('bar'), done = Math.max(0, Math.min(1, mix('progress')));
         const box = (bx, by, w, h, r, fill, stroke, lw) => { ctx.beginPath(); ctx.roundRect(bx, by, w, h, r); ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); } };
-        box(x - 7, y - 7, W + 26, H + 14, 8, '#f8ebcb', '#a8713f', 3.4);
-        const water = ctx.createLinearGradient(0, y, 0, y + H); water.addColorStop(0, '#7cc4dc'); water.addColorStop(1, '#2f77a6');
-        box(x, y, W, H, 5, water, '#4a3230', 1.4);
+        box(x - 7, y - 7, W + 26, H + 14, 8, '#efe7d3', '#2b2730', 2);
+        const water = ctx.createLinearGradient(0, y, 0, y + H); water.addColorStop(0, '#7ba3a6'); water.addColorStop(1, '#2f5563');
+        box(x, y, W, H, 5, water, '#2b2730', 1.4);
         const inside = pos >= bar && pos <= bar + f.size, bh = f.size * H;
         box(x + 1.5, y + H - bar * H - bh, W - 3, bh, 4, inside ? 'rgba(140,214,92,0.92)' : 'rgba(170,190,120,0.75)', '#3f6b30', 1.3);
         drawIcon(35, x + W / 2, Math.max(y + 11, Math.min(y + H - 10, y + H - pos * H)) + (inside ? Math.sin(now / 40) * 0.8 : 0), 27, zoom);
-        box(x + W + 5, y, 7, H, 3, '#6b4c42', '#4a3230', 1.2);
+        box(x + W + 5, y, 7, H, 3, '#6b4c42', '#2b2730', 1.2);
         box(x + W + 6, y + H - done * (H - 2) - 1, 5, Math.max(1, done * (H - 2)), 2, 'hsl(' + Math.round(done * 110) + ',62%,52%)');
     }
     // workAction: the same for other players, from the tile they report.
@@ -1924,7 +2018,7 @@
     }
 
     // --- Residents ---
-    const UMBRELLAS = ['#7d64ab', '#6f9f68', '#6fa5b0', '#c9803f', '#d98aa0', '#e9a53f', '#b0485e'];
+    const UMBRELLAS = ['#6a4f7c', '#56794c', '#3f6c80', '#a8622e', '#b5493c', '#c08a34', '#7c2f34'];
     const CHATTER = ['Pois é…', 'Ha, ha!', 'É mesmo?', 'Quem diria!', 'Conte mais!', 'Hum…', 'Imagine só!', 'Verdade!'];
     const poleOf = (n) => ({ state: 1, tx: Math.floor(n.x / tileSize) - 2, ty: Math.floor(n.y / tileSize) });
     // npcPose works out how a resident stands: walking, working, or looking at
@@ -1975,11 +2069,11 @@
         }
         const lines = p.said.lines, h = lines.length * 11 + 7;
         const w = Math.min(150, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 14);
-        ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#4a3230'; ctx.lineWidth = 1.2;
+        ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#2b2730'; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.roundRect(x - w / 2, y - h - 5, w, h, 7); ctx.fill(); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(x - 4, y - 5.8); ctx.lineTo(x, y); ctx.lineTo(x + 4, y - 5.8); ctx.fill();
         ctx.beginPath(); ctx.moveTo(x - 4, y - 5); ctx.lineTo(x, y); ctx.lineTo(x + 4, y - 5); ctx.stroke();
-        ctx.fillStyle = '#4a3230';
+        ctx.fillStyle = '#2b2730';
         lines.forEach((l, i) => ctx.fillText(l, x, y - h + 6 + i * 11, 140));
     }
 
@@ -1992,10 +2086,10 @@
 
         const x0 = Math.floor(camX / tileSize) - 2, x1 = Math.floor((camX + VW) / tileSize) + 2;
         const y0 = Math.floor(camY / tileSize) - 1, y1 = Math.floor((camY + VH) / tileSize) + 3;
-        for (let ty = Math.max(0, y0); ty <= Math.min(y1, (mapCH + deepCH) * chunkSize - 1); ty++) {
-            for (let tx = Math.max(0, x0); tx <= Math.min(x1, mapCW * chunkSize - 1); tx++) {
+        for (let ty = Math.max(0, y0); ty <= Math.min(y1 + 5, (mapCH + deepCH) * chunkSize - 1); ty++) {
+            for (let tx = Math.max(0, x0 - 5); tx <= Math.min(x1, mapCW * chunkSize - 1); tx++) {
                 const t = getTile(tx, ty), o = OBJECTS[t];
-                if (!o) continue;
+                if (!o || (t !== 68 && (tx < x0 || ty > y1))) continue; // a torii reaches far
                 if (o.only && !o.only(tx, ty)) continue;
                 add(ty * tileSize + o.z, () => drawObject(t, tx, ty, now, self));
             }
@@ -2018,7 +2112,7 @@
             } else {
                 add(y, () => {
                     stamp('', 215, PUBLIC[b.kind]);
-                    if (NAMES[b.kind] && Math.hypot(self.x - x, self.y - y) < 130) names.push(() => drawLabel(NAMES[b.kind], (b.door_tx + 0.5) * tileSize - camX, y - 47 - camY));
+                    if (NAMES[b.kind] && Math.hypot(self.x - x, self.y - y) < 130) names.push(() => drawLabel(NAMES[b.kind], (b.door_tx ? (b.door_tx + 0.5) * tileSize : x) - camX, y - 47 - camY));
                     if (b.kind === 3) at(x - camX, y - camY, (c) => Art.clockHands(c, timeOfDay));
                     if (b.kind === 5) at(x - camX, y - camY, (c) => Art.fountainWater(c, now / 1000));
                     if (b.kind === 7) at(x - camX, y - camY, (c) => Art.forgeFire(c, now / 1000));
@@ -2069,6 +2163,20 @@
         for (const m of mobs.values()) {
             const v = viewPos(m, now), info = mobTypes.get(m.type);
             if (info && onScreen(v.x, v.y)) add(v.y + info.size / 2, () => drawMob(m, info, v, now));
+        }
+        for (const n of shades.values()) {
+            const v = viewPos(n, now);
+            if (!onScreen(v.x, v.y)) continue;
+            add(v.y + 12, () => {
+                ctx.globalAlpha = Math.min(1, (now - n.born) / 900) * (n.k === 1 && now < saltUntil ? 0.45 : 1);
+                at(v.x - camX, v.y + 12 - camY, (c) => {
+                    if (n.k === 2) { Art.stranger(c, now / 1000, 'down'); return; }
+                    animate(n, v, now);
+                    c.scale(n.face || 1, 1);
+                    Art.vulto(c, now / 1000 + v.x % 7 * 0.01, n.h);
+                });
+                ctx.globalAlpha = 1;
+            });
         }
         for (const o of others.values()) {
             const v = viewPos(o, now);
@@ -2189,8 +2297,10 @@
         if (fishing) {
             return ['', 'Esperando um peixe… E recolhe a linha', 'Agora! E: fisgar', 'Segure E ou o botão do mouse para subir a barra'][fishing.state];
         }
+        if (bell && performance.now() < bell.ends && calm < 101 && !roomAt(me.x, me.y)) return performance.now() < bell.still ? 'O sino! Pare de andar' : 'Não se mova até o som sumir…';
         const who = talkTarget();
         if (who) return 'E: falar com ' + who.name;
+        if (strangerNear()) return 'E: aproximar-se de quem espera sob o guarda-chuva';
         const hint = tileHint();
         if (!hint && npcUnder()) return 'Chegue mais perto';
         if (hint) return hint;
@@ -2215,7 +2325,7 @@
         const cy = ty * tileSize + tileSize / 2;
         const dx = cx - me.x, dy = cy - me.y;
         if (dx * dx + dy * dy > mineRangeSq) {
-            const useful = [16, 18, 19, 32, 36, 37, 44, 45, 48].includes(getTile(tx, ty));
+            const useful = [16, 18, 19, 32, 36, 37, 44, 45, 48, 66, 67].includes(getTile(tx, ty));
             return useful && dx * dx + dy * dy < mineRangeSq * 9 ? 'Chegue mais perto' : null;
         }
         if (atDoor(tx, ty)) return 'E: bater na porta';
@@ -2227,6 +2337,9 @@
         }
         const t = getTile(tx, ty);
         if (t === 32) return 'E: ver os empregos';
+        if (t === 65) return spirit.quiet ? 'Lírio vermelho' : 'E: colher a flor vermelha';
+        if (t === 66) return 'E: ir ao altar';
+        if (t === 67) return 'E: ler as regras da vila';
         if (t === 18) return 'E: comprar e vender';
         if (t === 48) return roomAt(me.x, me.y) ? 'E: sair' : 'E: entrar';
         if (t === 44) return 'E: entrar na mina';
@@ -2263,7 +2376,7 @@
     // from what is worth digging.
     const GLOW = { 36: [150, 0.9], 37: [110, 0.75], 41: [40, 0.45], 42: [58, 0.6], 43: [66, 0.7] };
     function mineLights(self, light, now) {
-        light(self.x, self.y - 8, 250 + Math.sin(now / 160) * 4, 0.97);
+        light(self.x, self.y - 8, (spirit.worn.includes(5) ? 330 : 250) + Math.sin(now / 160) * 4, 0.97);
         for (const o of others.values()) { const v = viewPos(o, now); light(v.x, v.y - 8, 220, 0.9); }
         for (let ty = Math.floor(camY / tileSize) - 2; ty <= (camY + VH) / tileSize + 2; ty++) for (let tx = Math.floor(camX / tileSize) - 2; tx <= (camX + VW) / tileSize + 2; tx++) {
             const g = GLOW[getTile(tx, ty)];
@@ -2321,7 +2434,9 @@
             if (floor) mineLights(self, light, now);
             else if (room) roomLights(room, light, now);
             else if (Sky.darkness(timeOfDay) > 0) {
-                light(self.x, self.y - 8, 150, 0.8);
+                light(self.x, self.y - 8, spirit.worn.includes(5) ? 250 : 150, 0.8);
+                for (const b of buildings) if (b.kind === 10) light((b.tx + b.w / 2) * tileSize, (b.ty + b.h) * tileSize - 40, 210, 0.9);
+                for (const n of shades.values()) if (n.k === 2) light(n.x, n.y - 20, 90, 0.7);
                 for (const o of others.values()) { const v = viewPos(o, now); light(v.x, v.y - 8, 120, 0.7); }
                 // The city keeps its lamps on.
                 for (const n of npcs) {
@@ -2340,7 +2455,12 @@
                 x: camX, y: camY, w: VW, h: VH, tod: timeOfDay, now, lights, cave: floor > 0, room: room && (room.kind === 7 ? 0.3 : 0.001),
                 cold: groundKind(Math.floor(me.x / tileSize), Math.floor(me.y / tileSize)) === Art.SNOW,
                 me: { x: self.x - camX, y: self.y - camY },
+                misty: isMisty(), season: sky.season, festival: spirit.festival,
+                calm: spirit.quiet ? 1 : calm / 100, salt: Math.max(0, saltUntil - now) / 20000,
+                bell: bell && now < bell.ends ? (now - bell.at) / (bell.ends - bell.at) : -1,
             });
+            if (!spirit.quiet && calm < 40 && now > nextBeat) { nextBeat = now + 620 + calm * 14; sfx('heart'); }
+            ambience(now, isMisty() && !room && !floor);
             rainSound(floor ? 0 : Sky.wetness(now) * (room ? 0.35 : 1));
             drawFight(self, now);
             if (mySleep) { ctx.fillStyle = 'rgba(14,12,40,0.45)'; ctx.fillRect(0, 0, VW, VH); }
@@ -2367,7 +2487,7 @@
                 goal, job, map: landMap, myName, me: self, others, guide: goalSpot(), outdoors, floor, forge: nearForge(),
                 prompt: UI.menuOpen || UI.boardOpen || openChest || openShop || talking ? '' : actionPrompt(),
                 slots: placeableSlots, active: activeSlot,
-                bag: inventory, cap: inventoryCap, sell: shopSell, recipes, friends, npcs, crops, prices: shopBuy,
+                calm, spirit, bag: inventory, cap: inventoryCap, sell: shopSell, recipes, friends, npcs, crops, prices: shopBuy,
             });
 
             if (debugOpen) {

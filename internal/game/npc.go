@@ -101,7 +101,7 @@ func (w *World) mayorLines(p *Player) []string {
 	switch {
 	case farm != nil:
 		return []string{"Como vai a fazenda? A cidade inteira está comendo melhor!",
-			"Quando quiser aventura, vá bem agasalhado para a neve. Dizem que há yetis por lá."}
+			"Quando quiser aventura, vá bem agasalhado para a neve. Dizem que um homem das neves mora por lá."}
 	case p.Money >= FarmPrice:
 		return []string{fmt.Sprintf("Você já juntou $ %d! Isso compra uma fazenda.", FarmPrice),
 			"Siga pela avenida até as estradas ao norte ou ao sul. Entre numa que esteja à venda e aperte B."}
@@ -109,7 +109,7 @@ func (w *World) mayorLines(p *Player) []string {
 		return []string{"Já ouvi falar do seu trabalho. Continue assim!",
 			fmt.Sprintf("Uma fazenda custa $ %d. Há serviço novo no quadro todo dia.", FarmPrice)}
 	}
-	lines := []string{"Boas-vindas a Vila Pedregulho!"}
+	lines := []string{"Boas-vindas a Kirimori!"}
 	if house != nil {
 		lines = append(lines, fmt.Sprintf("A casa número %d é sua, com cama e baú. Ela está marcada no mapa (tecla N).", house.ID))
 	}

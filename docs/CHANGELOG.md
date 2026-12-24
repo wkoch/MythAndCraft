@@ -751,3 +751,16 @@ polish UI (craft bar wrap, durability bar), produção: TLS/WSS + rate-limit log
 - Tiles 46 a 64 (`TileRoomWall` a `TileBench`); prédios 8 (mercado) e 9 (hospital);
   `Building.door_tx/door_ty/room`. Sem migração.
 - Testes: `rooms_test.go`; a cidade inteira e a rotina passam pelas portas.
+
+## Experimento "oriental" (branch `oriental`, em avaliação)
+Versão de teste com outra estética e uma mecânica nova. Não está no `main`.
+- **Visual:** vila japonesa de montanha (Kirimori). Telhados de telha e de palha,
+  shoji, noren, lanternas de pedra, torii, lago de carpas, sakura, bordo, bambu,
+  tatame, quimonos; criaturas como yokai; interface de papel, tinta e selo vermelho.
+- **Névoa (23h às 5h):** vultos que não se vencem, barra de calma, sino, lírios
+  vermelhos e um estranho sem rosto (`internal/game/mist.go`).
+- **Altar:** oferendas viram fé; fé compra amuletos (dois em uso por vez).
+- **Regras da vila (R):** cinco; quebrar cada uma revela um pedaço da história.
+- **Noite das Lanternas:** último dia da estação, sem névoa e com fé em dobro.
+- **Modo tranquilo:** desliga névoa, vultos e medo para quem quiser só a fazenda.
+- Sem mudança no banco: o progresso novo vai no JSON `life` do jogador.

@@ -6,9 +6,9 @@ window.UI = (() => {
 
     const ITEM_NAME = {
         1: 'Madeira', 2: 'Pedra', 3: 'Tijolo', 4: 'Prancha', 5: 'Gel', 6: 'Bandagem',
-        7: 'Pelagem', 8: 'Osso', 9: 'Coração de ogro', 10: 'Picareta', 11: 'Machado', 12: 'Espada',
+        7: 'Pelagem', 8: 'Osso', 9: 'Coração de oni', 10: 'Picareta', 11: 'Machado', 12: 'Espada',
         13: 'Porta', 14: 'Cama', 15: 'Baú', 16: 'Semente de trigo', 17: 'Trigo', 18: 'Galinha',
-        19: 'Vaca', 20: 'Ovo', 21: 'Leite', 22: 'Casaco de frio', 23: 'Pele de yeti',
+        19: 'Vaca', 20: 'Ovo', 21: 'Leite', 22: 'Casaco de frio', 23: 'Pele do homem das neves',
         24: 'Cavalo', 25: 'Moto', 26: 'Carro', 27: 'Picareta de pedra', 28: 'Machado de pedra', 29: 'Espada de pedra',
         30: 'Regador', 31: 'Carne', 32: 'Pão',
         33: 'Vara de pescar', 34: 'Lambari', 35: 'Tilápia', 36: 'Traíra', 37: 'Truta', 38: 'Tucunaré', 39: 'Pintado', 40: 'Enguia', 41: 'Dourado', 42: 'Peixe assado',
@@ -17,17 +17,18 @@ window.UI = (() => {
         55: 'Picareta de ferro', 56: 'Machado de ferro', 57: 'Espada de ferro', 58: 'Picareta de ouro', 59: 'Machado de ouro', 60: 'Espada de ouro',
         61: 'Semente de cenoura', 62: 'Semente de batata', 63: 'Semente de morango', 64: 'Semente de tomate', 65: 'Semente de milho', 66: 'Semente de melancia', 67: 'Semente de abóbora', 68: 'Semente de berinjela', 69: 'Semente de girassol', 70: 'Semente de couve', 71: 'Semente de alho',
         72: 'Cenoura', 73: 'Batata', 74: 'Morango', 75: 'Tomate', 76: 'Milho', 77: 'Melancia', 78: 'Abóbora', 79: 'Berinjela', 80: 'Girassol', 81: 'Couve', 82: 'Alho',
+        91: 'Lírio vermelho', 92: 'Sal bento',
         83: 'Sopa de legumes', 84: 'Geleia de morango', 85: 'Pizza', 86: 'Bolo de milho', 87: 'Torta de abóbora', 88: 'Berinjela recheada', 89: 'Cozido', 90: 'Pão de alho',
     };
     const ITEM_INFO = {
         1: 'Vem das árvores. Base de quase tudo.', 2: 'Vem das rochas.', 3: 'Bom para paredes resistentes.',
-        4: 'Bom para paredes, portas e móveis.', 5: 'Deixado pelos slimes.', 6: 'Remédio para quando a energia estiver baixa.',
-        7: 'Deixada pelos lobos. Serve para fazer uma cama.', 8: 'Deixado pelos esqueletos.', 9: 'Troféu raro de um ogro.',
+        4: 'Bom para paredes, portas e móveis.', 5: 'Deixado pelos guarda-chuvas assombrados.', 6: 'Remédio para quando a energia estiver baixa.',
+        7: 'Deixada pelos lobos da estrada. Serve para fazer uma cama.', 8: 'Deixado pelos arqueiros caídos.', 9: 'Troféu raro de um oni.',
         10: 'Quebra rochas mais rápido.', 11: 'Corta árvores mais rápido.', 12: 'Aumenta o dano nos monstros.',
         13: 'Abre e fecha com E.', 14: 'Durma nela à noite para recuperar toda a energia.', 15: 'Guarda itens. Abre com E.',
         17: 'Venda no mercado ou faça pão.', 18: 'Solte na sua fazenda. Bota ovos.',
         19: 'Solte na sua fazenda. Dá leite.', 20: 'Coma ou venda no mercado.', 21: 'Beba ou venda no mercado.',
-        22: 'Protege do frio e da nevasca só de estar na mochila.', 23: 'Deixada pelos yetis. Serve para fazer um casaco.',
+        22: 'Protege do frio e da nevasca só de estar na mochila.', 23: 'Deixada pelo homem das neves. Serve para fazer um casaco.',
         24: 'Monte com M.', 25: 'Monte com M.', 26: 'Monte com M.',
         27: 'Mais forte e durável que a de madeira.', 28: 'Mais forte e durável que o de madeira.', 29: 'Mais forte e durável que a de madeira.',
         30: 'Regue as plantas com E. Elas só crescem com a terra molhada.', 31: 'Deixada por javalis e ursos.', 32: 'Feito de trigo. Dá bastante energia.',
@@ -43,6 +44,7 @@ window.UI = (() => {
         76: 'Com ovo e leite, vira bolo.', 77: 'Pesada, fresca e valiosa. Uma só já devolve metade da energia.', 78: 'Demora, mas vale muito. Mais ainda como torta.', 79: 'Recheada com carne e tomate, vira um belo prato.',
         80: 'Um presente que alegra quase todo mundo.', 81: 'Cresce mesmo no frio. Vai na sopa.', 82: 'Deixa qualquer pão melhor.',
         83: 'Quentinha, com cenoura, batata e couve.', 84: 'Dura o ano inteiro.', 85: 'Massa de trigo, tomate e queijo do seu leite.', 86: 'Fofinho e amarelo.', 87: 'O prato mais caro da cidade.',
+        91: 'Colhido na névoa. Vale muito no mercado, e mais ainda no altar.', 92: 'Aperte G na névoa: afasta os vultos de perto e protege você por 20 segundos.',
         88: 'Com carne e tomate.', 89: 'Carne, batata e cenoura na panela.', 90: 'O preferido do Seu Nico.',
     };
     const itemName = (id) => ITEM_NAME[id] || 'Item ' + id;
@@ -100,6 +102,17 @@ window.UI = (() => {
             ['Forja', 'na casa da Rosa, ao lado da mina, minério vira barra e barra vira ferramenta'],
             ['Picaretas', 'ferro pede uma de cobre; ouro e diamante pedem uma de ferro'],
         ]],
+        ['Névoa', [
+            ['Das 23h às 5h', 'a névoa desce e os vultos andam pela rua; não dá para lutar com eles'],
+            ['Calma', 'cai na névoa e perto dos vultos; a luz das lanternas de pedra, a comida e a casa trazem de volta. No zero, você perde energia'],
+            ['Parar', 'quem fica parado quase não é visto; quem anda é seguido'],
+            ['Sino', 'quando tocar, pare até o som sumir'],
+            ['G', 'jogar sal bento, que afasta os vultos (à venda no mercado)'],
+            ['Altar', 'a oeste da praça: oferendas viram fé, e fé vira calma e amuletos'],
+            ['R', 'as regras da vila. Quebrar uma é perigoso, mas rende, e revela um pedaço da história'],
+            ['Modo tranquilo', 'também em R: tira a névoa e os vultos só para você'],
+            ['Festival', 'no último dia de cada estação não há névoa, e as oferendas valem o dobro'],
+        ]],
         ['Janelas', [
             ['I ou Tab', 'mochila'],
             ['C', 'criar itens'],
@@ -122,7 +135,7 @@ window.UI = (() => {
         ['Dicas', [
             ['Ferramentas', 'quebram com o uso; as de pedra duram mais'],
             ['Neve', 'sem o casaco de frio você perde energia'],
-            ['Noite', 'das 20h às 6h saem ursos, onças e javalis; na cidade eles não entram'],
+            ['Noite', 'das 20h às 6h saem ursos, gatos-fantasma e javalis; na cidade eles não entram'],
             ['Tempestade', 'saia de onde o chão brilhar: ali vai cair um raio'],
             ['Inverno', 'só couve, alho e trigo crescem, e o trigo na metade da velocidade'],
             ['Portas', 'passe pela porta para entrar no mercado, no hospital, na forja, na carpintaria e na prefeitura'],
@@ -143,8 +156,8 @@ window.UI = (() => {
         ['Debaixo da terra', 'Desça até o andar 5 da mina, a leste da praça.'],
         ['Companhia na fazenda', 'Compre uma galinha ou uma vaca no mercado e solte na fazenda.'],
         ['Pronto para o frio', 'Consiga um casaco de frio.'],
-        ['O yeti da neve', 'Vença um yeti nas terras geladas.'],
-        ['O vampiro do pântano', 'Vença um vampiro nos pântanos.'],
+        ['O homem das neves', 'Vença um deles nas terras geladas.'],
+        ['A dama do pântano', 'Vença a dama de cabelos longos, nos pântanos.'],
         ['O fundo da mina', 'Chegue ao andar 15.'],
     ];
     // Jobs by kind: title, how to do it, short reminder.
@@ -157,6 +170,23 @@ window.UI = (() => {
         6: ['Proteger as estradas', (n) => 'Vença ' + n + ' monstros fora da cidade.', 'Vença monstros fora da cidade'],
         7: ['Lambaris para a Greta', (n) => 'Pesque ' + n + ' lambaris e leve à Greta, no mercado.', 'Leve os lambaris e fale com a Greta'],
         8: ['Carvão para a Rosa', (n) => 'Traga ' + n + ' carvões da mina para a forja.', 'Leve o carvão e fale com a Rosa'],
+    };
+
+    // The village's rules, in the server's order (mist.go): what the board says
+    // and what whoever breaks them finds out.
+    const RULES = [
+        ['Às 23h, feche a porta. Não saia antes das 5h.', 'Foi às 23h que a encosta desceu sobre a aldeia velha. Quem estava na rua ainda procura a porta de casa. Quando vê alguém andando, vai atrás.'],
+        ['Não colha as flores vermelhas.', 'Ninguém plantou essas flores. Elas nasceram onde a terra parou: uma para cada pessoa que não foi encontrada.'],
+        ['Não aceite nada de quem não tem rosto.', 'Quando a última pessoa que se lembra de um rosto vai embora, ele se apaga. O presente é um pedido: lembre-se de mim.'],
+        ['O que está no altar é do altar.', 'As moedas pagam a travessia. Cada família deixou uma, para que os seus pudessem partir. As que faltam são de quem ainda anda por aqui.'],
+        ['Quando o sino tocar, não se mova.', 'O sino tocou tarde demais naquela noite. Quem correu, correu para a encosta. Quem parou para escutar viveu. Eles ainda obedecem ao sino.'],
+    ];
+    const LAST_WORD = 'Agora você sabe tudo o que a vila sabe. As regras não protegem os vivos dos mortos. Elas existem para deixá-los em paz.';
+    // Amulets: name, what it does, price in faith.
+    const CHARMS = {
+        1: ['Amuleto do Vento', 'Você anda um pouco mais rápido.', 40], 2: ['Amuleto da Calma', 'A névoa assusta metade.', 40],
+        3: ['Amuleto da Colheita', 'Às vezes, uma colheita rende mais um.', 60], 4: ['Amuleto do Vigor', 'Mais 20 de energia.', 60],
+        5: ['Amuleto da Lanterna', 'Sua luz alcança mais longe no escuro.', 25],
     };
 
     // --- DOM helpers ---
@@ -177,6 +207,21 @@ window.UI = (() => {
         const n = el('span', 'icon');
         n.style.backgroundImage = 'url(' + Art.iconURL(id) + ')';
         return n;
+    }
+
+    // The red seal of the village, for titles and windows.
+    (() => {
+        const k = document.createElement('canvas'); k.width = k.height = 96;
+        const c = k.getContext('2d'); c.lineCap = c.lineJoin = 'round';
+        c.fillStyle = '#b8382e'; c.beginPath(); c.roundRect(5, 5, 86, 86, 13); c.fill();
+        c.strokeStyle = '#f6efdf'; c.lineWidth = 3; c.beginPath(); c.roundRect(12, 12, 72, 72, 8); c.stroke();
+        c.save(); c.translate(48, 50); Art.kanji(c, 'mountain', 0, 0, 23, '#f6efdf', 8); c.restore();
+        document.documentElement.style.setProperty('--seal', 'url(' + k.toDataURL() + ')');
+    })();
+    function charmIcon(id) {
+        const k = el('canvas', 'icon'); k.width = k.height = 128;
+        const c = k.getContext('2d'); c.scale(4, 4); c.translate(16, 17); c.lineCap = c.lineJoin = 'round'; Art.charm(c, id);
+        return k;
     }
 
     // person draws a character on a canvas. crop: 'head' or 'full'.
@@ -219,8 +264,8 @@ window.UI = (() => {
         };
         hud.face = el('canvas', 'face'); hud.face.width = hud.face.height = 128;
         hud.name = el('b'); hud.level = el('span', 'level');
-        hud.hp = bar('hp'); hud.xp = bar('xp');
-        const status = button('panel status', [hud.face, el('div', 'stats', [el('div', 'who', [hud.name, hud.level]), hud.hp.root, hud.xp.root])],
+        hud.hp = bar('hp'); hud.xp = bar('xp'); hud.calm = bar('calm');
+        const status = button('panel status', [hud.face, el('div', 'stats', [el('div', 'who', [hud.name, hud.level]), hud.hp.root, hud.calm.root, hud.xp.root])],
             () => openMenu('look'), 'Seu personagem');
 
         hud.sky = el('i', 'sky'); hud.time = el('b'); hud.money = el('span'); hud.debt = el('small', 'debt');
@@ -238,6 +283,7 @@ window.UI = (() => {
             button('dockbtn', ['Criar', el('kbd', '', ['C'])], () => toggleMenu('craft')),
             button('dockbtn', ['Mapa', el('kbd', '', ['N'])], () => toggleMenu('map')),
             button('dockbtn', ['Moradores', el('kbd', '', ['V'])], () => toggleMenu('folk')),
+            button('dockbtn', ['Regras', el('kbd', '', ['R'])], () => toggleMenu('rules')),
             button('dockbtn', ['?'], () => toggleMenu('help'), 'Ajuda'),
         ]);
         hud.root = el('div', '', [status, hud.goal, hud.toast, clock, hud.cold, el('div', 'bottom', [hud.prompt, hud.hotbar]), dock]);
@@ -256,6 +302,12 @@ window.UI = (() => {
             hud.hp.text.textContent = hp + ' / ' + s.maxHP + ' de energia';
             hud.hp.root.classList.toggle('low', hp < s.maxHP * 0.3);
         }
+        if (changed('calm', s.calm + '/' + s.spirit.quiet)) {
+            hud.calm.fill.style.width = s.calm + '%';
+            hud.calm.text.textContent = s.calm > 70 ? 'calma' : s.calm > 40 ? 'inquietação' : s.calm > 0 ? 'medo' : 'pânico';
+            hud.calm.root.classList.toggle('low', s.calm <= 40);
+            hud.calm.root.style.display = s.spirit.quiet ? 'none' : '';
+        }
         if (changed('xp', s.xp + '/' + s.xpNeed)) {
             hud.xp.fill.style.width = 100 * s.xp / s.xpNeed + '%';
             hud.xp.text.textContent = s.xp + ' / ' + s.xpNeed + ' de experiência';
@@ -263,8 +315,8 @@ window.UI = (() => {
         if (changed('money', s.money)) hud.money.textContent = '$ ' + s.money;
         if (changed('debt', s.debt)) hud.debt.textContent = s.debt ? 'deve $ ' + s.debt : '';
         if (changed('date', s.sky.day + '/' + s.sky.season)) hud.date.textContent = 'Dia ' + s.sky.day + ' de ' + SEASONS[s.sky.season];
-        if (changed('weather', s.sky.weather + '/' + s.floor)) {
-            hud.weather.textContent = s.floor ? 'Mina, andar ' + s.floor : WEATHERS[s.sky.weather];
+        if (changed('weather', s.sky.weather + '/' + s.floor + '/' + s.spirit.festival)) {
+            hud.weather.textContent = s.floor ? 'Mina, andar ' + s.floor : s.spirit.festival ? 'Noite das Lanternas' : WEATHERS[s.sky.weather];
             hud.sky.classList.toggle('dull', s.sky.weather !== 0);
         }
         const min = Math.floor(s.time * 144) * 10;
@@ -310,8 +362,23 @@ window.UI = (() => {
     function goalDone(i) {
         if (GOALS[i]) toast('Objetivo concluído', GOALS[i][0]);
     }
-    // toast shows a short title in the middle of the screen for a moment.
+    // toast shows a short title in the middle of the screen for a moment. When
+    // several come at once, each has its turn.
+    const waiting = [];
+    let toastAt = -9999;
     function toast(small, big, icon) {
+        if (performance.now() < toastAt + 2600 || waiting.length) {
+            if (waiting.push([small, big, icon]) === 1) setTimeout(nextToast, Math.max(0, toastAt + 2600 - performance.now()));
+            return;
+        }
+        showToast(small, big, icon);
+    }
+    function nextToast() {
+        if (waiting.length) showToast(...waiting.shift());
+        if (waiting.length) setTimeout(nextToast, 2600);
+    }
+    function showToast(small, big, icon) {
+        toastAt = performance.now();
         hud.toast.replaceChildren(...(icon ? [itemIcon(icon)] : []), el('small', '', [small]), el('b', '', [big]));
         hud.toast.classList.add('show');
         clearTimeout(toastTimer);
@@ -346,7 +413,62 @@ window.UI = (() => {
             el('p', 'chint', [m.deepest < 5 ? 'Chegue ao andar 5 para poder voltar direto a ele.' : 'Cada parada fica a cinco andares da outra.'])])]);
         document.body.append(boardBox);
     }
-    function closeBoard() { if (boardBox) { boardBox.remove(); boardBox = null; } }
+    function closeBoard() { if (boardBox) { boardBox.remove(); boardBox = null; atShrine = false; } }
+
+    // --- The shrine and the stranger ---
+    let atShrine = false;
+    const faithOf = (item) => (item === 91 ? 15 : Math.max(1, Math.min(20, Math.floor((state.sell.get(item) || 0) / 6)))) * (state.spirit.festival ? 2 : 1); // OfferingFaith in the server
+    function showShrine() {
+        const s = state, sp = s.spirit, old = boardBox && atShrine && boardBox.querySelector('.gifts'), top = old ? old.scrollTop : 0;
+        closeBoard();
+        atShrine = true;
+        const gifts = [...s.bag].filter(([id, n]) => n > 0 && s.sell.has(id)).sort((a, b) => faithOf(b[0]) - faithOf(a[0]) || a[0] - b[0]);
+        const grid = el('div', 'gifts', gifts.map(([id, n]) => button('slot', [itemIcon(id), el('small', 'faith', ['+' + faithOf(id)]), el('em', '', [String(n)])], () => on.shrine('offer', id), 'Oferecer ' + itemName(id) + ': +' + faithOf(id) + ' de fé')));
+        const pray = button('main', [sp.prayed ? 'Você já rezou hoje' : 'Rezar'], () => on.shrine('pray')); pray.disabled = !!sp.prayed;
+        const take = button('main quit', [sp.took ? 'O prato está vazio' : 'Pegar as moedas'], () => on.shrine('take')); take.disabled = !!sp.took;
+        const charms = Object.entries(CHARMS).map(([id, [name, what, price]]) => {
+            const mine = sp.owned.includes(+id), worn = sp.worn.includes(+id);
+            const b = button('main' + (worn ? ' quit' : ''), [worn ? 'Tirar' : mine ? 'Usar' : price + ' de fé'], () => on.shrine(mine ? 'wear' : 'buy', +id));
+            b.disabled = !mine && sp.faith < price;
+            return el('div', 'offer' + (worn ? ' worn' : ''), [charmIcon(+id), el('div', 'grow', [el('b', '', [name]), el('p', '', [what])]), b]);
+        });
+        boardBox = el('div', 'overlay show', [el('div', 'panel window shrinebox', [
+            el('div', 'chead', [el('span', '', ['Altar da montanha']), el('b', 'faithnow', [sp.faith + ' de fé']), button('', ['Fechar'], closeBoard)]),
+            el('div', 'cols', [
+                el('div', 'grow', [el('h3', '', ['Oferendas']), el('p', 'chint left', [sp.festival ? 'Noite das Lanternas: tudo vale o dobro. Cada oferenda também acalma.' : 'O que você deixa aqui vira fé e acalma. Quanto mais valioso, mais fé.']),
+                    gifts.length ? grid : el('p', 'dlgline', ['Você não tem nada para oferecer.']),
+                    el('div', 'altar', [pray, ...(sp.quiet ? [] : [take])]), ...(sp.quiet ? [] : [el('p', 'chint left', ['Há $ 30 em moedas velhas no prato. O que está no altar é do altar.'])])]),
+                el('div', 'grow', [el('h3', '', ['Amuletos']), el('p', 'chint left', ['Dá para usar dois ao mesmo tempo.']), ...charms])])])]);
+        document.body.append(boardBox);
+        const list = boardBox.querySelector('.gifts'); if (list) list.scrollTop = top;
+    }
+    function showStranger() {
+        closeBoard();
+        const face = el('canvas', 'person'); face.width = face.height = 300;
+        const c = face.getContext('2d'); c.lineCap = c.lineJoin = 'round'; c.scale(3.9, 3.9); c.translate(36, 76); Art.stranger(c, 1, 'down');
+        const say = (what) => () => { on.shrine(what); closeBoard(); };
+        boardBox = el('div', 'overlay talk show', [el('div', 'panel window talkbox odd', [face, el('div', 'grow', [
+            el('div', 'chead', [el('span', '', ['Quem espera na névoa']), button('', ['Afastar-se'], closeBoard)]),
+            el('p', 'dlgline', ['Alguém estende um embrulho de seda. Debaixo do guarda-chuva, onde devia haver um rosto, não há nada.']),
+            el('div', 'talkfoot', [button('main', ['Recusar com uma reverência'], say('refuse')), button('main quit', ['Aceitar o embrulho'], say('accept'))])])])]);
+        document.body.append(boardBox);
+    }
+    // refreshSpirit redraws whatever shows faith, amulets or rules.
+    function refreshSpirit(spirit) {
+        if (!state) return;
+        state.spirit = spirit;
+        if (atShrine) showShrine();
+        if (tab === 'rules') render();
+    }
+    function ruleBroken(i) { toast('Você quebrou uma regra da vila', 'Uma história se revelou (R)'); if (RULES[i] && state) state.spirit.broke |= 1 << i; }
+    function rulesTab() {
+        const sp = state.spirit, knows = RULES.map((r, i) => !!(sp.broke >> i & 1)), n = knows.filter(Boolean).length;
+        const quiet = button('main' + (sp.quiet ? ' quit' : ''), [sp.quiet ? 'Trazer a névoa de volta' : 'Ligar o modo tranquilo'], () => on.shrine('quiet', sp.quiet ? 0 : 1));
+        return el('div', 'rules', [el('h2', '', ['Regras de Kirimori']),
+            ...RULES.map(([rule, story], i) => el('div', 'rule' + (knows[i] ? ' broken' : ''), [el('i', '', [['一', '二', '三', '四', '五'][i]]), el('div', 'grow', [el('b', '', [rule]), el('p', '', [knows[i] ? story : '. . .'])])])),
+            n === RULES.length ? el('p', 'lastword', [LAST_WORD]) : el('p', 'chint', [n ? n + ' de 5 histórias descobertas.' : 'A vila não explica as regras. Só quem quebra uma descobre o motivo.']),
+            el('div', 'quietbox', [el('p', 'grow', [sp.quiet ? 'Modo tranquilo ligado: para você não há névoa, vultos nem sino.' : 'Prefere só plantar e pescar? O modo tranquilo tira a névoa, os vultos e o medo, só para você.']), quiet])]);
+    }
 
     // --- Residents ---
     // What each one does for friends with 5 hearts or more (friend.go).
@@ -426,7 +548,7 @@ window.UI = (() => {
 
     // --- Map ---
     let mapAt = 0, mapCanvas = null, land = null;
-    const LAND = { p: '#9cc765', f: '#5f9147', q: '#b1ada6', c: '#a9835f', s: '#edf3fa', m: '#6d7c55', w: '#4d9fc4', r: '#d9c39d', g: '#a8d072' };
+    const LAND = { p: '#8fa56c', f: '#4d6b4a', q: '#918f88', c: '#8d7359', s: '#e3e8e8', m: '#535f47', w: '#3f6c78', r: '#d3c4a2', g: '#9bb074' };
     function mapTab() {
         mapCanvas = el('canvas', 'map');
         mapCanvas.width = mapCanvas.height = 1024;
@@ -450,7 +572,7 @@ window.UI = (() => {
         c.imageSmoothingEnabled = true;
         c.drawImage(land, 0, 0, mapCanvas.width, m.h * k);
         c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-        const text = (t, x, y, size) => { c.font = '800 ' + size + 'px system-ui, sans-serif'; c.lineWidth = 5; c.strokeStyle = 'rgba(255,250,235,0.9)'; c.strokeText(t, x, y); c.fillStyle = '#4a3230'; c.fillText(t, x, y); };
+        const text = (t, x, y, size) => { c.font = '700 ' + size + 'px "Noto Serif", Georgia, serif'; c.lineWidth = 5; c.strokeStyle = 'rgba(255,250,235,0.9)'; c.strokeText(t, x, y); c.fillStyle = '#2b2730'; c.fillText(t, x, y); };
         for (const z of m.zones) {
             if (z.type !== 2) continue;
             const mine = state.myName && z.owner === state.myName, x = z.min_tx * k, y = z.min_ty * k, w = (z.max_tx - z.min_tx + 1) * k, h = (z.max_ty - z.min_ty + 1) * k;
@@ -461,7 +583,7 @@ window.UI = (() => {
         }
         for (const b of m.buildings) {
             const z = b.kind === 1 && m.zones.find((q) => q.id === b.zone), mine = z && state.myName && z.owner === state.myName;
-            c.fillStyle = mine ? '#7fdc5a' : b.kind > 2 ? '#5a7fa8' : '#b5563f'; c.strokeStyle = '#4a3230'; c.lineWidth = mine ? 2.5 : 1.2;
+            c.fillStyle = mine ? '#7fdc5a' : b.kind > 2 ? '#5a7fa8' : '#b5563f'; c.strokeStyle = '#2b2730'; c.lineWidth = mine ? 2.5 : 1.2;
             c.fillRect(b.tx * k, b.ty * k, b.w * k, b.h * k); c.strokeRect(b.tx * k, b.ty * k, b.w * k, b.h * k);
         }
         for (const z of m.zones) {
@@ -471,7 +593,9 @@ window.UI = (() => {
             if (z.owner) text(z.owner.length > 12 ? z.owner.slice(0, 11) + '…' : z.owner, x, y + h * 0.75, 17);
         }
         const mid = m.w / 2 * k;
-        text('Cidade', mid, m.h / 2 * k + 6, 24);
+        text('Kirimori', mid, m.h / 2 * k + 6, 24);
+        const altar = m.buildings.find((b) => b.kind === 10);
+        if (altar) text('⛩', (altar.tx + altar.w / 2) * k, altar.ty * k - 8, 26);
         const dot = (x, y, r, color) => { c.beginPath(); c.arc(x / 32 * k, y / 32 * k, r, 0, 7); c.fillStyle = color; c.fill(); c.strokeStyle = '#fffaf0'; c.lineWidth = 3; c.stroke(); };
         const shaft = m.buildings.find((b) => b.kind === 6);
         if (state.floor && shaft) { // underground: show the way in
@@ -503,7 +627,7 @@ window.UI = (() => {
     // =====================================================================
     // Menu window
     // =====================================================================
-    const TABS = [['bag', 'Mochila'], ['craft', 'Criar'], ['map', 'Mapa'], ['folk', 'Moradores'], ['plants', 'Plantas'], ['look', 'Personagem'], ['help', 'Ajuda']];
+    const TABS = [['bag', 'Mochila'], ['craft', 'Criar'], ['map', 'Mapa'], ['folk', 'Moradores'], ['plants', 'Plantas'], ['rules', 'Regras'], ['look', 'Personagem'], ['help', 'Ajuda']];
     let menu = null, tab = '', picked = 0, creator = null;
 
     function openMenu(name) {
@@ -531,7 +655,7 @@ window.UI = (() => {
     function toggleMenu(name) { if (tab === name) closeMenu(); else openMenu(name); }
 
     // refresh redraws the open tab after the inventory changes.
-    function refresh() { if (tab === 'bag' || tab === 'craft' || tab === 'plants') render(); }
+    function refresh() { if (atShrine) showShrine(); if (tab === 'bag' || tab === 'craft' || tab === 'plants') render(); }
 
     function render() {
         const top = menu.body.scrollTop;
@@ -540,6 +664,7 @@ window.UI = (() => {
         else if (tab === 'map') { menu.body.replaceChildren(mapTab()); paintMap(); }
         else if (tab === 'folk') menu.body.replaceChildren(folkTab());
         else if (tab === 'plants') menu.body.replaceChildren(plantsTab());
+        else if (tab === 'rules') menu.body.replaceChildren(rulesTab());
         else if (tab === 'help') menu.body.replaceChildren(helpTab());
         else {
             creator = buildCreator(state.look, 'Salvar', (code) => { on.look(code); closeMenu(); });
@@ -634,10 +759,10 @@ window.UI = (() => {
         ['skin', 'Pele'],
         ['style', 'Cabelo', 'head', ['Curto', 'Espetado', 'Cacheado', 'Raspado', 'Comprido', 'Rabo de cavalo', 'Tranças', 'Coque', 'Chanel']],
         ['hair', 'Cor do cabelo'],
-        ['outfit', 'Roupa', 'full', ['Camisa', 'Jardineira', 'Vestido', 'Colete']],
+        ['outfit', 'Roupa', 'full', ['Kosode', 'Roupa de trabalho', 'Quimono', 'Haori']],
         ['shirt', 'Cor da roupa'],
-        ['pants', 'Segunda cor'],
-        ['hat', 'Acessório', 'head', ['Nenhum', 'Chapéu de palha', 'Boné', 'Touca', 'Laço', 'Flores']],
+        ['pants', 'Cor da faixa'],
+        ['hat', 'Acessório', 'head', ['Nenhum', 'Chapéu de palha', 'Hachimaki', 'Lenço', 'Kanzashi', 'Flores']],
         ['accent', 'Cor do acessório'],
     ];
 
@@ -760,19 +885,34 @@ window.UI = (() => {
                 Art.ground(c, x, y, n, kind, soil); c.restore();
             }
             const things = [], add = (x, y, f) => things.push([y, x, f]);
-            add(mid - 9, 7.2, (k) => Art.hospital(k)); add(mid + 8, 7.2, (k) => Art.market(k));
+            add(mid - 9.4, 7.2, (k) => Art.shrine(k)); add(mid + 9.4, 7.2, (k) => Art.market(k)); add(mid, 7.6, (k) => { k.scale(1.75, 1.75); Art.torii(k); });
             for (let x = 0; x < tw + 1; x += 1.5) {
                 const i = Math.round(x * 2);
                 if (Math.abs(x - mid) > 4) add(x + Art.hash(i, 1, 1) * 0.6, 2.2 + Art.hash(i, 2, 1) * 1.4, (k) => Art.tree(k, i, Art.GRASS));
                 if (Math.abs(x - mid) > 13) add(x, 14.6 + Art.hash(i, 3, 1), (k) => Art.tree(k, i + 3, Art.GRASS));
             }
             for (let y = 10; y <= 12; y++) for (let x = Math.floor(mid) - 11; x < Math.floor(mid) - 6; x++) add(x + 0.5, y + 1, (k) => Art.crop(k, [9, 4, 7][y - 10], 3, x));
-            const cast = [[-6.2, 9.1, '014310140', 'right'], [-5, 9.6, '125424144', 'left'], [6, 9.2, '132021131', 'right'], [9.6, 9.4, '041002035', 'left'],
+            const cast = [[-6.2, 9.1, '014310140', 'right'], [-5, 9.6, '125424144', 'left'], [6, 9.2, '132021131', 'right'], [12.6, 9.2, '041002035', 'left'],
                 [-4.6, 12.8, '156123157', 'left'], [5.4, 12.2, '023614222', 'right']];
             for (const [x, y, code, dir] of cast) add(mid + x, y, (k) => Art.human(k, Art.decodeLook(code), { dir, idle: 1 }));
+            for (const x of [-12.8, -6.6, 6.6, 12.4]) add(mid + x, 7.6, (k) => Art.lamp(k));
+            for (let i = 0; i < 26; i++) { const x = mid + (Art.hash(i, 1, 8) - 0.5) * tw, y = 13.4 + Art.hash(i, 2, 8) * 1.6; if (kind(x, y) !== Art.WATER) add(x, y, (k) => Art.lily(k, i)); }
             add(mid - 5.5, 12, (k) => Art.ANIMALS[1](k, 1, false)); add(mid - 4.6, 11, (k) => Art.ANIMALS[2](k, 1, false));
             things.sort((a, b) => a[0] - b[0]);
             for (const [y, x, f] of things) { c.save(); c.translate(x * 32, y * 32); c.lineCap = c.lineJoin = 'round'; f(c); c.restore(); }
+            // Dusk, the lamps already lit, and mist coming down.
+            const W = w / z, wash = c.createLinearGradient(0, 0, 0, 480);
+            wash.addColorStop(0, 'rgba(38,32,66,0.72)'); wash.addColorStop(0.55, 'rgba(70,48,78,0.38)'); wash.addColorStop(1, 'rgba(24,18,40,0.62)');
+            c.fillStyle = wash; c.fillRect(0, 0, W, 480);
+            c.globalCompositeOperation = 'screen';
+            const glow = (x, y, r) => { const g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, 'rgba(255,180,90,0.5)'); g.addColorStop(1, 'rgba(255,140,60,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+            for (const x of [-12.8, -6.6, 6.6, 12.4]) glow((mid + x) * 32, 7.6 * 32 - 34, 90);
+            for (const x of [-10.3, -8.4, 7.9, 10.9]) glow((mid + x) * 32, 7.2 * 32 - 44, 60);
+            c.globalCompositeOperation = 'source-over';
+            for (let i = 0; i < 26; i++) {
+                const x = Art.hash(i, 5, 8) * W, y = 40 + Art.hash(i, 6, 8) * 430, r = 90 + Art.hash(i, 7, 8) * 130;
+                c.save(); c.translate(x, y); c.scale(1, 0.32); const g = c.createRadialGradient(0, 0, 2, 0, 0, r); g.addColorStop(0, 'rgba(208,206,220,0.2)'); g.addColorStop(1, 'rgba(200,198,214,0)'); c.fillStyle = g; c.fillRect(-r, -r, r * 2, r * 2); c.restore();
+            }
         };
         addEventListener('resize', draw);
         draw();
@@ -780,7 +920,7 @@ window.UI = (() => {
 
     return {
         el, button, itemIcon, itemName, seasonsOf, growText, seasonName: (i) => SEASONS[i], person, start, update, refresh, newCharacter, hospital, titleScene,
-        goalDone, toast, caught, showBoard, showMine, closeBoard, showTalk, closeTalk, refreshFolk,
+        goalDone, toast, caught, showBoard, showMine, closeBoard, showShrine, showStranger, refreshSpirit, ruleBroken, showTalk, closeTalk, refreshFolk,
         openMenu, closeMenu, toggleMenu,
         get menuOpen() { return !!tab; },
         get boardOpen() { return !!boardBox; },

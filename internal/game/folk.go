@@ -18,10 +18,10 @@ var folks = map[int]folk{
 		Birthday: "Hoje é meu aniversário! Prometi a mim mesma não trabalhar. Durou dez minutos.",
 		Wet:      "A chuva lava as ruas de graça. A prefeitura agradece!",
 		Snow:     "Com neve a cidade fica linda. Só não saia sem casaco.",
-		Evening:  "Gosto de ver a praça cheia no fim da tarde. Mas volte para casa antes das 20h!",
+		Evening:  "Gosto de ver a praça cheia no fim da tarde. Mas às 23h, porta fechada. Está escrito no quadro das regras.",
 		Sunday:   "Hoje é dia de descanso: à tarde todo mundo se encontra na praça.",
 		Low: []string{
-			"Vila Pedregulho começou com três casas e uma fonte. Olhe só para ela agora!",
+			"Kirimori começou com três casas e um lago de carpas. Olhe só para ela agora!",
 			"Se algo não funcionar na cidade, a culpa é minha. Se funcionar, também.",
 			"Conheça os moradores! Cada um tem seus horários e seus gostos.",
 		},
@@ -51,7 +51,7 @@ var folks = map[int]folk{
 		Birthday: "É meu aniversário! Hoje o freguês tem sempre razão. Quer dizer, quase sempre.",
 		Wet:      "Dia de chuva, dia sem freguês. Fique, converse um pouco!",
 		Snow:     "Se está nevando, é dia de vender casaco!",
-		Evening:  "Fechei o caixa. Agora só quero o barulho da água.",
+		Evening:  "Fechei o caixa. Leve sal bento, se pretende demorar na rua. Não pergunte o motivo.",
 		Sunday:   "Domingo eu só abro de manhã. À tarde até eu mereço um descanso.",
 		Low: []string{
 			"Peixe difícil de pescar vale mais. Regra simples, não é?",
@@ -117,7 +117,7 @@ var folks = map[int]folk{
 		Birthday: "Hoje eu faço anos! Fiz uma cadeira nova para comemorar.",
 		Wet:      "Madeira molhada empena. Com chuva eu só serro o necessário.",
 		Snow:     "Mão gelada e serrote não combinam. Vou devagar hoje.",
-		Evening:  "Depois do serviço, nada como olhar o lago sem fazer nada.",
+		Evening:  "Depois do serviço, nada como olhar o lago. Só não fico até a névoa: já ouvi o sino uma vez, e bastou.",
 		Sunday:   "Domingo não se martela. A prefeita fez até uma lei!",
 		Low: []string{
 			"Machado bom corta em metade do tempo. A Rosa que fez o meu.",

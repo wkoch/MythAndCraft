@@ -70,6 +70,7 @@ type Player struct {
 	PanicAccum float64 // energy still to lose to panic
 	Heard      bool    // walked while the bell tolled
 	SaltUntil  uint64  // no shade comes close until this tick
+	Spared     uint64  // nor notices them until this one, right after a touch
 
 	// Fishing is the line in the water, or nil (fish.go).
 	Fishing *Fishing
