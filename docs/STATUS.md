@@ -103,7 +103,7 @@ go run ./cmd/server            # :8080, tick 50ms, db mythandcraft.db
 - ✅ **Gating ambiental**: DoT na neve sem "Casaco de Frio" — M20
 - ✅ **Veículos** (cavalo/moto/carro → multiplicador de velocidade) — M21
 - ✅ **NPCs** — M22 (3 habitantes + diálogo; quests futuras)
-- ✅ 
+- ✅ **Durabilidade** de ferramentas — M23 (madeira e pedra; cobre, ferro e ouro no M32)
 - 🟡 **Sprites/áudio** — M24: áudio (WebAudio sintetizado) + textura procedural
   feitos; PNG sprites reais adiados (sem assets de arte, zero-dep)
 - ✅ **Chat** entre jogadores + **ciclo dia/noite** — M25 (tint + spawn noturno)
