@@ -67,6 +67,10 @@ type World struct {
 
 	generators map[[2]int]*Generator
 
+	mines    map[int]*Mine
+	nextMine int
+	nextSlot [tilemap.Sides]int
+
 	// What the weather will be next, once a radio has said it.
 	next      Weather
 	nextKnown bool
@@ -100,6 +104,8 @@ func NewWorld(cfg Config) *World {
 		factories:    make(map[[2]int]*Factory),
 		posts:        make(map[[2]int]tilemap.Tile),
 		generators:   make(map[[2]int]*Generator),
+		mines:        make(map[int]*Mine),
+		nextMine:     1,
 	}
 	w.overview = sync.OnceValue(w.drawOverview)
 	w.setupClans()
@@ -109,7 +115,8 @@ func NewWorld(cfg Config) *World {
 }
 
 // Restore puts back one of the small things saved by World.save. Call before
-// Open, after the map's overrides.
+// Open, after the map's overrides. Only mines come before those, since what was
+// changed inside them needs a place to be.
 func (w *World) Restore(kind, id, data string) error {
 	var at [2]int
 	if _, err := fmt.Sscanf(id, "%d,%d", &at[0], &at[1]); err != nil && kind != "home" && kind != "clan" {
@@ -150,6 +157,15 @@ func (w *World) Restore(kind, id, data string) error {
 		g := &Generator{}
 		w.generators[at] = g
 		return read(g)
+	case "mine":
+		m := &Mine{}
+		if err := read(m); err != nil {
+			return err
+		}
+		if m.ID != at[0] || m.Slot < 0 {
+			return fmt.Errorf("bad mine %q", id)
+		}
+		w.addMine(m)
 	case "post":
 		var t tilemap.Tile
 		err := read(&t)
@@ -181,7 +197,7 @@ func (w *World) Restore(kind, id, data string) error {
 		if _, err := fmt.Sscan(id, &s); err != nil || s < 0 || s >= len(w.clans) {
 			return fmt.Errorf("bad clan %q", id)
 		}
-		w.clans[s].Known = saved.Known
+		w.clans[s].Known = realOnes(saved.Known)
 		if saved.Shelf != nil {
 			w.clans[s].Shelf = saved.Shelf
 		}
@@ -232,6 +248,7 @@ func (c joinCmd) apply(w *World) {
 		if err := json.Unmarshal([]byte(c.params.Life), &p.Life); err != nil {
 			log.Printf("world: life of %q: %v", p.Name, err)
 		}
+		p.Life.Known = realOnes(p.Life.Known)
 	}
 	p.Life.Side = min(p.Life.Side, tilemap.East)
 	p.vaccinated = p.Life.Vaccine >= w.Day()
@@ -261,6 +278,9 @@ func (c joinCmd) apply(w *World) {
 			}
 		}
 		if !p.aboard() {
+			if !w.tmap.InBounds(p.tile()) { // of a mine that is no more
+				p.X, p.Y = w.campSpot(p.Life.Side)
+			}
 			p.X, p.Y = w.freeSpotNear(p.X, p.Y)
 		}
 		// Energy continues from the save, plus some rest for each night away.
@@ -275,6 +295,8 @@ func (c joinCmd) apply(w *World) {
 	w.sendInventory(p)
 	w.send(p, w.skyMsg())
 	w.sendKnow(p)
+	w.send(p, w.minesMsg())
+	w.sendFloor(p)
 	c.resp <- p
 }
 
@@ -319,6 +341,7 @@ func (w *World) tick() {
 	w.tickNPCs(dt)
 	if w.tickCount%20 == 0 {
 		w.tickFires()
+		w.tickTongues()
 	}
 	w.tickNeeds(dt)
 	if w.tickCount%factoryTicks == 0 {
@@ -345,6 +368,7 @@ func (w *World) tick() {
 		w.tickLairs()
 		w.tickFinds()
 		w.trySpawnMobs()
+		w.tickMines()
 	}
 	if w.persister != nil && w.tickCount%PlayerPersistInterval == 0 {
 		w.snapshotNamedPlayers()
@@ -489,12 +513,24 @@ func (w *World) processMining(p *Player) {
 			w.breakAround(p, tx, ty, wide.Category, wide.MineMul)
 		}
 		w.drain(p, EnergyBreak)
+		w.mayCollapse(p, tx, ty, time.Now())
 		p.MineActive, p.MineDamage = false, 0
 	}
 }
 
 func (w *World) breakTile(p *Player, tx, ty int, tile tilemap.Tile) {
 	at := [2]int{tx, ty}
+	if tile == tilemap.TileMineDoor {
+		m := w.mineByDoor(tx, ty)
+		if m == nil {
+			return
+		}
+		if why := w.inUse(m); why != "" {
+			w.sendSysMsg(p, why)
+			return
+		}
+		w.closeMine(m)
+	}
 	switch tile {
 	case tilemap.TileChest:
 		w.spillContainer(tx, ty)
@@ -638,6 +674,10 @@ func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
 		return
 	}
 	if item == ItemTent {
+		if w.tmap.Under(ty) {
+			w.sendSysMsg(p, "Ninguém aguenta morar aqui embaixo. Monte a cabana lá em cima.")
+			return
+		}
 		w.tryPitch(p, tx, ty)
 		return
 	}
@@ -672,6 +712,10 @@ func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
 	}
 	if at, ok := AnimalForItem(item); ok {
 		w.tryDeployAnimal(p, tx, ty, item, at)
+		return
+	}
+	if item == ItemMine {
+		w.tryOpenMine(p, tx, ty)
 		return
 	}
 	t, ok := placeTable[item]
@@ -762,6 +806,10 @@ func (w *World) tryCraft(p *Player, id uint8) {
 		w.sendSysMsg(p, "Para isto você precisa estar perto "+stationNames[r.At]+".")
 		return
 	}
+	if s, ok := primers[r.Out.Item]; ok && p.speaks(s) < fluent {
+		w.sendSysMsg(p, "Só quem fala bem a "+tongueNames[s]+" consegue escrever este livro.")
+		return
+	}
 	for _, in := range r.In {
 		p.take(in.Item, in.Count)
 	}
@@ -778,6 +826,10 @@ func (w *World) tryUse(p *Player, item ItemID) {
 	}
 	if k := bookAbout(item); k != nil {
 		w.tryStudy(p, k)
+		return
+	}
+	if _, ok := primers[item]; ok {
+		w.tryPrimer(p, item)
 		return
 	}
 	if w.tryUseTool(p, item, time.Now()) {
@@ -843,6 +895,18 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 		w.tryRadio(p, tx, ty)
 	case tilemap.TileTelegraph:
 		w.sendWire(p, tx, ty)
+	case tilemap.TileMineDoor:
+		if m := w.mineByDoor(tx, ty); m != nil {
+			w.takeLadder(p, m, 1, false)
+		}
+	case tilemap.TileLadderDown:
+		if m, level := w.mineAt(tx, ty); m != nil && level < mineLevels {
+			w.takeLadder(p, m, level+1, false)
+		}
+	case tilemap.TileLadderUp:
+		if m, level := w.mineAt(tx, ty); m != nil {
+			w.takeLadder(p, m, level-1, true)
+		}
 	case tilemap.TileKeg:
 		w.lightKeg(p, tx, ty)
 	case tilemap.TileBushBare:
@@ -1033,6 +1097,8 @@ func (c askCmd) apply(w *World) {
 		return
 	}
 	switch c.kind {
+	case proto.TypeSurvey:
+		w.trySurvey(p, a.List)
 	case proto.TypeBegin:
 		if a.N == 0 || a.N == 1 {
 			w.tryBegin(p, tilemap.Side(a.N))
@@ -1047,6 +1113,8 @@ func (c askCmd) apply(w *World) {
 		w.trySellBook(p, a.NPC, ItemID(a.Item))
 	case proto.TypeLesson:
 		w.tryLesson(p, a.NPC, KnowID(a.Know))
+	case proto.TypeClass:
+		w.tryClass(p, a.NPC)
 	case proto.TypeTell:
 		w.tryTell(p, a.NPC, KnowID(a.Know))
 	case proto.TypeWrite:

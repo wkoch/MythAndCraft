@@ -9,7 +9,8 @@ type Map struct {
 
 	chunks map[ChunkKey]*Chunk
 	gen    *Generator
-	plans  []*Plan // authored land on top of the generator
+	plans  []*Plan            // authored land on top of the generator
+	deep   map[ChunkKey]*Plan // what is below the map: see AddDeep
 
 	// overrides holds tiles that differ from the generator's output, keyed
 	// by chunk. Populated once at startup from persisted storage; applied
@@ -27,6 +28,7 @@ func NewMap(widthChunks, heightChunks int, seed int64) *Map {
 		chunks:       make(map[ChunkKey]*Chunk),
 		gen:          NewGenerator(seed, widthChunks*ChunkSize, heightChunks*ChunkSize),
 		overrides:    make(map[ChunkKey]map[int]Tile),
+		deep:         make(map[ChunkKey]*Plan),
 	}
 }
 
@@ -35,9 +37,42 @@ func (m *Map) HeightTiles() int  { return m.HeightChunks * ChunkSize }
 func (m *Map) WidthPx() float64  { return float64(m.WidthTiles() * TileSize) }
 func (m *Map) HeightPx() float64 { return float64(m.HeightTiles() * TileSize) }
 
+// underGap is how many rows of chunks with nothing there are between the land
+// and what is under it: enough for neither to be seen from the other.
+const underGap = 8
+
+// UnderRow is the first row of chunks below the map.
+func (m *Map) UnderRow() int { return m.HeightChunks + underGap }
+
+// Under reports whether a row of tiles is below the map.
+func (m *Map) Under(ty int) bool { return ty >= m.UnderRow()*ChunkSize }
+
+// AddDeep adds a place below the map. It has to fill whole chunks.
+func (m *Map) AddDeep(p *Plan) { m.eachDeep(p, func(k ChunkKey) { m.deep[k] = p }) }
+
+// DropDeep forgets one, and whatever was changed there.
+func (m *Map) DropDeep(p *Plan) {
+	m.eachDeep(p, func(k ChunkKey) {
+		delete(m.deep, k)
+		delete(m.chunks, k)
+		delete(m.overrides, k)
+	})
+}
+
+func (m *Map) eachDeep(p *Plan, do func(ChunkKey)) {
+	for cy := p.MinTY / ChunkSize; cy < (p.MinTY+p.H)/ChunkSize; cy++ {
+		for cx := p.MinTX / ChunkSize; cx < (p.MinTX+p.W)/ChunkSize; cx++ {
+			do(ChunkKey{cx, cy})
+		}
+	}
+}
+
 // HasChunk reports whether a chunk exists.
 func (m *Map) HasChunk(cx, cy int) bool {
-	return cx >= 0 && cy >= 0 && cx < m.WidthChunks && cy < m.HeightChunks
+	if cy >= m.HeightChunks {
+		return m.deep[ChunkKey{cx, cy}] != nil
+	}
+	return cx >= 0 && cy >= 0 && cx < m.WidthChunks
 }
 
 // InBounds reports whether a tile exists.
@@ -65,6 +100,9 @@ func (m *Map) FindAround(b Biome, fx, fy, from, to int) (tx, ty int) {
 func (m *Map) Planned(tx, ty int) bool { return m.planAt(tx, ty) != nil }
 
 func (m *Map) planAt(tx, ty int) *Plan {
+	if ty >= m.HeightTiles() {
+		return m.deep[ChunkKey{tx / ChunkSize, ty / ChunkSize}]
+	}
 	for _, p := range m.plans {
 		if p.Covers(tx, ty) {
 			return p

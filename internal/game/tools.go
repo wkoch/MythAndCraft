@@ -50,11 +50,12 @@ var toolSpecs = map[ItemID]ToolSpec{
 	ItemIronAxe:       {Category: ToolAxe, MineMul: 14, Durability: 1800},
 	ItemIronSword:     {Category: ToolSword, DamageBonus: 30, Durability: 500},
 
-	ItemSteelPickaxe: {Category: ToolPickaxe, MineMul: 20, Durability: 3600},
-	ItemSteelAxe:     {Category: ToolAxe, MineMul: 20, Durability: 3000},
-	ItemSteelSword:   {Category: ToolSword, DamageBonus: 42, Durability: 900},
-	ItemMoonPickaxe:  {Category: ToolPickaxe, MineMul: 32, Durability: 9000},
-	ItemMoonSword:    {Category: ToolSword, DamageBonus: 60, Durability: 2400},
+	ItemSteelPickaxe:   {Category: ToolPickaxe, MineMul: 20, Durability: 3600},
+	ItemSteelAxe:       {Category: ToolAxe, MineMul: 20, Durability: 3000},
+	ItemSteelSword:     {Category: ToolSword, DamageBonus: 42, Durability: 900},
+	ItemDiamondPickaxe: {Category: ToolPickaxe, MineMul: 26, Durability: 7000},
+	ItemMoonPickaxe:    {Category: ToolPickaxe, MineMul: 32, Durability: 9000},
+	ItemMoonSword:      {Category: ToolSword, DamageBonus: 60, Durability: 2400},
 
 	ItemChainsaw:   {Category: ToolAxe, MineMul: 40, Durability: 40, Fuel: ItemGasoline},
 	ItemJackhammer: {Category: ToolPickaxe, MineMul: 40, Durability: 60, Fuel: ItemGasoline},
@@ -96,6 +97,7 @@ var tileNeeds = map[tilemap.Tile]tileNeed{
 	tilemap.TileGoldOre:   {ToolPickaxe, 9, "Duro demais! Precisa de uma picareta de bronze."},
 	tilemap.TileSaltpeter: {ToolPickaxe, 6, "Duro demais! Precisa de uma picareta de cobre."},
 	tilemap.TileSulfur:    {ToolPickaxe, 9, "Duro demais! Precisa de uma picareta de bronze."},
+	tilemap.TileDiamond:   {ToolPickaxe, 14, "Duro demais! Precisa de uma picareta de ferro."},
 	tilemap.TileAmethyst:  {ToolPickaxe, 6, "Duro demais! Precisa de uma picareta de cobre."},
 }
 
@@ -109,7 +111,7 @@ func toolMatchesTile(cat ToolCategory, t tilemap.Tile) bool {
 	switch cat {
 	case ToolPickaxe:
 		return t == tilemap.TileRock || t == tilemap.TileWall || t == tilemap.TileRampart || t == tilemap.TileLamp || t == tilemap.TileFurnace || t == tilemap.TileKiln ||
-			t == tilemap.TileFactory || t == tilemap.TileFactoryOn || t.IsRail() || t == tilemap.TileGasLamp || t == tilemap.TilePump || t == tilemap.TileDerrick || t == tilemap.TileAsphalt || t == tilemap.TileGenerator || t == tilemap.TileGeneratorOn ||
+			t == tilemap.TileFactory || t == tilemap.TileFactoryOn || t == tilemap.TileMineDoor || t.IsRail() || t == tilemap.TileGasLamp || t == tilemap.TilePump || t == tilemap.TileDerrick || t == tilemap.TileAsphalt || t == tilemap.TileGenerator || t == tilemap.TileGeneratorOn ||
 			t == tilemap.TileBulb || t == tilemap.TileBulbOn || t == tilemap.TileFridge || t == tilemap.TileFridgeOn || t.IsOre()
 	case ToolAxe:
 		return t == tilemap.TileTree || t == tilemap.TilePlankWall || t == tilemap.TileFence || t == tilemap.TileMill || t == tilemap.TilePress || t == tilemap.TileKeg || t == tilemap.TileBookcase || t == tilemap.TileTelegraph || t == tilemap.TileRadio || t == tilemap.TileRadioOn

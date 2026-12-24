@@ -213,6 +213,12 @@ const (
 	ItemMachineGun ItemID = 203
 	ItemAntibiotic ItemID = 204
 
+	ItemMine           ItemID = 205 // the entrance of one
+	ItemDiamond        ItemID = 206
+	ItemDiamondPickaxe ItemID = 207
+	ItemWestPrimer     ItemID = 208 // teaches the tongue of the West (tongue.go)
+	ItemEastPrimer     ItemID = 209
+
 	// A book teaches one thing: its ID is this plus the KnowID.
 	ItemBooks ItemID = 500
 )
@@ -301,6 +307,7 @@ var dropTable = map[tilemap.Tile]ItemID{
 	tilemap.TileBulb: ItemBulb, tilemap.TileBulbOn: ItemBulb, tilemap.TileFridge: ItemFridge, tilemap.TileFridgeOn: ItemFridge,
 	tilemap.TileRadio: ItemRadio, tilemap.TileRadioOn: ItemRadio,
 	tilemap.TileGoldOre: ItemGoldOre, tilemap.TileTinOre: ItemTinOre, tilemap.TileAmethyst: ItemAmethyst,
+	tilemap.TileMineDoor: ItemMine, tilemap.TileDiamond: ItemDiamond,
 }
 
 // yieldOf is how many of them come out.
@@ -308,7 +315,7 @@ func yieldOf(t tilemap.Tile) int {
 	switch {
 	case t == tilemap.TileTree, t == tilemap.TileRock:
 		return 3
-	case t.IsOre():
+	case t.IsOre() && t != tilemap.TileDiamond:
 		return 2
 	}
 	return 1
@@ -326,6 +333,7 @@ var placeTable = map[ItemID]tilemap.Tile{
 	ItemPump: tilemap.TilePump, ItemTelegraph: tilemap.TileTelegraph,
 	ItemDerrick: tilemap.TileDerrick, ItemAsphalt: tilemap.TileAsphalt, ItemGenerator: tilemap.TileGenerator,
 	ItemBulb: tilemap.TileBulb, ItemFridge: tilemap.TileFridge, ItemRadio: tilemap.TileRadio,
+	ItemMine: tilemap.TileMineDoor,
 }
 
 // PlaceableItem is an item and the tile it becomes.
@@ -535,6 +543,10 @@ var recipes = []Recipe{
 	mk(163, KnowPowerTools, ByHand, ItemJackhammer, 1, ItemCount{ItemMotor, 1}, ItemCount{ItemSteelBar, 8}),
 	mk(164, KnowMachineGun, AtFurnace, ItemMachineGun, 1, ItemCount{ItemRifle, 1}, ItemCount{ItemSteelBar, 8}, ItemCount{ItemOil, 1}),
 	mk(165, KnowAntibiotic, ByHand, ItemAntibiotic, 2, ItemCount{ItemMushroom, 8}, ItemCount{ItemMedicine, 1}, ItemCount{ItemGlass, 1}),
+	mk(166, KnowMining, ByHand, ItemMine, 1, ItemCount{ItemPlank, 16}, ItemCount{ItemStone, 30}, ItemCount{ItemRope, 4}, ItemCount{ItemCopperBar, 3}, ItemCount{ItemTorch, 2}),
+	mk(167, KnowSteel, AtFurnace, ItemDiamondPickaxe, 1, ItemCount{ItemDiamond, 3}, ItemCount{ItemSteelBar, 4}, ItemCount{ItemPlank, 2}),
+	mk(168, KnowBooks, AtDesk, ItemWestPrimer, 1, ItemCount{ItemSheet, 6}, ItemCount{ItemInk, 1}, ItemCount{ItemHide, 1}),
+	mk(169, KnowBooks, AtDesk, ItemEastPrimer, 1, ItemCount{ItemSheet, 6}, ItemCount{ItemInk, 1}, ItemCount{ItemHide, 1}),
 }
 
 // AllRecipes returns the full recipe table. Read-only.

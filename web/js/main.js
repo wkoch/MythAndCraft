@@ -130,6 +130,9 @@
         engine: () => { for (let i = 0; i < 9; i++) setTimeout(() => { tone(52 + i * 5, 0.09, 'sawtooth', 0.07, 44); noise(0.05, 0.05); }, i < 3 ? i * 190 : 480 + i * 45); },
         whistle: () => { for (const [f, at] of [[620, 0], [784, 20], [620, 420], [784, 440]]) setTimeout(() => tone(f, at > 400 ? 0.7 : 0.26, 'triangle', 0.08), at); noise(0.9, 0.05); },
         feed: () => { noise(0.14, 0.09); tone(523, 0.12, 'triangle', 0.07, 784); },
+        burn: () => { noise(0.5, 0.14); setTimeout(() => noise(0.7, 0.08), 380); },
+        zap: () => { tone(980, 0.16, 'sawtooth', 0.07, 180); noise(0.09, 0.12); },
+        fall: () => { noise(0.35, 0.24); tone(80, 0.4, 'triangle', 0.2, 38); },
         rocket: () => { tone(420, 0.9, 'sine', 0.05, 1500); [1000, 1500, 2000].forEach((t) => setTimeout(() => { noise(0.45, 0.13); tone(190, 0.3, 'triangle', 0.09, 60); }, t)); },
         heal: () => [523, 659, 880].forEach((f, i) => setTimeout(() => tone(f, 0.3, 'sine', 0.09), i * 90)),
         howl: () => { tone(294, 1.5, 'sine', 0.035, 440); setTimeout(() => tone(440, 1.4, 'sine', 0.03, 247), 900); },
@@ -252,12 +255,14 @@
             return;
         }
         const key = e.key.toLowerCase(), way = keyMap[key], field = /^(INPUT|SELECT)$/.test(e.target.tagName);
+        if (key === 'escape' && UI.mapKey(key)) { e.preventDefault(); return; }
         if (key === 'escape' && !UI.creating) { escape(); e.preventDefault(); return; }
         if (field || e.ctrlKey || e.metaKey || e.altKey) return;
         if (key === 'f3') { debugOpen = !debugOpen; e.preventDefault(); return; }
         if (windowOpen()) {
             // The keys belong to the window: arrows choose a button, Enter or
             // space press it.
+            if (UI.mapKey(key, way && STEPS[way])) { e.preventDefault(); return; }
             if (way) { UI.move(...STEPS[way]); e.preventDefault(); return; }
             if (UI.creating || paused || key === 'enter' || key === ' ' || (key === 'tab' && !UI.menuOpen)) return;
             if (key === 'e') { if (!e.repeat) { UI.closePopup(); UI.closeMenu(); } e.preventDefault(); return; }
@@ -396,7 +401,7 @@
     let myName = '';            // '' = guest
 
     // --- What changes ---
-    let know = { era: 1, known: new Set(), did: {} };
+    let know = { era: 1, known: new Set(), did: {}, tongue: 0 };
     let slots = [], activeSlot = 0; // the hotbar: what is carried and can be placed
     let holding = false;            // is the chosen one in hand?
     const mobs = new Map(), animals = new Map(), projectiles = new Map(), ground = new Map();
@@ -422,6 +427,7 @@
     const inAir = (vehicle) => vehicle === BALLOON || vehicle === PLANE;
     const isRoad = (t) => isRail(t) || t === ASPHALT; // what one walks on, and nobody takes apart by accident
     const isRail = (t) => t === RAIL || t === RAIL_BRIDGE;
+    const MINE_DOOR = 44, LADDER_UP = 36, LADDER_DOWN = 37;
     const BUNDLE = 87, CAMPFIRE = 80, FIRE_OUT = 81, BONFIRE = 82;
     const KNOW_FARMING = 20, KNOW_TAMING = 24, KNOW_RIDING = 46;
     const GATHER = new Map([[70, 'as pedras'], [71, 'os galhos'], [72, 'as fibras do capim'], [73, 'as frutinhas'], [75, 'o sílex'], [76, 'o barro'], [77, 'as ervas'], [78, 'os cogumelos'], [79, 'os grãos'], [OIL_SEEP, 'o petróleo']]);
@@ -432,8 +438,40 @@
     const chunks = new Map();
     const chunkKey = (cx, cy) => cx + ',' + cy;
 
+    // --- Mines ---
+    // Their floors are below the map, from row underRow of chunks on: see
+    // game/mine.go. mine says where we are; mines are all of them.
+    let mine = { level: 0 }, mines = [], underRow = 1e9;
+    const isUnder = (y) => y >= underRow * chunkSize * tileSize;
+    const mineOf = (x, y) => mines.find((m) => { const tx = x / tileSize, ty = y / tileSize; return tx >= m.x && tx < m.x + m.w && ty >= m.y && ty < m.y + m.h; });
+    const levelAt = (m, y) => Math.floor((y / tileSize - m.y) / (2 * chunkSize)) + 1;
+    // floorBox is the part of the world the camera may show, in pixels.
+    function floorBox(x, y) {
+        const m = isUnder(y) && mineOf(x, y);
+        if (!m) return [0, 0, worldW, worldH];
+        return [m.x * tileSize, (m.y + (levelAt(m, y) - 1) * 2 * chunkSize) * tileSize, m.w * tileSize, chunkSize * tileSize];
+    }
+    // above is where a place would be on the map: of a mine, its entrance.
+    function above([x, y]) {
+        const m = isUnder(y) && mineOf(x, y);
+        return m ? [(m.tx + 0.5) * tileSize, (m.ty + 1.5) * tileSize] : [x, y];
+    }
+    // ladder finds one on the floor we are on.
+    function ladder(kind) {
+        const [bx, by, bw, bh] = floorBox(me.x, me.y);
+        for (let ty = by / tileSize; ty < (by + bh) / tileSize; ty++) for (let tx = bx / tileSize; tx < (bx + bw) / tileSize; tx++) if (getTile(tx, ty) === kind) return [(tx + 0.5) * tileSize, (ty + 0.5) * tileSize];
+        return null;
+    }
+    // wayTo is the next place to walk to on the way to another.
+    function wayTo(g) {
+        if (!isUnder(me.y)) return above(g);
+        const here = mineOf(me.x, me.y), there = isUnder(g[1]) && mineOf(g[0], g[1]);
+        if (here && here === there) { const d = levelAt(here, g[1]) - levelAt(here, me.y); return d === 0 ? g : ladder(d > 0 ? LADDER_DOWN : LADDER_UP) || g; }
+        return ladder(LADDER_UP);
+    }
+
     function getTile(tx, ty) {
-        if (tx < 0 || ty < 0 || tx >= mapCW * chunkSize || ty >= mapCH * chunkSize) return 12;
+        if (tx < 0 || ty < 0 || tx >= mapCW * chunkSize || (ty >= mapCH * chunkSize && ty < underRow * chunkSize)) return 12;
         const cx = Math.floor(tx / chunkSize), cy = Math.floor(ty / chunkSize);
         const c = chunks.get(chunkKey(cx, cy));
         return c ? c[(ty - cy * chunkSize) * chunkSize + tx - cx * chunkSize] : -1;
@@ -563,6 +601,7 @@
     // editBlocked mirrors the server: a camp is nobody's to change, and a home's
     // land is its owner's.
     function editBlocked(tx, ty) {
+        if (ty >= underRow * chunkSize) return !!mine.locked;
         const z = zoneAt(tx, ty);
         return !!z && (z.type === 1 || !(myName && z.owner === myName));
     }
@@ -676,6 +715,7 @@
             const now = getTile(tx, ty);
             return isRail(now) || now !== 5 && stops(tx, ty) || cropAt(tx, ty) || homeAt((tx + 0.5) * tileSize, (ty + 0.5) * tileSize) ? null : Object.assign(t, { chore: 'build', text: now === 5 ? 'fazer uma ponte de trilhos' : 'colocar trilhos' });
         }
+        if (slot.tile === MINE_DOOR) return mine.level || stops(tx, ty) || stops(tx, ty + 1) || isRoad(getTile(tx, ty)) || cropAt(tx, ty) || Math.floor(me.x / tileSize) === tx && Math.floor((me.y + playerH / 2 - 1) / tileSize) === ty ? null : Object.assign(t, { text: 'abrir uma mina aqui' });
         if (slot.tile === DERRICK) return getTile(tx, ty) === OIL_SEEP ? Object.assign(t, { text: 'montar o poço aqui' }) : null;
         if (stops(tx, ty) || mobAtTile(tx, ty) || isRoad(getTile(tx, ty))) return null;
         const crop = cropOfSeed(slot.item);
@@ -695,6 +735,7 @@
         const z = zoneAt(tx, ty), crop = cropOfSeed(slot.item), tile = getTile(tx, ty);
         if (editBlocked(tx, ty)) log('sys', z.folk ? 'Aqui é a aldeia dos ' + z.folk + '. Construa mais longe.' : z.type === 1 ? 'O acampamento é de todos. Construa um pouco mais longe da fogueira do clã.' : 'Este terreno é de ' + z.owner + '.');
         else if ((crop || slot.item === HOE) && !knows(KNOW_FARMING)) log('sys', 'Você ainda não sabe plantar.' + (crop ? ' Guarde estes grãos.' : ''));
+        else if (slot.tile === MINE_DOOR) log('sys', mine.level ? 'Você já está debaixo da terra. Desça pelas escadas.' : 'A entrada precisa de chão livre, com um passo livre na frente.');
         else if (slot.item === FERTILIZER) log('sys', cropAt(tx, ty) ? (cropAt(tx, ty).stage === RIPE ? 'Esta já pode ser colhida.' : cropAt(tx, ty).wet ? 'Ela não cresce nesta estação.' : 'Regue antes: na terra seca o adubo se perde.') : 'O adubo vai em cima de uma planta regada.');
         else if (slot.tile === RAIL && getTile(tx, ty) === 89) log('sys', 'O mar é fundo demais para uma ponte. Trilhos só atravessam água rasa.');
         else if (slot.tile === DERRICK) log('sys', 'O poço precisa ficar em cima de uma poça de petróleo. Há poças no pântano, na neve e na praia.');
@@ -789,6 +830,9 @@
             case KEG: return mine ? use('acender o pavio e correr') : null;
             case 86: return use('ver a barraca');
             case BUNDLE: return use('pegar a trouxa');
+            case MINE_DOOR: { const m = mines.find((q) => q.tx === tx && q.ty === ty); return use(m && myName && m.owner === myName ? 'descer à sua mina' : 'descer à mina' + (m ? ' de ' + m.owner : '')); }
+            case LADDER_DOWN: return use('descer mais um nível');
+            case LADDER_UP: return use(mine.level > 1 ? 'subir um nível' : 'sair da mina');
             case 14: return use('abrir a porta');
             case 15: return use('fechar a porta');
             case 16: return !mine ? null : canSleep() ? use('dormir') : say('Dá para dormir das 18h às 6h');
@@ -810,6 +854,7 @@
     function describeHit(tx, ty) {
         const t = getTile(tx, ty), info = mineable.get(t);
         if (!info || editBlocked(tx, ty)) return null;
+        if (t === MINE_DOOR && !mines.some((m) => m.tx === tx && m.ty === ty && myName && m.owner === myName)) return null;
         if (info.need && !miningPower(t)) return { act: '', tx, ty, text: 'Aqui precisa de ' + TOOL_NAME(info.need, info.need_kind === 2) };
         return { act: 'hit', tx, ty, tile: t, hp: info.hp, natural: NATURAL.has(t), space: !NATURAL.has(t), text: NATURAL.get(t) || 'desmontar', chore: 'hit' };
     }
@@ -1257,7 +1302,7 @@
             for (const b of msg.builds || []) builds.set(buildKey(b), b);
             const seen = new Uint8Array(Math.ceil(mapCW * mapCH / 8));
             if (msg.seen) seen.set(Uint8Array.from(atob(msg.seen), (c) => c.charCodeAt(0)).subarray(0, seen.length));
-            landMap = { cells: msg.overview, cell: msg.map_cell, w: mapCW * chunkSize, h: mapCH * chunkSize, cw: mapCW, chunk: chunkSize, seen, version: 0, camps, builds, places, heard: msg.heard || [] };
+            landMap = { cells: msg.overview, cell: msg.map_cell, w: mapCW * chunkSize, h: mapCH * chunkSize, cw: mapCW, chunk: chunkSize, seen, version: 0, camps, builds, places, mines: [], heard: msg.heard || [] };
             myName = msg.name || '';
             me = { id: msg.id, x: msg.x, y: msg.y, look: msg.look, from: myName || 'convidado-' + msg.id, side: msg.side || 0, wear: 0 };
             try { bundleAt = JSON.parse(sessionStorage.getItem('mc_bundle_' + myName)); } catch (e) { bundleAt = null; }
@@ -1283,7 +1328,7 @@
         chunk(msg) {
             chunks.set(chunkKey(msg.cx, msg.cy), Uint16Array.from(msg.tiles));
             const i = msg.cy * mapCW + msg.cx;
-            if (!(landMap.seen[i >> 3] & (1 << (i & 7)))) { landMap.seen[i >> 3] |= 1 << (i & 7); landMap.version++; }
+            if (msg.cy < mapCH && !(landMap.seen[i >> 3] & (1 << (i & 7)))) { landMap.seen[i >> 3] |= 1 << (i & 7); landMap.version++; }
             groundChanged(msg.cx * chunkSize, msg.cy * chunkSize, (msg.cx + 1) * chunkSize - 1, (msg.cy + 1) * chunkSize - 1);
         },
 
@@ -1355,7 +1400,7 @@
         },
 
         know(msg) {
-            know = { era: msg.era, known: new Set(msg.known || []), did: msg.did || {} };
+            know = { era: msg.era, known: new Set(msg.known || []), did: msg.did || {}, tongue: msg.tongue || 0 };
             UI.refresh();
         },
         learned(msg) { sfx('learn'); UI.learned(msg); },
@@ -1421,8 +1466,17 @@
         },
         heard(msg) { landMap.heard = msg.places || []; sfx('learn'); UI.refresh(); },
         fish: onFish,
+        mines(msg) { underRow = msg.row; mines = msg.mines || []; landMap.mines = mines; UI.refresh(); },
+        mine(msg) {
+            const moved = mine.level !== msg.level || mine.id !== msg.id;
+            mine = msg;
+            if (!moved) return;
+            job = null;
+            sfx('dig');
+        },
+        survey(msg) { UI.survey(msg); },
         chat_msg(msg) {
-            log('chat', msg.from.replace(/^convidado-p/, GUEST + ' ') + ': ' + msg.text);
+            log('chat', msg.from.replace(/^convidado-p/, GUEST + ' ') + (msg.foreign ? ' (em outra língua)' : '') + ': ' + msg.text);
             for (const p of [me, ...others.values()]) {
                 if (p && p.from === msg.from) p.said = { text: msg.text, until: performance.now() + 3500 + msg.text.length * 60 };
             }
@@ -1443,7 +1497,7 @@
     }
 
     // miningPower mirrors mineDamageFor and tileNeeds on the server.
-    const FOR_PICKAXE = new Set([11, 12, 38, 39, 40, 41, 42, 43, 83, 84, 88, 33, 94, 99, 190, FACTORY, FACTORY_ON, RAIL, RAIL_BRIDGE, GAS_LAMP, PUMP, DERRICK, ASPHALT, GENERATOR, GENERATOR_ON, BULB, BULB_ON, FRIDGE, FRIDGE_ON]), FOR_AXE = new Set([10, 13, 31, 95, 96, 97, 98, TELEGRAPH, RADIO, RADIO_ON]);
+    const FOR_PICKAXE = new Set([11, 12, 38, 39, 40, 41, 42, 43, 83, 84, 88, 33, 94, 99, 190, MINE_DOOR, FACTORY, FACTORY_ON, RAIL, RAIL_BRIDGE, GAS_LAMP, PUMP, DERRICK, ASPHALT, GENERATOR, GENERATOR_ON, BULB, BULB_ON, FRIDGE, FRIDGE_ON]), FOR_AXE = new Set([10, 13, 31, 95, 96, 97, 98, TELEGRAPH, RADIO, RADIO_ON]);
     function miningPower(tile) {
         const tool = FOR_PICKAXE.has(tile) ? bestTool(1) : FOR_AXE.has(tile) ? bestTool(2) : null;
         const need = (mineable.get(tile) || {}).need || 0;
@@ -1519,7 +1573,7 @@
         1: Art.GRASS, 2: Art.DIRT, 3: Art.SAND, 4: Art.STONE, 5: Art.WATER, 89: Art.DEEP, 92: Art.ICE,
         20: Art.GRASS, 21: Art.GRASS, 22: Art.GRASS, 23: Art.GRASS,
         24: Art.SNOW, 25: Art.SWAMP, 26: Art.GRASS, 27: Art.GRASS,
-        28: Art.PATH, 29: Art.FLOOR, 34: Art.DIRT, 192: Art.WATER,
+        28: Art.PATH, 29: Art.FLOOR, 34: Art.CAVE, 35: Art.CAVE, 36: Art.CAVE, 37: Art.CAVE, 192: Art.WATER,
     };
     const GUESS_RADIUS = 4;
 
@@ -1529,6 +1583,7 @@
         const tile = getTile(tx, ty), home = (tile === 29 || tile === 16 || tile === 17) && homeAt((tx + 0.5) * tileSize, (ty + 0.5) * tileSize), kind = GROUND_KIND[tile];
         if (kind !== undefined && !(home && ty < doorOf(home)[1])) return kind;
         if (cropOf(tile)) return Art.GRASS;
+        if (ty >= underRow * chunkSize) return Art.CAVE;
         // The map only says "tree here": take the commonest land nearby. Only
         // what is inside a house stands on its floor.
         const indoors = !home && (tile === 16 || tile === 17);
@@ -1677,6 +1732,10 @@
         96: { half: 24, up: 56, z: 28, foot: 30, draw: (c, v, k, s) => Art.press(c, s) },
         97: { half: 18, up: 38, z: 27, foot: 28, draw: (c) => Art.keg(c) },
         98: { half: 20, up: 64, z: 28, foot: 30, draw: (c, v, k, s) => Art.bookcase(c, v, s), varied: true },
+        35: { half: 17, up: 53, z: 32, foot: 32, joins: (t) => rocky(t), draw: (c, v) => Art.caveWall(c, v) },
+        36: { half: 22, up: 80, z: 24, foot: 28, draw: (c) => Art.ladderUp(c) },
+        37: { half: 20, up: 32, z: 24, foot: 30, draw: (c) => Art.ladderDown(c) },
+        44: { half: 34, up: 54, z: 29, foot: 30, draw: (c) => Art.mineEntrance(c) },
         87: { half: 18, up: 30, z: 24, foot: 27, draw: (c) => Art.bundle(c) },
         188: { half: 42, up: 96, z: 29, foot: 31, draw: (c, v, k, s) => Art.factory(c, s, false) },
         189: { half: 42, up: 96, z: 29, foot: 31, draw: (c, v, k, s) => Art.factory(c, s, true), moving: (c, t) => Art.factoryTurns(c, t) },
@@ -1699,6 +1758,9 @@
     };
     const TALL = new Set([FACTORY, FACTORY_ON, GAS_LAMP, PUMP, TELEGRAPH, DERRICK, BULB, BULB_ON, FRIDGE, FRIDGE_ON, RADIO, RADIO_ON]); // drawn higher than their tile
     for (const t of [38, 39, 40, 41, 42, 43, 88, 99, 190]) OBJECTS[t] = { half: 20, up: 36, z: 27, foot: 27, draw: (c, v) => Art.ore(c, t, v), varied: true };
+    // Down in a mine the rocks and ores are one mass, not boulders.
+    const IN_ROCK = 1000, rocky = (t) => t === 35 || t === -1 || !!OBJECTS[IN_ROCK + t];
+    for (const t of [11, 38, 39, 40, 41, 42, 43, 88, 99, 190]) OBJECTS[IN_ROCK + t] = { half: 17, up: 48, z: 32, foot: 32, joins: rocky, draw: (c, v) => Art.caveFace(c, v, t) };
     for (const t of [...Object.keys(WHEAT).map(Number), ...Array.from({ length: 88 }, (_, i) => CROPS + i)]) {
         const p = cropOf(t);
         OBJECTS[t] = { half: 26, up: [5, 9].includes(p.kind) ? 62 : 46, z: 24, wind: 0.02 + p.stage * 0.012, crop: p, varied: true,
@@ -1984,9 +2046,9 @@
 
     // --- Moments: shots, blasts, fireworks ---
     const BALL = 255; // the type of a musket ball in flight
-    const EFFECTS = { fuse: 3500, boom: 1300, firework: 3600, shot: 700, heal: 1300, whistle: 1100, feed: 900, engine: 1000 }; // how long each lasts, in ms
+    const EFFECTS = { fuse: 3500, boom: 1300, firework: 3600, shot: 700, heal: 1300, whistle: 1100, feed: 900, engine: 1000, burn: 2200, zap: 700, fall: 1100 }; // how long each lasts, in ms
     let effects = [], shake = 0;
-    const EFFECT_ART = { boom: Art.boom, firework: Art.firework, shot: Art.gunSmoke, heal: Art.healing, whistle: Art.whistle, feed: Art.feed, engine: Art.engine };
+    const EFFECT_ART = { boom: Art.boom, firework: Art.firework, shot: Art.gunSmoke, heal: Art.healing, whistle: Art.whistle, feed: Art.feed, engine: Art.engine, burn: Art.burn, zap: Art.zap, fall: Art.rockfall };
     function drawEffects(now) {
         effects = effects.filter((e) => now - e.at < e.ms);
         for (const e of effects) {
@@ -2139,9 +2201,9 @@
         const x0 = Math.floor(camX / tileSize) - 2, x1 = Math.floor((camX + VW) / tileSize) + 2;
         const y0 = Math.floor(camY / tileSize) - 1, y1 = Math.floor((camY + VH) / tileSize) + 3;
         const room = homeAt(self.x, self.y);
-        for (let ty = Math.max(0, y0); ty <= Math.min(y1, mapCH * chunkSize - 1); ty++) {
+        for (let ty = Math.max(0, y0); ty <= y1; ty++) {
             for (let tx = Math.max(0, x0); tx <= Math.min(x1, mapCW * chunkSize - 1); tx++) {
-                const t = getTile(tx, ty), o = OBJECTS[t];
+                const at = getTile(tx, ty), t = isUnder(ty * tileSize) && OBJECTS[IN_ROCK + at] ? IN_ROCK + at : at, o = OBJECTS[t];
                 if (!o || ((t === 16 || t === 17) && roofed(tx, ty, room))) continue;
                 add(ty * tileSize + o.z, () => drawObject(t, tx, ty, now, self));
             }
@@ -2275,7 +2337,8 @@
             if (found) bundleAt = found;
             else if (getTile(bx, by) !== -1 && !far(bundleAt, 300)) keepBundle(null);
         }
-        return seeking || bundleAt;
+        const goal = seeking || bundleAt;
+        return goal && wayTo(goal);
     }
     // drawGuide points at it: an arrow over it, or one at the screen's edge.
     function drawGuide(self, now) {
@@ -2314,6 +2377,7 @@
     function quickActions() {
         const out = [];
         if (mySleep || fishing) return out;
+        const below = mine.level > 0;
         if (hp < maxHP * 0.8) { const food = bestFood(); if (food) out.push(['H', 'Comer (' + UI.itemName(food) + ')']); }
         if (myVehicle) {
             let shore = !afloat();
@@ -2322,7 +2386,7 @@
             else if (myVehicle === BALLOON) out.push(['B', shore ? 'Pousar' : 'Procure onde pousar']);
             else if (myVehicle === TRAIN || myVehicle === GUEST_ABOARD && (hostOf(me) || {}).vehicle === TRAIN) { if (shore) out.push(['M', 'Descer do trem']); }
             else if (shore) out.push(['M', flying() ? ((hostOf(me) || {}).vehicle === PLANE ? (aloft(hostOf(me)) ? 'Saltar de paraquedas' : 'Descer do avião') : 'Descer do balão') : afloat() && !(myVehicle === GUEST_ABOARD && [CARRIAGE, CAR].includes((hostOf(me) || {}).vehicle)) ? 'Desembarcar' : 'Descer']);
-        } else {
+        } else if (!below) {
             let sea = false;
             const ride = [...others.values()].find((o) => !(o.vehicle === PLANE && aloft(o)) && seatsOf(o) > guestsOf(o).length && Math.hypot(o.x - me.x, o.y - me.y) < 130);
             if (inventory.get(110) || inventory.get(111) || inventory.get(145) || inventory.get(179)) tilesAround(tileSize * 2, (t) => { if (isWater(t)) sea = true; });
@@ -2354,7 +2418,7 @@
     function drawTheAir(self, now) {
         const lights = [];
         const light = (x, y, r, power) => { if (x > camX - r && x < camX + VW + r && y > camY - r && y < camY + VH + r) lights.push([x - camX, y - camY, r, power]); };
-        if (Sky.darkness(timeOfDay) > 0) {
+        if (mine.level || Sky.darkness(timeOfDay) > 0) {
             const flick = (seed) => 1 + Math.sin(now / 130 + seed * 7) * 0.025 + Math.sin(now / 53 + seed) * 0.012;
             light(self.x, self.y - 8, me.torch ? 235 * flick(1) : 105, me.torch ? 0.95 : 0.5);
             if (myVehicle === BALLOON) light(self.x, self.y - 120, 210 * flick(5), 0.95); // its fire
@@ -2373,9 +2437,11 @@
                 else if (t === FACTORY_ON) light(tx * tileSize + 26, ty * tileSize + 14, 120, 0.8);
                 else if (t === TELEGRAPH) light(tx * tileSize + 10, ty * tileSize, 60, 0.5);
                 else if (t === 33) light(tx * tileSize + 16, ty * tileSize - 8, 170 * flick(tx), 0.95);
+                else if (t === LADDER_UP) light(tx * tileSize + 16, ty * tileSize, 130, 0.8);
+                else if (t === MINE_DOOR) light(tx * tileSize + 24, ty * tileSize + 12, 90, 0.9);
                 else if (t === 83 || t === 84) light(tx * tileSize + 16, ty * tileSize + 20, 90, 0.8);
             }
-            for (const e of effects) { const k = (now - e.at) / e.ms; if (e.kind === 'boom') light(e.x, e.y, 420 * (1 - k), 1 - k); else if (e.kind === 'fuse') light(e.x, e.y, 90, 0.8); else if (e.kind === 'firework' && k > 0.2) light(e.x, e.y - 120, 420, 0.75 * (1 - k)); else if (e.kind === 'shot' && k < 0.2) light(e.x, e.y, 170, 0.8); }
+            for (const e of effects) { const k = (now - e.at) / e.ms; if (e.kind === 'boom') light(e.x, e.y, 420 * (1 - k), 1 - k); else if (e.kind === 'fuse') light(e.x, e.y, 90, 0.8); else if (e.kind === 'burn') light(e.x, e.y, 230 * (1 - k * 0.7), 1); else if (e.kind === 'zap') light(e.x, e.y, 130, 0.8 * (1 - k)); else if (e.kind === 'firework' && k > 0.2) light(e.x, e.y - 120, 420, 0.75 * (1 - k)); else if (e.kind === 'shot' && k < 0.2) light(e.x, e.y, 170, 0.8); }
             for (const p of projectiles.values()) if (p.type > 20 && p.type !== BALL) light(p.x, p.y, 90, 0.9);
             for (const m of mobs.values()) if (m.type > 20) light(m.x, m.y - 40, 150, 0.6);
             const room = homeAt(self.x, self.y);
@@ -2387,6 +2453,7 @@
         const cold = groundKind(Math.floor(me.x / tileSize), Math.floor(me.y / tileSize));
         Sky.draw(ctx, {
             x: camX, y: camY, w: VW, h: VH, tod: timeOfDay, now, lights, cold: cold === Art.SNOW || cold === Art.ICE,
+            under: mine.level > 0,
             me: { x: self.x - camX, y: self.y - camY }, season: sky.season,
         });
     }
@@ -2397,11 +2464,13 @@
         ctx.fillRect(0, 0, VW, VH);
 
         if (me) {
-            // Camera: centered on the player, stopping at the map's edges.
+            // Camera: centered on the player, stopping at the edges of the map or
+            // of the mine's floor.
             const now = performance.now(), self = viewPos(me, now);
             const follow = (p, view, size) => snap(view >= size ? (size - view) / 2 : Math.max(0, Math.min(size - view, p - view / 2)));
-            camX = follow(self.x, VW, worldW);
-            camY = follow(self.y, VH, worldH);
+            const [left, top, wide, high] = floorBox(self.x, self.y);
+            camX = left + follow(self.x - left, VW, wide);
+            camY = top + follow(self.y - top, VH, high);
             if (shake > 0.02) { camX += snap(Math.sin(now / 17) * 9 * shake); camY += snap(Math.cos(now / 23) * 7 * shake); shake *= 0.93; }
             if (Art.setSeason(sky.season, sideOf(self.x))) { blocks.clear(); UI.refresh(); }
 
@@ -2409,7 +2478,7 @@
             canvas.style.cursor = usingMouse && target && target.act && target.act !== 'go' ? 'pointer' : 'default';
             drawTerrain();
             drawWaterGlints(now);
-            Sky.drawWarnings(ctx, camX, camY, now);
+            if (!mine.level) Sky.drawWarnings(ctx, camX, camY, now);
             drawTarget(target);
             drawStanding(self, working, now);
             drawProjectiles(now);
@@ -2417,8 +2486,8 @@
             drawTheAir(self, now);
             drawEffects(now);
             fiddle(now, sideOf(self.x));
-            ambience(now, isNight(), sideOf(self.x));
-            rainSound(Sky.wetness(now) * (homeAt(self.x, self.y) ? 0.35 : 1));
+            ambience(now, isNight() && !mine.level, sideOf(self.x));
+            rainSound(mine.level ? 0 : Sky.wetness(now) * (homeAt(self.x, self.y) ? 0.35 : 1));
             drawFight(self, now);
             if (mySleep) { ctx.fillStyle = 'rgba(14,12,40,0.45)'; ctx.fillRect(0, 0, VW, VH); }
             if (now < hurtUntil) { ctx.fillStyle = 'rgba(255,0,0,0.18)'; ctx.fillRect(0, 0, VW, VH); }
@@ -2428,7 +2497,7 @@
             const home = myHome();
             UI.update({
                 look: me.look, wear: me.wear, side: me.side, here: sideOf(self.x), name: myName, know,
-                hp, maxHP, chill, sky, time: timeOfDay, map: landMap, me: self, others,
+                hp, maxHP, chill, sky, time: timeOfDay, map: landMap, me: self, others, above, mine,
                 home: home && [(home.tx + home.w / 2) * tileSize, (home.ty + home.h) * tileSize], left: bundleAt, guide: seeking || bundleAt,
                 prompt: windowOpen() ? '' : promptFor(target), actions: quickActions(),
                 slots, active: activeSlot, held: holding, bag: inventory, cap: bagCap,

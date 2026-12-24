@@ -3,7 +3,7 @@
 (() => {
     'use strict';
 
-    const { T, TAU, INK, rng, hash, ell, box, poly, smooth, line, limb, vgrad, shade, shadow, eye, leaf, fit, tool, heldTool, ingot, nugget, rock, ORES, ICONS, thatch, shoji, tatami } = Art.kit;
+    const { T, TAU, INK, rng, hash, ell, box, poly, smooth, line, limb, hoof, vgrad, shade, shadow, eye, leaf, fit, tool, heldTool, ingot, nugget, rock, ORES, ICONS, thatch, shoji, tatami } = Art.kit;
 
     // =====================================================================
     // Things to gather (origin: middle of the tile's bottom edge)
@@ -242,7 +242,7 @@
     // =====================================================================
     // Creatures (facing right). t is a running phase.
     // =====================================================================
-    const legs = (c, list, s, y, reach, w, dark, light, hoof) => { for (const [x, k, back] of list) { const col = back ? dark : light, f = x + s * k * reach; limb(c, x, y, f, -2.6, w, col); if (hoof) box(c, f - w * 0.55, -3.2, w * 1.15, 3.2, 1, hoof, INK, 0.9); else ell(c, f + 0.8, -1.6, w * 0.7, 1.7, col, INK, 0.9); } };
+    const legs = (c, list, t, moving, y, reach, w, dark, light, nail) => { const s = moving ? Math.sin(t) : 0; for (const [x, k, back] of list) { const col = back ? dark : light, f = x + s * k * reach, u = hoof(t, moving, k); limb(c, x, y, f, -2.6 - u, w, col); if (nail) box(c, f - w * 0.55, -3.2 - u, w * 1.15, 3.2, 1, nail, INK, 0.9); else ell(c, f + 0.8, -1.6 - u, w * 0.7, 1.7, col, INK, 0.9); } };
     function rabbit(c, t, moving) {
         const hop = moving ? Math.abs(Math.sin(t)) * 5 : 0, f = '#b39674', hi = '#e6d8c0';
         shadow(c, 8, 2.6, 0, 0); c.translate(0, -hop);
@@ -252,9 +252,9 @@
         smooth(c, [2.4, -9, 5, -14, 9.4, -13, 12, -9, 9, -6, 4, -6], f, INK, 1.3); ell(c, 11.4, -9.4, 1, 0.8, '#5b3b3c'); eye(c, 7.8, -10.6, 1.05); ell(c, 8.4, -7.6, 1.8, 1, hi);
     }
     function deer(c, t, moving) {
-        const s = moving ? Math.sin(t) : 0, f = '#b27a4c', lo = '#8c5c3a', hi = '#ecdcc2';
+        const f = '#b27a4c', lo = '#8c5c3a', hi = '#ecdcc2';
         shadow(c, 18, 4.6, 0, 0);
-        legs(c, [[-9, -1, 1], [8, 1, 1], [-12, 1, 0], [5, -1, 0]], s, -15, 6, 3, lo, f, '#4a3630');
+        legs(c, [[-9, -1, 1], [8, 1, 1], [-12, 1, 0], [5, -1, 0]], t, moving, -15, 6, 3, lo, f, '#4a3630');
         poly(c, [-15, -26, -20, -27, -17, -20], hi, INK, 1.1);
         smooth(c, [-16, -24, -8, -28, 6, -28, 12, -23, 9, -14, -4, -13, -14, -16], f, INK, 1.5); smooth(c, [-10, -15, 0, -17, 8, -16, 2, -13.4], hi);
         for (const [x, y] of [[-10, -23], [-5, -25], [0, -23], [-8, -19.6], [4, -25]]) ell(c, x, y, 1.1, 1, hi);
@@ -266,7 +266,7 @@
     function mammoth(c, t, moving) {
         const s = moving ? Math.sin(t * 0.7) : 0, f = '#7c5a46', lo = '#5c4236', hi = '#a07a5e', sway = Math.sin(t * 0.4) * 2;
         shadow(c, 40, 9, 0, 0);
-        for (const [x, k, col] of [[-17, -1, lo], [15, 1, lo], [-25, 1, f], [7, -1, f]]) { limb(c, x, -22, x + s * k * 5, -5, 12, col); ell(c, x + s * k * 5, -3.4, 8, 3.8, col, INK, 1.3); for (const d of [-3, 0, 3]) ell(c, x + s * k * 5 + d + 1, -1.8, 1.2, 0.9, '#e6d8bc'); }
+        for (const [x, k, col] of [[-17, -1, lo], [15, 1, lo], [-25, 1, f], [7, -1, f]]) { const u = hoof(t * 0.7, moving, k); limb(c, x, -22, x + s * k * 5, -5 - u, 12, col); ell(c, x + s * k * 5, -3.4 - u, 8, 3.8, col, INK, 1.3); for (const d of [-3, 0, 3]) ell(c, x + s * k * 5 + d + 1, -1.8 - u, 1.2, 0.9, '#e6d8bc'); }
         line(c, [-36, -42, -44, -34, -41, -22], INK, 5); line(c, [-36, -42, -44, -34, -41, -22], f, 2.8);
         smooth(c, [-37, -44, -26, -62, -6, -66, 10, -62, 20, -46, 16, -22, -6, -17, -30, -20], f, INK, 1.9);
         smooth(c, [-28, -52, -14, -61, 4, -60, -4, -53, -20, -47], hi);
@@ -280,9 +280,9 @@
         c.restore();
     }
     function cat(c, t, moving, f, lo, hi, mark, sabre) {
-        const s = moving ? Math.sin(t) : 0, tail = Math.sin(t * 0.4) * 3;
+        const tail = Math.sin(t * 0.4) * 3;
         shadow(c, 23, 5.4, 0, 0);
-        legs(c, [[-11, -1, 1], [11, 1, 1], [-15, 1, 0], [7, -1, 0]], s, -12, 7, 5, lo, f);
+        legs(c, [[-11, -1, 1], [11, 1, 1], [-15, 1, 0], [7, -1, 0]], t, moving, -12, 7, 5, lo, f);
         if (sabre) { line(c, [-19, -21, -25, -23, -27, -18], INK, 6); line(c, [-19, -21, -25, -23, -27, -18], f, 3.6); }
         else { line(c, [-19, -20, -32, -16, -33, -30 + tail], INK, 5.6); line(c, [-19, -20, -32, -16, -33, -30 + tail], f, 3.4); for (const [x, y] of [[-26, -18], [-31, -20], [-33, -26 + tail * 0.6]]) line(c, [x - 2, y, x + 2, y + 1], mark, 1.8); }
         smooth(c, [-21, -22, -8, -25, 8, -28, 17, -24, 15, -10, 2, -9, -8, -8, -20, -11], f, INK, 1.6); smooth(c, [-13, -11, 0, -13, 12, -12, 5, -9, -4, -8.6], hi);
@@ -299,9 +299,9 @@
     const sabertooth = (c, t, m) => cat(c, t, m, '#c49a62', '#9c7648', '#eedcba', '#8f6a42', true);
     const tiger = (c, t, m) => cat(c, t, m, '#dd8d3e', '#b56c2c', '#f7ecd6', '#3a2a2c', false);
     function aurochs(c, t, moving) {
-        const s = moving ? Math.sin(t) : 0, f = '#5b4238', lo = '#432f2a', hi = '#80604e';
+        const f = '#5b4238', lo = '#432f2a', hi = '#80604e';
         shadow(c, 24, 6, 0, 0);
-        legs(c, [[-12, -1, 1], [11, 1, 1], [-16, 1, 0], [7, -1, 0]], s, -13, 5, 5, lo, f, '#2e2424');
+        legs(c, [[-12, -1, 1], [11, 1, 1], [-16, 1, 0], [7, -1, 0]], t, moving, -13, 5, 5, lo, f, '#2e2424');
         line(c, [-20, -29, -26, -22, -24, -11], INK, 3); line(c, [-20, -29, -26, -22, -24, -11], f, 1.4); ell(c, -24, -10, 2, 3, lo, INK, 0.9);
         smooth(c, [-21, -29, -8, -32, 4, -36, 15, -34, 18, -20, 11, -11, -8, -10, -20, -14], f, INK, 1.7); smooth(c, [-15, -28, -4, -31, 8, -33, 0, -27], hi); line(c, [-17, -29.4, -4, -31.6, 8, -34.6], '#a98668', 1.6);
         c.translate(19, -29); 
@@ -310,9 +310,9 @@
         smooth(c, [-6, -8, 2, -10, 10, -7, 12, 2, 9, 9, 2, 9, -4, 2], f, INK, 1.6); smooth(c, [-3, -10, 2, -12, 8, -9, 3, -5], hi, INK, 0.9); ell(c, 7, 6.4, 5, 3.8, '#c9b49c', INK, 1.2); for (const x of [5.4, 9]) ell(c, x, 6, 0.8, 1, INK); eye(c, 5, -2, 1.4);
     }
     function wildHorse(c, t, moving) {
-        const s = moving ? Math.sin(t) : 0, body = '#b8956a', lo = '#8f6f4c', mane = '#3f3230';
+        const body = '#b8956a', lo = '#8f6f4c', mane = '#3f3230';
         shadow(c, 21, 5.6, 0, 0);
-        legs(c, [[-11, -1, 1], [10, 1, 1], [-14, 1, 0], [7, -1, 0]], s, -14, 6, 4.2, lo, body, mane);
+        legs(c, [[-11, -1, 1], [10, 1, 1], [-14, 1, 0], [7, -1, 0]], t, moving, -14, 6, 4.2, lo, body, mane);
         smooth(c, [-18, -27, -25, -22, -24, -8, -20, -11, -18, -20], mane, INK, 1.3);
         smooth(c, [-20, -28, -6, -28, 10, -29, 16, -22, 10, -11, -8, -11, -19, -14], body, INK, 1.5); smooth(c, [-10, -12, 0, -15, 9, -14, 3, -11.4], '#dcc6a2'); line(c, [-17, -28.4, -4, -28.6, 8, -29.4], mane, 2);
         smooth(c, [6, -28, 12, -41, 19, -44, 28, -35, 25, -31, 18, -32, 15, -18, 9, -18], body, INK, 1.5); box(c, 5, -27, 9, 10, 4, body); smooth(c, [21, -35, 28, -36, 26, -31, 21, -32], '#dcc6a2');

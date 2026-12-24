@@ -25,6 +25,7 @@ window.UI = (() => {
         157: 'Prensa', 158: 'Areia', 159: 'Vidro', 160: 'Enxofre', 161: 'Salitre', 162: 'Pólvora', 163: 'Mosquete', 164: 'Cartucho', 165: 'Barril de pólvora', 166: 'Fogos de artifício',
         167: 'Luneta', 168: 'Estojo de cirurgia', 169: 'Estante de livros', 170: 'Carruagem', 171: 'Balão', 172: 'Macarrão', 173: 'Bolo de festa', 174: 'Rabeca',
         175: 'Máquina a vapor', 176: 'Fábrica', 177: 'Trilho', 178: 'Locomotiva', 179: 'Navio a vapor', 180: 'Rifle', 181: 'Comida em lata', 182: 'Vacina', 183: 'Adubo', 184: 'Bicicleta', 185: 'Poste de gás', 186: 'Bomba d\'água', 187: 'Telégrafo',
+        205: 'Entrada de mina', 206: 'Diamante', 207: 'Picareta de diamante', 208: 'Cartilha da língua do Oeste', 209: 'Cartilha da língua do Leste',
         188: 'Petróleo', 189: 'Poço de petróleo', 190: 'Gasolina', 191: 'Motor a gasolina', 192: 'Automóvel', 193: 'Asfalto', 194: 'Trator', 195: 'Avião', 196: 'Gerador', 197: 'Luz elétrica', 198: 'Geladeira', 199: 'Sorvete', 200: 'Rádio', 201: 'Motosserra', 202: 'Britadeira', 203: 'Metralhadora', 204: 'Antibiótico',
     };
     const ITEM_INFO = {
@@ -64,6 +65,8 @@ window.UI = (() => {
         192: 'Longe da água, aperte M. Leva três amigos e bastante carga. No asfalto corre muito mais. Gasta gasolina no caminho.', 193: 'Coloque em fila no chão. Todo mundo anda mais depressa em cima dele, e os carros mais ainda.', 194: 'Suba com M e passe pela horta: colhe, semeia o que houver na bolsa e rega três fileiras de uma vez.', 195: 'B decola e pousa, com oito passos livres em linha reta. Leva três amigos e passa por cima de tudo. Gasta gasolina no caminho.',
         196: 'Coloque no chão e ponha gasolina. Dá energia para tudo o que estiver a até quatorze passos.', 197: 'Coloque perto de um gerador ligado. Clareia longe, e as feras não entram na luz.', 198: 'Coloque no chão. Guarda muita coisa. Ligada na energia, dá para fazer sorvete perto dela.', 199: 'Geladinho. Dá muita energia.', 200: 'Coloque perto de um gerador e ligue com E. A música descansa quem está em volta, e ele avisa como vai ficar o tempo.',
         201: 'Derruba a árvore e as que estiverem encostadas nela. Usa gasolina em vez de gastar.', 202: 'Quebra a rocha e as que estiverem encostadas nela. Usa gasolina em vez de gastar.', 203: 'Com cartuchos na bolsa. Sete tiros por segundo, para quem tem muita munição.', 204: 'Cura tudo. E, na próxima vez que a sua energia acabar, você se levanta ali mesmo com metade dela.',
+        205: 'Coloque em qualquer terra livre: abre uma mina com seis níveis. O que há lá embaixo, e o perigo, dependem do lugar.', 206: 'Dos níveis mais fundos das minas. Com aço, vira a melhor picareta.', 207: 'Quebra tudo, e dura mais que qualquer outra.',
+        208: 'Uma lição por dia. Também se aprende com o ancião de lá, conversando ou vivendo entre eles.', 209: 'Uma lição por dia. Também se aprende com o ancião de lá, conversando ou vivendo entre eles.',
     };
     const COIN = 142; // weighs nothing
     const GADGETS = { 166: 'Soltar', 167: 'Olhar longe', 168: 'Cuidar de todos', 174: 'Tocar', 182: 'Vacinar', 204: 'Tomar' }; // used, but not eaten
@@ -121,7 +124,7 @@ window.UI = (() => {
             ['Tocha', 'acende sozinha à noite; as feras pensam duas vezes'],
             ['Chuva e inverno', 'dão um pouco de frio. Fogo, casa ou roupa de peles resolvem'],
             ['Neve e gelo', 'só com roupa de peles ou de tecido'],
-            ['Tempestade', 'saia de onde o chão brilhar: ali vai cair um raio'],
+            ['Tempestade', 'saia de onde o chão brilhar: ali vai cair um raio, e ele fere gente e bicho e queima árvores. Dentro de casa ou numa mina é seguro'],
         ]],
         ['Energia e sono', [
             ['Energia', 'trabalho, fome, frio e golpes gastam; comida e sono devolvem'],
@@ -153,10 +156,19 @@ window.UI = (() => {
         ]],
         ['O mundo', [
             ['Dois lados', 'Oeste e Leste, com um mar no meio. Dá para ir a pé pelo gelo do norte, ou de barco a vela'],
-            ['N', 'mapa: clareia por onde você passa. Clique nele para marcar um lugar'],
+            ['N', 'mapa: clareia por onde você passa. Aproxime com a roda do mouse ou com + e −, até ver cada árvore; arraste para mover; clique para marcar um lugar'],
+            ['Mapa no teclado', '+ e − aproximam, C volta para você. Escolha o mapa com as setas, ande com elas e marque com E; Esc volta para os botões'],
+            ['Idiomas', 'Oeste e Leste não falam a mesma língua. Você aprende vivendo entre eles, conversando, tendo aula com o ancião ou estudando uma cartilha. Os Saberes mostram quanto falta'],
             ['Trocas', 'no começo é uma coisa por outra. Quem aprende a cunhar moedas pode comprar e vender em todas as aldeias'],
             ['Outros povos', 'vivem longe, nas montanhas e nas grandes florestas. O ancião do clã conta onde, quando você chega à Idade dos Metais. Eles vendem livros que ninguém mais tem'],
             ['Dragões', 'cada lado tem um, dormindo sobre o ouro. O fogo e as tochas não assustam: leve armadura, arco e amigos'],
+        ]],
+        ['Minas', [
+            ['Abrir uma', 'aprenda Mineração, na Idade dos Metais, faça a entrada e coloque em qualquer terra livre. Cada pessoa pode ter cinco'],
+            ['Descer e subir', 'E ou clique na entrada e nas escadas. São seis níveis: quanto mais fundo, mais rico e mais perigoso'],
+            ['O lugar importa', 'cada terra guarda minérios e criaturas diferentes. Debaixo da sua casa é seguro; no pântano, na montanha e perto do dragão, não'],
+            ['Lá embaixo', 'é sempre escuro: leve tochas, que também afastam as criaturas, e faça fogueiras'],
+            ['Fechar', 'segure espaço na entrada. Ela volta para a bolsa'],
         ]],
         ['Pólvora, livros e balão', [
             ['Barril', 'coloque perto das rochas, acenda com E ou com um clique e corra: ele abre a montanha'],
@@ -305,8 +317,8 @@ window.UI = (() => {
         }
         if (changed('state', s.chill > 0)) hud.state.textContent = s.chill > 0 ? 'Com frio! Procure fogo' : '';
         if (changed('date', s.sky.day + '/' + s.sky.season)) hud.date.textContent = 'Dia ' + s.sky.day + ' de ' + SEASONS[s.sky.season];
-        if (changed('weather', s.sky.weather + '/' + s.here)) {
-            hud.weather.textContent = (s.here ? 'Leste' : 'Oeste') + ' · ' + WEATHERS[s.sky.weather];
+        if (changed('weather', s.sky.weather + '/' + s.here + '/' + s.mine.level + '/' + (s.mine.id || 0))) {
+            hud.weather.textContent = s.mine.level ? 'Mina, nível ' + s.mine.level + ' de ' + s.mine.levels + ': ' + s.mine.says : (s.here ? 'Leste' : 'Oeste') + ' · ' + WEATHERS[s.sky.weather];
             hud.sky.classList.toggle('dull', s.sky.weather !== 0);
         }
         const min = Math.floor(s.time * 144) * 10;
@@ -465,6 +477,7 @@ window.UI = (() => {
                 b.disabled = s.hp >= s.maxHP && picked !== 149 && picked !== 173;
                 card.append(b);
             }
+            if (picked === 208 || picked === 209) card.append(button('main', ['Estudar a lição de hoje'], () => on.use(picked)));
             if (GADGETS[picked]) card.append(button('main', [GADGETS[picked]], () => { on.use(picked); closeMenu(); }));
             if (RIDES.has(picked)) card.append(button('main', ['Usar este'], () => { on.use(picked); closeMenu(); }, 'Sobe nele agora. A tecla M passa a preferir este'));
             const slot = s.slots.findIndex((x) => x.item === picked);
@@ -537,7 +550,8 @@ window.UI = (() => {
             else for (const p of k.practice) { const have = Math.min(p.n, S.know.did[p.key] || 0); kids.push(meter('xp', have, p.n, p.text + ': ' + have + ' de ' + p.n)); }
             return el('div', 'recipe know' + (known ? ' known' : lack.length ? ' no' : ' next'), [knowIcon(k.id), el('div', 'grow', kids)]);
         };
-        const kids = [el('p', 'chint', ['Cada saber vem depois de outros. Pratique para descobrir por conta própria, aprenda com alguém ou, se for complexo, estude um livro.'])];
+        const kids = [el('p', 'chint', ['Cada saber vem depois de outros. Pratique para descobrir por conta própria, aprenda com alguém ou, se for complexo, estude um livro.']),
+            el('div', 'recipe know tongue', [itemIcon(S.side ? 208 : 209), el('div', 'grow', [el('b', '', ['Língua do ' + (S.side ? 'Oeste' : 'Leste')]), meter('xp', Math.floor(S.know.tongue), 100, S.know.tongue >= 100 ? 'Você é fluente' : 'Você entende ' + Math.floor(S.know.tongue) + '%. Com 50% já dá para ensinar e aprender com eles')])])];
         W.eras.forEach((name, era) => {
             const list = W.tree.filter((k) => k.era === era);
             if (!list.length) return;
@@ -549,31 +563,161 @@ window.UI = (() => {
 
     // --- Map ---
     const LAND = { p: '#94ab6d', f: '#5d7f4d', q: '#a29d92', m: '#7f7a78', s: '#e6ebeb', w: '#5d6b4c', g: '#3d6242', b: '#dccb9e', i: '#c3dde6', a: '#6fa6b3', d: '#3f6f8c' };
+    // What only shows up close: see surveyLetters on the server.
+    const CLOSE = Object.assign({}, LAND, { r: '#b08a5e', t: '#46703f', o: '#8b868c', u: '#86a55c', h: '#a5694a', k: '#7c5a45', e: '#c98a4a', c: '#8a6242', n: '#3a3038', l: '#2c2733', f: '#e8873a', x: '#6d6470', y: '#57545f' });
+    const ZOOMS = [1, 2, 4, 8, 16, 24], NEAR = 4; // from NEAR on, tile by tile
     let mapCanvas = null, mapAt = 0, land = null, landVersion = -1;
+    // view: how close, and the tile in the middle. base is the land as last painted.
+    const view = { z: 1, x: 0, y: 0 }, base = document.createElement('canvas');
+    let baseKey = '', closeCount = 0;
+    const close = new Map(); // chunk -> { at, img, cells }, as the server told
+    const pxPerTile = () => mapCanvas.width / S.map.w * view.z;
+    const surface = (p) => S.above([p.x, p.y]);
+
+    function clampView() {
+        const w = S.map.w / view.z / 2, h = S.map.h / view.z / 2;
+        view.x = Math.max(w, Math.min(S.map.w - w, view.x)); view.y = Math.max(h, Math.min(S.map.h - h, view.y));
+        mapAt = 0;
+    }
+    // zoomTo changes how close the map is, keeping a tile in its place.
+    function zoomTo(z, tx = view.x, ty = view.y) {
+        z = Math.max(1, Math.min(ZOOMS[ZOOMS.length - 1], z));
+        const k = view.z / z;
+        view.x = tx + (view.x - tx) * k; view.y = ty + (view.y - ty) * k; view.z = z;
+        clampView();
+    }
+    const zoomStep = (d, tx, ty) => { const i = ZOOMS.indexOf(view.z); zoomTo(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + d))], tx, ty); };
+    function centerOnMe() { const [x, y] = surface(S.me); view.x = x / 32; view.y = y / 32; if (view.z < NEAR) view.z = 8; clampView(); }
+    // mapKey: what the keys do while the map is open. When it has the focus the
+    // arrows move it, under a cross in the middle. Reports whether it used one.
+    const crossOn = () => document.activeElement === mapCanvas;
+    function mapKey(key, step) {
+        if (tab !== 'map') return false;
+        if (key === '+' || key === '=') zoomStep(1);
+        else if (key === '-' || key === '_') zoomStep(-1);
+        else if (key === 'c') centerOnMe();
+        else if (!crossOn()) return false;
+        else if (key === 'escape') menu.body.querySelector('.maptools button').focus();
+        else if (step) {
+            const { x, y } = view, d = 60 / pxPerTile();
+            view.x += step[0] * d; view.y += step[1] * d; clampView();
+            if (view.x === x && view.y === y) return false; // at the edge: on to the buttons
+        }
+        else if (key === 'enter' || key === ' ' || key === 'e') on.goTo([view.x * 32, view.y * 32]);
+        else return false;
+        mapAt = 0;
+        return true;
+    }
+    function survey(msg) {
+        for (const { i, cells } of msg.chunks || []) {
+            const old = close.get(i);
+            if (old && old.cells === cells) { old.at = performance.now(); continue; }
+            const n = S.map.chunk, img = document.createElement('canvas');
+            img.width = img.height = n;
+            const c = img.getContext('2d');
+            for (let j = 0; j < cells.length; j++) { c.fillStyle = CLOSE[cells[j]] || LAND.p; c.fillRect(j % n, Math.floor(j / n), 1, 1); }
+            close.set(i, { at: performance.now(), img, cells });
+            closeCount++;
+        }
+        mapAt = 0;
+    }
+
     function mapTab() {
         mapCanvas = el('canvas', 'map');
-        mapCanvas.width = 1536; mapCanvas.height = 768;
-        mapCanvas.onclick = (e) => {
-            const r = mapCanvas.getBoundingClientRect();
-            on.goTo([(e.clientX - r.left) / r.width * S.map.w * 32, (e.clientY - r.top) / r.height * S.map.h * 32]);
-            mapAt = 0;
+        mapCanvas.width = 1536; mapCanvas.height = 768; mapCanvas.tabIndex = 0;
+        const tileAt = (e) => { const r = mapCanvas.getBoundingClientRect(), k = pxPerTile(); return [view.x + ((e.clientX - r.left) / r.width - 0.5) * mapCanvas.width / k, view.y + ((e.clientY - r.top) / r.height - 0.5) * mapCanvas.height / k]; };
+        let drag = null;
+        mapCanvas.onpointerdown = (e) => { if (e.button) return; e.preventDefault(); drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, far: false }; mapCanvas.setPointerCapture(e.pointerId); };
+        mapCanvas.onpointermove = (e) => {
+            if (!drag) return;
+            const dx = e.clientX - drag.x, dy = e.clientY - drag.y, k = mapCanvas.width / mapCanvas.getBoundingClientRect().width / pxPerTile();
+            if (Math.hypot(dx, dy) > 5) drag.far = true;
+            if (drag.far) { mapCanvas.classList.add('drag'); view.x = drag.vx - dx * k; view.y = drag.vy - dy * k; clampView(); }
         };
+        mapCanvas.onpointerup = (e) => {
+            mapCanvas.classList.remove('drag');
+            if (drag && !drag.far) { const [x, y] = tileAt(e); on.goTo([x * 32, y * 32]); mapAt = 0; }
+            drag = null;
+        };
+        mapCanvas.onpointercancel = () => { drag = null; mapCanvas.classList.remove('drag'); };
+        mapCanvas.onwheel = (e) => { e.preventDefault(); if (e.deltaY) zoomStep(e.deltaY < 0 ? 1 : -1, ...tileAt(e)); };
+        clampView();
         const camp = S.map.camps[S.side], go = (label, spot) => button('main', [label], () => { on.goTo(spot); closeMenu(); });
         const ways = [go('Ir ao acampamento', [(camp[0] + 0.5) * 32, (camp[1] + 2.5) * 32])];
         if (S.home) ways.push(go('Ir para casa', S.home));
         if (S.left) ways.push(go('Buscar minha trouxa', S.left));
+        const mines = S.map.mines.filter((m) => S.name && m.owner === S.name);
+        mines.forEach((m, i) => ways.push(go('Ir à minha mina' + (mines.length > 1 ? ' ' + (i + 1) : ''), [(m.tx + 0.5) * 32, (m.ty + 1.5) * 32])));
         for (const id of S.map.heard) {
             const p = S.map.places[id];
             if (p.side === S.here) ways.push(go(p.kind === 3 ? 'Ir ao covil do dragão' : 'Ir à aldeia dos ' + folkName(p), [(p.tx + 0.5) * 32, (p.ty + 2.5) * 32]));
         }
         if (S.guide) ways.push(button('main second', ['Tirar a seta'], () => { on.goTo(null); mapAt = 0; }));
         const key = (color, text) => { const i = el('i'); i.style.background = color; return el('span', '', [i, text]); };
-        return el('div', 'mapbox', [mapCanvas, el('div', 'legend', [key('#e23f35', 'Você'), key('#3f7fd0', 'Outros jogadores'), key('#e8873a', 'Fogueiras dos clãs'), key('#7fdc5a', 'Sua casa'), key('#c9826b', 'Outras casas'), ...(S.map.heard.length ? [key('#8a5fc0', 'Outros povos')] : []), key('#ffcf4d', 'Para onde ir')]),
-            el('div', 'legend', [...ways, el('span', 'chint', ['O mapa clareia por onde você passa. Clique nele para marcar um lugar.'])])]);
+        const tool = (label, title, act) => { const b = button('main second', [label], act); b.title = title; return b; };
+        return el('div', 'mapbox', [el('div', 'maptools', [tool('−', 'Afastar', () => zoomStep(-1)), tool('+', 'Aproximar', () => zoomStep(1)), tool('Onde estou', 'Aproximar de você', centerOnMe), tool('Mundo inteiro', 'Ver tudo', () => zoomTo(1)),
+            el('span', 'chint', ['Roda do mouse ou + e − aproximam. Arraste para mover, clique para marcar.'])]),
+        mapCanvas, el('div', 'legend', [...ways, el('span', 'chint', ['O mapa clareia por onde você passa.'])]),
+            el('div', 'legend', [key('#e23f35', 'Você'), key('#3f7fd0', 'Outros jogadores'), key('#e8873a', 'Fogueiras dos clãs'), key('#7fdc5a', 'Sua casa'), key('#c9826b', 'Outras casas'), ...(S.map.mines.length ? [key('#3a3038', 'Minas')] : []), ...(S.map.heard.length ? [key('#8a5fc0', 'Outros povos')] : []), key('#ffcf4d', 'Para onde ir')])]);
     }
     const seenAt = (tx, ty) => { const m = S.map, i = Math.floor(ty / m.chunk) * m.cw + Math.floor(tx / m.chunk); return !!(m.seen[i >> 3] & (1 << (i & 7))); };
+
+    // askClose asks for the chunks in view that aren't known, or not lately.
+    let askedAt = 0;
+    function askClose(x0, y0, x1, y1) {
+        const now = performance.now(), m = S.map, want = [];
+        if (now - askedAt < 250) return;
+        for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+            const i = cy * m.cw + cx, c = close.get(i);
+            if (seenAt(cx * m.chunk, cy * m.chunk) && (!c || now - c.at > 20000)) want.push([(c ? 1e6 : 0) + Math.hypot((cx + 0.5) * m.chunk - view.x, (cy + 0.5) * m.chunk - view.y), i]);
+        }
+        if (!want.length) return;
+        askedAt = now;
+        on.ask('survey', { list: want.sort((a, b) => a[0] - b[0]).slice(0, 24).map((w) => w[1]) });
+    }
+    // paintClose draws a chunk with a shape for each thing on it.
+    function paintClose(c, cells, x, y, k) {
+        const n = S.map.chunk, dot = (px, py, r, color) => { c.fillStyle = color; c.beginPath(); c.arc(px, py, r, 0, 7); c.fill(); };
+        for (let j = 0; j < cells.length; j++) {
+            const t = cells[j], px = x + (j % n + 0.5) * k, py = y + (Math.floor(j / n) + 0.5) * k;
+            if (t === 't') { dot(px, py + k * 0.12, k * 0.62, '#2f5232'); dot(px - k * 0.1, py - k * 0.08, k * 0.44, '#5d8c4c'); }
+            else if (t === 'o') { dot(px, py, k * 0.5, '#6d6870'); dot(px - k * 0.1, py - k * 0.12, k * 0.32, '#aaa5a8'); }
+            else if (t === 'e') { dot(px, py, k * 0.5, '#6d6870'); dot(px, py, k * 0.26, '#f0b04c'); }
+            else if (t === 'u') dot(px, py, k * 0.3, '#6f9148');
+            else if (t === 'n') { dot(px, py, k * 0.7, '#6b4b36'); dot(px, py + k * 0.1, k * 0.46, '#1d1820'); }
+            else if (t === 'f') { dot(px, py, k * 0.7, 'rgba(255,190,80,0.6)'); dot(px, py, k * 0.4, '#e8602c'); }
+            else if (t === 'x') { c.fillStyle = '#c9c2c6'; c.fillRect(px - k * 0.5, py - k * 0.12, k, k * 0.24); }
+        }
+    }
+    const BARE = { t: 'g', o: 'q', e: 'q', u: 'p', n: 'q', f: 'r', x: 'r' }; // what is under each of those
+    function paintLand(x0, y0, k) {
+        const m = S.map, c = base.getContext('2d'), W = base.width, H = base.height, n = m.chunk;
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.fillStyle = '#cdbd97'; c.fillRect(0, 0, W, H);
+        c.fillStyle = 'rgba(120,94,60,0.16)';
+        for (let i = 0; i < 420; i++) c.fillRect(Art.hash(i, 1, 3) * W, Art.hash(i, 2, 3) * H, 26 * Art.hash(i, 3, 3), 1.4);
+        c.imageSmoothingEnabled = true;
+        c.drawImage(land, -x0 * k, -y0 * k, m.w * k, m.h * k);
+        if (view.z < NEAR) return;
+        const cx0 = Math.max(0, Math.floor(x0 / n)), cy0 = Math.max(0, Math.floor(y0 / n)), cx1 = Math.min(m.cw - 1, Math.floor((x0 + W / k) / n)), cy1 = Math.min(m.h / n - 1, Math.floor((y0 + H / k) / n));
+        c.imageSmoothingEnabled = false;
+        for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+            const q = close.get(cy * m.cw + cx);
+            if (!q) continue;
+            const x = (cx * n - x0) * k, y = (cy * n - y0) * k;
+            if (k < 4) { c.drawImage(q.img, x, y, n * k, n * k); continue; }
+            if (!q.ground) {
+                q.ground = document.createElement('canvas'); q.ground.width = q.ground.height = n;
+                const g = q.ground.getContext('2d');
+                for (let j = 0; j < q.cells.length; j++) { g.fillStyle = CLOSE[BARE[q.cells[j]] || q.cells[j]] || LAND.p; g.fillRect(j % n, Math.floor(j / n), 1, 1); }
+            }
+            c.drawImage(q.ground, x, y, n * k, n * k);
+        }
+        if (k >= 4) for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) { const q = close.get(cy * m.cw + cx); if (q) paintClose(c, q.cells, (cx * n - x0) * k, (cy * n - y0) * k, k); }
+    }
+
     function paintMap() {
-        const m = S.map, c = mapCanvas.getContext('2d'), k = mapCanvas.width / m.w;
+        const m = S.map, c = mapCanvas.getContext('2d'), k = pxPerTile(), W = mapCanvas.width, H = mapCanvas.height, x0 = view.x - W / k / 2, y0 = view.y - H / k / 2;
         if (landVersion !== m.version) {
             landVersion = m.version;
             const n = m.w / m.cell;
@@ -585,33 +729,42 @@ window.UI = (() => {
                 if (seenAt(x * m.cell, y * m.cell)) { l.fillStyle = LAND[m.cells[i]] || LAND.p; l.fillRect(x, y, 1, 1); }
             }
         }
-        c.fillStyle = '#cdbd97'; c.fillRect(0, 0, mapCanvas.width, mapCanvas.height);
-        c.fillStyle = 'rgba(120,94,60,0.16)';
-        for (let i = 0; i < 420; i++) c.fillRect(Art.hash(i, 1, 3) * 1536, Art.hash(i, 2, 3) * 768, 26 * Art.hash(i, 3, 3), 1.4);
-        c.imageSmoothingEnabled = true;
-        c.drawImage(land, 0, 0, mapCanvas.width, mapCanvas.height);
+        if (view.z >= NEAR) askClose(Math.max(0, Math.floor(x0 / m.chunk)), Math.max(0, Math.floor(y0 / m.chunk)), Math.min(m.cw - 1, Math.floor((x0 + W / k) / m.chunk)), Math.min(m.h / m.chunk - 1, Math.floor((y0 + H / k) / m.chunk)));
+        const key = [view.z, x0.toFixed(2), y0.toFixed(2), m.version, closeCount].join();
+        if (key !== baseKey) { baseKey = key; base.width = W; base.height = H; paintLand(x0, y0, k); }
+        c.drawImage(base, 0, 0);
         c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+        const sx = (tx) => (tx - x0) * k, sy = (ty) => (ty - y0) * k;
         const text = (t, x, y, size) => { c.font = '700 ' + size + 'px "Noto Serif", Georgia, serif'; c.lineWidth = 6; c.strokeStyle = 'rgba(255,250,235,0.9)'; c.strokeText(t, x, y); c.fillStyle = '#2b2730'; c.fillText(t, x, y); };
-        const dot = (x, y, r, color) => { c.beginPath(); c.arc(x / 32 * k, y / 32 * k, r, 0, 7); c.fillStyle = color; c.fill(); c.strokeStyle = '#fffaf0'; c.lineWidth = 3; c.stroke(); };
+        const dot = (tx, ty, r, color) => { c.beginPath(); c.arc(sx(tx), sy(ty), r, 0, 7); c.fillStyle = color; c.fill(); c.strokeStyle = '#fffaf0'; c.lineWidth = 3; c.stroke(); };
         for (const b of m.builds.values()) {
             if (b.kind !== 1 || !seenAt(b.tx, b.ty)) continue;
             const mine = S.name && b.owner === S.name;
-            dot((b.tx + b.w / 2) * 32, (b.ty + b.h / 2) * 32, mine ? 11 : 7, mine ? '#7fdc5a' : '#c9826b');
+            dot(b.tx + b.w / 2, b.ty + b.h / 2, mine ? 11 : 7, mine ? '#7fdc5a' : '#c9826b');
+            if (view.z >= NEAR) text(mine ? 'Sua casa' : b.owner, sx(b.tx + b.w / 2), sy(b.ty + b.h / 2) - 24, 19);
+        }
+        for (const b of m.mines) {
+            const mine = S.name && b.owner === S.name;
+            if (!mine && !seenAt(b.tx, b.ty)) continue;
+            dot(b.tx + 0.5, b.ty + 0.5, mine ? 9 : 7, '#3a3038');
+            if (view.z >= NEAR) text(mine ? 'Sua mina' : 'Mina de ' + b.owner, sx(b.tx + 0.5), sy(b.ty + 0.5) + 25, 18);
         }
         m.camps.forEach(([tx, ty], side) => {
             if (side !== S.side && !seenAt(tx, ty)) return;
-            dot(tx * 32, ty * 32, 10, '#e8873a');
-            text(side === S.side ? 'Seu clã' : 'Clã do ' + (side ? 'Leste' : 'Oeste'), tx * k, ty * k - 26, 24);
+            dot(tx, ty, 10, '#e8873a');
+            text(side === S.side ? 'Seu clã' : 'Clã do ' + (side ? 'Leste' : 'Oeste'), sx(tx), sy(ty) - 26, 24);
         });
         for (const id of m.heard) {
-            const p = m.places[id], x = p.tx * k, y = p.ty * k;
+            const p = m.places[id], x = sx(p.tx), y = sy(p.ty);
             if (p.kind === 3) { c.strokeStyle = '#fffaf0'; c.lineWidth = 9; const cross = () => { c.beginPath(); c.moveTo(x - 8, y - 8); c.lineTo(x + 8, y + 8); c.moveTo(x + 8, y - 8); c.lineTo(x - 8, y + 8); c.stroke(); }; cross(); c.strokeStyle = '#b3262c'; c.lineWidth = 4.5; cross(); text('Dragão', x, y + 24, 20); continue; }
-            dot(p.tx * 32, p.ty * 32, 9, '#8a5fc0'); text(folkName(p)[0].toUpperCase() + folkName(p).slice(1), x, y - 24, 21);
+            dot(p.tx, p.ty, 9, '#8a5fc0'); text(folkName(p)[0].toUpperCase() + folkName(p).slice(1), x, y - 24, 21);
         }
-        for (const o of S.others.values()) { dot(o.x, o.y, 8, '#3f7fd0'); text(o.name, o.x / 32 * k, o.y / 32 * k + 24, 18); }
-        if (S.guide) dot(S.guide[0], S.guide[1], 10, '#ffcf4d');
-        dot(S.me.x, S.me.y, 11, '#e23f35');
-        text('Oeste', 90, 30, 26); text('Leste', 1446, 30, 26);
+        for (const o of S.others.values()) { const [x, y] = surface(o); dot(x / 32, y / 32, 8, '#3f7fd0'); text(o.name, sx(x / 32), sy(y / 32) + 24, 18); }
+        if (S.guide) { const [x, y] = S.above(S.guide); dot(x / 32, y / 32, 10, '#ffcf4d'); }
+        const [mx, my] = surface(S.me);
+        dot(mx / 32, my / 32, 11, '#e23f35');
+        if (view.z === 1) { text('Oeste', 90, 30, 26); text('Leste', W - 90, 30, 26); }
+        if (crossOn()) { c.strokeStyle = 'rgba(43,39,48,0.85)'; c.lineWidth = 4; c.beginPath(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(W / 2 + a * 8, H / 2 + b * 8); c.lineTo(W / 2 + a * 26, H / 2 + b * 26); } c.stroke(); }
     }
 
     function helpTab() {
@@ -656,7 +809,7 @@ window.UI = (() => {
     }
 
     // --- Windows without a mouse ---
-    const controls = (root) => [...root.querySelectorAll('button, input, select')].filter((b) => !b.disabled && b.offsetParent);
+    const controls = (root) => [...root.querySelectorAll('button, input, select, canvas.map')].filter((b) => !b.disabled && b.offsetParent);
     // keepFocus remembers which control had the focus; what it returns gives it
     // back after the window is drawn again.
     function keepFocus(root) {
@@ -710,6 +863,17 @@ window.UI = (() => {
     }
 
     // --- Talking to the clan ---
+    // tongueRow says how much is understood, and offers a class.
+    function tongueRow(m) {
+        const t = m.tongue, kids = [itemIcon(t.side ? 209 : 208), el('div', 'grow', [meter('xp', t.knows, 100, 'Língua do ' + (t.side ? 'Leste' : 'Oeste') + ': você entende ' + t.knows + '%'),
+            el('p', 'small', [t.explains ? 'Já dá para ensinar e aprender com eles.' : 'Para trocar, basta apontar. Para ensinar e aprender, é preciso entender metade.'])])];
+        if (t.class) {
+            const b = button('main', [t.done ? 'Amanhã tem mais' : 'Aula de hoje'], () => on.ask('class', { npc: m.npc }));
+            b.disabled = t.done || has(t.class.item) < t.class.count;
+            kids.push(counted(t.class, has(t.class.item)), b);
+        }
+        return el('div', 'offer tongue', kids);
+    }
     function showTalk(m, npc) {
         openPopup('talk', 'talkbox', m, (m) => {
             const rows = [];
@@ -737,6 +901,7 @@ window.UI = (() => {
                 if (mine.length) list.push(el('h3', 'group', [TITLE[kind]]), ...mine);
             }
             return [el('div', 'talkhead', [person(Art.folkLook(npc ? npc.side : 0, npc ? npc.role : 0, m.era), 'head', 300), el('div', 'grow', [el('div', 'chead', [el('span', '', [m.name, el('small', '', [m.role])]), button('', ['Fechar'], closePopup)]), el('p', 'dlgline', [m.says])])]),
+                ...(m.tongue ? [tongueRow(m)] : []),
                 ...(list.length ? [el('div', 'scroll', list)] : [])];
         });
     }
@@ -746,13 +911,13 @@ window.UI = (() => {
         openPopup('meet', 'talkbox', m, (m) => {
             const who = m.name || 'visitante';
             const teach = m.teach.slice().sort((a, b) => !!b.ready - !!a.ready).map((t) => {
-                const k = knowOf(t.know), ok = t.ready && !t.book, b = button('main', ['Ensinar'], () => on.ask('teach', { to: m.id, know: t.know }));
+                const k = knowOf(t.know), ok = t.ready && !t.book && !m.apart, b = button('main', ['Ensinar'], () => on.ask('teach', { to: m.id, know: t.know }));
                 b.disabled = !ok;
                 return el('div', 'offer' + (ok ? '' : ' no'), [knowIcon(t.know), el('div', 'grow', [el('b', '', [k.name]), el('p', 'small', [t.book ? 'Só com um livro' : t.ready ? k.text : 'Ainda falta aprender o que vem antes: ' + k.needs.map(knowName).join(', ')])]), b]);
             });
             const give = bagItems().map(([id, n]) => button('slot', [itemIcon(id), el('em', '', [String(n)])], (e) => on.ask('give', { to: m.id, item: id, n: e.shiftKey ? n : 1 }), 'Dar ' + itemName(id)));
             return [el('div', 'talkhead', [person(Art.dressed(other.look || '000000000', other.wear || 0, other.side || 0), 'head', 300), el('div', 'grow', [el('div', 'chead', [el('span', '', [who, el('small', '', [W.eras[m.era] || ''])]), button('', ['Fechar'], closePopup)]),
-                el('p', 'dlgline', [teach.length ? 'O que você quer ensinar ou dar?' : who + ' já sabe tudo o que você sabe.'])])]),
+                el('p', 'dlgline', [m.apart ? 'Vocês não falam a mesma língua. Dá para dar coisas; para ensinar, um dos dois precisa entender metade da língua do outro.' : teach.length ? 'O que você quer ensinar ou dar?' : who + ' já sabe tudo o que você sabe.'])])]),
             el('div', 'scroll', [...(teach.length ? [el('h3', 'group', ['Ensinar']), ...teach] : []),
                 el('h3', 'group', ['Dar']), give.length ? el('div', 'gifts', give) : el('p', 'chint', ['Sua bolsa está vazia.']), el('p', 'chint', ['Cada clique dá um. Com Shift, dá a pilha.'])])];
         });
@@ -1059,7 +1224,7 @@ window.UI = (() => {
 
     return {
         el, button, itemIcon, itemName, folkName, seasonsOf, person, start, update, refresh, begin, titleScene, toast, learned,
-        showTalk, showMeet, showHome, showChest, showStall, showShelf, showFactory, showWire, fainted, GADGETS, showPause, pauseBack, move, closePopup, openMenu, closeMenu, toggleMenu,
+        showTalk, showMeet, showHome, showChest, showStall, showShelf, showFactory, showWire, fainted, GADGETS, showPause, pauseBack, move, mapKey, survey, closePopup, openMenu, closeMenu, toggleMenu,
         get menuOpen() { return !!tab; },
         get popup() { return popup ? popup.kind : ''; },
         get creating() { return !!first; },

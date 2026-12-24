@@ -44,6 +44,41 @@ Jangada serve para lagos e para a beira do mar, não para o mar fundo.
 Os outros povos vêm do folclore, que é de todos. Tolkien serve de inspiração
 para o clima, mas nomes e personagens dele não entram.
 
+## Os idiomas
+
+Oeste e Leste não falam a mesma língua. O que alguém do outro lado diz, morador
+ou jogador, sai em palavras de lá, e cada palavra fica clara quando a pessoa a
+aprende. O conhecimento da língua vai de 0 a 100, que é ser fluente.
+
+| Como se aprende | Quanto |
+|---|---|
+| viver perto de gente de lá | 6 por dia |
+| conversar com um morador de lá | 1 por morador, por dia |
+| ouvir jogadores de lá, por perto | meio ponto por fala, até 4 por dia |
+| aula com o ancião de lá, por seis frutinhas | 8, uma vez por dia |
+| lição da cartilha, para quem sabe ler | 10, uma vez por dia |
+
+Trocar coisas funciona sempre, apontando. Para ensinar e aprender é preciso
+entender metade. A cartilha vem de quem escreve livros em cada clã, ou de um
+jogador que fale bem a língua e saiba escrever livros.
+
+## As minas
+
+Quem sabe Mineração, da Idade dos Metais, pode abrir uma entrada em qualquer
+terra livre, até cinco por pessoa. São seis níveis, ligados por escadas.
+
+- **O que há lá embaixo depende da terra de cima.** Carvão e cobre no campo,
+  salitre e ametista na praia, enxofre no pântano, ferro e ouro na montanha.
+  Quanto mais fundo, mais coisa rara. O diamante só existe nos níveis fundos.
+- **O perigo também.** Debaixo da própria casa os três primeiros níveis são
+  seguros. No campo há morcegos e lobos; na montanha, no pântano, no gelo e perto
+  do covil do dragão, golens, vampiros, ietis e ogros. Em lugar perigoso, cavar
+  às vezes derruba pedras do teto.
+- É sempre escuro, não chove nem faz frio, e só se anda a pé.
+- Qualquer um pode entrar e cavar, menos debaixo da casa de alguém: ali, só o
+  dono. Fechar a mina devolve a entrada, se não houver ninguém nem nada
+  construído dentro.
+
 ## O dia e a noite
 
 O dia é mais calmo: o que ataca fica longe e quase tudo foge. À noite as feras
@@ -62,14 +97,14 @@ Não há pontos para distribuir.
 |---|---|---|---|
 | 1. Pedra | fogo, lança, caça, cozinha, couro, remédio de ervas | tenda, cabana | jogável |
 | 2. Campos | plantio, cerâmica, pesca, criação, jangada, tecido | casa simples | jogável |
-| 3. Metais | cobre, bronze, ferro, escrita, livros, cavalo, barco | casa grande | jogável |
+| 3. Metais | cobre, bronze, ferro, escrita, livros, cavalo, barco, minas | casa grande | jogável |
 | 4. Reinos | vikings e samurais, ninjas, castelos, moinhos, moeda, navios | casa de pedra, castelo | jogável |
 | 5. Impressão | imprensa, pólvora, mosquete, lentes, cirurgia, bibliotecas, carruagem, balão | palácio | jogável |
 | 6. Indústria | vapor, trem, fábricas, telégrafo, rifle, vacina, adubo, luz de gás, bicicleta, navio a vapor | mansão | jogável |
 | 7. Motores | petróleo, eletricidade, carros, asfalto, trator, aviões, geladeira, rádio, ferramentas a motor, metralhadora, antibiótico | prédio | jogável |
 | 8. Informação | computadores, internet, foguetes de carga pequena, satélites, robôs simples | casa moderna | planejada |
 | 9. Inteligência | IA, robôs inteligentes, automação que decide sozinha | casa inteligente | planejada |
-| 10. Espaço | foguetes tripulados, estação, outros mundos | base espacial | planejada |
+| 10. Espaço | foguetes tripulados, estação, a Lua e suas ruínas, seres iluminados, outros mundos | base espacial | planejada |
 
 Os foguetes chegam em dois passos: na era 8 levam só carga pequena, o bastante
 para pôr satélites em órbita; levar gente fica para a era 10. Os robôs também: na
@@ -80,6 +115,28 @@ anões e tengu, nas montanhas, vendem o livro da forja; elfos e kitsune, nas
 grandes florestas, vendem os do arco longo e do elixir. São os únicos saberes que
 ninguém descobre por conta própria. O ancião do clã conta onde eles vivem a quem
 chega à Idade dos Metais, e os povos das montanhas contam onde dorme o dragão.
+
+## A Lua e os seres iluminados (era 10)
+
+Quem chega à Lua encontra os restos de uma civilização antiga. Investigar as
+ruínas revela os segredos dela, um a um. Quem resolve todos se torna um **ser
+iluminado**:
+
+- domina todos os saberes humanos;
+- vai para qualquer lugar do mundo pelo mapa;
+- não é mais inimigo dos monstros;
+- entende e conversa com tudo o que vive: monstros, animais, árvores e plantas;
+- não fere ninguém, não sofre dano e cura qualquer ser;
+- assume qualquer aparência do jogo, seja de animal, elfo ou gente de qualquer
+  povo, mas sempre com uma leve aura de luz em volta do corpo;
+- alcança lugares antes fechados. A meta passa a ser ajudar os outros seres e
+  descobrir os segredos do universo.
+
+Só elfos e seres iluminados falam com os animais e a natureza. Os kitsune, que
+são o povo da floresta no Leste, devem ter o mesmo dom, para os dois lados
+continuarem iguais: **a confirmar**.
+
+Depende dos foguetes tripulados. Até lá, nada disto está no jogo.
 
 ## Regras para as próximas eras
 

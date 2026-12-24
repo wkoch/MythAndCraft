@@ -63,6 +63,24 @@ func main() {
 		MapCH:    wcfg.MapCH,
 	})
 
+	// Homes, campfires, what the clans know, what will grow back. The mines come
+	// first: the tile edits inside them need them.
+	things, err := st.LoadThings()
+	if err != nil {
+		log.Fatalf("store: load things: %v", err)
+	}
+	restore := func(mines bool) {
+		for _, t := range things {
+			if (t.Kind == "mine") != mines {
+				continue
+			}
+			if err := world.Restore(t.Kind, t.ID, t.Data); err != nil {
+				log.Printf("server: skipping %s %s: %v", t.Kind, t.ID, err)
+			}
+		}
+	}
+	restore(true)
+
 	// Apply persisted tile edits before anything that depends on them.
 	overrides, err := st.LoadTileOverrides()
 	if err != nil {
@@ -87,16 +105,7 @@ func main() {
 		log.Printf("server: loaded %d containers", len(containers))
 	}
 
-	// Homes, campfires, what the clans know, what will grow back.
-	things, err := st.LoadThings()
-	if err != nil {
-		log.Fatalf("store: load things: %v", err)
-	}
-	for _, t := range things {
-		if err := world.Restore(t.Kind, t.ID, t.Data); err != nil {
-			log.Printf("server: skipping %s %s: %v", t.Kind, t.ID, err)
-		}
-	}
+	restore(false)
 	world.Open()
 
 	// The date and weather continue where they stopped.

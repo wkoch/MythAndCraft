@@ -3,7 +3,7 @@
 (() => {
     'use strict';
 
-    const { T, TAU, INK, rng, hash, ell, box, poly, smooth, line, limb, vgrad, shade, shadow, eye, leaf, fit, heldTool, ingot, ORES, ICONS, thatch, shoji, WORN } = Art.kit;
+    const { T, TAU, INK, rng, hash, ell, box, poly, smooth, line, limb, hoof, vgrad, shade, shadow, eye, leaf, fit, heldTool, ingot, ORES, ICONS, thatch, shoji, WORN } = Art.kit;
     const GOLD = '#e2b24e', SNOW = '#f3f7f9';
 
     // =====================================================================
@@ -315,7 +315,7 @@
         wing(16, lo, 0.8);
         // Tail.
         line(c, [-34, -28, -62, -20, -84, -24, -98, -40 + Math.sin(t * 0.5) * 5], INK, 15); line(c, [-34, -28, -62, -20, -84, -24, -98, -40 + Math.sin(t * 0.5) * 5], f, 12); poly(c, [-94, -36, -112, -56 + Math.sin(t * 0.5) * 5, -90, -52], lo, INK, 1.5);
-        for (const [x, k, col] of [[-22, -1, lo], [28, 1, lo], [-32, 1, f], [18, -1, f]]) { limb(c, x, -26, x + s * k * 8, -6, 11, col); smooth(c, [x + s * k * 8 - 7, 0, x + s * k * 8 - 6, -8, x + s * k * 8 + 6, -8, x + s * k * 8 + 12, 0], col, INK, 1.4); for (const d of [2, 6, 10]) ell(c, x + s * k * 8 + d, -1.4, 1.7, 1.3, '#f4ead2', INK, 0.7); }
+        for (const [x, k, col] of [[-22, -1, lo], [28, 1, lo], [-32, 1, f], [18, -1, f]]) { const u = hoof(t, moving, k); limb(c, x, -26, x + s * k * 8, -6 - u, 11, col); smooth(c, [x + s * k * 8 - 7, -u, x + s * k * 8 - 6, -8 - u, x + s * k * 8 + 6, -8 - u, x + s * k * 8 + 12, -u], col, INK, 1.4); for (const d of [2, 6, 10]) ell(c, x + s * k * 8 + d, -1.4 - u, 1.7, 1.3, '#f4ead2', INK, 0.7); }
         smooth(c, [-46, -34, -28, -54, 6, -58, 34, -50, 40, -30, 20, -16, -20, -15, -40, -22], f, INK, 2); smooth(c, [-28, -20, 0, -26, 32, -32, 34, -24, 14, -16, -16, -15], hi); for (const x of [-18, -6, 6, 18]) line(c, [x, -17, x + 3, -26], shade(hi, 0.76), 1.4);
         for (let x = -40, i = 0; x < 28; x += 11, i++) poly(c, [x, -46 - Math.sin((x + 46) / 26) * 9, x + 5, -60 - Math.sin((x + 46) / 26) * 9, x + 11, -48 - Math.sin((x + 52) / 26) * 9], lo, INK, 1.2);
         // Neck and head.

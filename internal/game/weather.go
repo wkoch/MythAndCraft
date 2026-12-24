@@ -2,6 +2,7 @@ package game
 
 import (
 	"math/rand"
+	"time"
 
 	"github.com/wkoch/MythAndCraft/internal/proto"
 	"github.com/wkoch/MythAndCraft/internal/store"
@@ -42,9 +43,13 @@ var weatherNews = [weatherKinds]string{
 const (
 	boltWarningTicks = 26  // 1.3 s to step away
 	boltTicks        = 140 // average time between strikes near a player: 7 s
-	boltRadius       = 52.0
-	boltDamage       = 25
+	boltRadius       = 58.0
+	boltDamage       = 40 // armor is no help: it's metal
+	boltMobDamage    = 70
 	boltSpread       = 220.0
+	boltAims         = 0.55 // how often it goes for something that stands out
+	boltAimReach     = 300.0
+	boltBurns        = 40.0 // trees this close catch fire
 )
 
 // bolt is a lightning strike about to land.
@@ -96,16 +101,52 @@ func (w *World) setWeather(k Weather, ticks int) {
 	w.broadcastSys(weatherNews[k])
 }
 
+// boltSpot picks where lightning falls near a player: often on whatever stands
+// out there, be it someone, an animal or a tree.
+func (w *World) boltSpot(p *Player) (x, y float64) {
+	if mobRNG.Float64() < boltAims {
+		var spots [][2]float64
+		add := func(x, y float64) {
+			if near(p.X, p.Y, x, y, boltAimReach) && !w.inSafeZone(x, y) {
+				spots = append(spots, [2]float64{x, y})
+			}
+		}
+		for _, q := range w.players {
+			if !q.Away && q.Sleep != SleepBed {
+				add(q.X, q.Y)
+			}
+		}
+		for _, m := range w.mobs {
+			add(m.X, m.Y)
+		}
+		for _, a := range w.animals {
+			add(a.X, a.Y)
+		}
+		tx, ty := p.tile()
+		for range 12 {
+			bx, by := tx+mobRNG.Intn(17)-8, ty+mobRNG.Intn(13)-6
+			if w.tmap.InBounds(bx, by) && w.tmap.GetTile(bx, by) == tilemap.TileTree {
+				add(tileCenter(bx, by))
+				break
+			}
+		}
+		if len(spots) > 0 {
+			s := spots[mobRNG.Intn(len(spots))]
+			return s[0], s[1]
+		}
+	}
+	return p.X + (mobRNG.Float64()*2-1)*boltSpread, p.Y + (mobRNG.Float64()*2-1)*boltSpread
+}
+
 // tickStorm drops lightning near players in the open, outside the village.
 // Each strike is announced first, so it can be dodged.
 func (w *World) tickStorm() {
 	if w.weather == Storm {
 		for _, p := range w.players {
-			if p.Away || p.Sleep == SleepBed || mobRNG.Intn(boltTicks) != 0 {
+			if p.Away || p.Sleep == SleepBed || w.under(p.Y) || mobRNG.Intn(boltTicks) != 0 {
 				continue
 			}
-			x := p.X + (mobRNG.Float64()*2-1)*boltSpread
-			y := p.Y + (mobRNG.Float64()*2-1)*boltSpread
+			x, y := w.boltSpot(p)
 			if w.inSafeZone(x, y) || w.boltNear(x, y) {
 				continue
 			}
@@ -125,10 +166,8 @@ func (w *World) tickStorm() {
 			left = append(left, b)
 			continue
 		}
+		w.boltLands(b, time.Now())
 		for _, p := range w.players {
-			if !p.Away && p.Sleep != SleepBed && near(p.X, p.Y, b.X, b.Y, boltRadius) {
-				w.applyMobHit(p, boltDamage)
-			}
 			// That is how many first saw fire.
 			if !p.Away && near(p.X, p.Y, b.X, b.Y, 420) && p.canLearn(KnowFire) {
 				w.learn(p, KnowFire, proto.LearnedFromLightning, "")
@@ -136,6 +175,72 @@ func (w *World) tickStorm() {
 		}
 	}
 	w.bolts = left
+}
+
+// boltLands hurts every living thing around a strike and sets fire to trees.
+func (w *World) boltLands(b bolt, now time.Time) {
+	for _, p := range w.players {
+		if !p.Away && p.Sleep != SleepBed && near(p.X, p.Y, b.X, b.Y, boltRadius) && !w.inSafeZone(p.X, p.Y) {
+			w.drain(p, boltDamage)
+			p.Sleep = Awake
+			w.stopFishing(p)
+			w.sendSysMsg(p, "Um raio atingiu você!")
+		}
+	}
+	for _, m := range w.mobList() {
+		r := boltRadius + mobTypes[m.Type].Size/2
+		switch {
+		case near(m.X, m.Y, b.X, b.Y, r):
+			w.woundMob(m, boltMobDamage)
+			fallthrough
+		case near(m.X, m.Y, b.X, b.Y, 3*boltRadius) && !mobTypes[m.Type].Bold:
+			m.Spooked, m.SpookX, m.SpookY = now.Add(4*time.Second), b.X, b.Y
+		}
+	}
+	// Nobody loses a cow to the weather, but it takes a while to give milk again.
+	for _, a := range w.animals {
+		if !near(a.X, a.Y, b.X, b.Y, boltRadius) || w.inSafeZone(a.X, a.Y) {
+			continue
+		}
+		a.LastProduceAt = now
+		a.OriginX, a.OriginY = a.X, a.Y
+		if w.persister != nil {
+			w.persister.RecordAnimal(a.ID, uint8(a.Type), a.X, a.Y, a.Owner, now, false)
+		}
+		w.effect("zap", a.X, a.Y, effectReach, 0)
+		for _, p := range w.players {
+			if p.Name != "" && p.Name == a.Owner {
+				w.sendSysMsg(p, "Um raio assustou e machucou um animal seu. Ele vai levar um tempo para voltar a produzir.")
+			}
+		}
+	}
+	tx, ty := int(b.X)/tilemap.TileSize, int(b.Y)/tilemap.TileSize
+	for by := ty - 1; by <= ty+1; by++ {
+		for bx := tx - 1; bx <= tx+1; bx++ {
+			x, y := tileCenter(bx, by)
+			if !w.tmap.InBounds(bx, by) || !near(x, y, b.X, b.Y, boltBurns) {
+				continue
+			}
+			switch t := w.tmap.GetTile(bx, by); t {
+			case tilemap.TileTree:
+				if w.tmap.GeneratedAt(bx, by) == t {
+					w.growBack(bx, by, t, regrowDays(t))
+				}
+				w.put(bx, by, w.tmap.GroundAt(bx, by))
+				w.dropOnGround(ItemCoal, 2, x-8, y)
+				w.dropOnGround(ItemWood, 1, x+8, y+4)
+				w.effect("burn", x, y, effectReach, 0)
+			case tilemap.TileTallGrass, tilemap.TileBush:
+				if w.zoneAt(bx, by) == nil {
+					w.growBack(bx, by, t, 1)
+					w.put(bx, by, w.tmap.GroundAt(bx, by))
+					w.effect("burn", x, y, effectReach, 0)
+				}
+			case tilemap.TileKeg:
+				w.fuses[[2]int{bx, by}] = fuse{w.clock + 1, ""}
+			}
+		}
+	}
 }
 
 // boltNear keeps strikes apart, so a crowd isn't carpeted with lightning.

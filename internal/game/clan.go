@@ -529,14 +529,23 @@ const clanCopies = 3 // of each book, at most
 func (w *World) sendTalk(p *Player, n *NPC, says string) {
 	c := &w.clans[n.Side]
 	r := &roleSpecs[n.Role]
-	if says == "" {
+	w.chatted(p, n)
+	knows := p.speaks(n.Side)
+	if says == "" && knows >= explains {
 		says = w.rumor(p, n)
 	}
 	if says == "" {
 		lines := r.Says[n.Side]
 		says = lines[(w.Day()+int(n.Role))%len(lines)]
 	}
-	msg := proto.Talk{T: proto.TypeTalk, NPC: n.ID, Name: n.name(), Role: r.Name, Says: says, Era: c.era, Folk: uint8(n.folk())}
+	msg := proto.Talk{T: proto.TypeTalk, NPC: n.ID, Name: n.name(), Role: r.Name, Says: inTongue(says, n.Side, knows), Era: c.era, Folk: uint8(n.folk())}
+	if knows < fluent {
+		msg.Tongue = &proto.Tongue{Knows: int(knows), Explains: knows >= explains, Side: uint8(n.Side)}
+		if n.Role == RoleElder {
+			price := wireItem(classPrice)
+			msg.Tongue.Class, msg.Tongue.Done = &price, w.tongueToday(p).Class
+		}
+	}
 	for _, s := range w.swapsOf(n) {
 		msg.Swaps = append(msg.Swaps, proto.Swap{Give: wireItem(s.Give), Want: wireItem(s.Want)})
 	}
@@ -577,6 +586,7 @@ func (w *World) swapsOf(n *NPC) []swap {
 		}
 		out = append(out, swap{Give: ItemCount{ItemChicken, 1}, Want: ItemCount{ItemWheat, 14}})
 	case RoleScribe:
+		out = append(out, swap{Give: ItemCount{primerOf(n.Side), 1}, Want: ItemCount{ItemBread, 4}})
 		for i := range knowledge {
 			id := knowledge[i].ID
 			if c.Shelf[id] > 0 {
@@ -647,6 +657,10 @@ func (w *World) tryLesson(p *Player, npc int, id KnowID) {
 	if n == nil || k == nil || n.Role != RoleElder || !w.clans[n.Side].knows(id) || p.knows(id) {
 		return
 	}
+	if p.speaks(n.Side) < explains {
+		w.sendSysMsg(p, "Você ainda não entende a "+tongueNames[n.Side]+" o bastante para aprender assim.")
+		return
+	}
 	cost := w.clans[n.Side].price(k)
 	switch lack := missing(k, p.knows); {
 	case k.Book:
@@ -667,6 +681,10 @@ func (w *World) tryLesson(p *Player, npc int, id KnowID) {
 func (w *World) tryTell(p *Player, npc int, id KnowID) {
 	n, k := w.npcNear(p, npc), knowByID[id]
 	if n == nil || k == nil || n.Role != RoleElder || !p.knows(id) || w.clans[n.Side].knows(id) {
+		return
+	}
+	if p.speaks(n.Side) < explains {
+		w.sendSysMsg(p, "Você ainda não fala a "+tongueNames[n.Side]+" o bastante para explicar isso.")
 		return
 	}
 	c := &w.clans[n.Side]

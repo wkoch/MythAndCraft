@@ -91,7 +91,7 @@ func (w *World) explode(tx, ty int, by *Player, now time.Time) {
 				continue
 			}
 			days := regrowDays(t)
-			if days == 0 || w.tmap.GeneratedAt(bx, by2) != t || w.zoneAt(bx, by2) != nil && (by == nil || !w.canEditTile(by, bx, by2)) {
+			if days == 0 || w.tmap.GeneratedAt(bx, by2) != t || (w.zoneAt(bx, by2) != nil || w.tmap.Under(by2)) && (by == nil || !w.canEditTile(by, bx, by2)) {
 				continue
 			}
 			w.growBack(bx, by2, t, days)
@@ -121,7 +121,7 @@ const noiseReach = 520.0
 
 // noise is what powder makes: prey runs, and at night the beasts come to see.
 func (w *World) noise(x, y float64, now time.Time) {
-	night := w.isNight()
+	night := w.dark(y)
 	for _, m := range w.mobs {
 		if !near(m.X, m.Y, x, y, noiseReach) {
 			continue
@@ -242,6 +242,10 @@ func (w *World) startMap(p *Player) {
 
 // spy looks far away: the map clears, and what is worth finding is found.
 func (w *World) spy(p *Player) {
+	if w.under(p.Y) {
+		w.sendSysMsg(p, "Daqui só se vê pedra.")
+		return
+	}
 	w.startMap(p)
 	r := spyChunks
 	switch {

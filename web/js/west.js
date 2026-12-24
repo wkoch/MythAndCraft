@@ -3,7 +3,7 @@
 window.West = (() => {
     'use strict';
 
-    const { T, TAU, INK, rng, hash, noise, paint, ell, box, poly, smooth, line, limb, vgrad, shade, shadow, eye } = Art.kit;
+    const { T, TAU, INK, rng, hash, noise, paint, ell, box, poly, smooth, line, limb, hoof, vgrad, shade, shadow, eye } = Art.kit;
     const { SNOW, SWAMP } = Art;
 
     const LEAVES = {
@@ -229,7 +229,7 @@ window.West = (() => {
     function wolf(c, t, moving) {
         const s = moving ? Math.sin(t) : 0, f = '#8b8698', lo = '#666176', hi = '#d8d3da';
         shadow(c, 17, 4.6, 0, 0);
-        for (const [x, k, col] of [[-8, -1, lo], [7, 1, lo], [-11, 1, f], [4, -1, f]]) { limb(c, x, -10, x + s * k * 5, -2.4, 3.4, col); ell(c, x + s * k * 5 + 1, -1.6, 2.7, 1.7, hi, INK, 0.9); }
+        for (const [x, k, col] of [[-8, -1, lo], [7, 1, lo], [-11, 1, f], [4, -1, f]]) { const u = hoof(t, moving, k); limb(c, x, -10, x + s * k * 5, -2.4 - u, 3.4, col); ell(c, x + s * k * 5 + 1, -1.6 - u, 2.7, 1.7, hi, INK, 0.9); }
         smooth(c, [-13, -17, -21, -21, -27, -16, -22, -12, -14, -11], f, INK, 1.4); ell(c, -24, -16.4, 2.4, 1.8, hi);
         smooth(c, [-15, -19, 0, -20, 10, -22, 12, -10, 2, -7, -13, -8], f, INK, 1.5); smooth(c, [4, -20, 12, -19, 11, -9, 5, -8], hi);
         poly(c, [5, -27, 7, -35, 12, -28], lo, INK, 1.3); poly(c, [11, -28, 15, -35, 17, -26], f, INK, 1.3);
@@ -240,7 +240,8 @@ window.West = (() => {
     function skeleton(c, t, moving) {
         const s = moving ? Math.sin(t) : 0, b = '#f2ead7';
         shadow(c, 10, 3.8, 0, 0);
-        limb(c, -2.4, -12, -3 - s * 3.4, -2, 2.4, b); limb(c, 2.4, -12, 3 + s * 3.4, -2, 2.4, b);
+        const u = hoof(t, moving, 1), v = hoof(t, moving, -1);
+        limb(c, -1.6, -12, -1.6 - s * 5, -2 - v, 2.4, b); limb(c, 1.6, -12, 1.6 + s * 5, -2 - u, 2.4, b);
         limb(c, 0, -13, 0, -23, 2.2, b); smooth(c, [-6, -13, 0, -10.6, 6, -13, 3, -9.6, -3, -9.6], b, INK, 1.2);
         for (let i = 0; i < 3; i++) { const y = -22 + i * 3; line(c, [-6 + i * 0.7, y, 0, y + 2.6, 6 - i * 0.7, y], INK, 3.4); line(c, [-6 + i * 0.7, y, 0, y + 2.6, 6 - i * 0.7, y], b, 1.6); }
         limb(c, -7, -22, -9, -13, 2.2, b);
@@ -306,7 +307,7 @@ window.West = (() => {
     function boar(c, t, moving) {
         const s = moving ? Math.sin(t) : 0, f = '#7d5a48', lo = '#5c4038', hi = '#a07a5e';
         shadow(c, 18, 5, 0, 0);
-        for (const [x, k, col] of [[-7, -1, lo], [8, 1, lo], [-11, 1, f], [4, -1, f]]) { limb(c, x, -8, x + s * k * 4, -2.4, 3.6, col); ell(c, x + s * k * 4 + 0.6, -1.4, 2.4, 1.5, '#3d2c2c', INK, 0.8); }
+        for (const [x, k, col] of [[-7, -1, lo], [8, 1, lo], [-11, 1, f], [4, -1, f]]) { const u = hoof(t, moving, k); limb(c, x, -8, x + s * k * 4, -2.4 - u, 3.6, col); ell(c, x + s * k * 4 + 0.6, -1.4 - u, 2.4, 1.5, '#3d2c2c', INK, 0.8); }
         line(c, [-17, -17, -22, -19, -21, -14], INK, 2.8); line(c, [-17, -17, -22, -19, -21, -14], f, 1.2);
         smooth(c, [-17, -20, -8, -26, 6, -27, 15, -20, 13, -8, 2, -5.5, -13, -7], f, INK, 1.5);
         smooth(c, [-12, -10, 0, -12, 11, -11, 8, -7, -2, -6.2], hi);
@@ -322,8 +323,8 @@ window.West = (() => {
         const s = moving ? Math.sin(t * 0.8) : 0, f = '#6f4c39', lo = '#50362d', hi = '#94694c', br = Math.sin(t * 0.3) * 0.5;
         shadow(c, 28, 7, 0, 0);
         for (const [x, k, col] of [[-12, -1, lo], [11, 1, lo], [-18, 1, f], [5, -1, f]]) {
-            const fx = x + s * k * 5; limb(c, x, -14, fx, -4, 8.4, col); ell(c, fx + 1.6, -2.8, 6, 3.4, col, INK, 1.3);
-            for (const d of [3, 5, 7]) line(c, [fx + d, -3, fx + d + 1, -1], '#f3e6cc', 1);
+            const fx = x + s * k * 5, u = hoof(t * 0.8, moving, k); limb(c, x, -14, fx, -4 - u, 8.4, col); ell(c, fx + 1.6, -2.8 - u, 6, 3.4, col, INK, 1.3);
+            for (const d of [3, 5, 7]) line(c, [fx + d, -3 - u, fx + d + 1, -1 - u], '#f3e6cc', 1);
         }
         c.translate(0, br);
         ell(c, -26, -27, 3.6, 3.4, f, INK, 1.4);
@@ -338,7 +339,7 @@ window.West = (() => {
     function jaguar(c, t, moving) {
         const s = moving ? Math.sin(t) : 0, f = '#e3a648', lo = '#bd7f34', hi = '#fbe9c2', sp = '#5b3426';
         shadow(c, 21, 5, 0, 0);
-        for (const [x, k, col] of [[-9, -1, lo], [10, 1, lo], [-13, 1, f], [6, -1, f]]) { limb(c, x, -11, x + s * k * 6, -2.6, 4, col); ell(c, x + s * k * 6 + 1.4, -1.8, 3.4, 2, hi, INK, 1); }
+        for (const [x, k, col] of [[-9, -1, lo], [10, 1, lo], [-13, 1, f], [6, -1, f]]) { const u = hoof(t, moving, k); limb(c, x, -11, x + s * k * 6, -2.6 - u, 4, col); ell(c, x + s * k * 6 + 1.4, -1.8 - u, 3.4, 2, hi, INK, 1); }
         const w = Math.sin(t * 0.4) * 2.4;
         line(c, [-17, -17, -29, -14, -29, -27 + w], INK, 5); line(c, [-17, -17, -29, -14, -29, -27 + w], f, 2.8); ell(c, -29, -27 + w, 2.1, 2.6, sp);
         smooth(c, [-18, -20, -6, -21, 8, -23, 15, -20, 13, -9, 2, -8, -8, -7.4, -18, -10], f, INK, 1.5); smooth(c, [-10, -10, 2, -12, 11, -12, 8, -8.6, -4, -8], hi);

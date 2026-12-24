@@ -244,6 +244,10 @@ func (w *World) tryToggleMount(p *Player, air bool) {
 		return
 	}
 	p.PlayUntil = 0
+	if w.under(p.Y) {
+		w.sendSysMsg(p, "Aqui embaixo só dá para andar a pé.")
+		return
+	}
 	if p.aboard() {
 		x, y, ok := w.spotFor(p, w.landable, 2)
 		if p.Vehicle == VehiclePlane {
@@ -379,6 +383,10 @@ func vehicleOf(item ItemID) (VehicleSpec, bool) {
 // ride gets on a vehicle picked from the bag, now and from then on.
 func (w *World) ride(p *Player, v VehicleSpec) {
 	p.Ride = v.Item
+	if w.under(p.Y) {
+		w.sendSysMsg(p, "Aqui embaixo só dá para andar a pé.")
+		return
+	}
 	if p.Vehicle != VehicleNone {
 		if p.Vehicle == v.Type {
 			return

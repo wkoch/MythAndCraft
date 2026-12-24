@@ -42,11 +42,15 @@ const (
 	TypeShelf   = "shelf"   // opens a bookcase
 	TypeFactory = "factory" // opens a factory
 	TypeWire    = "wire"    // opens a telegraph
+	TypeSurvey  = "survey"  // the map up close; asked with a List of chunks
+	TypeMine    = "mine"    // which floor of a mine the player is on
+	TypeMines   = "mines"   // where all the mines are
 
 	// Asked by the client with an Ask; Meet and Talk are also the answers,
 	// which open a window.
 	TypeBegin      = "begin" // N is the side
 	TypeMeet       = "meet"
+	TypeClass      = "class" // words of their tongue, from NPC
 	TypeTeach      = "teach"
 	TypeGive       = "give"
 	TypeWrite      = "write" // N is 1 to print several with a press
@@ -126,9 +130,10 @@ type Chat struct {
 // ChatMsg (server → clients) is a broadcast chat line attributed to its
 // sender (M25).
 type ChatMsg struct {
-	T    string `json:"t"`
-	From string `json:"from"`
-	Text string `json:"text"`
+	T       string `json:"t"`
+	From    string `json:"from"`
+	Text    string `json:"text"`
+	Foreign bool   `json:"foreign,omitempty"` // the listener doesn't speak it well
 }
 
 // Fish is the player's own fishing line. State: 0 out of the water, 1 waiting,
@@ -511,6 +516,50 @@ type Landmark struct {
 	Half int   `json:"half"`
 }
 
+// Survey is some chunks of the map up close.
+type Survey struct {
+	T      string        `json:"t"`
+	Chunks []SurveyChunk `json:"chunks"`
+}
+
+// SurveyChunk is a chunk, counted row by row, with a letter for each tile.
+type SurveyChunk struct {
+	I     int    `json:"i"`
+	Cells string `json:"cells"`
+}
+
+// Mine says which floor of which mine the player is on. Level 0 is outside.
+type Mine struct {
+	T      string `json:"t"`
+	ID     int    `json:"id,omitempty"`
+	Owner  string `json:"owner,omitempty"`
+	Level  int    `json:"level"`
+	Levels int    `json:"levels,omitempty"`
+	Danger int    `json:"danger,omitempty"`
+	Locked bool   `json:"locked,omitempty"` // someone else's land: nothing to dig
+	Says   string `json:"says,omitempty"`   // how dangerous, in words
+}
+
+// Mines lists every mine. Row is the first row of chunks below the map.
+type Mines struct {
+	T     string     `json:"t"`
+	Row   int        `json:"row"`
+	Mines []MineSpot `json:"mines"`
+}
+
+// MineSpot is a mine's entrance, in tiles, and the rectangle below the map
+// that holds its floors.
+type MineSpot struct {
+	ID    int    `json:"id"`
+	Owner string `json:"owner"`
+	TX    int    `json:"tx"`
+	TY    int    `json:"ty"`
+	X     int    `json:"x"`
+	Y     int    `json:"y"`
+	W     int    `json:"w"`
+	H     int    `json:"h"`
+}
+
 // Heard lists the places a player knows about, by ID.
 type Heard struct {
 	T      string `json:"t"`
@@ -585,10 +634,11 @@ type Build struct {
 
 // Know is all that a player knows and has practiced.
 type Know struct {
-	T     string         `json:"t"`
-	Era   int            `json:"era"`
-	Known []int          `json:"known"`
-	Did   map[string]int `json:"did"`
+	T      string         `json:"t"`
+	Era    int            `json:"era"`
+	Known  []int          `json:"known"`
+	Did    map[string]int `json:"did"`
+	Tongue int            `json:"tongue"` // of the other side, in percent
 }
 
 // How something was learned.
@@ -614,6 +664,7 @@ type Meet struct {
 	Name  string       `json:"name"`
 	Era   int          `json:"era"`
 	Teach []TeachOffer `json:"teach"`
+	Apart bool         `json:"apart,omitempty"` // no tongue in common
 }
 
 // TeachOffer is something the other person doesn't know. Ready: they can
@@ -662,6 +713,17 @@ type Talk struct {
 	Swaps []Swap   `json:"swaps,omitempty"`
 	Learn []Lesson `json:"learn,omitempty"` // what they can teach
 	Tell  []Lesson `json:"tell,omitempty"`  // what the player can teach them
+
+	Tongue *Tongue `json:"tongue,omitempty"` // when it isn't one the player speaks well
+}
+
+// Tongue is how much a player understands of what someone says.
+type Tongue struct {
+	Knows    int        `json:"knows"`    // percent
+	Explains bool       `json:"explains"` // enough to teach and be taught
+	Side     uint8      `json:"side"`
+	Class    *ItemCount `json:"class,omitempty"` // the price of today's class
+	Done     bool       `json:"done,omitempty"`  // already had it
 }
 
 // Swap: they give Give for Want.
@@ -759,4 +821,5 @@ type Ask struct {
 	TX     int          `json:"tx"`
 	TY     int          `json:"ty"`
 	Offers []StallOffer `json:"offers"`
+	List   []int        `json:"list"`
 }

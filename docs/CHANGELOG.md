@@ -905,3 +905,24 @@ dos Campos e dos Metais.
 - **Clã** com mecânico e piloto, em sobrados novos dos dois lados.
 - **Corrigido:** quem entrava pela primeira vez (visitante ou conta nova) ficava
   preso na tela "Quem é você?". O erro vinha da era 6.
+
+## M42 — Minas, idiomas e mapa de perto ✅
+- **Andar:** o pé que está no chão vai para trás e o que está no ar vai para a
+  frente, em pessoas e animais. Antes era o contrário, e parecia andar de costas.
+- **Raios** (`weather.go`): ferem jogadores, feras e animais, e queimam árvores,
+  arbustos e capim. Mais da metade mira quem ou o que estiver por perto; o chão
+  brilha antes, e dá para sair. Dentro de casa, no acampamento ou numa mina é
+  seguro. A árvore queimada deixa carvão e cresce de novo. Animais de criação não
+  morrem, mas demoram a produzir outra vez.
+- **Minas** (`mine.go`, `web/js/mine.js`): saber Mineração (134), Entrada de mina
+  (205), Diamante (206) e Picareta de diamante (207). Seis níveis por mina, feitos
+  a partir da semente do mundo, do número da mina e do nível. Os andares são
+  chunks abaixo do mapa (`tilemap.Map.AddDeep`); as minas são lidas antes das
+  mudanças de tiles, que precisam delas. O lugar de uma mina fechada não é usado
+  de novo.
+- **Idiomas** (`tongue.go`): `Life.Tongue`, cartilhas (208 e 209) e aula com o
+  ancião. A tradução é feita no servidor, palavra por palavra, para cada ouvinte.
+- **Mapa** (`survey.go`): seis níveis de zoom, com roda, botões ou + e −. De perto
+  mostra cada árvore, pedra, casa e trilho, só dos lugares já visitados.
+- Saberes desconhecidos num arquivo salvo são ignorados, em vez de derrubar o
+  servidor.

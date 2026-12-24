@@ -23,6 +23,9 @@ const (
 	MobBear     MobType = 9
 	MobJaguar   MobType = 10
 
+	MobBat   MobType = 11 // these two live in the mines (mine.go)
+	MobGolem MobType = 12
+
 	MobRabbit     MobType = 13
 	MobDeer       MobType = 14
 	MobMammoth    MobType = 15
@@ -84,6 +87,8 @@ var mobTypes = map[MobType]MobTypeSpec{
 		ShootRange: 320, IdealRange: 200, ProjectileSpeed: 260},
 	MobGhost: {Type: MobGhost, MaxHP: 40, Speed: 80, Damage: 8, AttackCD: 1400 * ms, MeleeRange: 28, AggroRange: 300, Size: 24, Night: true,
 		ShootRange: 300, IdealRange: 180, ProjectileSpeed: 220},
+	MobBat:    {Type: MobBat, MaxHP: 14, Speed: 150, Damage: 5, AttackCD: 1000 * ms, MeleeRange: 26, AggroRange: 190, Size: 16},
+	MobGolem:  {Type: MobGolem, MaxHP: 190, Speed: 62, Damage: 24, AttackCD: 1700 * ms, MeleeRange: 42, AggroRange: 200, Size: 38, Bold: true},
 	MobDragon: dragon(MobDragon),
 	MobRyu:    dragon(MobRyu),
 }
@@ -158,6 +163,8 @@ var mobLoot = map[MobType][]ItemCount{
 	MobSkeleton:   {{ItemBone, 3}},
 	MobVampire:    {{ItemBone, 2}, {ItemCloth, 1}},
 	MobGhost:      {{ItemCloth, 1}},
+	MobBat:        {{ItemHide, 1}},
+	MobGolem:      {{ItemStone, 6}, {ItemIronOre, 3}, {ItemAmethyst, 1}},
 	MobDragon:     {{ItemScale, 4}, {ItemGoldOre, 8}, {ItemAmethyst, 3}},
 	MobRyu:        {{ItemScale, 4}, {ItemGoldOre, 8}, {ItemAmethyst, 3}},
 }
@@ -242,6 +249,9 @@ func (w *World) trySpawnMobs() {
 	const chunkPx = tilemap.ChunkSize * tilemap.TileSize
 	active := map[tilemap.ChunkKey]bool{}
 	for _, p := range w.players {
+		if w.under(p.Y) {
+			continue // see tickMines
+		}
 		pcx, pcy := int(p.X)/chunkPx, int(p.Y)/chunkPx
 		for cy := pcy - VisRadius; cy <= pcy+VisRadius; cy++ {
 			for cx := pcx - VisRadius; cx <= pcx+VisRadius; cx++ {
@@ -261,7 +271,7 @@ func (w *World) trySpawnMobs() {
 			gone = gone && !near(p.X, p.Y, m.X, m.Y, mobForgetRange)
 			seen = seen || near(p.X, p.Y, m.X, m.Y, 700)
 		}
-		if gone || !night && mobTypes[m.Type].Night && !seen {
+		if gone || !night && mobTypes[m.Type].Night && !seen && !w.under(m.Y) {
 			delete(w.mobs, id)
 			continue
 		}
@@ -297,7 +307,7 @@ func (w *World) trySpawnMobs() {
 // to run from, depending on its mood.
 func (w *World) targetOf(m *Mob, spec *MobTypeSpec, now time.Time) *Player {
 	reach := spec.AggroRange
-	night := w.isNight()
+	night := w.dark(m.Y)
 	switch {
 	case now.Before(m.Angry), now.Before(m.Scared):
 		reach = 480
@@ -342,7 +352,7 @@ func (w *World) tickMobs(dt float64, now time.Time) {
 	night := w.isNight()
 	for _, m := range w.mobs {
 		spec := mobTypes[m.Type]
-		if night && spec.Mood == Hunter {
+		if (night || w.under(m.Y)) && spec.Mood == Hunter {
 			spec.Damage += spec.Damage / 5
 		}
 		if now.Before(m.Spooked) {
@@ -414,20 +424,27 @@ func (w *World) moveMob(m *Mob, spec MobTypeSpec, dx, dy float64) {
 
 const dt50 = 0.05
 
+// woundMob takes energy from a creature. Reports whether that was its end.
+func (w *World) woundMob(m *Mob, damage int16) bool {
+	if m.HP -= damage; m.HP > 0 {
+		return false
+	}
+	delete(w.mobs, m.ID)
+	for i, l := range mobLoot[m.Type] {
+		w.dropOnGround(l.Item, l.Count, m.X+float64(i*14-10), m.Y+float64(i%2*8))
+	}
+	return true
+}
+
 // hurtMob applies a player's blow or arrow.
 func (w *World) hurtMob(p *Player, m *Mob, damage int16, now time.Time) {
-	m.HP -= damage
 	if mobTypes[m.Type].Mood == Prey {
 		m.Scared = now.Add(5 * time.Second)
 	} else {
 		m.Angry = now.Add(12 * time.Second)
 	}
-	if m.HP > 0 {
+	if !w.woundMob(m, damage) {
 		return
-	}
-	delete(w.mobs, m.ID)
-	for i, l := range mobLoot[m.Type] {
-		w.dropOnGround(l.Item, l.Count, m.X+float64(i*14-10), m.Y+float64(i%2*8))
 	}
 	if mobTypes[m.Type].Mood != Hunter {
 		w.did(p, didPrey, 1)

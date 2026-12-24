@@ -114,6 +114,8 @@ const (
 	KnowMachineGun  KnowID = 131
 	KnowAntibiotic  KnowID = 132
 	KnowTower       KnowID = 133
+
+	KnowMining KnowID = 134 // of the age of metals (mine.go)
 )
 
 // Eras. Stable on the wire.
@@ -225,6 +227,8 @@ var knowledge = []Knowledge{
 		[]Practice{{made(ItemCopperBar), 6, "Fundir cobre"}, {got(ItemTinOre), 4, "Quebrar minério de estanho"}}},
 	{KnowIron, EraMetal, "Ferro", true, "Pede mais calor, mas dá as melhores ferramentas da época.", []KnowID{KnowBronze},
 		[]Practice{{made(ItemBronzeBar), 6, "Fundir bronze"}, {got(ItemIronOre), 6, "Quebrar minério de ferro"}}},
+	{KnowMining, EraMetal, "Mineração", false, "Escorar o teto com vigas e descer com corda e tocha. Permite abrir uma mina em qualquer terra: cada lugar guarda minérios e perigos diferentes.", []KnowID{KnowCopper, KnowTorch, KnowRope},
+		[]Practice{{got(ItemStone), 90, "Juntar pedras"}, {got(ItemCopperOre), 14, "Quebrar minério de cobre"}, {got(ItemCoal), 10, "Quebrar carvão"}}},
 	{KnowReading, EraMetal, "Leitura", false, "As marcas de contar viram sinais, e os sinais viram palavras. Permite estudar livros.", []KnowID{KnowTrade},
 		[]Practice{{didTrade, 8, "Trocar com o clã ou com barracas"}}},
 	{KnowWriting, EraMetal, "Escrita", false, "Folhas, tinta e uma mesa para escrever.", []KnowID{KnowReading},
@@ -365,6 +369,12 @@ var knowByID = func() map[KnowID]*Knowledge {
 // AllKnowledge returns the tree, in the order the client shows. Read-only.
 func AllKnowledge() []Knowledge { return knowledge }
 
+// realOnes drops what this version of the game doesn't know about: a save may
+// come from another.
+func realOnes(list []KnowID) []KnowID {
+	return slices.DeleteFunc(list, func(k KnowID) bool { return knowByID[k] == nil })
+}
+
 func (p *Player) knows(k KnowID) bool { return slices.Contains(p.Life.Known, k) }
 
 // missing returns what someone still has to learn before k.
@@ -461,7 +471,7 @@ func (w *World) learn(p *Player, k KnowID, how uint8, from string) {
 // sendKnow tells a player what they know and have practiced.
 func (w *World) sendKnow(p *Player) {
 	p.knowDirty = false
-	msg := proto.Know{T: proto.TypeKnow, Era: p.era(), Did: p.Life.Did}
+	msg := proto.Know{T: proto.TypeKnow, Era: p.era(), Did: p.Life.Did, Tongue: int(p.Life.Tongue.Knows)}
 	for _, k := range p.Life.Known {
 		msg.Known = append(msg.Known, int(k))
 	}
@@ -483,6 +493,9 @@ func (w *World) tryTeach(p, q *Player, id KnowID) {
 		return
 	case q.knows(id):
 		w.sendSysMsg(p, who(q)+" já sabe isso.")
+		return
+	case between(p, q) < explains:
+		w.sendSysMsg(p, "Vocês não falam a mesma língua. Um dos dois precisa aprender mais da do outro.")
 		return
 	case k.Book:
 		w.sendSysMsg(p, k.Name+" é complexo demais para explicar falando. Só com um livro.")
@@ -507,7 +520,7 @@ func who(p *Player) string {
 
 // sendMeet opens the window about another player: what p could teach them.
 func (w *World) sendMeet(p, q *Player) {
-	msg := proto.Meet{T: proto.TypeMeet, ID: q.ID, Name: who(q), Era: q.era()}
+	msg := proto.Meet{T: proto.TypeMeet, ID: q.ID, Name: who(q), Era: q.era(), Apart: between(p, q) < explains}
 	for _, k := range p.Life.Known {
 		if !q.knows(k) {
 			msg.Teach = append(msg.Teach, proto.TeachOffer{Know: uint8(k), Book: knowByID[k].Book, Ready: q.canLearn(k)})

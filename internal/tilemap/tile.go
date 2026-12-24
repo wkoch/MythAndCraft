@@ -65,7 +65,7 @@ const (
 	TileGoldOre    Tile = 41
 	TileAmethyst   Tile = 42
 	TileDiamond    Tile = 43
-	TileMineDoor   Tile = 44 // entrance, in the city
+	TileMineDoor   Tile = 44 // entrance; interact → go down
 	TileForge      Tile = 45 // the blacksmith's furnace; smelting happens next to it
 
 	// Rooms of the public buildings (game/rooms.go).
@@ -289,7 +289,7 @@ var table = map[Tile]props{
 	TileGoldOre:    {Solid: true, HP: 280},
 	TileAmethyst:   {Solid: true, HP: 150},
 	TileDiamond:    {Solid: true, HP: 360},
-	TileMineDoor:   {Solid: true},
+	TileMineDoor:   {Solid: true, HP: 240},
 	TileForge:      {Solid: true},
 
 	TileRoomWall:   {Solid: true},

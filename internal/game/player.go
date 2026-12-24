@@ -29,6 +29,8 @@ type Life struct {
 	// Fire is the last campfire used: where they wake up without a home.
 	Fire *[2]int `json:",omitempty"`
 
+	Tongue Tongue // of the other side (tongue.go)
+
 	Vaccine int  `json:",omitempty"` // last day it works
 	Guard   bool `json:",omitempty"` // an antibiotic is keeping watch (motors.go)
 }
@@ -165,7 +167,7 @@ const (
 
 func (w *World) wear(p *Player) uint8 {
 	switch {
-	case p.Inventory[ItemCloak] > 0 && w.isNight():
+	case p.Inventory[ItemCloak] > 0 && w.dark(p.Y):
 		return WearCloak
 	case p.Inventory[ItemMoonArmor] > 0:
 		return WearMoon

@@ -152,10 +152,31 @@ window.Sky = (() => {
             c.fillStyle = 'rgba(240,255,190,' + glow.toFixed(3) + ')'; c.beginPath(); c.arc(x, y, 1.5, 0, 7); c.fill();
         }
     }
+    // drawNight darkens all but what the lights reach.
+    function drawNight(c, s, dark) {
+        // Even by the fire, a night is blue; its light is amber.
+        if (dark > 0.02) {
+            const n = (d) => Math.round(255 - (255 - d) * dark * 0.8);
+            c.globalCompositeOperation = 'multiply'; c.fillStyle = 'rgb(' + n(142) + ',' + n(148) + ',' + n(200) + ')'; c.fillRect(0, 0, s.w, s.h); c.globalCompositeOperation = 'source-over';
+        }
+        drawVeil(c, s, '8,11,34', dark * 0.86, s.lights);
+        if (dark > 0.02) {
+            c.globalCompositeOperation = 'screen';
+            for (const [x, y, r, power] of s.lights) {
+                if (power < 0.85) continue;
+                const g = c.createRadialGradient(x, y, 2, x, y, r * 0.8);
+                g.addColorStop(0, 'rgba(255,168,84,' + (dark * 0.42).toFixed(3) + ')'); g.addColorStop(0.4, 'rgba(230,120,50,' + (dark * 0.17).toFixed(3) + ')'); g.addColorStop(1, 'rgba(200,90,40,0)');
+                c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+            }
+            c.globalCompositeOperation = 'source-over';
+        }
+    }
     // draw paints everything above the world. s: {x, y, w, h: the view;
-    // tod; now; lights: [[x, y, radius, power]] on screen; cold: the player is
+    // tod; now; under: in a mine, where there is no sky; lights: [[x, y, radius,
+    // power]] on screen; cold: the player is
     // on snow, where rain falls as snow; me: {x, y} on screen; season}
     function draw(c, s) {
+        if (s.under) { drawNight(c, s, 1); return; }
         const now = s.now, rain = amount(RAIN, now), storm = amount(STORM, now), fog = amount(FOG, now);
         const gray = Math.min(1.4, amount(CLOUDY, now) * 0.5 + rain * 0.75 + storm * 1.4 + amount(SNOW, now) * 0.35);
         const dark = darkness(s.tod);
@@ -173,22 +194,7 @@ window.Sky = (() => {
         const calmAir = Math.max(0, 1 - rain - storm - amount(SNOW, now));
         if (s.season === 0 && !s.cold) drawPetals(c, s, now, ['rgba(247,205,214,0.9)', 'rgba(255,232,232,0.9)', 'rgba(226,150,170,0.85)'], 15000);
         if (s.season === 2 && !s.cold) drawPetals(c, s, now, ['rgba(196,84,44,0.9)', 'rgba(224,150,62,0.9)', 'rgba(150,46,40,0.85)'], 26000);
-        // Even by the fire, a night is blue; its light is amber.
-        if (dark > 0.02) {
-            const n = (d) => Math.round(255 - (255 - d) * dark * 0.8);
-            c.globalCompositeOperation = 'multiply'; c.fillStyle = 'rgb(' + n(142) + ',' + n(148) + ',' + n(200) + ')'; c.fillRect(0, 0, s.w, s.h); c.globalCompositeOperation = 'source-over';
-        }
-        drawVeil(c, s, '8,11,34', dark * 0.86, s.lights);
-        if (dark > 0.02) {
-            c.globalCompositeOperation = 'screen';
-            for (const [x, y, r, power] of s.lights) {
-                if (power < 0.85) continue;
-                const g = c.createRadialGradient(x, y, 2, x, y, r * 0.8);
-                g.addColorStop(0, 'rgba(255,168,84,' + (dark * 0.42).toFixed(3) + ')'); g.addColorStop(0.4, 'rgba(230,120,50,' + (dark * 0.17).toFixed(3) + ')'); g.addColorStop(1, 'rgba(200,90,40,0)');
-                c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
-            }
-            c.globalCompositeOperation = 'source-over';
-        }
+        drawNight(c, s, dark);
         if (dark > 0.4 && s.season === 1) drawFireflies(c, s, (dark - 0.4) / 0.6 * calmAir, now);
         drawBolts(c, s.x, s.y, now);
         // Distant lightning.

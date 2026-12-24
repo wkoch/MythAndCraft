@@ -242,6 +242,9 @@ func (w *World) canMine(p *Player, tx, ty int) bool {
 	if f := w.factories[[2]int{tx, ty}]; f != nil && f.Owner != p.Name {
 		return false
 	}
+	if m := w.mineByDoor(tx, ty); m != nil && m.Owner != p.Name {
+		return false
+	}
 	if _, lit := w.fuses[[2]int{tx, ty}]; lit {
 		return false
 	}
@@ -921,19 +924,7 @@ func (w *World) tryChat(p *Player, text string) {
 	if from == "" {
 		from = "convidado-" + p.ID
 	}
-	w.broadcastChat(from, text)
-}
-
-// broadcastChat sends a chat line to every connected player (M25).
-func (w *World) broadcastChat(from, text string) {
-	msg := proto.ChatMsg{T: proto.TypeChatMsg, From: from, Text: text}
-	data, err := json.Marshal(msg)
-	if err != nil {
-		return
-	}
-	for _, p := range w.players {
-		w.push(p, data)
-	}
+	w.say(p, from, text)
 }
 
 // freeSpotNear returns (x, y) if a player fits there, else the center of the

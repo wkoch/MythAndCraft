@@ -76,6 +76,9 @@ func (w *World) tickFires() {
 		burn = 60
 	}
 	for at, f := range w.fires {
+		if w.tmap.Under(at[1]) { // no rain down there
+			f.Fuel += burn - 20
+		}
 		if f.Fuel -= burn; f.Fuel <= 0 {
 			w.forgetFire(at[0], at[1])
 			w.put(at[0], at[1], tilemap.TileCampfireOut)
@@ -83,9 +86,8 @@ func (w *World) tickFires() {
 			w.save("fire", spotKey(at[0], at[1]), f)
 		}
 	}
-	night := w.isNight()
 	for _, p := range w.players {
-		if !night || p.Away || p.Sleep != Awake || w.indoors(p.X, p.Y) || p.Inventory[ItemTorch] == 0 {
+		if !w.dark(p.Y) || p.Away || p.Sleep != Awake || w.indoors(p.X, p.Y) || p.Inventory[ItemTorch] == 0 {
 			continue
 		}
 		if p.TorchTicks -= 20; p.TorchTicks <= 0 {
@@ -104,7 +106,7 @@ func (w *World) tickFires() {
 
 // torch reports whether a player is holding a burning torch.
 func (w *World) torch(p *Player) bool {
-	return w.isNight() && p.Inventory[ItemTorch] > 0 && p.Sleep == Awake && p.Fishing == nil
+	return w.dark(p.Y) && p.Inventory[ItemTorch] > 0 && p.Sleep == Awake && p.Fishing == nil
 }
 
 // lit reports whether a point is where beasts don't go: by a fire or under a
@@ -167,7 +169,7 @@ const (
 
 // chill is the energy per second the cold takes from a player right now.
 func (w *World) chill(p *Player) float64 {
-	if p.Sleep == SleepBed || w.indoors(p.X, p.Y) || w.byFire(p.X, p.Y) {
+	if p.Sleep == SleepBed || w.indoors(p.X, p.Y) || w.under(p.Y) || w.byFire(p.X, p.Y) {
 		return 0
 	}
 	tx, ty := p.tile()

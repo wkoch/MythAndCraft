@@ -60,6 +60,9 @@ window.Art = (() => {
         else for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
         c.strokeStyle = color; c.lineWidth = lw; c.stroke();
     }
+    // hoof: how high a creature's leg is, on the side k (1 or -1) of its stride.
+    // A foot only leaves the ground while it goes forward.
+    const hoof = (t, moving, k) => (moving ? Math.max(0, Math.cos(t) * k) * 2.8 : 0);
     // limb: an outlined capsule.
     function limb(c, x1, y1, x2, y2, w, color) {
         line(c, [x1, y1, x2, y2], INK, w + 2.4);
@@ -82,6 +85,7 @@ window.Art = (() => {
     // before it, which turns tile borders into soft, irregular edges.
     const WATER = 0, SAND = 1, DIRT = 2, STONE = 3, SWAMP = 4, GRASS = 5, SNOW = 6, PATH = 7, FLOOR = 8;
     const DEEP = 9, ICE = 10; // the open sea, and the sea that froze
+    const CAVE = 11;
     const isWater = (kind) => kind === WATER || kind === DEEP;
     const GROUND = [
         { base: '#3b6672' },
@@ -95,6 +99,7 @@ window.Art = (() => {
         { base: '#c08a58' },
         { base: '#24465a' },
         { base: '#c6dbe6', rim: '#8fb0c6', hi: '#e6f2f7', lo: '#a9c8d8' },
+        { base: '#6b6068', rim: '#443c46', hi: '#7f737b', lo: '#584e58' },
     ];
 
     // Seasons change the grass and the leaves: 0 spring, 1 summer, 2 autumn, 3 winter.
@@ -231,6 +236,9 @@ window.Art = (() => {
             }
             if (r() < 0.3) { const a = px(), b = py(); ell(c, a, b, 3 + r() * 3, 1.8 + r() * 1.4, 'rgba(98,122,72,0.5)'); }
             if (r() < 0.07) tuft(c, px(), py(), 0.6, GROUND[GRASS].tufts[0], 3);
+        } else if (kind === CAVE) {
+            for (let i = 0; i < 2; i++) ell(c, px(), py(), 1.2 + r() * 2, 1 + r() * 1.2, r() < 0.5 ? '#8d818a' : '#4d444e');
+            if (r() < 0.35) { const a = px(), b = py(); line(c, [a, b, a + 5, b + 2, a + 4, b + 6, a + 10, b + 8], '#4d444e', 1.2); }
         } else if (kind === ICE) {
             if (r() < 0.6) { const a = px(), b = py(); line(c, [a, b, a + 6, b + 2, a + 5, b + 6, a + 12, b + 9], 'rgba(255,255,255,0.75)', 1.1); }
             if (r() < 0.3) { const a = px(), b = py(); line(c, [a - 7, b + 1, a, b - 2, a + 7, b], '#9dbdd0', 1.3); }
@@ -1093,8 +1101,15 @@ window.Art = (() => {
     const WORN = {};
     function human(c, look, pose) {
         const dir = pose.dir || 'down', side = dir === 'left' || dir === 'right', back = dir === 'up';
-        const s = pose.moving ? Math.sin(pose.t) : 0, co = pose.moving ? Math.cos(pose.t) : 0;
-        const bob = pose.moving ? -Math.abs(co) * 1.5 : Math.sin((pose.idle || 0) * 2.2) * 0.45;
+        // Each foot goes back along the ground with the body's weight on it, and
+        // then forward through the air. s goes with the near leg: 1 when it is
+        // farthest ahead, -1 when it is farthest behind.
+        const phase = (pose.t || 0) * 1.25 / TAU, step = (at) => {
+            const p = ((at % 1) + 1) % 1, k = p * 2 - 1;
+            return p < 0.5 ? { x: 1 - 4 * p, up: 0 } : { x: -Math.cos(k * Math.PI), up: Math.sin(k * Math.PI) };
+        };
+        const still = { x: 0, up: 0 }, near = pose.moving ? step(phase) : still, far = pose.moving ? step(phase + 0.5) : still, s = near.x;
+        const bob = pose.moving ? -(1 - Math.abs(s)) * 1.7 : Math.sin((pose.idle || 0) * 2.2) * 0.45;
         c.save(); c.lineCap = c.lineJoin = 'round';
         if (look.small) c.scale(look.small * (look.kin === 'dwarf' ? 1.14 : 1), look.small);
         if (!pose.seated && !pose.asleep) shadow(c, 11, 4, 0, 0);
@@ -1103,13 +1118,20 @@ window.Art = (() => {
         const skirt = look.outfit === 'dress', boots = look.boots || (skirt || look.dress ? '#e6dfcf' : '#574338');
         const pants = skirt ? look.skin : look.pants || '#5d6c94';
 
-        const leg = (x, fx, lift, dark) => {
-            limb(c, x, -11, x + fx, -3.4 - lift, 4.6, dark ? shade(pants, 0.8) : pants);
-            ell(c, x + fx + (side ? 1.1 : 0), -1.9 - lift, side ? 4 : 3.4, 2.5, boots, INK, 1.2);
+        const leg = (x, f, dark) => {
+            const color = dark ? shade(pants, 0.8) : pants;
+            if (side) { // the knee bends when the foot is in the air
+                const fx = x + f.x * 7.4, y = -3.4 - f.up * 4.2, way = [x, -11 + bob, x + f.x * 3 + 0.6 + f.up * 3, -7.6 - f.up * 1.4, fx, y];
+                line(c, way, INK, 7); line(c, way, color, 4.6);
+                ell(c, fx + 1.1, y + 1.5, 4, 2.5, boots, INK, 1.2, f.up * 0.3 - Math.max(0, f.x) * (f.up ? 0.35 : 0));
+                return;
+            }
+            const y = f.x * (back ? -1.7 : 1.7) - f.up * 3;
+            limb(c, x, -11, x, -3.4 + y, 4.6, color);
+            ell(c, x, -1.9 + y, 3.4, 2.5, boots, INK, 1.2);
         };
         if (!pose.seated) {
-            if (side) { leg(-0.6, -s * 5, Math.max(0, co) * 2.4, true); leg(0.6, s * 5, Math.max(0, -co) * 2.4); }
-            else { leg(-3.9, 0, Math.max(0, s) * 3.2); leg(3.9, 0, Math.max(0, -s) * 3.2); }
+            if (side) { leg(-0.6, far, true); leg(0.6, near); } else { leg(-3.9, far); leg(3.9, near); }
         }
         c.translate(0, bob);
         const shirt = look.coat || look.shirt, sleeve = look.wear === 0 ? look.skin : shirt, wide = !rough && !look.western;
@@ -1125,7 +1147,7 @@ window.Art = (() => {
             c.translate(10, 0); c.rotate(0.5); tool(c, pose.tool || 'hand', pose.tier); hand(0, 0);
             c.restore();
         };
-        if (side) { if (!swinging) arm(-0.5, -s * 5.5 - 0.5, 0); }
+        if (side) { if (!swinging) arm(-0.5, s * 6 - 0.5, 0); }
         else if (back && swinging) toolArm(7);
 
         const extra = look.armor || look.kin || look.cape || look.fur || look.ruff || look.modern || look.wear === 5;
@@ -1181,10 +1203,11 @@ window.Art = (() => {
         if (long && back && wide) { const o = second || look.scarf || '#c9a24a'; box(c, -5, -19.6, 10, 8.6, 1.6, o, INK, 1.2); line(c, [-5, -15.4, 5, -15.4], 'rgba(255,246,228,0.75)', 1.3); for (const d of [-1, 1]) poly(c, [d * 1, -11.4, d * 4.6, -11.4, d * 5.4, -5.6, d * 2, -6.4], o, INK, 1); }
         if (look.scarf) { line(c, [-5, -23, 0, -20.6, 5, -23], INK, 5.2); line(c, [-5, -23, 0, -20.6, 5, -23], look.scarf, 3.2); }
 
-        if (side) { swinging ? toolArm(1) : arm(0.5, s * 5.5 + 0.5, 0); }
+        if (side) { swinging ? toolArm(1) : arm(0.5, -s * 6 + 0.5, 0); }
         else {
-            arm(-8, -1.4, -s * 2);
-            if (!swinging) arm(8, 1.4, s * 2); else if (!back) toolArm(7);
+            const fore = back ? -2 : 2;
+            arm(-8, -1.4, s * fore);
+            if (!swinging) arm(8, 1.4, -s * fore); else if (!back) toolArm(7);
         }
 
         if (extra) { WORN.shoulders(c, look, side); if (back) WORN.behind(c, look, side, back, pose.idle || 0); }
@@ -1480,7 +1503,7 @@ window.Art = (() => {
     function cow(c, t, moving) {
         const s = moving ? Math.sin(t) : 0;
         shadow(c, 18, 5, 0, 0);
-        for (const [x, k, col] of [[-9, -1, '#d9cfc2'], [8, 1, '#d9cfc2'], [-12, 1, '#fbf5ea'], [5, -1, '#fbf5ea']]) { limb(c, x, -9, x + s * k * 3, -3, 4, col); box(c, x + s * k * 3 - 2.6, -3.4, 5.2, 3.4, 1, '#6a5049', INK, 0.9); }
+        for (const [x, k, col] of [[-9, -1, '#d9cfc2'], [8, 1, '#d9cfc2'], [-12, 1, '#fbf5ea'], [5, -1, '#fbf5ea']]) { const u = hoof(t, moving, k); limb(c, x, -9, x + s * k * 3, -3 - u, 4, col); box(c, x + s * k * 3 - 2.6, -3.4 - u, 5.2, 3.4, 1, '#6a5049', INK, 0.9); }
         line(c, [-15, -21, -20, -16, -18, -9], INK, 2.6); line(c, [-15, -21, -20, -16, -18, -9], '#fbf5ea', 1); ell(c, -18, -8.4, 1.8, 2.6, '#8d5f45', INK, 0.9);
         smooth(c, [-17, -23, -4, -25, 10, -24, 14, -15, 10, -7, -6, -6.4, -16, -9], '#fdf8ee', INK, 1.5);
         smooth(c, [-13, -22, -5, -24, -4, -17, -9, -13, -15, -16], '#a9714c'); smooth(c, [2, -23.5, 9, -23, 9, -17, 3, -16], '#a9714c');
@@ -1496,7 +1519,7 @@ window.Art = (() => {
     function horse(c, t, moving) {
         const s = moving ? Math.sin(t) : 0, body = '#a5673f', lo = '#7e4b30', mane = '#4d322b';
         shadow(c, 23, 6, 0, 0);
-        for (const [x, k, col] of [[-11, -1, lo], [10, 1, lo], [-14, 1, body], [7, -1, body]]) { limb(c, x, -14, x + s * k * 6, -3, 4.4, col); box(c, x + s * k * 6 - 2.6, -3.6, 5.4, 3.6, 1, mane, INK, 0.9); }
+        for (const [x, k, col] of [[-11, -1, lo], [10, 1, lo], [-14, 1, body], [7, -1, body]]) { const u = hoof(t, moving, k); limb(c, x, -14, x + s * k * 6, -3 - u, 4.4, col); box(c, x + s * k * 6 - 2.6, -3.6 - u, 5.4, 3.6, 1, mane, INK, 0.9); }
         smooth(c, [-18, -27, -25, -22, -25, -9, -21, -11, -19, -20], mane, INK, 1.3);
         smooth(c, [-20, -29, -6, -29, 10, -30, 16, -22, 10, -11, -8, -11, -19, -14], body, INK, 1.5);
         smooth(c, [6, -28, 13, -43, 20, -46, 30, -36, 27, -32, 19, -34, 16, -18, 9, -18], body, INK, 1.5); box(c, 5, -27, 9, 10, 4, body);
@@ -1557,7 +1580,7 @@ window.Art = (() => {
     function wolf(c, t, moving) {
         const s = moving ? Math.sin(t) : 0, f = '#4c4a5a', lo = '#34323f', hi = '#d9d4cf', red = '#c23a30';
         shadow(c, 17, 4.6, 0, 0);
-        for (const [x, k, col] of [[-8, -1, lo], [7, 1, lo], [-11, 1, f], [4, -1, f]]) { limb(c, x, -10, x + s * k * 5, -2.4, 3.4, col); ell(c, x + s * k * 5 + 1, -1.6, 2.7, 1.7, hi, INK, 0.9); }
+        for (const [x, k, col] of [[-8, -1, lo], [7, 1, lo], [-11, 1, f], [4, -1, f]]) { const u = hoof(t, moving, k); limb(c, x, -10, x + s * k * 5, -2.4 - u, 3.4, col); ell(c, x + s * k * 5 + 1, -1.6 - u, 2.7, 1.7, hi, INK, 0.9); }
         smooth(c, [-13, -17, -21, -23, -30, -20, -34, -26, -29, -13, -14, -11], f, INK, 1.4); smooth(c, [-27, -18, -33, -25, -29, -14], hi);
         smooth(c, [-15, -19, 0, -21, 10, -23, 12, -10, 2, -7, -13, -8], f, INK, 1.5); smooth(c, [4, -20, 12, -19, 11, -9, 5, -8], hi);
         for (const x of [-9, -4, 1]) line(c, [x, -19.4, x + 2.4, -14], red, 1.6);
@@ -1570,8 +1593,9 @@ window.Art = (() => {
     function skeleton(c, t, moving) {
         const s = moving ? Math.sin(t) : 0, b = '#e9e2cf';
         shadow(c, 10, 3.8, 0, 0);
-        limb(c, -2.4, -12, -3 - s * 3.4, -2, 2.4, b); limb(c, 2.4, -12, 3 + s * 3.4, -2, 2.4, b);
-        for (const x of [-3 - s * 3.4, 3 + s * 3.4]) box(c, x - 2.6, -8, 5.2, 5, 1, '#3b4058', INK, 0.9);
+        const u = hoof(t, moving, 1), v = hoof(t, moving, -1);
+        limb(c, -1.6, -12, -1.6 - s * 5, -2 - v, 2.4, b); limb(c, 1.6, -12, 1.6 + s * 5, -2 - u, 2.4, b);
+        for (const [x, y] of [[-1.6 - s * 5, v], [1.6 + s * 5, u]]) box(c, x - 2.6, -8 - y, 5.2, 5, 1, '#3b4058', INK, 0.9);
         limb(c, 0, -13, 0, -23, 2.2, b);
         for (let i = 0; i < 2; i++) { const y = -22 + i * 3; line(c, [-6 + i * 0.7, y, 0, y + 2.6, 6 - i * 0.7, y], INK, 3.4); line(c, [-6 + i * 0.7, y, 0, y + 2.6, 6 - i * 0.7, y], b, 1.6); }
         poly(c, [-7, -19, 7, -19, 8.4, -9, 3, -8, 2.6, -11, -2.6, -11, -3, -8, -8.4, -9], '#6e2c2a', INK, 1.3); for (const y of [-16.4, -13.4]) line(c, [-7, y, 7, y], '#c9a24a', 0.9);
@@ -1619,7 +1643,7 @@ window.Art = (() => {
     function jaguar(c, t, moving) {
         const s = moving ? Math.sin(t) : 0, f = '#e4ddd0', lo = '#b9afa2', hi = '#f8f4ea', sp = '#c8702e', dk = '#3a3038';
         shadow(c, 21, 5, 0, 0);
-        for (const [x, k, col] of [[-9, -1, lo], [10, 1, lo], [-13, 1, f], [6, -1, f]]) { limb(c, x, -11, x + s * k * 6, -2.6, 4, col); ell(c, x + s * k * 6 + 1.4, -1.8, 3.4, 2, hi, INK, 1); }
+        for (const [x, k, col] of [[-9, -1, lo], [10, 1, lo], [-13, 1, f], [6, -1, f]]) { const u = hoof(t, moving, k); limb(c, x, -11, x + s * k * 6, -2.6 - u, 4, col); ell(c, x + s * k * 6 + 1.4, -1.8 - u, 3.4, 2, hi, INK, 1); }
         const w = Math.sin(t * 0.4) * 2.4;
         for (const [ex, ey, col] of [[-31, -30 + w, dk], [-22, -36 - w, sp]]) { line(c, [-17, -17, -30, -14, ex, ey], INK, 5); line(c, [-17, -17, -30, -14, ex, ey], f, 2.8); smooth(c, [ex - 3, ey + 2, ex - 2.4, ey - 4, ex + w * 0.4, ey - 9, ex + 2.8, ey - 3, ex + 2.6, ey + 2], 'rgba(120,196,232,0.9)', col, 0.8); }
         smooth(c, [-18, -20, -6, -21, 8, -23, 15, -20, 13, -9, 2, -8, -8, -7.4, -18, -10], f, INK, 1.5);
@@ -1666,7 +1690,7 @@ window.Art = (() => {
     function boar(c, t, moving) {
         const s = moving ? Math.sin(t) : 0, f = '#7d5a48', lo = '#5c4038', hi = '#a07a5e';
         shadow(c, 18, 5, 0, 0);
-        for (const [x, k, col] of [[-7, -1, lo], [8, 1, lo], [-11, 1, f], [4, -1, f]]) { limb(c, x, -8, x + s * k * 4, -2.4, 3.6, col); ell(c, x + s * k * 4 + 0.6, -1.4, 2.4, 1.5, '#3d2c2c', INK, 0.8); }
+        for (const [x, k, col] of [[-7, -1, lo], [8, 1, lo], [-11, 1, f], [4, -1, f]]) { const u = hoof(t, moving, k); limb(c, x, -8, x + s * k * 4, -2.4 - u, 3.6, col); ell(c, x + s * k * 4 + 0.6, -1.4 - u, 2.4, 1.5, '#3d2c2c', INK, 0.8); }
         line(c, [-17, -17, -22, -19, -21, -14], INK, 2.8); line(c, [-17, -17, -22, -19, -21, -14], f, 1.2);
         smooth(c, [-17, -20, -8, -26, 6, -27, 15, -20, 13, -8, 2, -5.5, -13, -7], f, INK, 1.5);
         smooth(c, [-12, -10, 0, -12, 11, -11, 8, -7, -2, -6.2], hi);
@@ -1682,8 +1706,8 @@ window.Art = (() => {
         const s = moving ? Math.sin(t * 0.8) : 0, f = '#38333b', lo = '#26222a', hi = '#5a5460', br = Math.sin(t * 0.3) * 0.5;
         shadow(c, 28, 7, 0, 0);
         for (const [x, k, col] of [[-12, -1, lo], [11, 1, lo], [-18, 1, f], [5, -1, f]]) {
-            const fx = x + s * k * 5; limb(c, x, -14, fx, -4, 8.4, col); ell(c, fx + 1.6, -2.8, 6, 3.4, col, INK, 1.3);
-            for (const d of [3, 5, 7]) line(c, [fx + d, -3, fx + d + 1, -1], '#f3e6cc', 1);
+            const fx = x + s * k * 5, u = hoof(t * 0.8, moving, k); limb(c, x, -14, fx, -4 - u, 8.4, col); ell(c, fx + 1.6, -2.8 - u, 6, 3.4, col, INK, 1.3);
+            for (const d of [3, 5, 7]) line(c, [fx + d, -3 - u, fx + d + 1, -1 - u], '#f3e6cc', 1);
         }
         c.translate(0, br);
         ell(c, -26, -27, 3.6, 3.4, f, INK, 1.4);
@@ -1892,8 +1916,8 @@ window.Art = (() => {
     }
 
     return {
-        WATER, SAND, DIRT, STONE, SWAMP, GRASS, SNOW, PATH, FLOOR, DEEP, ICE, GROUND,
-        kit: { T, TAU, INK, rng, hash, noise, paint, ell, box, poly, smooth, line, limb, vgrad, shade, shadow, eye, leaf, fit, tool, heldTool, ingot, nugget, rock, ORES, ICONS, thatch, shoji, tatami, WORN },
+        WATER, SAND, DIRT, STONE, SWAMP, GRASS, SNOW, PATH, FLOOR, DEEP, ICE, CAVE, GROUND,
+        kit: { T, TAU, INK, rng, hash, noise, paint, ell, box, poly, smooth, line, limb, hoof, vgrad, shade, shadow, eye, leaf, fit, tool, heldTool, ingot, nugget, rock, ORES, ICONS, thatch, shoji, tatami, WORN },
         get season() { return season; }, get side() { return side; },
         hash, ground, stamp, clearStamps, iconURL, icon,
         tree, rock, wheat, crop, wall, door, bed, chest, market, chochin, kanji, kawara,

@@ -241,6 +241,7 @@ func (w *World) wakeFainted() {
 		p.Drain = 0
 		w.stopFishing(p)
 		p.SleptDay = w.Day()
+		w.sendFloor(p) // it may have been in a mine
 		w.send(p, msg)
 		w.sendInventory(p)
 		w.savePlayer(p)
