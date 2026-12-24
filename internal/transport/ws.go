@@ -359,7 +359,7 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 	}
 	for _, t := range game.MobTypeSpecs() {
 		msg.MobTypes = append(msg.MobTypes, proto.MobTypeInfo{ID: uint8(t.Type), MaxHP: t.MaxHP, Speed: t.Speed, Damage: t.Damage,
-			MeleeRange: t.MeleeRange, AggroRange: t.AggroRange, Size: t.Size})
+			MeleeRange: t.MeleeRange, AggroRange: t.AggroRange, Size: t.Size, Mood: uint8(t.Mood)})
 	}
 	for _, t := range game.AnimalTypeSpecs() {
 		msg.AnimalTypes = append(msg.AnimalTypes, proto.AnimalTypeInfo{ID: uint8(t.Type), Size: t.Size, ProduceSeconds: t.ProduceInterval.Seconds()})

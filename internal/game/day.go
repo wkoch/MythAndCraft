@@ -118,6 +118,8 @@ func (w *World) newDay() {
 	for _, p := range w.players {
 		if p.SleptDay == night {
 			w.sendSysMsg(p, "Bom dia! "+today)
+		} else if p.Away {
+			w.sendSysMsg(p, today)
 		} else {
 			w.drain(p, p.MaxHP()*AwakePenaltyPct/100)
 			w.sendSysMsg(p, today+" Você passou a noite sem dormir e perdeu energia.")
@@ -136,6 +138,9 @@ func (w *World) newDay() {
 
 // drain spends energy. Reaching zero is settled by wakeFainted.
 func (w *World) drain(p *Player, n int16) {
+	if p.Away {
+		return
+	}
 	low := p.MaxHP() / 5
 	before := p.HP
 	p.HP = max(0, p.HP-n)
@@ -337,7 +342,7 @@ func (w *World) broadcastSys(text string) {
 type sleepCmd struct{ id string }
 
 func (c sleepCmd) apply(w *World) {
-	if p, ok := w.players[c.id]; ok {
+	if p := w.actor(c.id); p != nil {
 		if p.aboard() {
 			w.sendSysMsg(p, "Aqui balança demais para dormir.")
 			return

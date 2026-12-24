@@ -80,6 +80,8 @@ type Player struct {
 	TorchTicks   int  // left in the torch in hand
 	lit          bool // it has been burning
 
+	Away bool // has the pause menu open (away.go)
+
 	Fishing *Fishing // the line in the water, or nil (fish.go)
 
 	// Vehicle is what the player is riding. A boat's place is saved with the

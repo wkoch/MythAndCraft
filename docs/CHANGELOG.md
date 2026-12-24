@@ -790,3 +790,18 @@ dos Campos e dos Metais.
   `eras.db`.
 - Saíram: cidade, empregos, dinheiro, lojas, hospital, mina em andares, amizade
   e o que só elas usavam. Continuam no `main`.
+
+## M37 — Menu de pausa e controles novos ✅
+- **Esc abre o menu** (continuar, controles e ajuda, mudar o personagem, som,
+  sair). Enquanto ele está aberto a pessoa fica fora do mundo: aparece meio
+  transparente para todos, com "no menu" ao lado do nome, nenhuma fera a vê e
+  nada tira energia. Também não dá para agir nem dormir no chão. A regra é do
+  servidor (`away.go`, mensagem `away`, campo `away` nos outros jogadores).
+- **Só no teclado:** E faz o que está na frente do personagem, marcado com uma
+  moldura; espaço ataca, atira e desmonta. Setas e Enter escolhem nas janelas.
+- **Só no mouse:** um clique leva o personagem até a coisa e faz o trabalho
+  inteiro (juntar, cortar, caçar, conversar, pescar). Clicar no chão anda;
+  segurar segue o cursor ou repete a tarefa em sequência.
+- O item da barra só aparece no chão depois de pego na mão (número ou clique).
+  A enxada entrou na barra: não se abre mais canteiro sem querer.
+- Botões para comer, dormir, montar e embarcar aparecem quando servem.

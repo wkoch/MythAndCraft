@@ -606,7 +606,7 @@ func (w *World) tickProjectiles(dt float64, now time.Time) {
 		}
 		// Player hit: first overlap wins.
 		for _, p := range w.players {
-			if p.HP <= 0 || p.Sleep == SleepBed {
+			if p.HP <= 0 || p.Away || p.Sleep == SleepBed {
 				continue
 			}
 			pl := p.X - p.W/2 - ProjectileHitbox
@@ -670,7 +670,7 @@ func (w *World) processPickups() {
 		var best *Player
 		bestSq := prSq
 		for _, p := range w.players {
-			if p.HP <= 0 {
+			if p.HP <= 0 || p.Away {
 				continue
 			}
 			dx := p.X - g.X
@@ -955,8 +955,8 @@ type placeCmd struct {
 }
 
 func (c placeCmd) apply(w *World) {
-	p, ok := w.players[c.id]
-	if !ok {
+	p := w.actor(c.id)
+	if p == nil {
 		return
 	}
 	w.tryPlace(p, c.tx, c.ty, c.item)
@@ -968,8 +968,8 @@ type craftCmd struct {
 }
 
 func (c craftCmd) apply(w *World) {
-	p, ok := w.players[c.id]
-	if !ok {
+	p := w.actor(c.id)
+	if p == nil {
 		return
 	}
 	w.tryCraft(p, c.rid)
@@ -981,8 +981,8 @@ type useCmd struct {
 }
 
 func (c useCmd) apply(w *World) {
-	p, ok := w.players[c.id]
-	if !ok {
+	p := w.actor(c.id)
+	if p == nil {
 		return
 	}
 	w.tryUse(p, c.item)
@@ -994,8 +994,8 @@ type interactCmd struct {
 }
 
 func (c interactCmd) apply(w *World) {
-	p, ok := w.players[c.id]
-	if !ok {
+	p := w.actor(c.id)
+	if p == nil {
 		return
 	}
 	w.tryInteract(p, c.tx, c.ty)
@@ -1010,8 +1010,8 @@ type chestTransferCmd struct {
 }
 
 func (c chestTransferCmd) apply(w *World) {
-	p, ok := w.players[c.id]
-	if !ok {
+	p := w.actor(c.id)
+	if p == nil {
 		return
 	}
 	w.tryChestTransfer(p, c.tx, c.ty, c.item, c.count, c.toChest)
@@ -1020,8 +1020,8 @@ func (c chestTransferCmd) apply(w *World) {
 type mountCmd struct{ id string }
 
 func (c mountCmd) apply(w *World) {
-	p, ok := w.players[c.id]
-	if !ok {
+	p := w.actor(c.id)
+	if p == nil {
 		return
 	}
 	w.tryToggleMount(p)
@@ -1056,6 +1056,10 @@ type inputCmd struct {
 func (c inputCmd) apply(w *World) {
 	p, ok := w.players[c.id]
 	if !ok {
+		return
+	}
+	if p.Away { // only the ack goes on
+		p.LastSeq = max(p.LastSeq, c.in.Seq)
 		return
 	}
 	if c.in.Seq <= p.LastSeq {

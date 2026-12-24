@@ -23,10 +23,10 @@ window.UI = (() => {
     const ITEM_INFO = {
         1: 'Vem das árvores, com um machado. Alimenta bem uma fogueira.', 2: 'Há pedrinhas soltas pelo chão. As rochas grandes pedem uma picareta.', 3: 'Barro queimado. Faz paredes firmes.',
         4: 'Para paredes, portas, baús e casas.', 6: 'Fecha feridas: use quando a energia estiver baixa.', 7: 'Dos animais que você caça. Vira roupa, cama e tenda.', 8: 'Dos animais maiores. Um pedaço dá um bom anzol.',
-        13: 'Abre e fecha com E.', 14: 'Durma nela à noite para recuperar toda a energia.', 15: 'Guarda itens. Abre com E.',
+        13: 'Abre e fecha.', 14: 'Durma nela à noite para recuperar toda a energia.', 15: 'Guarda itens.',
         16: 'Quem sabe plantar põe num canteiro. As galinhas-do-mato adoram.', 17: 'Vira pão. Auroques e cavalos comem da sua mão.', 18: 'Solte no seu terreno. Bota ovos.', 19: 'Solte no seu terreno. Dá leite.',
-        24: 'Monte e desmonte com M.', 27: 'Quebra rochas, carvão e cobre.', 28: 'Derruba árvores.', 30: 'Regue as plantas com E.', 31: 'Dá pouca energia assim. Asse no fogo.', 32: 'Dá bastante energia.',
-        33: 'Aponte para a água e aperte E.', 34: 'Pequeno e comum em qualquer água.', 35: 'Gosta de lagos e rios sem gelo. Some no inverno.', 36: 'Sai à noite, em lagos e pântanos.', 37: 'Vive nas águas geladas.',
+        24: 'Monte e desmonte com M.', 27: 'Quebra rochas, carvão e cobre.', 28: 'Derruba árvores.', 30: 'Para regar as plantas.', 31: 'Dá pouca energia assim. Asse no fogo.', 32: 'Dá bastante energia.',
+        33: 'Use na beira da água.', 34: 'Pequeno e comum em qualquer água.', 35: 'Gosta de lagos e rios sem gelo. Some no inverno.', 36: 'Sai à noite, em lagos e pântanos.', 37: 'Vive nas águas geladas.',
         38: 'Briga bastante. Aparece de dia, na primavera e no verão.', 39: 'Só morde quando chove.', 40: 'Escorregadia, dos pântanos.', 41: 'O peixe mais raro e mais brigador de todos.',
         43: 'Queima forte: serve para fundir metal e fazer tinta.', 44: 'Três destes e um carvão viram uma barra na fornalha.', 45: 'Pede uma picareta de bronze para quebrar.', 46: 'Bonito e mole demais para ferramentas. Vale boas trocas.',
         47: 'O primeiro metal. Para ferramentas de cobre.', 48: 'Para as melhores ferramentas desta época.', 50: 'Uma pedra bonita, boa para trocar.',
@@ -34,9 +34,9 @@ window.UI = (() => {
         73: 'Não se come crua. Vai bem na sopa e no cozido.', 76: 'Com ovo e leite, vira bolo.', 80: 'Alegra qualquer canto.',
         93: 'Caído debaixo das árvores. Para fogo e cabos.', 94: 'Do capim alto. Torcida, vira corda.', 95: 'Pedra que faz faísca e corta.', 96: 'Do mato. O arbusto dá mais amanhã.', 97: 'Quentinha. Dá boa energia.',
         98: 'À noite acende sozinha enquanto estiver na bolsa. Ilumina e deixa as feras receosas.', 99: 'Basta estar na bolsa: você ataca com ela.', 100: 'Amarra quase tudo.', 101: 'Corta melhor do que a mão vazia.', 102: 'Basta estar na bolsa. Protege do frio e deixa andar na neve.',
-        103: 'Da beira da água. Molda e queima no forno.', 104: 'Guarda água, chá e tinta.', 105: 'Com flechas na bolsa, clique num animal distante para atirar.', 106: 'Para o arco. Some quando atira.', 107: 'Basta estar na bolsa: cabe muito mais.',
-        108: 'Cura. Com fibra, vira emplastro.', 109: 'Aponte para o chão do seu terreno e aperte E para abrir um canteiro.', 110: 'Perto da água, aperte M. Serve para lagos e a beira do mar.', 111: 'Perto da água, aperte M. Vai pelo mar aberto, até o outro lado do mundo.',
-        112: 'Coloque no chão com o botão direito. Ilumina, aquece e afasta as feras. Ponha lenha com E.', 113: 'Coloque no chão com o botão direito: vira a sua casa, e o terreno em volta fica seu.', 114: 'Coloque no chão. Queima barro.', 115: 'Coloque no chão. Funde metal.',
+        103: 'Da beira da água. Molda e queima no forno.', 104: 'Guarda água, chá e tinta.', 105: 'Com flechas na bolsa, atira de longe: espaço na direção do animal, ou clique nele.', 106: 'Para o arco. Some quando atira.', 107: 'Basta estar na bolsa: cabe muito mais.',
+        108: 'Cura. Com fibra, vira emplastro.', 109: 'Pegue na barra e use no chão do seu terreno para abrir canteiros.', 110: 'Perto da água, aperte M. Serve para lagos e a beira do mar.', 111: 'Perto da água, aperte M. Vai pelo mar aberto, até o outro lado do mundo.',
+        112: 'Coloque no chão. Ilumina, aquece e afasta as feras. Ponha lenha de vez em quando.', 113: 'Coloque no chão, fora do acampamento: vira a sua casa, e o terreno em volta fica seu.', 114: 'Coloque no chão. Queima barro.', 115: 'Coloque no chão. Funde metal.',
         116: 'Coloque no chão e diga o que dá e o que quer em troca. Funciona mesmo sem você.', 117: 'Dá para comer. No espeto é melhor.', 118: 'Misturado ao cobre, vira bronze.', 119: 'Dura. Os livros são trocados por ela.', 120: 'Quebra ferro e ouro.',
         123: 'Fibra batida e seca. Para escrever.', 124: 'Carvão, frutinhas e um pote.', 125: 'Coloque no chão. É onde se escrevem livros.', 126: 'Para roupas e velas.', 127: 'Basta estar na bolsa. Protege do frio, com mais elegância.',
         128: 'Devolve bastante energia.', 129: 'Devolve toda a energia.', 130: 'Das galinhas-do-mato. Para flechas e para escrever.', 131: 'Basta estar na bolsa: cabe muito mais do que no cesto.', 132: 'Marca o terreno e segura os animais.', 133: 'Dá boa energia.',
@@ -58,21 +58,31 @@ window.UI = (() => {
 
     const HELP = [
         ['Primeiro dia', [
-            ['Juntar', 'chegue perto de pedras, galhos, capim alto, sílex e arbustos e aperte E, ou clique'],
+            ['Juntar', 'pedras, galhos, capim alto, sílex e frutinhas: chegue perto e aperte E, ou só clique'],
             ['Descobrir', 'ao mexer com as coisas, você tem ideias novas. A lista à esquerda mostra o que falta'],
             ['Criar', 'aperte C para fazer o que você já sabe'],
             ['Antes da noite', 'junte sílex e galhos para descobrir o fogo, ou volte ao acampamento do clã'],
         ]],
-        ['Andar e agir', [
+        ['Só no teclado', [
             ['W A S D', 'andar (as setas também servem)'],
-            ['Botão esquerdo', 'segure para cortar, quebrar ou atacar'],
-            ['Botão direito', 'colocar no chão o item escolhido na barra'],
-            ['1 a 0, ou a roda', 'escolher o item da barra'],
-            ['E', 'usar o que está sob o cursor ou bem perto'],
-            ['Segurar E', 'e passar o cursor: junta, abre canteiros, rega ou colhe em sequência'],
+            ['E', 'usar o que está na sua frente, marcado com uma moldura: juntar, conversar, abrir, colher. Segure para cortar árvores e quebrar rochas'],
+            ['Espaço', 'segure para atacar, atirar com o arco ou desmontar o que foi construído'],
+            ['1 a 0', 'pegar na mão um item da barra; E coloca no chão. Aperte de novo para guardar'],
+            ['Segurar E', 'e andar: junta, abre canteiros, planta, rega ou colhe em sequência'],
+            ['Nas janelas', 'as setas escolhem um botão e Enter aperta; Esc fecha'],
+        ]],
+        ['Só no mouse', [
+            ['Clique', 'o personagem anda até lá e faz o que dá para fazer: junta, conversa, corta, caça'],
+            ['Clique no chão', 'andar até o lugar. Segure para ir seguindo o cursor'],
+            ['Segurar', 'e passar por cima: junta, planta, rega ou colhe em sequência. No que foi construído, desmonta'],
+            ['Barra de baixo', 'clique num item para pegar na mão e depois no chão para colocar. Clique de novo nele para guardar'],
+            ['Botão direito', 'coloca direto o item escolhido na barra'],
+        ]],
+        ['Atalhos', [
             ['H', 'comer algo ou usar um emplastro'],
             ['M', 'montar, embarcar e descer'],
-            ['Z', 'dormir no chão, à noite'],
+            ['Z', 'dormir onde estiver, à noite'],
+            ['Esc', 'fecha a janela aberta ou abre o menu. No menu você fica transparente: nada vê nem machuca você'],
         ]],
         ['Noite e frio', [
             ['Das 20h às 6h', 'as feras saem e vêm atrás de quem está no escuro'],
@@ -84,7 +94,7 @@ window.UI = (() => {
         ]],
         ['Energia e sono', [
             ['Energia', 'trabalho, fome, frio e golpes gastam; comida e sono devolvem'],
-            ['Cama', 'das 18h às 6h, use E: devolve tudo'],
+            ['Cama', 'das 18h às 6h: devolve tudo'],
             ['Chão', 'Z: devolve pouco. Durma perto do fogo'],
             ['Sem dormir', 'você amanhece com menos energia'],
             ['Energia zero', 'ninguém morre: você acorda na sua casa, na última fogueira ou no clã, e parte do que levava fica numa trouxa. A seta amarela mostra onde'],
@@ -92,23 +102,23 @@ window.UI = (() => {
         ['Saberes', [
             ['K', 'tudo o que dá para aprender, o que falta praticar e o que vem antes'],
             ['Praticar', 'cada saber pede que você faça certas coisas algumas vezes'],
-            ['Aprender com alguém', 'chegue perto de outro jogador e aperte E: quem sabe ensina, se você já souber o que vem antes'],
+            ['Aprender com alguém', 'chegue perto de outro jogador e aperte E, ou clique nele: quem sabe ensina, se você já souber o que vem antes'],
             ['Com o clã', 'o ancião ensina o que o clã sabe, em troca de comida. Você também pode ensinar o clã, e ele cresce'],
             ['Livros', 'as coisas complexas só passam por livros. Para estudar é preciso saber ler e ter os saberes anteriores'],
             ['Era', 'muda quando você aprende um terço do que é novo nela'],
         ]],
         ['Casa', [
             ['Tenda', 'coloque no chão fora do acampamento: vira sua casa, e o terreno em volta fica seu'],
-            ['E na porta', 'melhorar a casa: tenda, cabana, casa e casa grande'],
+            ['Porta', 'E ou clique nela para melhorar a casa: tenda, cabana, casa e casa grande'],
             ['Mudar de lugar', 'na mesma janela dá para desmontar e levar a tenda'],
             ['Baú', 'a partir da cabana, só você abre o seu'],
         ]],
         ['Caça, pesca e plantio', [
-            ['Caçar', 'veados e coelhos fogem: cerque, use a lança ou, de longe, o arco'],
-            ['Pescar', 'com a vara, E na água; no "!", E de novo; depois segure E para manter o peixe na barra verde'],
-            ['Plantar', 'com a enxada, E no chão do seu terreno; botão direito planta; regue todo dia'],
+            ['Caçar', 'veados e coelhos fogem: cerque, use a lança ou, de longe, o arco (espaço ou clique)'],
+            ['Pescar', 'com a vara, E ou clique na água; no "!", de novo; depois segure para manter o peixe na barra verde'],
+            ['Plantar', 'pegue a enxada na barra e abra canteiros no seu terreno; depois pegue as sementes e plante; regue todo dia'],
             ['L', 'todas as plantas: estação e tempo de cada uma'],
-            ['Amansar', 'quem sabe criar animais oferece grãos ou trigo, com E, até o bicho confiar'],
+            ['Amansar', 'quem sabe criar animais oferece grãos ou trigo até o bicho confiar'],
         ]],
         ['O mundo', [
             ['Dois lados', 'Oeste e Leste, com um mar no meio. Dá para ir a pé pelo gelo do norte, ou de barco a vela'],
@@ -117,7 +127,7 @@ window.UI = (() => {
         ]],
         ['Janelas', [
             ['I ou Tab', 'bolsa'], ['C', 'criar'], ['K', 'saberes'], ['N', 'mapa'], ['L', 'plantas'],
-            ['Enter', 'conversar com todos'], ['Esc', 'fechar'], ['J', 'ligar ou desligar o som'],
+            ['Enter', 'conversar com todos'], ['J', 'ligar ou desligar o som'],
         ]],
     ];
 
@@ -214,9 +224,12 @@ window.UI = (() => {
         hud.hotbar = el('div', 'panel hotbar');
         const dockTab = (id, label, key) => button('dockbtn', [label, el('kbd', '', [key])], () => { closePopup(); toggleMenu(id); });
         const dock = el('div', 'dock', [dockTab('bag', 'Bolsa', 'I'), dockTab('craft', 'Criar', 'C'), dockTab('know', 'Saberes', 'K'), dockTab('map', 'Mapa', 'N'),
-            button('dockbtn', ['?'], () => { closePopup(); toggleMenu('help'); }, 'Ajuda')]);
-        hud.root = el('div', '', [el('div', 'topleft', [status, hud.goal]), hud.toast, clock, hud.cold, el('div', 'bottom', [hud.prompt, hud.hotbar]), dock]);
+            button('dockbtn', ['Menu', el('kbd', '', ['Esc'])], () => { closePopup(); closeMenu(); on.pause(); })]);
+        hud.actions = el('div', 'actions');
+        hud.root = el('div', '', [el('div', 'topleft', [status, hud.goal]), hud.toast, clock, hud.cold, el('div', 'bottom', [hud.prompt, hud.actions, hud.hotbar]), dock]);
         hud.root.id = 'hud';
+        // Clicks here don't take the keyboard away from the game.
+        hud.root.addEventListener('mousedown', (e) => e.preventDefault());
         document.body.append(hud.root);
     }
 
@@ -249,7 +262,8 @@ window.UI = (() => {
             hud.prompt.classList.toggle('show', !!s.prompt);
         }
         if (changed('cold', s.chill >= 1)) hud.cold.classList.toggle('show', s.chill >= 1);
-        if (changed('slots', s.slots.map((x) => x.item + ':' + (s.bag.get(x.item) || 0)).join() + '|' + s.active)) drawHotbar(s);
+        if (changed('slots', s.slots.map((x) => x.item + ':' + (s.bag.get(x.item) || 0)).join() + '|' + s.active + s.held)) drawHotbar(s);
+        if (changed('actions', s.actions.join('|'))) hud.actions.replaceChildren(...s.actions.map(([key, label]) => button('dockbtn', [label, el('kbd', '', [key])], () => on.action(key))));
         if (know !== s.know) { know = s.know; drawGoal(); }
         if (tab === 'craft' && performance.now() > nearAt) {
             nearAt = performance.now() + 300;
@@ -311,7 +325,7 @@ window.UI = (() => {
         const pages = s.slots.length > 10 ? [el('span', 'pages', [from / 10 + 1 + '/' + Math.ceil(s.slots.length / 10)])] : [];
         hud.hotbar.replaceChildren(...page.map((slot, k) => {
             const i = from + k, n = s.bag.get(slot.item) || 0;
-            const b = button('slot' + (i === s.active ? ' on' : '') + (n ? '' : ' out'),
+            const b = button('slot' + (i === s.active && s.held ? ' on' : '') + (n ? '' : ' out'),
                 [el('small', '', [String((i + 1) % 10)]), itemIcon(slot.item)], () => on.slot(i), itemName(slot.item));
             if (n) b.append(el('em', '', [String(n)]));
             b.tabIndex = -1;
@@ -356,17 +370,18 @@ window.UI = (() => {
     // refresh redraws what is open after the bag or the knowledge changes.
     function refresh() {
         if (['bag', 'craft', 'plants', 'know'].includes(tab)) render();
-        if (popup && popup.render) popup.render();
+        if (popup && popup.kind !== 'pause') popup.render();
     }
 
     const VIEW = { bag: bagTab, craft: craftTab, know: knowTab, map: mapTab, plants: plantsTab, help: helpTab };
     function render() {
-        const top = menu.body.scrollTop;
+        const top = menu.body.scrollTop, back = keepFocus(menu.body);
         if (tab === 'look') {
             creator = buildCreator(S.look, 'Salvar', (code) => { on.look(code); closeMenu(); });
             menu.body.replaceChildren(creator.root);
         } else menu.body.replaceChildren(VIEW[tab]());
         if (tab === 'map') paintMap();
+        back();
         menu.body.scrollTop = top;
     }
 
@@ -393,7 +408,7 @@ window.UI = (() => {
                 card.append(b);
             }
             const slot = s.slots.findIndex((x) => x.item === picked);
-            if (slot >= 0) card.append(button('main', ['Segurar'], () => { on.slot(slot); closeMenu(); }));
+            if (slot >= 0) card.append(button('main', ['Segurar'], () => { on.slot(slot, true); closeMenu(); }));
         } else card.append(el('p', '', ['Sua bolsa está vazia. Procure pedras, galhos e frutinhas pelo chão.']));
         if (picked) card.append(button('second', ['Largar no chão'], (e) => on.ask('drop', { item: picked, n: e.shiftKey ? 1 : has(picked) }), 'Larga a pilha. Com Shift, larga um'));
         return el('div', 'cols', [left, card]);
@@ -540,6 +555,7 @@ window.UI = (() => {
     let popup = null; // {kind, root, body, render, data}
     function closePopup() {
         if (!popup) return;
+        if (popup.kind === 'pause') stopCreator();
         popup.root.remove();
         popup = null;
         on.closed();
@@ -551,8 +567,9 @@ window.UI = (() => {
         const body = el('div', 'panel window ' + cls), root = el('div', 'overlay show', [body]);
         root.addEventListener('mousedown', (e) => { if (e.target === root) closePopup(); });
         popup = { kind, root, body, data, render() {
-            const list = body.querySelector('.scroll'), top = list ? list.scrollTop : 0;
+            const list = body.querySelector('.scroll'), top = list ? list.scrollTop : 0, back = keepFocus(body);
             body.replaceChildren(...build(popup.data));
+            back();
             const now = body.querySelector('.scroll');
             if (now) now.scrollTop = top;
         } };
@@ -566,6 +583,60 @@ window.UI = (() => {
         b.disabled = !can;
         return el('div', 'offer' + (can ? '' : ' no'), [itemIcon(give.item), el('div', 'grow', [el('b', '', [itemName(give.item) + (give.count > 1 ? ' ×' + give.count : '')]), ...(left === undefined ? [] : [el('p', 'small', [left ? 'Há para ' + left + (left > 1 ? ' trocas' : ' troca') : 'Acabou'])])]),
             el('span', 'for', ['por']), counted(want, has(want.item)), b]);
+    }
+
+    // --- Windows without a mouse ---
+    const controls = (root) => [...root.querySelectorAll('button, input, select')].filter((b) => !b.disabled && b.offsetParent);
+    // keepFocus remembers which control had the focus; what it returns gives it
+    // back after the window is drawn again.
+    function keepFocus(root) {
+        const i = controls(root).indexOf(document.activeElement);
+        return () => { const all = i < 0 ? [] : controls(root); if (all.length) all[Math.min(i, all.length - 1)].focus(); };
+    }
+    // move puts the focus on the closest control in a direction.
+    function move(dx, dy) {
+        const root = first || (popup && popup.root) || (tab && menu.root);
+        if (!root) return;
+        const all = controls(root), now = all.includes(document.activeElement) ? document.activeElement : root.querySelector('.tab.on');
+        if (!now) { const start = all.find((b) => b.classList.contains('main')) || all.find((b) => !b.closest('.chead')) || all[0]; if (start) start.focus(); return; }
+        const a = now.getBoundingClientRect(), gap = (a0, a1, b0, b1) => Math.max(0, b0 - a1, a0 - b1);
+        let best = null, bestD = Infinity;
+        for (const b of all) {
+            const r = b.getBoundingClientRect(), ahead = dx ? (r.left + r.right - a.left - a.right) / 2 * dx : (r.top + r.bottom - a.top - a.bottom) / 2 * dy;
+            if (b === now || ahead < 4) continue;
+            const side = dx ? gap(a.top, a.bottom, r.top, r.bottom) : gap(a.left, a.right, r.left, r.right);
+            const off = dx ? Math.abs(r.top + r.bottom - a.top - a.bottom) : Math.abs(r.left + r.right - a.left - a.right);
+            const d = ahead + side * 4 + off * 0.1;
+            if (d < bestD) { best = b; bestD = d; }
+        }
+        if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
+    }
+
+    // --- The pause menu ---
+    function showPause() {
+        openPopup('pause', 'pausebox', { view: '' }, (m) => {
+            const go = (view) => () => { m.view = view; stopCreator(); popup.root.firstChild.classList.toggle('menu', !!view); popup.render(); };
+            if (m.view === 'help') return [el('div', 'chead', [el('span', '', ['Controles e ajuda']), button('', ['Voltar'], go(''))]), el('div', 'body', [helpTab()])];
+            if (m.view === 'look') {
+                stopCreator();
+                creator = buildCreator(S.look, 'Salvar', (code) => { on.look(code); go('')(); });
+                return [el('div', 'chead', [el('span', '', ['Personagem']), button('', ['Voltar'], go(''))]), el('div', 'body', [creator.root])];
+            }
+            return [el('h2', '', ['Pausa']), el('p', 'chint', ['Você está fora do mundo: as feras não veem você e nada machuca. Para os outros, o tempo continua.']),
+                button('main big', ['Continuar'], closePopup), button('main second', ['Controles e ajuda'], go('help')), button('main second', ['Mudar o personagem'], go('look')),
+                button('main second', [on.soundOn() ? 'Som: ligado' : 'Som: desligado'], () => { on.sound(); popup.render(); }), button('main quit', ['Sair do jogo'], on.leave)];
+        });
+        popup.root.classList.add('light');
+        popup.root.querySelector('.main').focus();
+    }
+    // pauseBack goes back to the first page. Reports whether it was elsewhere.
+    function pauseBack() {
+        if (!popup || popup.kind !== 'pause' || !popup.data.view) return false;
+        popup.data.view = '';
+        stopCreator();
+        popup.root.firstChild.classList.remove('menu');
+        popup.render();
+        return true;
     }
 
     // --- Talking to the clan ---
@@ -867,7 +938,7 @@ window.UI = (() => {
 
     return {
         el, button, itemIcon, itemName, seasonsOf, person, start, update, refresh, begin, titleScene, toast, learned,
-        showTalk, showMeet, showHome, showChest, showStall, fainted, closePopup, openMenu, closeMenu, toggleMenu,
+        showTalk, showMeet, showHome, showChest, showStall, fainted, showPause, pauseBack, move, closePopup, openMenu, closeMenu, toggleMenu,
         get menuOpen() { return !!tab; },
         get popup() { return popup ? popup.kind : ''; },
         get creating() { return !!first; },

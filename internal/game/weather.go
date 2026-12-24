@@ -96,7 +96,7 @@ func (w *World) setWeather(k Weather, ticks int) {
 func (w *World) tickStorm() {
 	if w.weather == Storm {
 		for _, p := range w.players {
-			if p.Sleep == SleepBed || mobRNG.Intn(boltTicks) != 0 {
+			if p.Away || p.Sleep == SleepBed || mobRNG.Intn(boltTicks) != 0 {
 				continue
 			}
 			x := p.X + (mobRNG.Float64()*2-1)*boltSpread
@@ -121,7 +121,7 @@ func (w *World) tickStorm() {
 			continue
 		}
 		for _, p := range w.players {
-			if p.Sleep != SleepBed && near(p.X, p.Y, b.X, b.Y, boltRadius) {
+			if !p.Away && p.Sleep != SleepBed && near(p.X, p.Y, b.X, b.Y, boltRadius) {
 				w.applyMobHit(p, boltDamage)
 			}
 			// That is how many first saw fire.

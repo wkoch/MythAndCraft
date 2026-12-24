@@ -181,7 +181,10 @@
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(Object.assign({ t }, more)));
     }
 
-    // --- Keyboard ---
+    // --- Keyboard and mouse ---
+    // Everything can be done with either one alone. The keyboard acts on what is
+    // in front of the player; a click acts on what is under the cursor, walking
+    // there first (see "Aiming" and "Jobs").
     const keys = { u: false, d: false, l: false, r: false };
     const keyMap = {
         'w': 'u', 'arrowup': 'u',
@@ -189,7 +192,25 @@
         'a': 'l', 'arrowleft': 'l',
         'd': 'r', 'arrowright': 'r',
     };
+    const STEPS = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] };
     const TAB_KEYS = { '?': 'help', f1: 'help', i: 'bag', tab: 'bag', c: 'craft', k: 'know', n: 'map', l: 'plants' };
+    let usingMouse = false;  // what was touched last decides what is pointed out
+    let using = null;        // E is down: {chore, last}
+    let hitting = false;     // the space bar is down
+    let pulse = 0;           // ticks left of a blow given by a quick tap
+    let press = null;        // a mouse button is down: {button, chore, at, wait, last}
+    let mouseScreenX = 0, mouseScreenY = 0;
+
+    // letGo forgets every key and button that was held.
+    function letGo() {
+        keys.u = keys.d = keys.l = keys.r = false;
+        using = press = null;
+        hitting = false;
+        pulse = 0;
+        reel(false);
+    }
+    const windowOpen = () => paused || UI.menuOpen || !!UI.popup || UI.creating;
+
     addEventListener('keydown', (e) => {
         ensureAudio(); // the first key unlocks the sound
         // The chat box gets every key while it is open.
@@ -198,81 +219,116 @@
             else if (e.key === 'Escape') { closeChat(); e.preventDefault(); }
             return;
         }
-        // So do the first choices and the notice after passing out.
-        if (UI.creating || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-        const key = e.key.toLowerCase();
-        // With a window open, Enter and Tab belong to its buttons.
-        if ((UI.menuOpen || UI.popup) && (key === 'enter' || (key === 'tab' && !UI.menuOpen))) return;
+        const key = e.key.toLowerCase(), way = keyMap[key], field = /^(INPUT|SELECT)$/.test(e.target.tagName);
+        if (key === 'escape' && !UI.creating) { escape(); e.preventDefault(); return; }
+        if (field || e.ctrlKey || e.metaKey || e.altKey) return;
         if (key === 'f3') { debugOpen = !debugOpen; e.preventDefault(); return; }
-        if (keyMap[key]) { keys[keyMap[key]] = true; e.preventDefault(); return; }
-        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (windowOpen()) {
+            // The keys belong to the window: arrows choose a button, Enter or
+            // space press it.
+            if (way) { UI.move(...STEPS[way]); e.preventDefault(); return; }
+            if (UI.creating || paused || key === 'enter' || key === ' ' || (key === 'tab' && !UI.menuOpen)) return;
+            if (key === 'e') { if (!e.repeat) { UI.closePopup(); UI.closeMenu(); } e.preventDefault(); return; }
+        }
+        if (way) {
+            keys[way] = true;
+            if (!e.repeat) usingMouse = false;
+            e.preventDefault();
+            return;
+        }
         const tab = TAB_KEYS[key];
         let used = true;
         if (tab) { UI.closePopup(); UI.toggleMenu(tab); }
         else if (key === 'enter') openChat();
-        else if (key === 'j') {
-            audioMuted = !audioMuted;
-            log('sys', audioMuted ? 'Som desligado' : 'Som ligado');
-        } else if (/^[0-9]$/.test(key)) pickSlot(Math.floor(activeSlot / 10) * 10 + (parseInt(key, 10) + 9) % 10);
-        else if (key === 'h') {
-            const best = bestFood();
-            if (best) tryUse(best); else log('sys', 'Você não tem nada para comer.');
-        } else if (key === 'z') ask('sleep');
-        else if (key === 'm') ask('mount');
-        else if (key === 'escape') { UI.closePopup(); UI.closeMenu(); }
-        else if (key === 'e') {
+        else if (key === 'j') toggleSound();
+        else if (/^[0-9]$/.test(key)) { usingMouse = false; pickSlot(Math.floor(activeSlot / 10) * 10 + (parseInt(key, 10) + 9) % 10); }
+        else if (key === 'h' || key === 'z' || key === 'm') quickAction(key);
+        else if (key === 'e' || key === ' ') {
             if (fishing) { if (!e.repeat) reel(true); }
-            else if (!e.repeat) {
-                if (UI.popup) UI.closePopup();
-                else if (!UI.menuOpen) { startSweep(); tryInteract(); }
-            }
+            else if (!e.repeat) pressKey(key === ' ');
         } else used = false;
         if (used) e.preventDefault();
     });
     addEventListener('keyup', (e) => {
-        const k = keyMap[e.key.toLowerCase()];
+        const key = e.key.toLowerCase(), k = keyMap[key];
         if (k) { keys[k] = false; e.preventDefault(); }
-        if (e.key.toLowerCase() === 'e') { reel(false); sweep = null; }
+        if (key === 'e' || key === ' ') { reel(false); using = null; hitting = false; }
     });
-    addEventListener('blur', () => {
-        keys.u = keys.d = keys.l = keys.r = false;
-        mouseHeld = planting = false;
-        sweep = null;
-        reel(false);
-    });
+    addEventListener('blur', letGo);
+
+    function toggleSound() {
+        audioMuted = !audioMuted;
+        log('sys', audioMuted ? 'Som desligado' : 'Som ligado');
+    }
+    // quickAction does what the H, M and Z keys and their buttons do.
+    function quickAction(key) {
+        if (key === 'z') ask('sleep');
+        else if (key === 'm') ask('mount');
+        else {
+            const best = bestFood();
+            if (best) tryUse(best); else log('sys', 'Você não tem nada para comer.');
+        }
+    }
+
+    // --- The pause menu ---
+    // While it is open the server keeps the player out of the world.
+    let paused = false;
+    function setPaused(on) {
+        if (paused === on || !me) return;
+        paused = on;
+        letGo();
+        job = null;
+        ask('away', { n: on ? 1 : 0 });
+        if (on) { popSpot = null; UI.closeMenu(); UI.showPause(); }
+    }
+    function escape() {
+        if (paused) { if (!UI.pauseBack()) UI.closePopup(); }
+        else if (UI.menuOpen || UI.popup) { UI.closePopup(); UI.closeMenu(); }
+        else setPaused(true);
+    }
 
     // --- Mouse ---
-    let mouseHeld = false;
-    let mouseScreenX = 0, mouseScreenY = 0;
-
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('mousedown', (e) => {
         ensureAudio();
         e.preventDefault();
         updateMouse(e);
-        if (!me) return;
-        if (e.button === 0) {
-            if (fishing) { reel(true); return; }
-            const who = npcUnder();
-            if (who && inTalkReach(who)) { talkTo(who); return; }
-            const at = tileInReach(), t = at && getTile(at[0], at[1]);
-            // One click is enough for what is picked by hand.
-            if (at && !mobAtTile(at[0], at[1]) && (GATHER.has(t) || t === BUNDLE || isWater(t) && inventory.get(ROD))) { startSweep(); tryInteract(); return; }
-            mouseHeld = true;
-        } else if (e.button === 2) { explainBlocked(); tryPlace(); planting = !!cropOfSeed(slotItem()); }
+        if (!me || (e.button !== 0 && e.button !== 2)) return;
+        usingMouse = true;
+        if (fishing) { reel(true); return; }
+        if (e.button === 2) {
+            const w = mouseWorld(), tx = Math.floor(w.x / tileSize), ty = Math.floor(w.y / tileSize), t = placeAt(tx, ty);
+            if (!t) { explainBlocked(tx, ty); return; }
+            press = { button: 2, chore: t.chore, last: '' };
+            startJob(t);
+            return;
+        }
+        const t = pointTarget();
+        press = { button: 0, chore: t.act ? t.chore : 'go', at: performance.now(), last: '' };
+        // What can be both used and taken apart waits to see if this is a
+        // click or a long press.
+        if ((t.act === 'use' || t.act === 'station') && !t.mob && inReach(t) && describeHit(t.tx, t.ty)) press.wait = t;
+        else startJob(t.act ? t : goTo(mouseWorld()));
     });
     addEventListener('mouseup', (e) => {
-        if (e.button === 0) { mouseHeld = false; sweep = null; reel(false); }
-        if (e.button === 2) planting = false;
+        reel(false);
+        if (!press || press.button !== e.button) return;
+        if (press.wait) startJob(press.wait);
+        // Trees and creatures go on being hit; what someone built doesn't.
+        else if (job && job.t.act === 'hit' && !job.t.mob && !job.t.natural) job = null;
+        press = null;
     });
     // The wheel goes through the hotbar, so every slot can be reached.
     canvas.addEventListener('wheel', (e) => {
         e.preventDefault();
         const n = slots.length;
-        if (n && e.deltaY) pickSlot((activeSlot + (e.deltaY > 0 ? 1 : -1) + n) % n);
+        if (n && e.deltaY) { holding = false; pickSlot((activeSlot + (e.deltaY > 0 ? 1 : -1) + n) % n); }
     }, { passive: false });
-    canvas.addEventListener('mousemove', updateMouse);
-    canvas.addEventListener('mouseleave', () => { mouseHeld = planting = false; });
+    canvas.addEventListener('mousemove', (e) => {
+        const x = mouseScreenX, y = mouseScreenY;
+        updateMouse(e);
+        if (Math.hypot(mouseScreenX - x, mouseScreenY - y) > 3) usingMouse = true;
+    });
 
     function updateMouse(e) {
         const rect = canvas.getBoundingClientRect();
@@ -287,7 +343,7 @@
     let solidSet = new Set();
     let mineable = new Map();   // tile -> {hp, need, need_kind}
     let tools = [];             // [{item, kind, power}]; kinds: 1 pickaxe, 2 axe, 3 weapon
-    let mineRange = 96, mineRangeSq = 96 * 96, fireRadius = 200;
+    let mineRange = 96, fireRadius = 200;
     let vehicles = new Map();   // type -> {item, mult, goes}
     let recipes = [], tree = [], eras = [], bookBase = 500, bookCost = [];
     let placeables = [];        // [{item, tile}]
@@ -303,6 +359,7 @@
     // --- What changes ---
     let know = { era: 1, known: new Set(), did: {} };
     let slots = [], activeSlot = 0; // the hotbar: what is carried and can be placed
+    let holding = false;            // is the chosen one in hand?
     const mobs = new Map(), animals = new Map(), projectiles = new Map(), ground = new Map();
     let hp = 100, maxHP = 100, hurtUntil = 0, chill = 0, bagCap = 40;
     let myVehicle = 0, timeOfDay = 0.5, mySleep = 0;
@@ -511,26 +568,6 @@
         return null;
     }
 
-    const BOW_REACH = 430; // how far an arrow flies
-    // hoverTarget returns what the button would hit: a creature, or a tile that
-    // breaks. The server decides again. With a bow, creatures far away count.
-    function hoverTarget() {
-        const w = mouseWorld();
-        if (!w || myVehicle && (vehicles.get(myVehicle) || {}).goes) return null;
-        const tx = Math.floor(w.x / tileSize), ty = Math.floor(w.y / tileSize);
-        const mob = mobUnder(w) || mobAtTile(tx, ty);
-        if (mob) {
-            const mx = Math.floor(mob.x / tileSize), my = Math.floor(mob.y / tileSize);
-            const d = Math.hypot((mx + 0.5) * tileSize - me.x, (my + 0.5) * tileSize - me.y);
-            if (d <= mineRange) return { kind: 'mob', tx: mx, ty: my, mob };
-            return d < BOW_REACH && inventory.get(BOW) && inventory.get(ARROW) ? { kind: 'mob', tx: mx, ty: my, mob, far: true } : null;
-        }
-        const tile = getTile(tx, ty), info = mineable.get(tile);
-        const dx = (tx + 0.5) * tileSize - me.x, dy = (ty + 0.5) * tileSize - me.y;
-        if (!info || dx * dx + dy * dy > mineRangeSq || editBlocked(tx, ty)) return null;
-        return { kind: 'tile', tx, ty, tile, hp: info.hp };
-    }
-
     const slotItem = () => (slots[activeSlot] || {}).item;
     // syncSlots follows the inventory. The chosen item stays when it runs out,
     // so the next click doesn't place something else.
@@ -539,9 +576,12 @@
         const kept = slots.filter((s) => has(s) || s.item === chosen);
         slots = kept.concat(placeables.filter((s) => has(s) && !kept.some((k) => k.item === s.item)));
         activeSlot = Math.max(0, slots.findIndex((s) => s.item === chosen));
+        if (!(inventory.get(slotItem()) > 0)) holding = false;
     }
+    // pickSlot takes an item in hand, to be placed. Picking it again puts it away.
     function pickSlot(i) {
         if (i >= slots.length) return;
+        holding = !(holding && i === activeSlot);
         activeSlot = i;
         syncSlots();
     }
@@ -560,72 +600,38 @@
     const cropOfSeed = (item) => crops.find((c) => c.seed === item);
     const inSeason = (crop) => crop.seasons.includes(sky.season);
 
-    // Holding E goes on doing the same chore on every tile the cursor passes,
-    // and holding the right button goes on planting.
-    let sweep = null, planting = false; // sweep: {chore, last}
-    function choreAt(tx, ty) {
-        const c = cropAt(tx, ty), t = getTile(tx, ty);
-        if (GATHER.has(t)) return 'gather';
-        if (editBlocked(tx, ty)) return '';
-        if (!c) return (t === 1 || t === 2) && inventory.get(HOE) && knows(KNOW_FARMING) ? 'till' : '';
-        return c.stage === RIPE ? 'pick' : !c.wet && inventory.get(CAN) && crops[c.kind] && inSeason(crops[c.kind]) ? 'water' : '';
-    }
-    function tileInReach() {
-        const w = me && mouseWorld();
-        if (!w) return null;
-        const tx = Math.floor(w.x / tileSize), ty = Math.floor(w.y / tileSize);
-        const dx = (tx + 0.5) * tileSize - me.x, dy = (ty + 0.5) * tileSize - me.y;
-        return dx * dx + dy * dy > mineRangeSq ? null : [tx, ty];
-    }
-    function startSweep() {
-        const at = !talkTarget() && tileInReach(), chore = at && choreAt(at[0], at[1]);
-        sweep = chore ? { chore, last: at.join() } : null;
-    }
-    function keepWorking() {
-        const at = (sweep || planting) && tileInReach();
-        if (!at || UI.menuOpen || UI.popup || chatOpen) return;
-        if (planting && cropOfSeed(slotItem()) && getTile(at[0], at[1]) === 20) tryPlace();
-        if (sweep && at.join() !== sweep.last && choreAt(at[0], at[1]) === sweep.chore) {
-            sweep.last = at.join();
-            ask('interact', { tx: at[0], ty: at[1] });
-        }
-    }
-
-    // placeTarget returns where the item in hand would go: {tx, ty, item, tile},
-    // or null.
-    function placeTarget() {
+    // placeAt says what putting the item in hand on a tile would do, or null if it
+    // can't go there.
+    function placeAt(tx, ty) {
         const slot = slots[activeSlot];
-        if (!me || !slot || !(inventory.get(slot.item) > 0) || (vehicles.get(myVehicle) || {}).goes) return null;
-        const at = tileInReach();
-        if (!at) return null;
-        const [tx, ty] = at;
+        if (!me || !slot || !(inventory.get(slot.item) > 0) || afloat()) return null;
+        const t = { act: 'place', tx, ty, item: slot.item, tile: slot.tile, chore: '', text: 'colocar no chão (' + UI.itemName(slot.item) + ')' };
+        if (editBlocked(tx, ty)) return null;
+        if (slot.item === HOE) return knows(KNOW_FARMING) && [1, 2].includes(getTile(tx, ty)) ? Object.assign(t, { act: 'use', chore: 'till', text: 'abrir um canteiro' }) : null;
         // A tent flattens the wild plants under it; the server says what else is in the way.
-        if (slot.tile === 93) return editBlocked(tx, ty) ? null : { tx, ty, item: slot.item, tile: slot.tile };
-        if (stops(tx, ty) || editBlocked(tx, ty) || mobAtTile(tx, ty)) return null;
+        if (slot.tile === 93) return Object.assign(t, { text: 'armar a tenda aqui' });
+        if (stops(tx, ty) || mobAtTile(tx, ty)) return null;
         const crop = cropOfSeed(slot.item);
-        if (crop) return getTile(tx, ty) === 20 && inSeason(crop) ? { tx, ty, item: slot.item, tile: slot.tile } : null;
+        if (crop) return getTile(tx, ty) === 20 && inSeason(crop) ? Object.assign(t, { chore: 'plant', text: 'plantar ' + UI.itemName(crop.item).toLowerCase() }) : null;
         if (cropAt(tx, ty)) return null; // don't build over a plant by accident
         // Not on top of ourselves, if we couldn't stand there after.
         const x = tx * tileSize, y = ty * tileSize;
         if (solidSet.has(slot.tile) && me.x + playerW / 2 > x && me.x - playerW / 2 < x + tileSize && me.y + playerH / 2 > y && me.y - playerH / 2 < y + tileSize) return null;
-        return { tx, ty, item: slot.item, tile: slot.tile };
+        if ([12, 13, 31].includes(slot.tile)) t.chore = 'build'; // walls and fences come in rows
+        return t;
     }
 
     // explainBlocked tells why nothing can be placed there.
-    function explainBlocked() {
-        const slot = slots[activeSlot], at = tileInReach();
-        if (!at || !slot || !inventory.get(slot.item)) return;
-        const z = zoneAt(at[0], at[1]), crop = cropOfSeed(slot.item);
-        if (editBlocked(at[0], at[1])) log('sys', z.type === 1 ? 'O acampamento é de todos. Construa um pouco mais longe da fogueira do clã.' : 'Este terreno é de ' + z.owner + '.');
-        else if (crop && !knows(KNOW_FARMING)) log('sys', 'Você ainda não sabe plantar. Guarde estes grãos.');
+    function explainBlocked(tx, ty) {
+        const slot = slots[activeSlot];
+        if (!slot || !inventory.get(slot.item)) return;
+        const z = zoneAt(tx, ty), crop = cropOfSeed(slot.item), tile = getTile(tx, ty);
+        if (editBlocked(tx, ty)) log('sys', z.type === 1 ? 'O acampamento é de todos. Construa um pouco mais longe da fogueira do clã.' : 'Este terreno é de ' + z.owner + '.');
+        else if ((crop || slot.item === HOE) && !knows(KNOW_FARMING)) log('sys', 'Você ainda não sabe plantar.' + (crop ? ' Guarde estes grãos.' : ''));
+        else if (slot.item === HOE) log('sys', 'A enxada abre canteiros na terra ou no capim baixo.');
         else if (crop && !inSeason(crop)) log('sys', UI.itemName(crop.item) + ' só cresce ' + UI.seasonsOf(crop) + '.');
-        else if (crop && [1, 2].includes(getTile(at[0], at[1]))) log('sys', 'Antes de plantar, abra um canteiro: com a enxada na bolsa, aponte para o chão e aperte E.');
-        else if (!crop && slot.tile !== 93 && stops(at[0], at[1])) log('sys', 'Já tem algo neste lugar.');
-    }
-
-    function tryPlace() {
-        const target = placeTarget();
-        if (target) ask('place', { tx: target.tx, ty: target.ty, item: target.item });
+        else if (crop && [1, 2].includes(tile)) log('sys', 'Antes de plantar, abra um canteiro: escolha a enxada na barra.');
+        else if (!crop && slot.tile !== 93 && stops(tx, ty)) log('sys', 'Já tem algo neste lugar.');
     }
 
     // bestFood picks the food that wastes the least. Medicine is the last choice.
@@ -642,34 +648,327 @@
         ask('use', { item });
     }
 
-    // aimedTile is the tile E acts on: the one under the cursor or, when there is
-    // nothing useful there, the closest one that has something for E to do.
-    function aimedTile() {
-        const w = mouseWorld(), under = w && [Math.floor(w.x / tileSize), Math.floor(w.y / tileSize)];
-        if (!me || (under && hintAt(...under))) return under;
-        let best = null, bestD = 52;
-        tilesAround(52, (t, tx, ty) => {
-            const d = Math.hypot((tx + 0.5) * tileSize - me.x, (ty + 0.5) * tileSize - me.y);
-            if (d >= bestD || t === 1 || t === 2 || isWater(t) && !inventory.get(ROD)) return;
-            const hint = hintAt(tx, ty);
-            if (hint && hint.startsWith('E: ')) { best = [tx, ty]; bestD = d; }
-        });
-        return best || under;
+    // --- Aiming ---
+    // A target is something that can be done to something:
+    //   act: 'use', 'station', 'hit', 'place', 'talk', 'meet', 'go', or '' when
+    //        there is only something to say about it
+    //   tx, ty: the tile; mob, npc, id: who, when it is someone
+    //   text: what it does, in words; chore: the kind of work, to go on with it
+    //   space: only the space bar does it, never E, so it isn't done by accident
+    const BOW_REACH = 430; // how far an arrow flies
+    // What each tile gives when it breaks. These grow back or are dug out; the
+    // others were built by someone.
+    const NATURAL = new Map([[10, 'cortar a árvore'], [11, 'quebrar a rocha'], [38, 'tirar carvão'], [39, 'tirar cobre'], [40, 'tirar ferro'], [41, 'tirar ouro'], [42, 'tirar ametista'], [43, 'tirar diamante'], [88, 'tirar estanho']]);
+    // canShoot: is there a bow, and nothing solid between us and that point?
+    function canShoot(x, y) {
+        const d = Math.hypot(x - me.x, y - me.y);
+        if (!(inventory.get(BOW) > 0 && inventory.get(ARROW) > 0) || d > BOW_REACH - 30) return false;
+        for (let k = 12; k < d - 20; k += 12) if (solidSet.has(getTile(Math.floor((me.x + (x - me.x) * k / d) / tileSize), Math.floor((me.y - 8 + (y - me.y + 8) * k / d) / tileSize)))) return false;
+        return true;
+    }
+    const afloat = () => !!(vehicles.get(myVehicle) || {}).goes;
+    const TAME = { 18: [17, KNOW_TAMING], 19: [17, KNOW_RIDING], 20: [16, KNOW_TAMING] }; // creature -> [food, what to know]
+    const TOOL_NAME = (power, axe) => (axe ? 'um machado' : 'uma picareta' + (power > 6 ? ' de bronze' : power > 1 ? ' de cobre' : ''));
+
+    // describe says what can be done with a tile, or null. Mirrors tryInteract
+    // on the server.
+    function describe(tx, ty) {
+        const t = getTile(tx, ty), mine = !editBlocked(tx, ty);
+        const use = (text, chore) => ({ act: 'use', tx, ty, text, chore: chore || '' }), say = (text) => ({ act: '', tx, ty, text });
+        const station = (text) => ({ act: 'station', tx, ty, text, chore: '', station: STATION[t] });
+        for (const a of animals.values()) if (a.ready && Math.floor(a.x / tileSize) === tx && Math.floor(a.y / tileSize) === ty) return use('coletar', 'collect');
+        const home = homeDoorAt(tx, ty);
+        if (home) return home.owner === myName ? use('cuidar da sua casa') : say('Casa de ' + home.owner);
+        if (GATHER.has(t)) return mine ? use('juntar ' + GATHER.get(t), 'gather') : null;
+        switch (t) {
+            case 5: case 89: return inventory.get(ROD) ? use('pescar') : null;
+            case 74: return say('Já colheram tudo. Amanhã tem mais');
+            case CAMPFIRE: return use('pôr lenha no fogo');
+            case FIRE_OUT: return use('acender de novo');
+            case BONFIRE: return station('usar a fogueira do clã');
+            case 83: return station('usar o forno de barro');
+            case 84: return station('usar a fornalha');
+            case 85: return station('usar a mesa de escrita');
+            case 86: return use('ver a barraca');
+            case BUNDLE: return use('pegar a trouxa');
+            case 14: return use('abrir a porta');
+            case 15: return use('fechar a porta');
+            case 16: return !mine ? null : canSleep() ? use('dormir') : say('Dá para dormir das 18h às 6h');
+            case 17: return mine ? use('abrir o baú') : null;
+        }
+        const plant = cropOf(t), crop = plant && crops[plant.kind];
+        if (crop) {
+            const name = UI.itemName(crop.item);
+            if (!mine) return null;
+            if (plant.stage === RIPE) return use('colher (' + name + ')', 'pick');
+            if (!inSeason(crop)) return use('arrancar (' + name + ' só cresce ' + UI.seasonsOf(crop) + ')');
+            if (plant.wet) return say(name + ': já regada, crescendo');
+            return inventory.get(CAN) ? use('regar (' + name + ')', 'water') : say(name + ' está seca: precisa de uma moringa com água');
+        }
+        if (t === 20 && mine) return say(holding && cropOfSeed(slotItem()) ? UI.itemName(cropOfSeed(slotItem()).item) + ' só cresce ' + UI.seasonsOf(cropOfSeed(slotItem())) : 'Escolha uma semente na barra para plantar aqui');
+        return describeHit(tx, ty);
+    }
+    // describeHit is the same for breaking it.
+    function describeHit(tx, ty) {
+        const t = getTile(tx, ty), info = mineable.get(t);
+        if (!info || editBlocked(tx, ty)) return null;
+        if (info.need && !miningPower(t)) return { act: '', tx, ty, text: 'Aqui precisa de ' + TOOL_NAME(info.need, info.need_kind === 2) };
+        return { act: 'hit', tx, ty, tile: t, hp: info.hp, natural: NATURAL.has(t), space: !NATURAL.has(t), text: NATURAL.get(t) || 'desmontar', chore: 'hit' };
+    }
+    function describeMob(m, hitOnly) {
+        const at = { mob: m, tx: Math.floor(m.x / tileSize), ty: Math.floor(m.y / tileSize) }, tame = TAME[m.type], eats = tame && knows(tame[1]) && (tame[0] === 16 ? 'grãos' : 'trigo');
+        if (eats && !hitOnly && inventory.get(tame[0])) return Object.assign(at, { act: 'use', text: 'oferecer ' + eats, chore: '' });
+        return Object.assign(at, { act: 'hit', chore: 'hunt', text: ((mobTypes.get(m.type) || {}).mood === 0 ? 'atacar' : 'caçar') + (eats ? ' (com ' + eats + ', daria para amansar)' : '') });
+    }
+    const goTo = (w) => ({ act: 'go', x: w.x, y: w.y, tx: Math.floor(w.x / tileSize), ty: Math.floor(w.y / tileSize), text: '', chore: 'go' });
+
+    // spotOf is where a target is now, or null when it's gone.
+    function spotOf(t) {
+        if (t.act === 'go') return [t.x, t.y];
+        if (t.npc) return npcSeen(t.npc) ? [t.npc.x, t.npc.y] : null;
+        if (t.id) { const o = others.get(t.id); return o ? [o.x, o.y] : null; }
+        if (t.mob) {
+            if (![...mobs.values()].includes(t.mob)) return null;
+            t.tx = Math.floor(t.mob.x / tileSize); t.ty = Math.floor(t.mob.y / tileSize);
+        } else if (t.act === 'hit' && getTile(t.tx, t.ty) !== t.tile) return null;
+        return [(t.tx + 0.5) * tileSize, (t.ty + 0.5) * tileSize];
+    }
+    const reachOf = (t) => (t.act === 'talk' ? TALK_REACH - 10 : t.act === 'meet' ? MEET_REACH - 10 : mineRange - 2);
+    function inReach(t) {
+        const s = spotOf(t);
+        return !!s && Math.hypot(s[0] - me.x, s[1] - me.y) <= reachOf(t);
+    }
+    const spotName = (t) => (t.mob || t.npc || t.id ? '' : t.tx + ',' + t.ty);
+
+    // pointTarget is what a click would do: never null.
+    function pointTarget() {
+        const w = mouseWorld(), tx = Math.floor(w.x / tileSize), ty = Math.floor(w.y / tileSize);
+        const n = npcs.find((x) => npcSeen(x) && under(x));
+        if (n) return { act: 'talk', npc: n, text: 'falar com ' + n.name, chore: '' };
+        for (const [id, o] of others) if (under(o)) return { act: 'meet', id, text: 'ensinar ou dar algo a ' + o.name, chore: '' };
+        const mob = mobUnder(w) || mobAtTile(tx, ty);
+        if (mob) return describeMob(mob);
+        if (holding) {
+            const p = placeAt(tx, ty);
+            if (p && (p.tile === 93 || !GATHER.has(getTile(tx, ty)))) return p;
+        }
+        if (afloat() && isWater(getTile(tx, ty))) return goTo(w);
+        // A home seen from outside: its door is its own, the rest is the way in.
+        const home = homeAt(w.x, w.y), door = home && doorOf(home);
+        if (home && home !== homeAt(me.x, me.y) && !(door[0] === tx && door[1] === ty)) {
+            return Object.assign(goTo({ x: (door[0] + 0.5) * tileSize, y: (door[1] - 0.5) * tileSize }), { text: home.owner === myName ? 'entrar em casa' : '' });
+        }
+        const at = describe(tx, ty);
+        if (at) return at;
+        // Trees and rocks are drawn taller than the tile they stand on.
+        for (let up = 1; up <= 2; up++) {
+            const t = getTile(tx, ty + up);
+            if (t === 10 || up === 1 && (NATURAL.has(t) || t === 73 || t === 83 || t === 84 || t === 86)) { const d = describe(tx, ty + up); if (d) return d; }
+        }
+        return goTo(w);
     }
 
-    // tryInteract does what the prompt says E does.
-    function tryInteract() {
-        if (!me) return;
-        const who = talkTarget();
-        if (who) { talkTo(who); return; }
-        const other = meetTarget();
-        if (other) { ask('meet', { to: other }); return; }
-        const aim = aimedTile();
-        if (!aim) return;
-        const [tx, ty] = aim, t = getTile(tx, ty);
-        if (Math.hypot((tx + 0.5) * tileSize - me.x, (ty + 0.5) * tileSize - me.y) > mineRange + 8) return;
-        if (t === BONFIRE || (t >= 83 && t <= 85)) { UI.openMenu('craft', STATION[t]); return; }
-        ask('interact', { tx, ty });
+    const DIRS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+    // frontTile is the tile the player is facing.
+    function frontTile() {
+        const [dx, dy] = DIRS[me.dir || 'down'];
+        return [Math.floor(me.x / tileSize) + dx, Math.floor(me.y / tileSize) + dy];
+    }
+    // keyTarget is what E would do or, with hitOnly, the space bar: the best
+    // thing in front of the player or close by. Null when there is nothing.
+    function keyTarget(hitOnly) {
+        const [fx, fy] = DIRS[me.dir || 'down'], px = me.x + fx * 30, py = me.y + fy * 30;
+        let best = null, bestScore = Infinity;
+        const offer = (t, score) => { if (t && score < bestScore) { best = t; bestScore = score; } };
+        const front = (x, y) => Math.hypot(x - px, y - py);
+        if (!hitOnly && holding) {
+            const at = frontTile(), p = placeAt(...at);
+            if (p && (p.tile === 93 || !GATHER.has(getTile(...at)))) return p;
+        }
+        for (const m of mobs.values()) {
+            const t = describeMob(m, hitOnly), mood = (mobTypes.get(m.type) || {}).mood;
+            if (!inReach(t)) {
+                // Far away, but in front and with a bow.
+                const dx = m.x - me.x, dy = m.y - me.y, d = Math.hypot(dx, dy);
+                if (d < BOW_REACH && (dx * fx + dy * fy) / d > 0.6 && canShoot(m.x, m.y)) offer(describeMob(m, true), 200 + d);
+                continue;
+            }
+            // A beast comes before anything else. Those that mind their own
+            // business are only hit on purpose.
+            if (t.act === 'hit' && mood === 2 && !hitOnly) { t.space = true; offer(t, 150 + front(m.x, m.y)); }
+            else offer(t, front(m.x, m.y) - (mood === 0 ? 120 : 30));
+        }
+        if (!hitOnly && !afloat()) {
+            for (const n of npcs) if (npcSeen(n) && Math.hypot(n.x - me.x, n.y - me.y) < 74) offer({ act: 'talk', npc: n, text: 'falar com ' + n.name, chore: '' }, front(n.x, n.y) - 24);
+            for (const [id, o] of others) if (Math.hypot(o.x - me.x, o.y - me.y) < 64) offer({ act: 'meet', id, text: 'ensinar ou dar algo a ' + o.name, chore: '' }, front(o.x, o.y) + 16);
+        }
+        tilesAround(70, (tile, tx, ty) => {
+            const t = hitOnly ? describeHit(tx, ty) : describe(tx, ty), score = front((tx + 0.5) * tileSize, (ty + 0.5) * tileSize);
+            if (!t || score > 63) return;
+            offer(t, score + (!t.act ? 260 : isWater(tile) ? 60 : t.space ? (hitOnly ? 12 : 140) : 0));
+        });
+        // The space bar shoots only when there is nothing to hit by hand.
+        if (best && best.mob && !inReach(best)) best.far = best.space = true;
+        return best && hitOnly && best.act !== 'hit' ? null : best;
+    }
+
+    // perform does what a target says, except for hitting: that takes a while.
+    function perform(t) {
+        if (t.act === 'talk') ask('talk', { npc: t.npc.id });
+        else if (t.act === 'meet') ask('meet', { to: t.id });
+        else if (t.act === 'station') UI.openMenu('craft', t.station);
+        else if (t.act === 'place') ask('place', { tx: t.tx, ty: t.ty, item: t.item });
+        else if (t.act === 'use') ask('interact', { tx: t.tx, ty: t.ty });
+    }
+
+    // pressKey starts what E does or, with hit, the space bar.
+    function pressKey(hit) {
+        usingMouse = false;
+        job = null;
+        if (hit) { hitting = true; pulse = 2; return; }
+        using = { chore: '', last: '' };
+        const t = keyTarget(false);
+        if (!t || t.space || !t.act) { if (holding) explainBlocked(...frontTile()); return; }
+        using.chore = t.act === 'hit' ? 'hit' : t.chore;
+        if (t.act === 'hit') { pulse = 2; return; }
+        using.last = spotName(t);
+        perform(t);
+    }
+    // keyWork goes on while a key is held: the same chore on the next tile, or
+    // more blows. Returns what is being hit.
+    function keyWork() {
+        if (hitting || (pulse > 0 && !using)) return keyTarget(true);
+        if (!using && !pulse) return null;
+        const t = keyTarget(false);
+        if (!t || t.space) return null;
+        if (t.act === 'hit') return !using || using.chore === 'hit' ? t : null;
+        if (using && using.chore && t.chore === using.chore && spotName(t) !== using.last) {
+            using.last = spotName(t);
+            perform(t);
+        }
+        return null;
+    }
+
+    // --- Jobs ---
+    // A click gives the player a job: walk up to something and do it. Moving
+    // with the keys, or another click, gives it up.
+    let job = null; // {t, path, ticks, walked, still, x, y, tile}
+    function startJob(t) { job = { t, path: null, ticks: 0, tries: 0, still: 0 }; }
+    function endJob() {
+        if (press && job) press.last = spotName(job.t);
+        job = null;
+    }
+    // runJob takes one step. Returns {move} or {hit}.
+    function runJob(walking) {
+        const t = job.t;
+        if (t.act === 'go' && press && press.chore === 'go' && job.ticks % 4 === 3) { // the button is held: follow the cursor
+            const w = mouseWorld(), old = t.tx + ',' + t.ty;
+            Object.assign(t, goTo(w));
+            if (old !== t.tx + ',' + t.ty) job.path = null;
+        }
+        const s = spotOf(t);
+        if (!s || ++job.ticks > 1200) { endJob(); return {}; }
+        const d = Math.hypot(s[0] - me.x, s[1] - me.y), arrived = job.path && !job.path.length;
+        if (t.act !== 'go') {
+            // Come closer before shooting: creatures don't stand still.
+            t.far = !!t.mob && t.act === 'hit' && d > reachOf(t) && d < (t.far ? 300 : 230) && canShoot(t.mob.x, t.mob.y);
+            // Close enough at first is close enough; once on the way, go right up to it.
+            if (t.far || d <= (job.path && !arrived ? 58 : reachOf(t))) {
+                job.path = null;
+                if (t.act === 'hit') return { hit: t };
+                perform(t);
+                endJob();
+                return {};
+            }
+        }
+        if (walking) { job = null; return {}; }
+        const tile = Math.floor(s[0] / tileSize) + ',' + Math.floor(s[1] / tileSize);
+        if (!job.path || (job.tile !== tile && job.ticks % 6 === 0)) {
+            job.path = route((Math.floor(s[0] / tileSize) + 0.5) * tileSize, (Math.floor(s[1] / tileSize) + 0.5) * tileSize, t.act === 'go' ? 8 : 58);
+            job.tile = tile;
+        }
+        const move = follow(job.path);
+        if (move) {
+            // Something in the way that wasn't there: look for another way.
+            if (Math.hypot(me.x - job.x, me.y - job.y) < 0.5) { if (++job.still > 8) { job.still = 0; job.path = null; if (++job.tries > 3) endJob(); } }
+            else job.still = 0;
+            if (job) { job.x = me.x; job.y = me.y; }
+            return { move };
+        }
+        if (t.act === 'go') { if (!press || press.chore !== 'go') endJob(); }
+        else if (t.mob || t.npc || t.id) { if (++job.tries > 60) endJob(); else job.path = null; }
+        else if (!inReach(t)) {
+            // The middle of a lake: the closest water will do.
+            let near = null, nearD = Infinity;
+            if (isWater(getTile(t.tx, t.ty))) tilesAround(mineRange - 4, (w, tx, ty) => { const k = Math.hypot(tx - t.tx, ty - t.ty); if (isWater(w) && k < nearD) { near = [tx, ty]; nearD = k; } });
+            if (near) [t.tx, t.ty] = near;
+            else { log('sys', 'Não dá para chegar lá.'); endJob(); }
+        }
+        return {};
+    }
+    // follow presses the keys towards the next point of a path. Null at the end.
+    function follow(path) {
+        const near = Math.max(5, speed * tickMS / 1000 * 0.55);
+        while (path.length) {
+            const dx = path[0][0] - me.x, dy = path[0][1] - me.y;
+            if (Math.abs(dx) > near || Math.abs(dy) > near) return { l: dx < -near, r: dx > near, u: dy < -near, d: dy > near };
+            path.shift();
+        }
+        return null;
+    }
+    // route finds a way (A*) to within reach of a point, or to the closest place
+    // to it. Returns the middles of the tiles to go through.
+    function route(gx, gy, reach) {
+        const W = mapCW * chunkSize, mid = (v) => (v + 0.5) * tileSize;
+        const far = (x, y) => Math.max(0, Math.hypot(mid(x) - gx, mid(y) - gy) - reach) / tileSize;
+        const sx = Math.floor(me.x / tileSize), sy = Math.floor(me.y / tileSize), start = sy * W + sx;
+        const from = new Map([[start, -1]]), cost = new Map([[start, 0]]), closed = new Set(), heap = [[far(sx, sy), start]];
+        const push = (n) => {
+            let i = heap.push(n) - 1;
+            while (i > 0 && heap[(i - 1) >> 1][0] > heap[i][0]) { const p = (i - 1) >> 1; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; }
+        };
+        const pop = () => {
+            const top = heap[0], last = heap.pop();
+            if (heap.length) {
+                heap[0] = last;
+                for (let i = 0; ;) {
+                    let c = 2 * i + 1;
+                    if (c >= heap.length) break;
+                    if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++;
+                    if (heap[c][0] >= heap[i][0]) break;
+                    [heap[c], heap[i]] = [heap[i], heap[c]]; i = c;
+                }
+            }
+            return top[1];
+        };
+        let best = start, bestFar = far(sx, sy);
+        while (heap.length && closed.size < 5000) {
+            const k = pop();
+            if (closed.has(k)) continue;
+            closed.add(k);
+            const x = k % W, y = (k - x) / W, f = far(x, y);
+            if (f < bestFar) { best = k; bestFar = f; }
+            if (f <= 0) break;
+            for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+                if ((!dx && !dy) || stops(x + dx, y + dy) || (dx && dy && (stops(x + dx, y) || stops(x, y + dy)))) continue;
+                const n = (y + dy) * W + x + dx, c = cost.get(k) + (dx && dy ? 1.42 : 1);
+                if (cost.has(n) && cost.get(n) <= c) continue;
+                cost.set(n, c); from.set(n, k);
+                push([c + far(x + dx, y + dy), n]);
+            }
+        }
+        const path = [];
+        for (let k = best; k !== start && k >= 0; k = from.get(k)) path.unshift([mid(k % W), mid(Math.floor(k / W))]);
+        return path;
+    }
+
+    // mouseWork gives the next job while the button is held: the same chore on
+    // whatever the cursor passes over.
+    function mouseWork() {
+        if (press.wait && performance.now() - press.at > 350) { startJob(describeHit(press.wait.tx, press.wait.ty)); press.wait = null; return; }
+        if (job || press.wait || !press.chore || press.chore === 'go') return;
+        const w = mouseWorld(), t = press.button === 2 ? placeAt(Math.floor(w.x / tileSize), Math.floor(w.y / tileSize)) : pointTarget();
+        if (t && t.act && t.chore === press.chore && (t.mob || spotName(t) !== press.last)) startJob(t);
     }
 
     // --- Fishing ---
@@ -706,36 +1005,16 @@
     // --- The clans and other players ---
     const TALK_REACH = 150, MEET_REACH = 120;
     const npcSeen = (n) => n.x !== undefined && !n.inside && performance.now() - n.seenAt < 1000;
-    const inTalkReach = (n) => Math.hypot(n.x - me.x, n.y - me.y) <= TALK_REACH;
     // under: is the cursor on someone drawn at this position, head to feet?
     function under(rec) {
         const w = mouseWorld(), v = viewPos(rec, performance.now());
         return w && Math.abs(w.x - v.x) < 16 && w.y > v.y - 36 && w.y < v.y + 15;
     }
-    const npcUnder = () => (me && npcs.find((n) => npcSeen(n) && under(n))) || null;
-    // talkTarget is who E would talk to: whoever is under the cursor or, when the
-    // cursor is on nothing useful, right beside the player.
-    function talkTarget() {
-        if (!me) return null;
-        const n = npcUnder();
-        if (n) return inTalkReach(n) ? n : null;
-        if (tileHint()) return null;
-        return npcs.find((x) => npcSeen(x) && Math.hypot(x.x - me.x, x.y - me.y) < 74) || null;
-    }
-    const talkTo = (n) => ask('talk', { npc: n.id });
-    // meetTarget is the same for other players. Returns the ID.
-    function meetTarget() {
-        const near = (o) => Math.hypot(o.x - me.x, o.y - me.y);
-        for (const [id, o] of others) if (under(o)) return near(o) <= MEET_REACH ? id : null;
-        if (tileHint()) return null;
-        for (const [id, o] of others) if (near(o) < 64) return id;
-        return null;
-    }
 
     // --- Windows the server opens ---
     let popSpot = null; // () => [x, y, reach]: walking away closes the window
     const tileSpot = (tx, ty) => () => [(tx + 0.5) * tileSize, (ty + 0.5) * tileSize, mineRange + 24];
-    function openPopup(spot) { popSpot = spot; UI.closeMenu(); }
+    function openPopup(spot) { popSpot = spot; UI.closeMenu(); job = null; }
 
     // --- Chat ---
     let chatOpen = false;
@@ -784,6 +1063,7 @@
         rec.work = o.m ? { tx: o.mx || 0, ty: o.my || 0 } : null;
         rec.vehicle = o.vehicle || 0;
         rec.sleep = o.sleep || 0;
+        rec.away = !!o.away;
         rec.fish = o.f ? { state: o.f, tx: o.fx, ty: o.fy } : null;
         moveTo(rec, o.x, o.y, performance.now());
     }
@@ -819,8 +1099,8 @@
             mineable = byID(msg.mineable_tiles);
             tools = msg.tools || [];
             crops = msg.crops || [];
-            // Seeds come first.
-            placeables = (msg.placeable_items || []).slice().sort((a, b) => !cropOfSeed(a.item) - !cropOfSeed(b.item));
+            // Seeds come first. The hoe goes with them: it is used on the ground.
+            placeables = (msg.placeable_items || []).concat({ item: HOE, tile: 20 }).slice().sort((a, b) => !cropOfSeed(a.item) - !cropOfSeed(b.item));
             recipes = msg.recipes || [];
             tree = (msg.knowledge || []).map((k) => Object.assign(k, { needs: k.needs || [], practice: k.practice || [] }));
             eras = msg.eras || [];
@@ -829,7 +1109,7 @@
             vehicles = new Map((msg.vehicles || []).map((v) => [v.type, v]));
             for (const m of msg.mob_types || []) mobTypes.set(m.id, m);
             for (const a of msg.animal_types || []) animalTypes.set(a.id, a);
-            mineRange = msg.mine_range; mineRangeSq = mineRange * mineRange;
+            mineRange = msg.mine_range;
             fireRadius = msg.fire_radius;
             camps = msg.camps || [];
             npcs = msg.npcs || [];
@@ -842,10 +1122,15 @@
             try { bundleAt = JSON.parse(sessionStorage.getItem('mc_bundle_' + myName)); } catch (e) { bundleAt = null; }
             UI.start({
                 ask,
-                slot: pickSlot,
+                slot: (i, take) => { if (take) holding = false; pickSlot(i); },
+                action: (key) => quickAction(key.toLowerCase()),
+                pause: () => setPaused(true),
+                sound: () => { toggleSound(); return !audioMuted; },
+                soundOn: () => !audioMuted,
+                leave: () => { sessionStorage.removeItem('mc_token'); location.reload(); },
                 use: tryUse,
                 goTo: (spot) => { seeking = spot; },
-                closed: () => { popSpot = null; },
+                closed: () => { popSpot = null; if (paused) setPaused(false); },
                 look: (code) => { me.look = code; ask('set_look', { look: code }); },
                 begin: (side) => { me.side = side; ask('begin', { n: side }); sfx('learn'); },
             }, { recipes, tree, eras, bookBase, bookCost, food, crops, itemsPlaced: new Set(placeables.map((p) => p.item)) });
@@ -888,7 +1173,7 @@
             if (msg.hp <= hp - 3) { hurtUntil = now + 180; sfx('hurt'); }
             hp = msg.hp; maxHP = msg.max_hp;
             chill = msg.chill || 0; bagCap = msg.bag;
-            me.wear = msg.wear || 0; me.torch = !!msg.torch;
+            me.wear = msg.wear || 0; me.torch = !!msg.torch; me.away = paused;
             mySleep = msg.sleep || 0;
             if (typeof msg.tod === 'number') timeOfDay = msg.tod;
             sync(others, msg.others, setOther);
@@ -981,6 +1266,8 @@
     ws.addEventListener('message', (ev) => {
         let msg;
         try { msg = JSON.parse(ev.data); } catch { return; }
+        // A window that was asked for just before the pause menu opened.
+        if (paused && ['meet', 'talk', 'home', 'stall', 'chest'].includes(msg.t)) return;
         if (Object.hasOwn(ON, msg.t)) ON[msg.t](msg);
     });
 
@@ -1000,19 +1287,34 @@
 
     // --- Tick loop ---
     let tickHandle = null;
+    let working = null; // what is being hit right now
     function startTick() {
         if (tickHandle !== null) return;
         tickHandle = setInterval(() => {
             if (!me || ws.readyState !== WebSocket.OPEN) return;
             seq += 1;
 
-            keepWorking();
-            const target = mouseHeld && !fishing ? hoverTarget() : null;
+            if (windowOpen() || mySleep) { using = press = null; hitting = false; pulse = 0; if (windowOpen()) { keys.u = keys.d = keys.l = keys.r = false; job = null; } }
             // Nobody walks in the middle of a fight with a fish.
-            const still = fishing && fishing.state === 3;
+            const still = paused || (fishing && fishing.state === 3);
+            let move = still ? {} : keys;
+            const walking = !!(move.u || move.d || move.l || move.r);
+            // Facing follows the keys even against a tree.
+            if (walking) me.dir = move.l !== move.r ? (move.l ? 'left' : 'right') : move.u !== move.d ? (move.u ? 'up' : 'down') : me.dir;
+            let target = null;
+            if (!fishing && !paused) {
+                if (press) mouseWork();
+                if (job) {
+                    const r = runJob(walking);
+                    target = r.hit || null;
+                    if (r.move) move = r.move;
+                } else if (!press) target = keyWork();
+            }
+            if (pulse > 0) pulse--;
+            working = target;
             const input = {
                 t: 'input', seq,
-                u: keys.u && !still, d: keys.d && !still, l: keys.l && !still, r: keys.r && !still,
+                u: !!move.u, d: !!move.d, l: !!move.l, r: !!move.r,
                 m: !!target,
                 mx: target ? target.tx : 0,
                 my: target ? target.ty : 0,
@@ -1028,7 +1330,7 @@
             }
 
             // The server decides when it breaks; this only moves the bar.
-            if (target && target.kind === 'tile') {
+            if (target && !target.mob) {
                 if (!predictedMine || predictedMine.tx !== target.tx || predictedMine.ty !== target.ty) {
                     predictedMine = { tx: target.tx, ty: target.ty, damage: 0, hp: target.hp };
                 }
@@ -1308,11 +1610,29 @@
         ctx.globalAlpha = 1;
     }
 
+    // ghostAt is like at, for someone who is out of the world: the picture is made
+    // apart and laid down half transparent, all at once.
+    let ghostImg = null;
+    function ghostAt(x, y, draw) {
+        const half = 80, w = Math.ceil(half * 2 * zoom);
+        if (!ghostImg) ghostImg = document.createElement('canvas');
+        if (ghostImg.width !== w) ghostImg.width = ghostImg.height = w; else ghostImg.getContext('2d').clearRect(0, 0, w, w);
+        const c = ghostImg.getContext('2d');
+        c.save();
+        c.scale(zoom, zoom); c.translate(half, half * 1.6);
+        c.lineCap = c.lineJoin = 'round';
+        draw(c);
+        c.restore();
+        ctx.globalAlpha = 0.45;
+        ctx.drawImage(ghostImg, snap(x) - half, snap(y) - half * 1.6, w / zoom, w / zoom);
+        ctx.globalAlpha = 1;
+    }
+
     // drawPerson draws a player, on foot, riding or on the water.
     // action: {dir, swing, tool, tier}.
     function drawPerson(rec, v, vehicle, now, action) {
         const moving = animate(rec, v, now), look = Art.dressed(rec.look, rec.wear || 0, rec.side || 0), idle = now / 1000;
-        at(v.x - camX, v.y + playerH / 2 - camY, (c) => {
+        (rec.away ? ghostAt : at)(v.x - camX, v.y + playerH / 2 - camY, (c) => {
             if (!vehicle || !Art.MOUNTS[vehicle]) {
                 const dir = (action && action.dir) || rec.dir || 'down';
                 Art.human(c, look, Object.assign({ dir, t: rec.walk || 0, moving, idle }, action));
@@ -1395,9 +1715,9 @@
     const TOOL_LOOK = { 27: ['pickaxe', 'stone'], 28: ['axe', 'stone'], 99: ['spear', 'stone'], 101: ['knife', 'stone'], 120: ['pickaxe', 'bronze'], 121: ['axe', 'bronze'], 122: ['sword', 'bronze'] };
     ['copper', 'iron'].forEach((tier, i) => ['pickaxe', 'axe', 'sword'].forEach((k, j) => { TOOL_LOOK[52 + i * 3 + j] = [k, tier]; }));
     function swingAction(target, self, now) {
-        if (!mouseHeld || !target) return null;
+        if (!target) return null;
         if (target.far) return Object.assign(swing(self, target.tx, target.ty, 'bow', 'wood', now), { swing: 0.35 });
-        const best = bestTool(TOOL_KIND[target.kind === 'mob' ? 'sword' : toolFor(target.tile)]), look = best && TOOL_LOOK[best.item];
+        const best = bestTool(TOOL_KIND[target.mob ? 'sword' : toolFor(target.tile)]), look = best && TOOL_LOOK[best.item];
         return look ? swing(self, target.tx, target.ty, look[0], look[1], now) : swing(self, target.tx, target.ty, 'hand', '', now);
     }
     // fishAction holds the rod towards the water; the arm shakes in a fight.
@@ -1558,7 +1878,7 @@
             const house = homeAt(v.x, v.y);
             if (house && house !== room) continue; // under the roof
             const top = v.y - (o.vehicle ? 60 : 44) - camY;
-            names.push(() => drawLabel(o.name, v.x - camX, top));
+            names.push(() => drawLabel(o.name + (o.away ? ' · no menu' : ''), v.x - camX, top));
             speech.push(() => drawSpeech(o, v.x - camX, top - 12, now));
         }
         const action = fishing ? fishAction(fishing, self, now) : swingAction(target, self, now);
@@ -1580,9 +1900,16 @@
         return !!b && b !== room;
     }
 
-    // drawTarget shows what the cursor would act on: a frame around a creature or
-    // a tile that breaks, or a ghost of what would be placed.
-    function drawTarget(target) {
+    // drawTarget points out what E or a click would act on: a frame around a tile,
+    // a ring under someone, or a ghost of what would be placed.
+    function drawTarget(t) {
+        if (job && job.t.act === 'go') {
+            const x = job.t.x - camX, y = job.t.y - camY, k = performance.now() / 600 % 1;
+            ctx.strokeStyle = 'rgba(255,250,235,' + (0.8 - k * 0.6).toFixed(2) + ')';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(x, y, 5 + k * 8, 2.6 + k * 4, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        if (!t || t.act === 'go') return;
         const frame = (tx, ty, color) => {
             ctx.strokeStyle = color;
             ctx.lineWidth = 2;
@@ -1590,25 +1917,26 @@
             ctx.roundRect(tx * tileSize - camX + 1, ty * tileSize - camY + 1, tileSize - 2, tileSize - 2, 7);
             ctx.stroke();
         };
-        if (target) {
-            if (target.kind === 'mob') {
-                const v = viewPos(target.mob, performance.now()), r = (mobTypes.get(target.mob.type) || {}).size || 24;
-                ctx.strokeStyle = mouseHeld ? '#ff7a66' : 'rgba(255,140,120,0.8)';
-                ctx.lineWidth = 2;
-                if (target.far) ctx.setLineDash([5, 4]);
-                ctx.beginPath(); ctx.ellipse(v.x - camX, v.y + r / 2 - camY - 2, r * 0.75 + 5, r * 0.34 + 4, 0, 0, Math.PI * 2); ctx.stroke();
-                ctx.setLineDash([]);
-            } else frame(target.tx, target.ty, mouseHeld ? '#ffd27a' : 'rgba(255,250,235,0.7)');
+        const rec = t.mob || t.npc || (t.id && others.get(t.id));
+        if (rec) {
+            const v = viewPos(rec, performance.now()), r = t.mob ? (mobTypes.get(t.mob.type) || {}).size || 24 : 24;
+            ctx.strokeStyle = t.act !== 'hit' ? 'rgba(255,250,235,0.85)' : working ? '#ff7a66' : 'rgba(255,140,120,0.8)';
+            ctx.lineWidth = 2;
+            if (t.far) ctx.setLineDash([5, 4]);
+            ctx.beginPath(); ctx.ellipse(v.x - camX, v.y + r / 2 - camY - 2, r * 0.75 + 5, r * 0.34 + 4, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
             return;
         }
-        const pt = placeTarget();
-        if (!pt) return;
-        frame(pt.tx, pt.ty, 'rgba(255,250,235,0.85)');
-        const x = pt.tx * tileSize + 16 - camX, y = pt.ty * tileSize - camY;
+        if (!t.item) {
+            frame(t.tx, t.ty, working ? '#ffd27a' : t.act ? 'rgba(255,250,235,0.85)' : 'rgba(255,250,235,0.35)');
+            return;
+        }
+        frame(t.tx, t.ty, 'rgba(255,250,235,0.85)');
+        const x = t.tx * tileSize + 16 - camX, y = t.ty * tileSize - camY;
         ctx.globalAlpha = 0.6;
-        if (pt.tile === 93) { const s = sideOf(pt.tx * tileSize); Art.stamp(ctx, zoom, 'ghost.' + s, 74, 156, 24, (c) => Art.home(c, 1, 3, 3, 0, s, false), x, y + 32); }
-        else if (OBJECTS[pt.tile]) stampObject(pt.tile, pt.tx, pt.ty, 0);
-        else drawIcon(pt.item, x, y + 16, 26, zoom);
+        if (t.tile === 93) { const s = sideOf(t.tx * tileSize); Art.stamp(ctx, zoom, 'ghost.' + s, 74, 156, 24, (c) => Art.home(c, 1, 3, 3, 0, s, false), x, y + 32); }
+        else if (OBJECTS[t.tile]) stampObject(t.tile, t.tx, t.ty, 0);
+        else drawIcon(t.item, x, y + 16, 26, zoom);
         ctx.globalAlpha = 1;
     }
 
@@ -1645,85 +1973,36 @@
         at(px + dx * k, py + dy * k, (c) => { c.rotate(Math.atan2(dy, dx) - Math.PI / 2); c.translate(0, 10 + Math.sin(now / 200) * 3); Art.arrowDown(c); });
     }
 
-    // actionPrompt says what a key would do right now. What is under the cursor
-    // comes first, then what is around the player.
-    function actionPrompt() {
+    // promptFor puts a target in words, for the key or the button that does it.
+    function promptFor(t) {
         if (mySleep) return mySleep === 1 ? 'Dormindo na cama… ande para levantar' : 'Dormindo no chão… ande para levantar';
-        if (fishing) return ['', 'Esperando um peixe… E recolhe a linha', 'Agora! E: fisgar', 'Segure E ou o botão do mouse para subir a barra'][fishing.state];
-        const who = talkTarget();
-        if (who) return 'E: falar com ' + who.name;
-        const other = meetTarget();
-        if (other) return 'E: ensinar ou dar algo a ' + others.get(other).name;
-        const v = vehicles.get(myVehicle);
-        let shore = false, sea = false;
-        tilesAround(tileSize * 2, (t) => { if (isWater(t)) sea = true; else if (t !== -1 && !solidSet.has(t)) shore = true; });
-        const boat = v && v.goes && shore ? 'M: desembarcar' : !v && sea && (inventory.get(110) || inventory.get(111)) ? 'M: embarcar' : '';
-        const hint = tileHint();
-        if (hint) return hint === 'E: pescar' && boat ? hint + ' · ' + boat : hint;
-        if (npcUnder()) return 'Chegue mais perto';
-        if (boat) return boat;
-        const roof = homeAt(me.x, me.y);
-        if (canSleep() && roof && roof === myHome()) return 'Z: dormir na cama';
-        if (canSleep() && hp < maxHP / 2) return byFire() ? 'Z: dormir perto do fogo (uma cama descansa bem mais)' : 'Z: dormir no chão. Sem fogo por perto é perigoso';
-        return '';
+        const key = usingMouse ? 'clique' : 'E';
+        if (fishing) return ['', 'Esperando um peixe… ' + key + ' recolhe a linha', 'Agora! ' + (usingMouse ? 'Clique' : 'Aperte E') + ' para fisgar', 'Segure ' + (usingMouse ? 'o botão' : 'E') + ' para subir a barra'][fishing.state];
+        if (!t || !t.text) return '';
+        if (!t.act) return t.text;
+        if (usingMouse) return (t.space && t.act === 'hit' && !t.mob ? 'Segure o botão: ' : 'Clique: ') + t.text;
+        return (t.space ? 'Segure espaço: ' : t.act === 'hit' ? 'Segure E: ' : 'E: ') + t.text + (t.far ? ' com o arco' : '');
     }
-
-    // tileHint says what E would do; hintAt returns a call to action for one
-    // tile (within reach), or null. Mirrors tryInteract on the server.
-    function tileHint() {
-        const aim = me && aimedTile();
-        return aim ? hintAt(...aim) : null;
-    }
-    // What tames each creature: [food, what to know].
-    const TAME = { 18: [17, KNOW_TAMING], 19: [17, KNOW_RIDING], 20: [16, KNOW_TAMING] };
-    const TOOL_NAME = (power, axe) => (axe ? 'um machado' : 'uma picareta' + (power > 6 ? ' de bronze' : power > 1 ? ' de cobre' : ''));
-    function hintAt(tx, ty) {
-        const cx = (tx + 0.5) * tileSize, cy = (ty + 0.5) * tileSize, d = Math.hypot(cx - me.x, cy - me.y), t = getTile(tx, ty);
-        if (d > mineRange) {
-            const useful = GATHER.has(t) || (t >= 80 && t <= 87) || t === 16 || t === 17;
-            return useful && d < mineRange * 2.5 ? 'Chegue mais perto' : null;
+    // quickActions are the buttons over the hotbar: [key, label].
+    function quickActions() {
+        const out = [];
+        if (mySleep || fishing) return out;
+        if (hp < maxHP * 0.8) { const food = bestFood(); if (food) out.push(['H', 'Comer (' + UI.itemName(food) + ')']); }
+        if (myVehicle) {
+            let shore = !afloat();
+            if (!shore) tilesAround(tileSize * 2, (t) => { if (!isWater(t) && t !== -1 && !solidSet.has(t)) shore = true; });
+            if (shore) out.push(['M', afloat() ? 'Desembarcar' : 'Descer']);
+        } else {
+            let sea = false;
+            if (inventory.get(110) || inventory.get(111)) tilesAround(tileSize * 2, (t) => { if (isWater(t)) sea = true; });
+            if (sea) out.push(['M', 'Embarcar']);
+            else if (inventory.get(24) && !homeAt(me.x, me.y)) out.push(['M', 'Montar']);
         }
-        // A ready animal on the tile comes first, then a wild one that eats.
-        for (const a of animals.values()) if (a.ready && Math.floor(a.x / tileSize) === tx && Math.floor(a.y / tileSize) === ty) return 'E: coletar';
-        const mob = mobAtTile(tx, ty), tame = mob && TAME[mob.type];
-        if (tame && knows(tame[1])) return inventory.get(tame[0]) ? 'E: oferecer ' + (tame[0] === 16 ? 'grãos' : 'trigo') : 'Com ' + (tame[0] === 16 ? 'grãos' : 'trigo') + ' na mão, ele deixaria você chegar perto';
-        const home = homeDoorAt(tx, ty);
-        if (home) return home.owner === myName ? 'E: cuidar da sua casa' : 'Casa de ' + home.owner;
-        if (GATHER.has(t)) return editBlocked(tx, ty) ? null : 'E: juntar ' + GATHER.get(t);
-        switch (t) {
-            case 5: case 89: return inventory.get(ROD) ? 'E: pescar' : null;
-            case 74: return 'Já colheram tudo. Amanhã tem mais';
-            case CAMPFIRE: return 'E: pôr lenha no fogo · C: cozinhar';
-            case FIRE_OUT: return 'E: acender de novo';
-            case BONFIRE: return 'E: usar a fogueira do clã';
-            case 83: return 'E: usar o forno de barro';
-            case 84: return 'E: usar a fornalha';
-            case 85: return 'E: usar a mesa de escrita';
-            case 86: return 'E: ver a barraca';
-            case BUNDLE: return 'E: pegar a trouxa';
-            case 14: return 'E: abrir a porta';
-            case 15: return 'E: fechar a porta';
-            case 16: return editBlocked(tx, ty) ? null : canSleep() ? 'E: dormir' : 'Dá para dormir das 18h às 6h';
-            case 17: return editBlocked(tx, ty) ? null : 'E: abrir o baú';
+        if (canSleep()) {
+            const roof = homeAt(me.x, me.y);
+            out.push(['Z', roof && roof === myHome() ? 'Dormir na cama' : byFire() ? 'Dormir perto do fogo' : 'Dormir no chão, sem fogo']);
         }
-        const breaks = mineable.get(t);
-        if (breaks && breaks.need) return miningPower(t) ? 'Segure o botão do mouse: ' + (breaks.need_kind === 2 ? 'cortar' : 'quebrar') : 'Aqui precisa de ' + TOOL_NAME(breaks.need, breaks.need_kind === 2);
-        const plant = cropOf(t), crop = plant && crops[plant.kind];
-        if (crop) {
-            const name = UI.itemName(crop.item);
-            if (editBlocked(tx, ty)) return null;
-            if (plant.stage === RIPE) return 'E: colher (' + name + ')';
-            if (!inSeason(crop)) return name + ' só cresce ' + UI.seasonsOf(crop) + ' (E: arrancar)';
-            if (plant.wet) return name + ': já regada, crescendo';
-            return inventory.get(CAN) ? 'E: regar (' + name + ')' : name + ' está seca: precisa de uma moringa com água';
-        }
-        if (t === 20 && !editBlocked(tx, ty)) {
-            const seed = cropOfSeed(slotItem());
-            if (!seed || !inventory.get(seed.seed)) return 'Escolha uma semente na barra para plantar aqui';
-            return inSeason(seed) ? 'Botão direito: plantar ' + UI.itemName(seed.item).toLowerCase() : UI.itemName(seed.item) + ' só cresce ' + UI.seasonsOf(seed);
-        }
-        if ((t === 1 || t === 2) && inventory.get(HOE) && knows(KNOW_FARMING) && !editBlocked(tx, ty)) return 'E: abrir um canteiro';
-        return null;
+        return out;
     }
 
     // drawTheAir gathers the lights and hands the view to sky.js.
@@ -1766,12 +2045,13 @@
             camY = follow(self.y, VH, worldH);
             if (Art.setSeason(sky.season, sideOf(self.x))) { blocks.clear(); UI.refresh(); }
 
-            const target = hoverTarget();
+            const target = paused || mySleep || fishing ? null : job && job.t.act !== 'go' ? job.t : usingMouse ? pointTarget() : keyTarget(false);
+            canvas.style.cursor = usingMouse && target && target.act && target.act !== 'go' ? 'pointer' : 'default';
             drawTerrain();
             drawWaterGlints(now);
             Sky.drawWarnings(ctx, camX, camY, now);
             drawTarget(target);
-            drawStanding(self, target, now);
+            drawStanding(self, working, now);
             drawProjectiles(now);
             if (!mySleep) drawMineProgress();
             drawTheAir(self, now);
@@ -1788,8 +2068,8 @@
                 look: me.look, wear: me.wear, side: me.side, here: sideOf(self.x), name: myName, know,
                 hp, maxHP, chill, sky, time: timeOfDay, map: landMap, me: self, others,
                 home: home && [(home.tx + home.w / 2) * tileSize, (home.ty + home.h) * tileSize], left: bundleAt, guide: seeking || bundleAt,
-                prompt: UI.menuOpen || UI.popup || UI.creating ? '' : actionPrompt(),
-                slots, active: activeSlot, bag: inventory, cap: bagCap,
+                prompt: windowOpen() ? '' : promptFor(target), actions: quickActions(),
+                slots, active: activeSlot, held: holding, bag: inventory, cap: bagCap,
                 stations: stationsNear,
             });
 

@@ -85,7 +85,7 @@ func (w *World) tickFires() {
 	}
 	night := w.isNight()
 	for _, p := range w.players {
-		if !night || p.Sleep != Awake || w.indoors(p.X, p.Y) || p.Inventory[ItemTorch] == 0 {
+		if !night || p.Away || p.Sleep != Awake || w.indoors(p.X, p.Y) || p.Inventory[ItemTorch] == 0 {
 			continue
 		}
 		if p.TorchTicks -= 20; p.TorchTicks <= 0 {
@@ -189,7 +189,7 @@ func (w *World) chill(p *Player) float64 {
 // tickNeeds takes the energy that hunger and cold cost.
 func (w *World) tickNeeds(dt float64) {
 	for _, p := range w.players {
-		if !p.Life.Began {
+		if !p.Life.Began || p.Away {
 			continue
 		}
 		p.Chill = w.chill(p)

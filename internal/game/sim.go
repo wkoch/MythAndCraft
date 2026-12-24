@@ -699,7 +699,7 @@ func (w *World) visibleOthers(p *Player) []proto.OtherState {
 			continue
 		}
 		o := proto.OtherState{ID: q.ID, Name: q.Name, Look: q.Look, X: q.X, Y: q.Y, Vehicle: uint8(q.Vehicle), Sleep: uint8(q.Sleep),
-			Side: uint8(q.Life.Side), Wear: q.wear(), Torch: w.torch(q)}
+			Side: uint8(q.Life.Side), Wear: q.wear(), Torch: w.torch(q), Away: q.Away}
 		if q.Input.Mine {
 			o.Mine, o.MineX, o.MineY = true, q.Input.MineX, q.Input.MineY
 		}
@@ -822,6 +822,13 @@ func (c askCmd) apply(w *World) {
 	if p == nil || json.Unmarshal(c.data, &a) != nil {
 		return
 	}
+	if c.kind == proto.TypeAway {
+		w.setAway(p, a.N == 1)
+		return
+	}
+	if p.Away {
+		return
+	}
 	switch c.kind {
 	case proto.TypeBegin:
 		if a.N == 0 || a.N == 1 {
@@ -846,6 +853,10 @@ func (c askCmd) apply(w *World) {
 	case proto.TypeMeet, proto.TypeTeach, proto.TypeGive:
 		q := w.players[a.To]
 		if q == nil || q == p || !near(p.X, p.Y, q.X, q.Y, teachRange) {
+			return
+		}
+		if q.Away {
+			w.sendSysMsg(p, "Essa pessoa abriu o menu. Espere ela voltar.")
 			return
 		}
 		switch c.kind {

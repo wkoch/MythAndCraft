@@ -295,7 +295,7 @@ func (w *World) targetOf(m *Mob, spec *MobTypeSpec, now time.Time) *Player {
 	}
 	var found *Player
 	for _, p := range w.players {
-		if p.HP <= 0 || p.Sleep == SleepBed || p.aboard() {
+		if p.HP <= 0 || p.Away || p.Sleep == SleepBed || p.aboard() {
 			continue
 		}
 		r := reach

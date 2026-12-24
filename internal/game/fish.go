@@ -264,7 +264,7 @@ type reelCmd struct {
 }
 
 func (c reelCmd) apply(w *World) {
-	if p, ok := w.players[c.id]; ok {
+	if p := w.actor(c.id); p != nil {
 		w.tryReel(p, c.hold)
 	}
 }

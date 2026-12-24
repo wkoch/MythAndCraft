@@ -54,6 +54,7 @@ const (
 	TypeLeaveHome = "leave_home"
 	TypeStallSet  = "stall_set"
 	TypeStallBuy  = "stall_buy" // N is the index of the offer
+	TypeAway      = "away"      // N is 1 when the pause menu opens and 0 when it closes
 )
 
 // Envelope is used to peek the message type before full decoding.
@@ -160,6 +161,7 @@ type MobTypeInfo struct {
 	MeleeRange float64 `json:"melee_range"`
 	AggroRange float64 `json:"aggro_range"`
 	Size       float64 `json:"size"`
+	Mood       uint8   `json:"mood"` // 0 hunts people, 1 runs away, 2 minds its own business
 }
 
 // MobState is a single mob's snapshot for a tick. Only mobs within the
@@ -344,6 +346,7 @@ type OtherState struct {
 	Side    uint8   `json:"side,omitempty"`
 	Wear    uint8   `json:"wear,omitempty"`
 	Torch   bool    `json:"torch,omitempty"`
+	Away    bool    `json:"away,omitempty"` // has the pause menu open
 }
 
 // Chunk ships a full chunk of tiles, row-major.

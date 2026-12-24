@@ -89,6 +89,9 @@ button:focus-visible, input:focus-visible { outline: 0.2rem solid var(--orange);
 .bottom { position: absolute; left: 0; right: 0; bottom: 1rem; display: flex; flex-direction: column; align-items: center; gap: 0.7rem; }
 .prompt { visibility: hidden; background: rgba(43, 39, 48, 0.85); color: #f6efdf; font-weight: 700; font-size: 1.1rem; padding: 0.35rem 1.1rem; border-radius: 0.2rem; }
 .prompt.show { visibility: visible; }
+.actions { display: flex; gap: 0.5rem; }
+.actions:empty { display: none; }
+.actions .dockbtn { font-size: 0.95rem; padding: 0.35rem 0.8rem; }
 .hotbar { display: flex; gap: 0.35rem; padding: 0.45rem; }
 .slot { position: relative; width: 3.6rem; height: 3.6rem; background: var(--paper-2); border: 0.14rem solid var(--wood-light); border-radius: 0.2rem; }
 button.slot:hover { background: #f8f2e2; }
@@ -218,7 +221,7 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
 /* Where the hotbar and the buttons don't fit side by side. */
 @media (max-width: 1240px), (max-aspect-ratio: 33/20) {
     .dock { bottom: 6.6rem; }
-    .prompt { margin-bottom: 2.6rem; }
+    .hotbar { margin-top: 3.2rem; }
 }
 @media (max-width: 700px) {
     .recipes, .sidecards { grid-template-columns: 1fr; }
@@ -267,6 +270,10 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
 .legend i { display: inline-block; width: 1rem; height: 1rem; border-radius: 50%; border: 0.12rem solid var(--wood-dark); margin-right: 0.4rem; vertical-align: -0.12rem; }
 .main.second { background: var(--wood); }
 .main.second:not(:disabled):hover { background: #4e5f82; }
+
+.overlay.light { background: rgba(22, 18, 30, 0.28); }
+.pausebox:not(.menu) { width: 24rem; text-align: center; margin-left: 34rem; }
+.pausebox:not(.menu) .main { padding: 0.7rem 1.2rem; }
 
 /* --- People, homes and stalls --- */
 .talkbox { width: 50rem; }
