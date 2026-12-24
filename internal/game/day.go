@@ -151,6 +151,7 @@ func (w *World) trySleep(p *Player, how SleepState, x, y float64) {
 		}
 		p.X, p.Y = x, y
 	}
+	w.stopFishing(p)
 	p.Sleep, p.SleepTime, p.RestAccum = how, 0, 0
 	p.Vehicle = VehicleNone
 	p.MineActive, p.MineDamage = false, 0
@@ -202,6 +203,7 @@ func (w *World) sendFaintedToHospital() {
 		p.Sleep, p.Vehicle = Awake, VehicleNone
 		p.MineActive, p.MineDamage = false, 0
 		p.ColdAccum = 0
+		w.stopFishing(p)
 		p.SleptDay = w.Day() // the hospital stay counts as rest
 		paid := min(p.Money, HospitalBill)
 		p.Money -= paid

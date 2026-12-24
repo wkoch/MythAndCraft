@@ -42,7 +42,54 @@ var toolSpecs = map[ItemID]ToolSpec{
 	ItemStonePickaxe: {Category: ToolPickaxe, MineMul: 6, Durability: 600},
 	ItemStoneAxe:     {Category: ToolAxe, MineMul: 6, Durability: 420},
 	ItemStoneSword:   {Category: ToolSword, DamageBonus: 10, Durability: 120},
+
+	ItemCopperPickaxe: {Category: ToolPickaxe, MineMul: 9, Durability: 900},
+	ItemCopperAxe:     {Category: ToolAxe, MineMul: 9, Durability: 700},
+	ItemCopperSword:   {Category: ToolSword, DamageBonus: 16, Durability: 220},
+	ItemIronPickaxe:   {Category: ToolPickaxe, MineMul: 13, Durability: 1500},
+	ItemIronAxe:       {Category: ToolAxe, MineMul: 13, Durability: 1200},
+	ItemIronSword:     {Category: ToolSword, DamageBonus: 23, Durability: 380},
+	ItemGoldPickaxe:   {Category: ToolPickaxe, MineMul: 20, Durability: 2600},
+	ItemGoldAxe:       {Category: ToolAxe, MineMul: 20, Durability: 2000},
+	ItemGoldSword:     {Category: ToolSword, DamageBonus: 32, Durability: 650},
 }
+
+// ToolInfo ships a tool to the client: what it does and how well.
+type ToolInfo struct {
+	Item     ItemID
+	Category ToolCategory
+	Power    int16 // mining damage per tick, or extra damage of a sword
+}
+
+// ToolInfos lists every tool by item ID.
+func ToolInfos() []ToolInfo {
+	var out []ToolInfo
+	for id := ItemID(0); id < 256; id++ {
+		if s, ok := toolSpecs[id]; ok {
+			out = append(out, ToolInfo{Item: id, Category: s.Category, Power: max(s.MineMul, s.DamageBonus)})
+		}
+	}
+	return out
+}
+
+// oreNeeds is the pickaxe power without which an ore doesn't even chip.
+var oreNeeds = map[tilemap.Tile]struct {
+	Power int16
+	Tool  string
+}{
+	tilemap.TileIronOre:  {9, "de cobre"},
+	tilemap.TileGoldOre:  {13, "de ferro"},
+	tilemap.TileAmethyst: {6, "de pedra"},
+	tilemap.TileDiamond:  {13, "de ferro"},
+}
+
+func pickaxePower(p *Player) int16 {
+	_, spec := bestToolItem(p, ToolPickaxe)
+	return spec.MineMul
+}
+
+// OreNeeds returns the pickaxe power needed to break a tile; 0 = any.
+func OreNeeds(t tilemap.Tile) int16 { return oreNeeds[t].Power }
 
 // ToolFor returns the spec of a tool item, if any.
 func ToolFor(item ItemID) (ToolSpec, bool) {
@@ -56,7 +103,7 @@ func ToolFor(item ItemID) (ToolSpec, bool) {
 func toolMatchesTile(cat ToolCategory, t tilemap.Tile) bool {
 	switch cat {
 	case ToolPickaxe:
-		return t == tilemap.TileRock || t == tilemap.TileWall
+		return t == tilemap.TileRock || t == tilemap.TileWall || t.IsOre()
 	case ToolAxe:
 		return t == tilemap.TileTree || t == tilemap.TilePlankWall
 	}

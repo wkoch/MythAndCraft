@@ -62,6 +62,9 @@ type Player struct {
 	Life         Life
 	progressSent string // last Progress message sent
 
+	// Fishing is the line in the water, or nil (fish.go).
+	Fishing *Fishing
+
 	// Debt is what the player owes the hospital. Persisted.
 	Debt int
 

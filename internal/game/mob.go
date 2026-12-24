@@ -27,6 +27,10 @@ const (
 	MobBoar   MobType = 8  // quick charger
 	MobBear   MobType = 9  // slow, very strong
 	MobJaguar MobType = 10 // fastest hunter
+
+	// The mine.
+	MobBat   MobType = 11 // quick and weak
+	MobGolem MobType = 12 // slow and hard as rock
 )
 
 // MobKind distinguishes melee attackers (close to MeleeRange and swing)
@@ -189,6 +193,28 @@ var mobTypes = map[MobType]MobTypeSpec{
 		AggroRange: 280,
 		Size:       26,
 	},
+	MobBat: {
+		Type:       MobBat,
+		Kind:       MobKindMelee,
+		MaxHP:      16,
+		Speed:      125,
+		Damage:     4,
+		AttackCD:   900 * time.Millisecond,
+		MeleeRange: 28,
+		AggroRange: 230,
+		Size:       18,
+	},
+	MobGolem: {
+		Type:       MobGolem,
+		Kind:       MobKindMelee,
+		MaxHP:      110,
+		Speed:      48,
+		Damage:     15,
+		AttackCD:   1500 * time.Millisecond,
+		MeleeRange: 38,
+		AggroRange: 200,
+		Size:       30,
+	},
 }
 
 // nightBeast marks the animals that go back to their dens at dawn.
@@ -293,6 +319,8 @@ const (
 	LootXPBoar     = 15
 	LootXPBear     = 45
 	LootXPJaguar   = 35
+	LootXPBat      = 6
+	LootXPGolem    = 35
 )
 
 // mobXPTable maps mob type → XP awarded on kill. Mobs absent yield 0.
@@ -307,6 +335,8 @@ var mobXPTable = map[MobType]int{
 	MobBoar:     LootXPBoar,
 	MobBear:     LootXPBear,
 	MobJaguar:   LootXPJaguar,
+	MobBat:      LootXPBat,
+	MobGolem:    LootXPGolem,
 }
 
 // MobDrop is the (item, count) a mob yields when killed.
@@ -331,6 +361,8 @@ var mobLootTable = map[MobType]MobDrop{
 	MobBoar:    {Item: ItemMeat, Count: 1},
 	MobBear:    {Item: ItemMeat, Count: 3},
 	MobJaguar:  {Item: ItemWolfPelt, Count: 2},
+	MobBat:     {Item: ItemCoal, Count: 1},
+	MobGolem:   {Item: ItemStone, Count: 5},
 }
 
 // mobWeight is one entry in a biome's spawn distribution: a mob kind and

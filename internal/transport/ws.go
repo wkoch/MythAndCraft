@@ -151,6 +151,18 @@ func (s *Server) HandleWS(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			s.World.TakeJob(player.ID, tj.Kind)
+		case proto.TypeReel:
+			var r proto.Reel
+			if err := json.Unmarshal(data, &r); err != nil {
+				continue
+			}
+			s.World.Reel(player.ID, r.Hold)
+		case proto.TypeMineGo:
+			var mg proto.MineGo
+			if err := json.Unmarshal(data, &mg); err != nil {
+				continue
+			}
+			s.World.MineGo(player.ID, mg.Floor)
 		case proto.TypeSleep:
 			s.World.Sleep(player.ID)
 		case proto.TypeMount:
@@ -327,7 +339,12 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 	mineables := tilemap.MineableTileInfos()
 	pmines := make([]proto.MineableTile, len(mineables))
 	for i, mi := range mineables {
-		pmines[i] = proto.MineableTile{ID: mi.ID, HP: int(mi.HP)}
+		pmines[i] = proto.MineableTile{ID: mi.ID, HP: int(mi.HP), Need: int(game.OreNeeds(tilemap.Tile(mi.ID)))}
+	}
+
+	var ptools []proto.Tool
+	for _, t := range game.ToolInfos() {
+		ptools = append(ptools, proto.Tool{Item: uint16(t.Item), Kind: uint8(t.Category), Power: int(t.Power)})
 	}
 
 	placeables := game.PlaceableItemInfos()
@@ -347,7 +364,7 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 		for j, out := range r.Outputs {
 			outputs[j] = proto.RecipeItem{Item: uint16(out.Item), Count: out.Count}
 		}
-		precipes[i] = proto.Recipe{ID: r.ID, Inputs: inputs, Outputs: outputs}
+		precipes[i] = proto.Recipe{ID: r.ID, Inputs: inputs, Outputs: outputs, Forge: r.Forge}
 	}
 
 	mobSpecs := game.MobTypeSpecs()
@@ -422,6 +439,8 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 		TileSize:       tilemap.TileSize,
 		MapCW:          m.WidthChunks,
 		MapCH:          m.HeightChunks,
+		DeepCH:         m.DeepChunks,
+		FloorSide:      2 * tilemap.ChunkSize,
 		PlayerW:        p.W,
 		PlayerH:        p.H,
 		SolidTiles:     tilemap.SolidTileIDs(),
@@ -429,6 +448,7 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 		PlaceableItems: pplace,
 		Recipes:        precipes,
 		MineRange:      game.MineRange,
+		Tools:          ptools,
 		MobTypes:       pmobs,
 		AnimalTypes:    panimals,
 		PlayerMaxHP:    p.MaxHP(),

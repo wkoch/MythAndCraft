@@ -32,8 +32,20 @@ func SolidAt(m *Map, x, y, w, h float64) bool {
 // resolving collisions against m along each axis independently. The
 // axis-separated approach gives automatic sliding against walls.
 //
+// Walking straight at a gap one tile wide lines the box up with it: a step
+// is longer than the room to spare, so doors and tunnels were easy to miss.
+//
 // Returns the resolved (x, y).
 func Move(m *Map, x, y, w, h, dx, dy float64) (float64, float64) {
+	if dx == 0 && dy != 0 && SolidAt(m, x, y+dy, w, h) {
+		if mid := tileMiddle(x); !SolidAt(m, mid, y+dy, w, h) && !SolidAt(m, mid, y, w, h) {
+			dx = towards(mid-x, math.Abs(dy))
+		}
+	} else if dy == 0 && dx != 0 && SolidAt(m, x+dx, y, w, h) {
+		if mid := tileMiddle(y); !SolidAt(m, x+dx, mid, w, h) && !SolidAt(m, x, mid, w, h) {
+			y += towards(mid-y, math.Abs(dx)) // sideways first: x is resolved before y
+		}
+	}
 	nx := x + dx
 	if SolidAt(m, nx, y, w, h) {
 		if dx > 0 {
@@ -56,3 +68,9 @@ func Move(m *Map, x, y, w, h, dx, dy float64) (float64, float64) {
 	}
 	return nx, ny
 }
+
+// tileMiddle returns the center of the tile that contains the coordinate.
+func tileMiddle(v float64) float64 { return (math.Floor(v/TileSize) + 0.5) * TileSize }
+
+// towards limits a displacement to at most step in either direction.
+func towards(d, step float64) float64 { return math.Max(-step, math.Min(step, d)) }

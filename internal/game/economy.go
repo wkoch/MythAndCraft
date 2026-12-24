@@ -28,6 +28,26 @@ var sellPrices = map[ItemID]int{
 	ItemMilk: 14,
 	// Adventure loot (M20): frost hide from yetis.
 	ItemFrostHide: 20,
+	// Fish: harder and rarer ones pay more.
+	ItemLambari:   6,
+	ItemTilapia:   12,
+	ItemTraira:    16,
+	ItemTrout:     20,
+	ItemTucunare:  28,
+	ItemPintado:   34,
+	ItemEel:       38,
+	ItemDourado:   220,
+	ItemFriedFish: 24,
+	// Mine: a bar is worth more than the three ores and the coal in it.
+	ItemCoal:      2,
+	ItemCopperOre: 3,
+	ItemIronOre:   6,
+	ItemGoldOre:   11,
+	ItemCopperBar: 26,
+	ItemIronBar:   42,
+	ItemGoldBar:   72,
+	ItemAmethyst:  45,
+	ItemDiamond:   160,
 }
 
 // FarmPrice is the one-time money cost to purchase a farm plot (M17).
@@ -57,6 +77,7 @@ var buyPrices = map[ItemID]int{
 	// Seeds (M18): cheap input to the farming loop, gated to the market.
 	ItemWheatSeed:   5,
 	ItemWateringCan: 20,
+	ItemRod:         25,
 	ItemBread:       25,
 	// Livestock (M19): capital purchases that generate passive produce.
 	ItemChicken: 30,

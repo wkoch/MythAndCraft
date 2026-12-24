@@ -35,6 +35,10 @@ const (
 	TypeTakeJob     = "take_job" // client → server: accept a job, 0 gives up
 	TypeProgress    = "progress" // server → client: story goal and current job
 	TypeSetLook     = "set_look" // client → server: choose the character look
+	TypeFish        = "fish"     // server → client: the player's fishing line
+	TypeReel        = "reel"     // client → server: fishing button down or up
+	TypeMine        = "mine"     // server → client: choose a mine floor
+	TypeMineGo      = "mine_go"  // client → server: go to a mine floor
 )
 
 // Envelope is used to peek the message type before full decoding.
@@ -47,6 +51,15 @@ type Envelope struct {
 type MineableTile struct {
 	ID uint16 `json:"id"`
 	HP int    `json:"hp"`
+
+	Need int `json:"need,omitempty"` // least pickaxe power that breaks it
+}
+
+// Tool is what an item does as a tool. Kind: 1 pickaxe, 2 axe, 3 sword.
+type Tool struct {
+	Item  uint16 `json:"item"`
+	Kind  uint8  `json:"kind"`
+	Power int    `json:"power"`
 }
 
 // PlaceableItem maps an inventory item to the tile it produces when
@@ -69,6 +82,7 @@ type Recipe struct {
 	ID      uint8        `json:"id"`
 	Inputs  []RecipeItem `json:"inputs"`
 	Outputs []RecipeItem `json:"outputs"`
+	Forge   bool         `json:"forge,omitempty"` // only next to the forge
 }
 
 // Welcome is sent once on connect with all the sim parameters the
@@ -90,6 +104,8 @@ type Welcome struct {
 	TileSize  int `json:"tile_size"`
 	MapCW     int `json:"map_cw"`
 	MapCH     int `json:"map_ch"`
+	DeepCH    int `json:"deep_ch"`    // chunk rows of the mine, below the surface
+	FloorSide int `json:"floor_side"` // tiles per side of a mine floor
 
 	PlayerW float64 `json:"player_w"`
 	PlayerH float64 `json:"player_h"`
@@ -99,6 +115,7 @@ type Welcome struct {
 	PlaceableItems []PlaceableItem `json:"placeable_items"`
 	Recipes        []Recipe        `json:"recipes"`
 	MineRange      float64         `json:"mine_range"`
+	Tools          []Tool          `json:"tools"`
 
 	// Combat parameters.
 	MobTypes    []MobTypeInfo `json:"mob_types"`
@@ -247,6 +264,42 @@ type Board struct {
 type TakeJob struct {
 	T    string `json:"t"`
 	Kind uint8  `json:"kind"`
+}
+
+// Fish is the player's own fishing line. State: 0 out of the water, 1 waiting,
+// 2 biting, 3 fighting. The other numbers go from 0 to 1 and only matter in a
+// fight. When it ends, Item is the catch and Lost says it got away.
+type Fish struct {
+	T        string  `json:"t"`
+	State    uint8   `json:"state"`
+	TX       int     `json:"tx"`
+	TY       int     `json:"ty"`
+	Pos      float64 `json:"pos"`
+	Bar      float64 `json:"bar"`
+	Size     float64 `json:"size"`
+	Progress float64 `json:"progress"`
+	Item     uint16  `json:"item,omitempty"`
+	Lost     bool    `json:"lost,omitempty"`
+}
+
+// Reel says whether the fishing button is held.
+type Reel struct {
+	T    string `json:"t"`
+	Hold bool   `json:"hold"`
+}
+
+// Mine opens the window to pick a mine floor; 0 is the city.
+type Mine struct {
+	T       string `json:"t"`
+	Here    int    `json:"here"`
+	Deepest int    `json:"deepest"`
+	Floors  []int  `json:"floors"`
+}
+
+// MineGo takes the ladder to a floor.
+type MineGo struct {
+	T     string `json:"t"`
+	Floor int    `json:"floor"`
 }
 
 // Job is the work in progress. Spots are the tiles still to visit.
@@ -496,6 +549,9 @@ type OtherState struct {
 	Y       float64 `json:"y"`
 	Vehicle uint8   `json:"vehicle,omitempty"` // mount type (M21); 0 = on foot
 	Sleep   uint8   `json:"sleep,omitempty"`   // 1 in bed, 2 on the ground
+	Fish    uint8   `json:"f,omitempty"`       // fishing state, and where the line is
+	FishX   int     `json:"fx,omitempty"`
+	FishY   int     `json:"fy,omitempty"`
 }
 
 // Chunk ships a full chunk of tiles, row-major.

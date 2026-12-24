@@ -41,12 +41,7 @@ Recursos novos que aprofundam os sistemas existentes.
 - Quests diárias geradas (mata N mobs de bioma X) — sinergia com dia/noite.
 
 ### Tier ferro (e além) de ferramentas
-- M23 deixou `toolSpecs` pronto p/ append. Falta a **cadeia de minério**:
-  `TileIronOre` (gerar em quarry/cave fundo), `ItemIronOre`, **fornalha**
-  (tile + `interact` p/ fundir minério→`ItemIronIngot`), recipes de ferramentas
-  de ferro (MineMul/durabilidade maiores). Mesmo padrão de tile autorado +
-  interact dos prédios da cidade.
-- Tiers acima: ouro/diamante. Mesma mecânica, só append.
+- ✅ Feito no M32: cobre, ferro e ouro, com mina e forja.
 
 ### Mais culturas + animais
 - M18/M19 são extensíveis por tabela. Adicionar: cenoura/abóbora (tempos e

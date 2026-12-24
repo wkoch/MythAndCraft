@@ -111,6 +111,10 @@
         coin: () => { tone(988, 0.06, 'square', 0.09); setTimeout(() => tone(1319, 0.1, 'square', 0.09), 55); },
         breaktool: () => { noise(0.18, 0.2); tone(200, 0.15, 'sawtooth', 0.11, 80); },
         talk: () => tone(440, 0.05, 'triangle', 0.08, 560),
+        splash: () => { noise(0.16, 0.12); tone(520, 0.12, 'sine', 0.09, 210); },
+        bite: () => { tone(880, 0.07, 'square', 0.1); setTimeout(() => tone(1175, 0.12, 'square', 0.1), 80); },
+        catch: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.12, 'triangle', 0.13), i * 85)),
+        stairs: () => [0, 1, 2, 3].forEach((i) => setTimeout(() => tone(210 - i * 22, 0.06, 'square', 0.07), i * 95)),
     };
 
     // The rain is a loop of noise whose volume follows the weather.
@@ -230,22 +234,26 @@
         // Interact hotkey: E = use the tile under the cursor (door/bed/chest/
         // market/NPC). With a panel open, E closes it (toggle).
         if (e.key.toLowerCase() === 'e') {
+            e.preventDefault();
+            if (fishing) { if (!e.repeat) reel(true); return; }
+            if (e.repeat) return;
             if (openChest) closeChestPanel();
             else if (openShop) closeShopPanel();
             else if (openDialogue) closeDialoguePanel();
             else if (UI.boardOpen) UI.closeBoard();
             else tryInteract();
-            e.preventDefault();
             return;
         }
     });
     addEventListener('keyup', (e) => {
         const k = keyMap[e.key.toLowerCase()];
         if (k) { keys[k] = false; e.preventDefault(); }
+        if (e.key.toLowerCase() === 'e') reel(false);
     });
     addEventListener('blur', () => {
         keys.u = keys.d = keys.l = keys.r = false;
         mouseHeld = false;
+        reel(false);
     });
 
     // --- Mouse ---
@@ -255,11 +263,19 @@
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('mousedown', (e) => {
         ensureAudio(); // unlock/resume audio on the first click too
-        if (e.button === 0) { mouseHeld = true; updateMouse(e); e.preventDefault(); return; }
+        if (e.button === 0) {
+            e.preventDefault();
+            updateMouse(e);
+            if (fishing) { reel(true); return; }
+            const w = me && inventory.get(ROD) && mouseWorld();
+            if (w && getTile(Math.floor(w.x / tileSize), Math.floor(w.y / tileSize)) === 5) { tryInteract(); return; }
+            mouseHeld = true;
+            return;
+        }
         if (e.button === 2) { updateMouse(e); explainBlocked(); tryPlace(); e.preventDefault(); }
     });
     addEventListener('mouseup', (e) => {
-        if (e.button === 0) mouseHeld = false;
+        if (e.button === 0) { mouseHeld = false; reel(false); }
     });
     // Wheel cycles the hotbar, so every slot is reachable without the keyboard.
     canvas.addEventListener('wheel', (e) => {
@@ -283,9 +299,13 @@
     let tileSize = 32;
     let chunkSize = 32;
     let mapCW = 0, mapCH = 0;
+    let deepCH = 0;          // chunk rows of the mine, below the surface
+    let floorSide = 64;      // tiles per side of a mine floor
     let playerW = 24, playerH = 24;
     let solidSet = new Set();
     let mineableHP = new Map(); // tile id -> HP
+    let mineNeeds = new Map();  // tile id -> least pickaxe power that breaks it
+    let tools = [];             // [{item, kind, power}]; kinds: 1 pickaxe, 2 axe, 3 sword
     let mineRange = 96, mineRangeSq = 96 * 96;
 
     // Hotbar: welcome.placeable_items, in order. activeSlot indexes it.
@@ -322,6 +342,8 @@
     let playerDebt = 0;     // owed to the hospital
     let mySleep = 0;        // 1 in bed, 2 on the ground
     let food = new Map();   // item -> energy it gives
+    let fishing = null;     // own line: the last 'fish' message, with prev and at
+    let fadeUntil = 0;      // black screen after taking a ladder
     const canSleep = () => timeOfDay >= 18 / 24 || timeOfDay < 6 / 24;
 
     // Progression.
@@ -338,7 +360,7 @@
     const chunkKey = (cx, cy) => cx + ',' + cy;
 
     function getTile(tx, ty) {
-        if (tx < 0 || ty < 0 || tx >= mapCW * chunkSize || ty >= mapCH * chunkSize) return 12;
+        if (tx < 0 || ty < 0 || tx >= mapCW * chunkSize || ty >= (mapCH + deepCH) * chunkSize) return 12;
         const cx = Math.floor(tx / chunkSize);
         const cy = Math.floor(ty / chunkSize);
         const c = chunks.get(chunkKey(cx, cy));
@@ -352,6 +374,14 @@
         const t = getTile(tx, ty);
         if (t === -1) return true;
         return solidSet.has(t);
+    }
+
+    // floorOf returns the mine floor of a world position, 0 on the surface.
+    // Mirrors floorOfTile in internal/game/mine.go.
+    function floorOf(x, y) {
+        const ty = Math.floor(y / tileSize) - mapCH * chunkSize;
+        if (ty < 0 || !deepCH) return 0;
+        return Math.floor(ty / floorSide) * Math.floor(mapCW * chunkSize / floorSide) + Math.floor(x / tileSize / floorSide) + 1;
     }
 
     // --- Physics (mirrors server/tilemap.Move) ---
@@ -387,6 +417,17 @@
         }
         dx *= speed * dt;
         dy *= speed * dt;
+
+        // Lines up with a gap one tile wide, as tilemap.Move does.
+        const middle = (v) => (Math.floor(v / tileSize) + 0.5) * tileSize;
+        const towards = (d, step) => Math.max(-step, Math.min(step, d));
+        if (dx === 0 && dy !== 0 && solidAt(state.x, state.y + dy)) {
+            const mid = middle(state.x);
+            if (!solidAt(mid, state.y + dy) && !solidAt(mid, state.y)) dx = towards(mid - state.x, Math.abs(dy));
+        } else if (dy === 0 && dx !== 0 && solidAt(state.x + dx, state.y)) {
+            const mid = middle(state.y);
+            if (!solidAt(state.x + dx, mid) && !solidAt(state.x, mid)) state.y += towards(mid - state.y, Math.abs(dx));
+        }
 
         let nx = state.x + dx;
         if (solidAt(nx, state.y)) {
@@ -514,7 +555,7 @@
     // has stock. Returns {tx, ty, item, tile} or null (with `reason`
     // when useful for debugging).
     function placeTarget() {
-        if (!me || placeableSlots.length === 0) return null;
+        if (!me || placeableSlots.length === 0 || floorOf(me.x, me.y)) return null;
         const slot = placeableSlots[activeSlot];
         if (!slot) return null;
         if ((inventory.get(slot.item) || 0) <= 0) return null;
@@ -606,8 +647,48 @@
         const cy = ty * tileSize + tileSize / 2;
         const dx = cx - me.x, dy = cy - me.y;
         if (dx * dx + dy * dy > mineRangeSq) return;
+        if (getTile(tx, ty) === FORGE) { UI.openMenu('craft'); return; }
         ws.send(JSON.stringify({ t: 'interact', tx, ty }));
     }
+
+    // --- Fishing and the mine ---
+    const ROD = 33, FORGE = 45;
+    let reeling = false;
+    // reel tells the server the fishing button went down or up.
+    function reel(hold) {
+        if (hold === reeling || (hold && !fishing)) return;
+        reeling = hold;
+        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'reel', hold }));
+    }
+    function onFish(msg) {
+        const last = fishing;
+        if (msg.state) {
+            const { pos, bar, progress } = last && last.state === msg.state ? last : msg;
+            fishing = Object.assign(msg, { prev: { pos, bar, progress }, at: performance.now() });
+            if (!last) sfx('splash');
+            else if (last.state !== msg.state) sfx(msg.state === 1 ? 'splash' : 'bite');
+            return;
+        }
+        fishing = null;
+        reeling = false;
+        if (msg.item) { sfx('catch'); UI.caught(msg.item, shopSell.get(msg.item)); }
+        else if (msg.lost) { sfx('splash'); log('sys', 'O peixe escapou!'); }
+    }
+    // nearForge mirrors the server: close to any tile of its front.
+    function nearForge() {
+        return !!me && buildings.some((b) => {
+            if (b.kind !== 7) return false;
+            for (let i = 0; i < b.w; i++) if (Math.hypot((b.tx + i + 0.5) * tileSize - me.x, (b.ty + b.h - 0.5) * tileSize - me.y) <= mineRange) return true;
+            return false;
+        });
+    }
+    // bestTool returns the strongest tool of a kind in the backpack, or null.
+    function bestTool(kind) {
+        let best = null;
+        for (const t of tools) if (t.kind === kind && inventory.get(t.item) > 0 && (!best || t.power > best.power)) best = t;
+        return best;
+    }
+    const pickaxePower = () => (bestTool(1) || { power: 1 }).power;
 
     // --- Chest panel (M12.5) ---
     // Opening a chest (interact) makes the server push a 'chest' message;
@@ -845,6 +926,7 @@
             moveTo(rec, o.x, o.y, now);
             rec.vehicle = o.vehicle || 0;
             rec.sleep = o.sleep || 0;
+            rec.fish = o.f ? { state: o.f, tx: o.fx, ty: o.fy } : null;
         }
         for (const id of Array.from(others.keys())) {
             if (!seen.has(id)) {
@@ -886,10 +968,14 @@
                 chunkSize = msg.chunk_size;
                 mapCW = msg.map_cw;
                 mapCH = msg.map_ch;
+                deepCH = msg.deep_ch || 0;
+                floorSide = msg.floor_side || 64;
                 playerW = msg.player_w;
                 playerH = msg.player_h;
                 solidSet = new Set(msg.solid_tiles);
                 mineableHP = new Map(msg.mineable_tiles.map((m) => [m.id, m.hp]));
+                mineNeeds = new Map(msg.mineable_tiles.map((m) => [m.id, m.need || 0]));
+                tools = msg.tools || [];
                 placeableSlots = (msg.placeable_items || []).map((p) => ({ item: p.item, tile: p.tile }));
                 zones = msg.zones || [];
                 npcs = msg.npcs || [];
@@ -928,6 +1014,7 @@
                     craft: tryCraft,
                     use: tryUse,
                     job: (kind) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'take_job', kind })); },
+                    mine: (floor) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'mine_go', floor })); },
                     look: (code) => {
                         me.look = code;
                         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'set_look', look: code }));
@@ -976,6 +1063,13 @@
                 // us. Clear pending so we don't re-apply old inputs past it.
                 const jumpSq = (msg.x - me.x) * (msg.x - me.x) + (msg.y - me.y) * (msg.y - me.y);
                 const respawned = jumpSq > (tileSize * 8) * (tileSize * 8);
+                const was = floorOf(me.x, me.y), is = floorOf(msg.x, msg.y);
+                if (was !== is) {
+                    fadeUntil = performance.now() + 420;
+                    sfx('stairs');
+                    UI.closeBoard();
+                    if (is) UI.toast('Mina', 'Andar ' + is);
+                }
                 me.x = msg.x;
                 me.y = msg.y;
                 serverAck = msg.seq;
@@ -1141,6 +1235,15 @@
                 UI.hospital(msg);
                 break;
 
+            case 'fish':
+                onFish(msg);
+                break;
+
+            case 'mine':
+                sfx('talk');
+                UI.showMine(msg);
+                break;
+
             case 'chat_msg':
                 log('chat', msg.from.replace(/^convidado-p/, GUEST + ' ') + ': ' + msg.text);
                 for (const p of [me, ...others.values()]) {
@@ -1160,6 +1263,14 @@
         }
     });
 
+    // miningPower mirrors mineDamageFor and the ore check on the server.
+    const FOR_PICKAXE = new Set([11, 12, 38, 39, 40, 41, 42, 43]), FOR_AXE = new Set([10, 13]);
+    function miningPower(tile) {
+        const tool = FOR_PICKAXE.has(tile) ? bestTool(1) : FOR_AXE.has(tile) ? bestTool(2) : null;
+        const power = tool ? tool.power : 1;
+        return power < (mineNeeds.get(tile) || 0) ? 0 : power;
+    }
+
     // --- Tick loop ---
     let tickHandle = null;
     function startTick() {
@@ -1168,16 +1279,18 @@
             if (!me || ws.readyState !== WebSocket.OPEN) return;
             seq += 1;
 
-            const target = mouseHeld ? hoverTarget() : null;
+            const target = mouseHeld && !fishing ? hoverTarget() : null;
+            // Nobody walks in the middle of a fight with a fish.
+            const still = fishing && fishing.state === 3;
 
             const input = {
                 t: 'input', seq,
-                u: keys.u, d: keys.d, l: keys.l, r: keys.r,
+                u: keys.u && !still, d: keys.d && !still, l: keys.l && !still, r: keys.r && !still,
                 m: !!target,
                 mx: target ? target.tx : 0,
                 my: target ? target.ty : 0,
             };
-            pending.push({ seq, u: keys.u, d: keys.d, l: keys.l, r: keys.r });
+            pending.push({ seq, u: input.u, d: input.d, l: input.l, r: input.r });
             beginGlide(me, performance.now());
             stepPhysics(me, input, tickMS / 1000);
 
@@ -1213,7 +1326,7 @@
                     predictedMine.ty !== target.ty) {
                     predictedMine = { tx: target.tx, ty: target.ty, damage: 0, hp: target.hp };
                 }
-                predictedMine.damage++;
+                predictedMine.damage += miningPower(target.tile);
                 if (++mineSfxTick % 4 === 0) sfx('mine'); // throttle the tick chip
             } else {
                 predictedMine = null;
@@ -1241,6 +1354,10 @@
 
     function groundKind(tx, ty) {
         const tile = getTile(tx, ty), kind = GROUND_KIND[tile];
+        if (me && ty >= mapCH * chunkSize) {
+            const floor = floorOf(me.x, me.y);
+            if (floor) return Art.CAVE + 2 * Math.min(2, Math.floor((floor - 1) / 5)) + (tile === 35 || tile < 0 || tile === 12 ? 1 : 0);
+        }
         if (kind !== undefined) return kind;
         // The map only says "tree here": take the commonest land nearby. Trees
         // and rocks don't grow on what people built.
@@ -1375,8 +1492,12 @@
         33: { half: 12, up: 70, z: 24, foot: 24, draw: (c) => Art.lamp(c) },
     };
 
+    OBJECTS[36] = { half: 22, up: 64, z: 22, foot: 26, draw: (c) => Art.ladderUp(c) };
+    OBJECTS[37] = { half: 22, up: 36, z: 6, foot: 30, draw: (c) => Art.ladderDown(c) };
+    for (let t = 38; t <= 43; t++) OBJECTS[t] = { half: 20, up: 36, z: 27, foot: 27, draw: (c, v) => Art.ore(c, t, v), varied: true };
+
     // Buildings nobody walks into, by kind.
-    const PUBLIC = { 3: Art.hall, 4: Art.carpenter, 5: Art.fountain };
+    const PUBLIC = { 3: Art.hall, 4: Art.carpenter, 5: Art.fountain, 6: Art.mineEntrance, 7: Art.forge };
     const lamps = []; // [x, y] of street lamps in the chunks received
 
     OBJECTS[26] = OBJECTS[21];
@@ -1487,7 +1608,7 @@
         const moving = animate(m, v, now), art = Art.MOBS[m.type];
         if (!art) return;
         const feet = v.y + info.size / 2 - camY, x = v.x - camX;
-        const floats = m.type === 1 || m.type === 7;
+        const floats = m.type === 1 || m.type === 7 || m.type === 11;
         if (m.flashUntil > now) ctx.filter = 'brightness(1.7)';
         at(x, feet, (c) => {
             c.scale(m.face || 1, 1);
@@ -1553,17 +1674,59 @@
         const dir = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
         return { dir, swing: (now % 420) / 420, tool: tier ? tool : 'hand', tier };
     }
-    const toolFor = (tile) => (tile === 11 || tile === 12 ? 'pickaxe' : 'axe');
+    const toolFor = (tile) => (FOR_PICKAXE.has(tile) ? 'pickaxe' : 'axe');
 
     // swingAction: what this player does with their hands while the button is
     // held on something in reach.
-    const TOOL_ITEMS = { axe: [28, 11], pickaxe: [27, 10], sword: [29, 12] };
+    const TOOL_KIND = { pickaxe: 1, axe: 2, sword: 3 };
+    const tierOf = (item) => (item < 27 ? 'wood' : item < 30 ? 'stone' : ['copper', 'iron', 'gold'][Math.floor((item - 52) / 3)]);
     function swingAction(target, self, now) {
         if (!mouseHeld || !target) return null;
         const tool = target.kind === 'mob' ? 'sword' : toolFor(target.tile);
-        const [stone, wood] = TOOL_ITEMS[tool];
-        const tier = inventory.get(stone) ? 'stone' : inventory.get(wood) ? 'wood' : null;
-        return swing(self, target.tx, target.ty, tool, tier, now);
+        const best = bestTool(TOOL_KIND[tool]);
+        return swing(self, target.tx, target.ty, tool, best && tierOf(best.item), now);
+    }
+    // fishAction holds the rod towards the water; the arm shakes in a fight.
+    function fishAction(line, v, now) {
+        const a = swing(v, line.tx, line.ty, 'rod', 'wood', now);
+        if (line.tx * tileSize + 16 < v.x - 8) a.dir = 'left'; // so the line does not cross the body
+        a.swing = 0.2 + (line.state === 3 ? Math.sin(now / 45) * 0.02 : line.state === 2 ? 0.04 : 0);
+        return a;
+    }
+    // drawLine draws the line from the tip of the rod to the bobber. The tip
+    // follows from the arm and rod in Art.human.
+    function drawLine(line, v, now) {
+        const dir = fishAction(line, v, 0).dir, side = dir === 'left' ? -1 : 1;
+        const x = v.x - camX + side * (dir === 'left' || dir === 'right' ? 30.6 : 36.6), y = v.y + playerH / 2 - camY - 41;
+        const busy = line.state === 3, wob = busy ? Math.sin(now / 130) * 5 : 0;
+        const bx = line.tx * tileSize + 16 - camX + wob, by = line.ty * tileSize + 18 - camY;
+        ctx.strokeStyle = 'rgba(255,250,235,0.9)'; ctx.lineWidth = 0.9;
+        ctx.beginPath(); ctx.moveTo(x, y);
+        ctx.quadraticCurveTo((x + bx) / 2, (y + by) / 2 + (line.state === 1 ? 16 : 0), bx, by - (busy ? 0 : 9)); ctx.stroke();
+        at(bx, by, (c) => Art.bobber(c, now / 1000, line.state > 1));
+        if (line.state !== 2) return;
+        const top = v.y - 58 - camY - Math.abs(Math.sin(now / 90)) * 5;
+        ctx.font = '900 26px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#4a3230'; ctx.strokeText('!', v.x - camX, top);
+        ctx.fillStyle = '#ffcf4d'; ctx.fillText('!', v.x - camX, top);
+    }
+    // drawFight shows the bar the player moves, the fish and the progress.
+    function drawFight(self, now) {
+        const f = fishing;
+        if (!f || f.state !== 3) return;
+        const k = Math.min(1.2, (now - f.at) / tickMS), mix = (key) => f.prev[key] + (f[key] - f.prev[key]) * k;
+        const H = 138, W = 28, right = f.tx * tileSize + 16 <= self.x; // away from the bobber
+        const x = self.x - camX + (right ? 50 : -50 - W - 12), y = Math.max(70, Math.min(VH - H - 60, self.y - camY - H / 2 - 24));
+        const pos = mix('pos'), bar = mix('bar'), done = Math.max(0, Math.min(1, mix('progress')));
+        const box = (bx, by, w, h, r, fill, stroke, lw) => { ctx.beginPath(); ctx.roundRect(bx, by, w, h, r); ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); } };
+        box(x - 7, y - 7, W + 26, H + 14, 8, '#f8ebcb', '#a8713f', 3.4);
+        const water = ctx.createLinearGradient(0, y, 0, y + H); water.addColorStop(0, '#7cc4dc'); water.addColorStop(1, '#2f77a6');
+        box(x, y, W, H, 5, water, '#4a3230', 1.4);
+        const inside = pos >= bar && pos <= bar + f.size, bh = f.size * H;
+        box(x + 1.5, y + H - bar * H - bh, W - 3, bh, 4, inside ? 'rgba(140,214,92,0.92)' : 'rgba(170,190,120,0.75)', '#3f6b30', 1.3);
+        drawIcon(35, x + W / 2, Math.max(y + 11, Math.min(y + H - 10, y + H - pos * H)) + (inside ? Math.sin(now / 40) * 0.8 : 0), 27, zoom);
+        box(x + W + 5, y, 7, H, 3, '#6b4c42', '#4a3230', 1.2);
+        box(x + W + 6, y + H - done * (H - 2) - 1, 5, Math.max(1, done * (H - 2)), 2, 'hsl(' + Math.round(done * 110) + ',62%,52%)');
     }
     // workAction: the same for other players, from the tile they report.
     function workAction(work, v, now) {
@@ -1609,7 +1772,7 @@
 
         const x0 = Math.floor(camX / tileSize) - 2, x1 = Math.floor((camX + VW) / tileSize) + 2;
         const y0 = Math.floor(camY / tileSize) - 1, y1 = Math.floor((camY + VH) / tileSize) + 3;
-        for (let ty = Math.max(0, y0); ty <= Math.min(y1, mapCH * chunkSize - 1); ty++) {
+        for (let ty = Math.max(0, y0); ty <= Math.min(y1, (mapCH + deepCH) * chunkSize - 1); ty++) {
             for (let tx = Math.max(0, x0); tx <= Math.min(x1, mapCW * chunkSize - 1); tx++) {
                 const t = getTile(tx, ty), o = OBJECTS[t];
                 if (!o) continue;
@@ -1637,6 +1800,7 @@
                     stamp('', 215, PUBLIC[b.kind]);
                     if (b.kind === 3) at(x - camX, y - camY, (c) => Art.clockHands(c, timeOfDay));
                     if (b.kind === 5) at(x - camX, y - camY, (c) => Art.fountainWater(c, now / 1000));
+                    if (b.kind === 7) at(x - camX, y - camY, (c) => Art.forgeFire(c, now / 1000));
                 });
             }
         }
@@ -1676,14 +1840,16 @@
         for (const o of others.values()) {
             const v = viewPos(o, now);
             if (!onScreen(v.x, v.y)) continue;
-            add(v.y + playerH / 2, () => (o.sleep ? drawSleeper(o, v, o.sleep, now) : drawPerson(o, v, o.vehicle, now, workAction(o.work, v, now))));
+            add(v.y + playerH / 2, () => (o.sleep ? drawSleeper(o, v, o.sleep, now) : drawPerson(o, v, o.vehicle, now, o.fish ? fishAction(o.fish, v, now) : workAction(o.work, v, now))));
+            if (o.fish) names.push(() => drawLine(o.fish, v, now));
             const house = buildingAt(v.x, v.y);
             if (house && house !== room) continue; // under the roof
             const top = v.y - (o.vehicle ? 60 : 44) - camY;
             names.push(() => drawLabel(o.name, v.x - camX, top));
             speech.push(() => drawSpeech(o, v.x - camX, top - 12, now));
         }
-        const action = swingAction(target, self, now);
+        const action = fishing ? fishAction(fishing, self, now) : swingAction(target, self, now);
+        if (fishing) names.push(() => drawLine(fishing, self, now));
         add(self.y + playerH / 2, () => {
             if (mySleep) { drawSleeper(me, self, mySleep, now); return; }
             drawPerson(me, self, myVehicle, now, action);
@@ -1732,18 +1898,24 @@
         const npc = (id) => { const n = npcs.find((x) => x.id === id); return n && [n.x, n.y]; };
         const near = (list) => list.sort((a, b) => Math.hypot(a[0] - me.x, a[1] - me.y) - Math.hypot(b[0] - me.x, b[1] - me.y))[0];
         const center = ([tx, ty]) => [tx * tileSize + 16, ty * tileSize + 16];
+        const lake = () => npc(6);
+        const mineDoor = () => { const b = buildings.find((x) => x.kind === 6); return b && [(b.tx + b.w / 2) * tileSize, (b.ty + b.h) * tileSize - 10]; };
+        if (floorOf(me.x, me.y)) return null;
         if (job) {
             if (job.kind === 2) return center(job.spots[0]);
             if (job.spots) return near(job.spots.map(center));
-            const item = { 4: 1, 5: 2 }[job.kind];
-            return item && inventory.get(item) >= job.need ? npc(4) : null;
+            const [item, to] = { 4: [1, 4], 5: [2, 4], 7: [34, 2], 8: [43, 7] }[job.kind] || [];
+            if (item && inventory.get(item) >= job.need) return npc(to);
+            return job.kind === 7 ? lake() : job.kind === 8 ? mineDoor() : null;
         }
         const house = buildings.find((b) => b.kind === 1 && b.zone === (myZone(3) || {}).id);
         switch (goal && goal.goal) {
             case 0: return npc(1);
             case 1: return boardSpot;
             case 2: return canSleep() && house ? [(house.tx + house.w / 2) * tileSize, (house.ty + house.h) * tileSize] : null;
-            case 4: return near(zones.filter((z) => z.type === 2 && !z.owner).map((z) => center([z.gate_tx, z.gate_ty])));
+            case 3: return lake();
+            case 7: case 12: return mineDoor();
+            case 5: return near(zones.filter((z) => z.type === 2 && !z.owner).map((z) => center([z.gate_tx, z.gate_ty])));
         }
         return null;
     }
@@ -1767,6 +1939,9 @@
     // cursor comes first, then the plot the player stands on.
     function actionPrompt() {
         if (mySleep) return mySleep === 1 ? 'Dormindo na cama… ande para levantar' : 'Dormindo no chão… ande para levantar';
+        if (fishing) {
+            return ['', 'Esperando um peixe… E recolhe a linha', 'Agora! E: fisgar', 'Segure E ou o botão do mouse para subir a barra'][fishing.state];
+        }
         const hint = farmHint();
         if (hint) return hint;
         if (canSleep() && playerHP < playerMaxHP / 2) return 'Z: dormir no chão (uma cama descansa bem mais)';
@@ -1791,7 +1966,7 @@
         const cy = ty * tileSize + tileSize / 2;
         const dx = cx - me.x, dy = cy - me.y;
         if (dx * dx + dy * dy > mineRangeSq) {
-            const useful = [16, 18, 19, 32].includes(getTile(tx, ty)) || npcs.some((n) => Math.floor(n.x / tileSize) === tx && Math.floor(n.y / tileSize) === ty);
+            const useful = [16, 18, 19, 32, 36, 37, 44, 45].includes(getTile(tx, ty)) || npcs.some((n) => Math.floor(n.x / tileSize) === tx && Math.floor(n.y / tileSize) === ty);
             return useful && dx * dx + dy * dy < mineRangeSq * 9 ? 'Chegue mais perto' : null;
         }
         // An NPC on the cursor tile → talk prompt.
@@ -1809,6 +1984,12 @@
         const t = getTile(tx, ty);
         if (t === 32) return 'E: ver os empregos';
         if (t === 18) return 'E: comprar e vender';
+        if (t === 44) return 'E: entrar na mina';
+        if (t === 36) return 'E: subir';
+        if (t === 37) return 'E: descer para o próximo andar';
+        if (t === FORGE) return 'E: usar a forja';
+        if (t === 5) return inventory.get(ROD) ? 'E: pescar' : 'Para pescar é preciso uma vara';
+        if (mineNeeds.get(t) > pickaxePower()) return 'Muito duro: precisa de uma picareta de ' + (mineNeeds.get(t) > 9 ? 'ferro' : mineNeeds.get(t) > 6 ? 'cobre' : 'pedra');
         if (job && job.kind === 3 && job.spots.some((s) => s[0] === tx && s[1] === ty)) return 'E: regar a horta';
         if (t === 16) return canSleep() ? 'E: dormir' : 'Dá para dormir das 18h às 6h';
         if (t === 19) {
@@ -1824,6 +2005,18 @@
         return null;
     }
 
+    // mineLights: a lantern for each person, daylight on the ladders and a glow
+    // from what is worth digging.
+    const GLOW = { 36: [150, 0.9], 37: [110, 0.75], 41: [40, 0.45], 42: [58, 0.6], 43: [66, 0.7] };
+    function mineLights(self, light, now) {
+        light(self.x, self.y - 8, 250 + Math.sin(now / 160) * 4, 0.97);
+        for (const o of others.values()) { const v = viewPos(o, now); light(v.x, v.y - 8, 220, 0.9); }
+        for (let ty = Math.floor(camY / tileSize) - 2; ty <= (camY + VH) / tileSize + 2; ty++) for (let tx = Math.floor(camX / tileSize) - 2; tx <= (camX + VW) / tileSize + 2; tx++) {
+            const g = GLOW[getTile(tx, ty)];
+            if (g) light(tx * tileSize + 16, ty * tileSize + 6, g[0], g[1]);
+        }
+    }
+
     function render() {
         setLayer(zoom);
         ctx.fillStyle = '#000';
@@ -1833,10 +2026,11 @@
             // Camera: centered on the player, stopping at the map's edges.
             const now = performance.now();
             const self = viewPos(me, now);
-            const follow = (p, view, world) => snap(view >= world ? (world - view) / 2
-                : Math.max(0, Math.min(world - view, p - view / 2)));
-            camX = follow(self.x, VW, worldW);
-            camY = follow(self.y, VH, worldH);
+            const follow = (p, view, from, size) => from + snap(view >= size ? (size - view) / 2
+                : Math.max(0, Math.min(size - view, p - from - view / 2)));
+            const floor = floorOf(self.x, self.y), side = floorSide * tileSize;
+            camX = floor ? follow(self.x, VW, Math.floor(self.x / side) * side, side) : follow(self.x, VW, 0, worldW);
+            camY = floor ? follow(self.y, VH, worldH + Math.floor((self.y - worldH) / side) * side, side) : follow(self.y, VH, 0, worldH);
 
             const target = hoverTarget();
             drawTerrain();
@@ -1850,11 +2044,13 @@
             const inView = (x, y) => x > camX - 260 && x < camX + VW + 260 && y > camY - 260 && y < camY + VH + 260;
             const lights = [];
             const light = (x, y, r, power) => { if (inView(x, y)) lights.push([x - camX, y - camY, r, power]); };
-            if (Sky.darkness(timeOfDay) > 0) {
+            if (floor) mineLights(self, light, now);
+            else if (Sky.darkness(timeOfDay) > 0) {
                 light(self.x, self.y - 8, 150, 0.8);
                 for (const o of others.values()) { const v = viewPos(o, now); light(v.x, v.y - 8, 120, 0.7); }
                 // The city keeps its lamps on.
                 for (const n of npcs) light(n.x, n.y - 24, 190, 0.85);
+                for (const b of buildings) if (b.kind >= 6) light((b.tx + b.w / 2) * tileSize, (b.ty + b.h) * tileSize - 26, 170, 0.9);
                 for (const [x, y] of lamps) light(x, y, 170, 0.9);
                 const room = buildingAt(self.x, self.y);
                 for (const b of buildings) {
@@ -1864,11 +2060,12 @@
                 if (room) light((room.tx + room.w / 2) * tileSize, (room.ty + room.h / 2) * tileSize, 260, 0.9);
             }
             Sky.draw(ctx, {
-                x: camX, y: camY, w: VW, h: VH, tod: timeOfDay, now, lights,
+                x: camX, y: camY, w: VW, h: VH, tod: timeOfDay, now, lights, cave: floor > 0,
                 cold: groundKind(Math.floor(me.x / tileSize), Math.floor(me.y / tileSize)) === Art.SNOW,
                 me: { x: self.x - camX, y: self.y - camY },
             });
-            rainSound(Sky.wetness(now));
+            rainSound(floor ? 0 : Sky.wetness(now));
+            drawFight(self, now);
             if (mySleep) { ctx.fillStyle = 'rgba(14,12,40,0.45)'; ctx.fillRect(0, 0, VW, VH); }
 
             // Full-screen red flash when hurt. Stays under the HUD.
@@ -1877,6 +2074,7 @@
                 ctx.fillRect(0, 0, VW, VH);
             }
 
+            if (now < fadeUntil) { ctx.fillStyle = 'rgba(12,8,16,' + Math.min(1, (fadeUntil - now) / 260).toFixed(2) + ')'; ctx.fillRect(0, 0, VW, VH); }
             drawGuide(self, now);
 
             setLayer(uiScale); // everything below is HUD
@@ -1886,7 +2084,7 @@
                 hp: playerHP, maxHP: playerMaxHP,
                 xp: ((playerXP % xpPerLevel) + xpPerLevel) % xpPerLevel, xpNeed: xpPerLevel,
                 money: playerMoney, debt: playerDebt, sky, food, time: timeOfDay, cold: playerCold,
-                goal, job, map: landMap, myName, me: self, others, guide: guideTo(),
+                goal, job, map: landMap, myName, me: self, others, guide: guideTo(), floor, forge: nearForge(),
                 prompt: UI.menuOpen || UI.boardOpen || openChest || openShop || openDialogue ? '' : actionPrompt(),
                 slots: placeableSlots, active: activeSlot,
                 bag: inventory, cap: inventoryCap, sell: shopSell, recipes,

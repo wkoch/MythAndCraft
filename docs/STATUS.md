@@ -76,7 +76,10 @@ go run ./cmd/server            # :8080, tick 50ms, db mythandcraft.db
 - ✅ **20 Fazendas** (M17): zonas `ZoneFarm` compráveis (tecla B, `FarmPrice`=1000),
   uma por jogador, ownership persistida (v8), edição só do dono. 60×44 tiles ao
   norte e ao sul da cidade desde o M31
-- ✅ **Empregos e roteiro** (M31): quadro da praça, 10 objetivos, mapa (N)
+- ✅ **Empregos e roteiro** (M31): quadro da praça, 13 objetivos, mapa (N)
+- ✅ **Pesca** (M32): 8 peixes por água, hora, estação e clima
+- ✅ **Mina e forja** (M32): 15 andares, 6 minérios, ferramentas de cobre, ferro
+  e ouro
 - ✅ **Farming** (M18): arar (E) → solo; plantar semente; crescer por tempo
   (15s/estágio); colher (E) → trigo. Loop econômico fechado (semente $5 →
   3 trigo × $8). Crops persistidos (v9), maturam offline
@@ -100,7 +103,7 @@ go run ./cmd/server            # :8080, tick 50ms, db mythandcraft.db
 - ✅ **Gating ambiental**: DoT na neve sem "Casaco de Frio" — M20
 - ✅ **Veículos** (cavalo/moto/carro → multiplicador de velocidade) — M21
 - ✅ **NPCs** — M22 (3 habitantes + diálogo; quests futuras)
-- ✅ **Durabilidade** de ferramentas — M23 (tiers madeira/pedra)
+- ✅ 
 - 🟡 **Sprites/áudio** — M24: áudio (WebAudio sintetizado) + textura procedural
   feitos; PNG sprites reais adiados (sem assets de arte, zero-dep)
 - ✅ **Chat** entre jogadores + **ciclo dia/noite** — M25 (tint + spawn noturno)

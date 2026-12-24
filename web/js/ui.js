@@ -11,6 +11,10 @@ window.UI = (() => {
         19: 'Vaca', 20: 'Ovo', 21: 'Leite', 22: 'Casaco de frio', 23: 'Pele de yeti',
         24: 'Cavalo', 25: 'Moto', 26: 'Carro', 27: 'Picareta de pedra', 28: 'Machado de pedra', 29: 'Espada de pedra',
         30: 'Regador', 31: 'Carne', 32: 'Pão',
+        33: 'Vara de pescar', 34: 'Lambari', 35: 'Tilápia', 36: 'Traíra', 37: 'Truta', 38: 'Tucunaré', 39: 'Pintado', 40: 'Enguia', 41: 'Dourado', 42: 'Peixe assado',
+        43: 'Carvão', 44: 'Minério de cobre', 45: 'Minério de ferro', 46: 'Minério de ouro', 47: 'Barra de cobre', 48: 'Barra de ferro', 49: 'Barra de ouro',
+        50: 'Ametista', 51: 'Diamante', 52: 'Picareta de cobre', 53: 'Machado de cobre', 54: 'Espada de cobre',
+        55: 'Picareta de ferro', 56: 'Machado de ferro', 57: 'Espada de ferro', 58: 'Picareta de ouro', 59: 'Machado de ouro', 60: 'Espada de ouro',
     };
     const ITEM_INFO = {
         1: 'Vem das árvores. Base de quase tudo.', 2: 'Vem das rochas.', 3: 'Bom para paredes resistentes.',
@@ -24,6 +28,14 @@ window.UI = (() => {
         24: 'Monte com M.', 25: 'Monte com M.', 26: 'Monte com M.',
         27: 'Mais forte e durável que a de madeira.', 28: 'Mais forte e durável que o de madeira.', 29: 'Mais forte e durável que a de madeira.',
         30: 'Regue as plantas com E. Elas só crescem com a terra molhada.', 31: 'Deixada por javalis e ursos.', 32: 'Feito de trigo. Dá bastante energia.',
+        33: 'Aponte para a água e aperte E.', 34: 'Pequeno e comum em qualquer água. Três deles rendem um peixe assado.', 35: 'Gosta de lagos e rios sem gelo. Some no inverno.',
+        36: 'Sai à noite, em lagos e pântanos.', 37: 'Vive nas águas geladas da neve. No outono e no inverno também desce para os lagos.', 38: 'Briga bastante. Aparece de dia, na primavera e no verão.',
+        39: 'Só morde quando chove.', 40: 'Escorregadia, dos pântanos.', 41: 'O peixe mais raro e mais brigador de todos.', 42: 'Dá bastante energia.',
+        43: 'Serve para fundir minério na forja.', 44: 'Três minérios e um carvão viram uma barra na forja.', 45: 'Três minérios e um carvão viram uma barra na forja.', 46: 'Três minérios e um carvão viram uma barra na forja.',
+        47: 'Para fazer ferramentas de cobre na forja.', 48: 'Para fazer ferramentas de ferro na forja.', 49: 'Para fazer ferramentas de ouro na forja.',
+        50: 'Uma pedra bonita. Vale um bom dinheiro.', 51: 'Raríssimo. Só nos andares mais fundos da mina.',
+        52: 'Quebra ferro.', 53: 'Corta árvores bem rápido.', 54: 'Corta mais que a de pedra.', 55: 'Quebra ouro e diamante.', 56: 'Corta árvores num instante.', 57: 'Muito afiada.',
+        58: 'A melhor picareta que existe.', 59: 'O melhor machado que existe.', 60: 'A melhor espada que existe.',
     };
     const itemName = (id) => ITEM_NAME[id] || 'Item ' + id;
 
@@ -50,6 +62,18 @@ window.UI = (() => {
             ['E na planta seca', 'regar (precisa do regador na mochila); a chuva rega sozinha'],
             ['E no trigo maduro', 'colher'],
             ['Balãozinho', 'o animal tem ovo ou leite: chegue perto e use E'],
+        ]],
+        ['Pesca', [
+            ['Vara', 'o Seu Nico, no lago da cidade, dá uma a quem conversa com ele'],
+            ['E na água', 'jogar a linha; quando aparecer o "!", aperte E de novo'],
+            ['Segurar E', 'sobe a barra verde; soltar desce. Mantenha o peixe dentro dela'],
+            ['Onde e quando', 'os peixes mudam com o lugar, a hora, a estação e a chuva'],
+        ]],
+        ['Mina', [
+            ['Entrada', 'fica na cidade, a leste da praça; são 15 andares'],
+            ['Parada', 'a cada cinco andares; dali em diante você desce direto até ela'],
+            ['Forja', 'ao lado da mina, a Rosa transforma minério em barras e barras em ferramentas'],
+            ['Picaretas', 'ferro pede uma de cobre; ouro e diamante pedem uma de ferro'],
         ]],
         ['Janelas', [
             ['I ou Tab', 'mochila'],
@@ -83,13 +107,16 @@ window.UI = (() => {
         ['Conheça a prefeita', 'A Prefeita Ovis está na praça. Aponte para ela e aperte E.'],
         ['O primeiro trabalho', 'Escolha um serviço no quadro da praça e termine.'],
         ['Uma noite de sono', 'Das 18h às 6h, durma na cama da sua casa.'],
+        ['O primeiro peixe', 'O Seu Nico, no lago a leste da cidade, tem uma vara para você. Pesque alguma coisa.'],
         ['Juntar dinheiro', 'Trabalhe e venda o que encontrar para poder comprar uma fazenda.'],
         ['Sua própria fazenda', 'Entre numa fazenda à venda e aperte B.'],
         ['As primeiras colheitas', 'Are a terra, plante, regue e colha 30 trigos.'],
+        ['Debaixo da terra', 'Desça até o andar 5 da mina, a leste da praça.'],
         ['Companhia na fazenda', 'Compre uma galinha ou uma vaca no mercado e solte na fazenda.'],
         ['Pronto para o frio', 'Consiga um casaco de frio.'],
         ['O yeti da neve', 'Vença um yeti nas terras geladas.'],
         ['O vampiro do pântano', 'Vença um vampiro nos pântanos.'],
+        ['O fundo da mina', 'Chegue ao andar 15.'],
     ];
     // Jobs by kind: title, how to do it, short reminder.
     const JOBS = {
@@ -99,6 +126,8 @@ window.UI = (() => {
         4: ['Madeira para o Bento', (n) => 'Corte árvores fora da cidade e leve ' + n + ' madeiras ao carpinteiro.', 'Leve a madeira e fale com o Bento'],
         5: ['Pedra para o Bento', (n) => 'Quebre rochas fora da cidade e leve ' + n + ' pedras ao carpinteiro.', 'Leve a pedra e fale com o Bento'],
         6: ['Proteger as estradas', (n) => 'Vença ' + n + ' monstros fora da cidade.', 'Vença monstros fora da cidade'],
+        7: ['Lambaris para a Greta', (n) => 'Pesque ' + n + ' lambaris e leve à Greta, no mercado.', 'Leve os lambaris e fale com a Greta'],
+        8: ['Carvão para a Rosa', (n) => 'Traga ' + n + ' carvões da mina para a forja.', 'Leve o carvão e fale com a Rosa'],
     };
 
     // --- DOM helpers ---
@@ -204,8 +233,8 @@ window.UI = (() => {
         if (changed('money', s.money)) hud.money.textContent = '$ ' + s.money;
         if (changed('debt', s.debt)) hud.debt.textContent = s.debt ? 'deve $ ' + s.debt : '';
         if (changed('date', s.sky.day + '/' + s.sky.season)) hud.date.textContent = 'Dia ' + s.sky.day + ' de ' + SEASONS[s.sky.season];
-        if (changed('weather', s.sky.weather)) {
-            hud.weather.textContent = WEATHERS[s.sky.weather];
+        if (changed('weather', s.sky.weather + '/' + s.floor)) {
+            hud.weather.textContent = s.floor ? 'Mina, andar ' + s.floor : WEATHERS[s.sky.weather];
             hud.sky.classList.toggle('dull', s.sky.weather !== 0);
         }
         const min = Math.floor(s.time * 144) * 10;
@@ -222,12 +251,13 @@ window.UI = (() => {
         const j = s.job, g = s.goal;
         if (g && changed('goal', [g.goal, g.have, g.need, j && [j.kind, j.have, j.need, s.bag.get(JOB_ITEM[j.kind]) || 0]].join())) drawGoal(s);
         state = s;
+        if (changed('forge', s.forge)) refresh();
         if (tab === 'map' && performance.now() > mapAt) { mapAt = performance.now() + 200; paintMap(); }
     }
     let state = null;
 
     // drawGoal shows the step of the story and the current job.
-    const JOB_ITEM = { 4: 1, 5: 2 };
+    const JOB_ITEM = { 4: 1, 5: 2, 7: 34, 8: 43 };
     function drawGoal(s) {
         const kids = [], g = GOALS[s.goal.goal], j = s.job;
         const progress = (have, need, text) => {
@@ -236,24 +266,29 @@ window.UI = (() => {
         };
         if (j) {
             const have = JOB_ITEM[j.kind] ? Math.min(j.need, s.bag.get(JOB_ITEM[j.kind]) || 0) : j.have;
-            kids.push(el('b', 'jobline', [JOBS[j.kind][0]]), el('p', '', [JOBS[j.kind][2]]), progress(have, j.need, have + ' de ' + j.need + ' · paga $ ' + j.pay));
+            kids.push(el('b', 'jobline', [JOBS[j.kind][0]]), el('p', '', [JOB_ITEM[j.kind] && have < j.need ? JOBS[j.kind][1](j.need) : JOBS[j.kind][2]]), progress(have, j.need, have + ' de ' + j.need + ' · paga $ ' + j.pay));
         }
         if (g) {
             kids.push(el('b', '', [g[0]]));
             if (!j) kids.push(el('p', '', [g[1]]));
-            if (s.goal.need > 1) kids.push(progress(s.goal.have, s.goal.need, (s.goal.goal === 3 ? '$ ' : '') + s.goal.have + ' de ' + s.goal.need));
+            if (s.goal.need > 1) kids.push(progress(s.goal.have, s.goal.need, (s.goal.goal === 4 ? '$ ' : '') + s.goal.have + ' de ' + s.goal.need));
         }
         hud.goal.replaceChildren(...kids);
         hud.goal.classList.toggle('show', kids.length > 0);
     }
     let toastTimer = 0;
     function goalDone(i) {
-        if (!GOALS[i]) return;
-        hud.toast.replaceChildren(el('small', '', ['Objetivo concluído']), el('b', '', [GOALS[i][0]]));
+        if (GOALS[i]) toast('Objetivo concluído', GOALS[i][0]);
+    }
+    // toast shows a short title in the middle of the screen for a moment.
+    function toast(small, big, icon) {
+        hud.toast.replaceChildren(...(icon ? [itemIcon(icon)] : []), el('small', '', [small]), el('b', '', [big]));
         hud.toast.classList.add('show');
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => hud.toast.classList.remove('show'), 4500);
     }
+
+    const caught = (item, price) => toast('Você pescou', itemName(item) + (price ? ' ($ ' + price + ')' : ''), item);
 
     // --- Job board ---
     let boardBox = null;
@@ -268,6 +303,17 @@ window.UI = (() => {
         boardBox = el('div', 'overlay show', [el('div', 'panel window boardbox', [
             el('div', 'chead', [el('span', '', ['Quadro de empregos']), button('', ['Fechar'], closeBoard)]), ...rows,
             el('p', 'chint', [job ? 'Termine o trabalho atual antes de aceitar outro.' : 'Um trabalho por vez. Amanhã há vagas novas.'])])]);
+        document.body.append(boardBox);
+    }
+    // showMine asks which floor to go to.
+    function showMine(m) {
+        closeBoard();
+        const go = (f, label) => button('main big' + (f ? '' : ' quit'), [label || (f ? 'Andar ' + f : 'Sair para a cidade')], () => { on.mine(f); closeBoard(); });
+        const next = m.here ? 'Você está no andar ' + m.here + '.' : m.deepest ? 'Você já chegou ao andar ' + m.deepest + '.' : 'Leve uma picareta, comida e uma espada. É escuro lá embaixo!';
+        boardBox = el('div', 'overlay show', [el('div', 'panel window minebox', [
+            el('div', 'chead', [el('span', '', ['Mina']), button('', ['Fechar'], closeBoard)]), el('p', '', [next]),
+            el('div', 'floors', m.floors.map((f) => go(f))),
+            el('p', 'chint', [m.deepest < 5 ? 'Chegue ao andar 5 para poder voltar direto a ele.' : 'Cada parada fica a cinco andares da outra.'])])]);
         document.body.append(boardBox);
     }
     function closeBoard() { if (boardBox) { boardBox.remove(); boardBox = null; } }
@@ -321,6 +367,11 @@ window.UI = (() => {
         const mid = m.w / 2 * k;
         text('Cidade', mid, m.h / 2 * k + 6, 24);
         const dot = (x, y, r, color) => { c.beginPath(); c.arc(x / 32 * k, y / 32 * k, r, 0, 7); c.fillStyle = color; c.fill(); c.strokeStyle = '#fffaf0'; c.lineWidth = 3; c.stroke(); };
+        const shaft = m.buildings.find((b) => b.kind === 6);
+        if (state.floor && shaft) { // underground: show the way in
+            dot((shaft.tx + shaft.w / 2) * 32, (shaft.ty + shaft.h) * 32, 10, '#e23f35');
+            return;
+        }
         for (const o of state.others.values()) dot(o.x, o.y, 7, '#3f7fd0');
         if (state.guide) dot(state.guide[0], state.guide[1], 9, '#ffcf4d');
         dot(state.me.x, state.me.y, 10, '#e23f35');
@@ -414,9 +465,9 @@ window.UI = (() => {
 
     function craftTab() {
         const s = state;
-        return el('div', 'recipes', s.recipes.map((r) => {
+        const card = (r) => {
             const out = r.outputs[0];
-            const can = r.inputs.every((i) => (s.bag.get(i.item) || 0) >= i.count);
+            const can = (!r.forge || s.forge) && r.inputs.every((i) => (s.bag.get(i.item) || 0) >= i.count);
             const needs = r.inputs.map((i) => {
                 const have = s.bag.get(i.item) || 0;
                 const n = el('span', 'need' + (have >= i.count ? '' : ' miss'), [itemIcon(i.item), Math.min(have, 999) + '/' + i.count]);
@@ -427,7 +478,11 @@ window.UI = (() => {
             b.disabled = !can;
             return el('div', 'recipe' + (can ? '' : ' no'), [itemIcon(out.item),
                 el('div', 'grow', [el('b', '', [itemName(out.item) + (out.count > 1 ? ' ×' + out.count : '')]), el('div', 'needs', needs)]), b]);
-        }));
+        };
+        const group = (forge) => el('div', 'recipes', s.recipes.filter((r) => !!r.forge === forge).map(card));
+        const smith = [el('h3', 'group', [s.forge ? 'Na forja' : 'Na forja da Rosa, a leste da praça']), group(true)];
+        const hand = [el('h3', 'group', ['Em qualquer lugar']), group(false)];
+        return el('div', '', s.forge ? [...smith, ...hand] : [...hand, ...smith]);
     }
 
     function helpTab() {
@@ -588,7 +643,7 @@ window.UI = (() => {
 
     return {
         el, button, itemIcon, itemName, person, start, update, refresh, newCharacter, hospital, titleScene,
-        goalDone, showBoard, closeBoard,
+        goalDone, toast, caught, showBoard, showMine, closeBoard,
         openMenu, closeMenu, toggleMenu,
         get menuOpen() { return !!tab; },
         get boardOpen() { return !!boardBox; },

@@ -70,12 +70,44 @@ const (
 	ItemWateringCan ItemID = 30 // waters crops while carried
 	ItemMeat        ItemID = 31 // boar and bear drop; food
 	ItemBread       ItemID = 32 // baked from wheat; food
+
+	// Fishing (fish.go).
+	ItemRod       ItemID = 33
+	ItemLambari   ItemID = 34
+	ItemTilapia   ItemID = 35
+	ItemTraira    ItemID = 36
+	ItemTrout     ItemID = 37
+	ItemTucunare  ItemID = 38
+	ItemPintado   ItemID = 39
+	ItemEel       ItemID = 40
+	ItemDourado   ItemID = 41
+	ItemFriedFish ItemID = 42
+
+	// Mining (mine.go). Ores become bars at the forge, and bars become tools.
+	ItemCoal          ItemID = 43
+	ItemCopperOre     ItemID = 44
+	ItemIronOre       ItemID = 45
+	ItemGoldOre       ItemID = 46
+	ItemCopperBar     ItemID = 47
+	ItemIronBar       ItemID = 48
+	ItemGoldBar       ItemID = 49
+	ItemAmethyst      ItemID = 50
+	ItemDiamond       ItemID = 51
+	ItemCopperPickaxe ItemID = 52
+	ItemCopperAxe     ItemID = 53
+	ItemCopperSword   ItemID = 54
+	ItemIronPickaxe   ItemID = 55
+	ItemIronAxe       ItemID = 56
+	ItemIronSword     ItemID = 57
+	ItemGoldPickaxe   ItemID = 58
+	ItemGoldAxe       ItemID = 59
+	ItemGoldSword     ItemID = 60
 )
 
 // InventoryCap limits the total number of items a player can carry
 // (summed across all stacks). Hitting the cap causes overflow to drop on
 // the ground — players must manage space, not hoard infinitely.
-const InventoryCap = 64
+const InventoryCap = 100
 
 // ConsumableEffect describes what happens when a player uses an item.
 // HealHP > 0 restores the player's energy (up to MaxHP).
@@ -91,6 +123,8 @@ var consumables = map[ItemID]ConsumableEffect{
 	ItemMilk:    {HealHP: 20},
 	ItemMeat:    {HealHP: 20},
 	ItemBread:   {HealHP: 30},
+
+	ItemFriedFish: {HealHP: 35},
 }
 
 // ConsumableList returns every usable item and the energy it gives, by ID.
@@ -120,6 +154,13 @@ var dropTable = map[tilemap.Tile]ItemID{
 	tilemap.TileDoorOpen:   ItemDoor,
 	tilemap.TileBed:        ItemBed,
 	tilemap.TileChest:      ItemChest,
+
+	tilemap.TileCoal:      ItemCoal,
+	tilemap.TileCopperOre: ItemCopperOre,
+	tilemap.TileIronOre:   ItemIronOre,
+	tilemap.TileGoldOre:   ItemGoldOre,
+	tilemap.TileAmethyst:  ItemAmethyst,
+	tilemap.TileDiamond:   ItemDiamond,
 }
 
 // DropFor returns the item dropped when tile t is broken, if any.
@@ -211,6 +252,7 @@ type Recipe struct {
 	ID      uint8
 	Inputs  []RecipeItem
 	Outputs []RecipeItem
+	Forge   bool // only next to the blacksmith's forge
 }
 
 // recipes is the canonical crafting table. Append-only; never change
@@ -295,6 +337,32 @@ var recipes = []Recipe{
 		Inputs:  []RecipeItem{{ItemWheat, 3}},
 		Outputs: []RecipeItem{{ItemBread, 1}},
 	},
+	forged(15, ItemCopperBar, RecipeItem{ItemCopperOre, 3}, RecipeItem{ItemCoal, 1}),
+	forged(16, ItemIronBar, RecipeItem{ItemIronOre, 3}, RecipeItem{ItemCoal, 1}),
+	forged(17, ItemGoldBar, RecipeItem{ItemGoldOre, 3}, RecipeItem{ItemCoal, 1}),
+	forged(18, ItemCopperPickaxe, RecipeItem{ItemCopperBar, 3}, RecipeItem{ItemPlank, 1}),
+	forged(19, ItemCopperAxe, RecipeItem{ItemCopperBar, 3}, RecipeItem{ItemPlank, 1}),
+	forged(20, ItemCopperSword, RecipeItem{ItemCopperBar, 2}, RecipeItem{ItemPlank, 1}),
+	forged(21, ItemIronPickaxe, RecipeItem{ItemIronBar, 3}, RecipeItem{ItemPlank, 1}),
+	forged(22, ItemIronAxe, RecipeItem{ItemIronBar, 3}, RecipeItem{ItemPlank, 1}),
+	forged(23, ItemIronSword, RecipeItem{ItemIronBar, 2}, RecipeItem{ItemPlank, 1}),
+	forged(24, ItemGoldPickaxe, RecipeItem{ItemGoldBar, 3}, RecipeItem{ItemPlank, 1}),
+	forged(25, ItemGoldAxe, RecipeItem{ItemGoldBar, 3}, RecipeItem{ItemPlank, 1}),
+	forged(26, ItemGoldSword, RecipeItem{ItemGoldBar, 2}, RecipeItem{ItemPlank, 1}),
+	{
+		ID:      27,
+		Inputs:  []RecipeItem{{ItemLambari, 3}, {ItemWood, 1}},
+		Outputs: []RecipeItem{{ItemFriedFish, 1}},
+	},
+	{
+		ID:      28,
+		Inputs:  []RecipeItem{{ItemPlank, 3}, {ItemSlimeGel, 1}},
+		Outputs: []RecipeItem{{ItemRod, 1}},
+	},
+}
+
+func forged(id uint8, out ItemID, in ...RecipeItem) Recipe {
+	return Recipe{ID: id, Inputs: in, Outputs: []RecipeItem{{out, 1}}, Forge: true}
 }
 
 // AllRecipes returns the full recipe table. Shared reference — callers

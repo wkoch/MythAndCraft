@@ -162,8 +162,11 @@ func (w *World) coldRate(p *Player) float64 {
 	return 0
 }
 
-// indoors reports whether a pixel position is inside a house.
+// indoors reports whether a pixel position is inside a house or underground.
 func (w *World) indoors(x, y float64) bool {
+	if w.levelOf(x, y) > 0 {
+		return true
+	}
 	for _, b := range w.buildings {
 		if b.contains(int(x)/tilemap.TileSize, int(y)/tilemap.TileSize) {
 			return true

@@ -657,3 +657,27 @@ polish UI (craft bar wrap, durability bar), produção: TLS/WSS + rate-limit log
 - Migração v13: `players.life`. Tiles 28–33. Mensagens: `board`, `take_job`,
   `progress`.
 - Testes: `game/town_test.go`.
+
+## M32 — Pesca e mina ✅
+- **Pesca** (`game/fish.go`): vara + E na água (ou clique) → espera → "!" → E de
+  novo → briga: segurar sobe a barra, soltar desce, e o peixe precisa ficar
+  dentro dela. A simulação é toda do servidor (mensagens `fish` e `reel`).
+- **8 peixes**, conforme água (lago, neve, pântano), hora, estação e chuva; de
+  $ 6 (lambari) a $ 220 (dourado). O Seu Nico dá a primeira vara, no píer da
+  cidade. Peixe assado devolve 35 de energia. Há lagos também na neve.
+- **Mina** (`game/mine.go`): 15 andares de 64×64 em linhas de chunks abaixo do
+  mapa (`DeepChunks`), escavados ao acaso e refeitos quando ficam vazios por 6 h
+  de jogo. Paradas nos andares 1, 5 e 10. Sem construção, veículo, frio ou raio.
+- **Minérios**: carvão, cobre, ferro (andar 6+), ouro (11+), ametista e diamante.
+  Os mais duros pedem picareta melhor. Monstros novos: morcego e golem.
+- **Forja da Rosa**: 3 minérios + 1 carvão = 1 barra; ferramentas de cobre, ferro
+  e ouro. Só se faz ao lado da forja.
+- Mais 2 empregos (lambaris, carvão) e 3 objetivos (primeiro peixe, andar 5 e
+  andar 15): são 13 agora. Saves antigos são ajustados (`Life.Story`).
+- Mochila de 64 para 100 espaços.
+- **Andar**: quem caminha reto para um vão de um bloco se alinha a ele
+  (`tilemap.Move`, espelhado no cliente). Antes era fácil errar portas e túneis.
+- Cliente: chão e paredes de caverna em três cores, luz ao redor das pessoas, barra
+  da pesca, painel da mina, ferramentas por material.
+- Tiles 34–45, itens 33–60, mobs 11–12, receitas 15–28. Sem migração de banco.
+- Testes: `fish_test.go`, `mine_test.go`, `tilemap/collide_test.go`.

@@ -85,6 +85,11 @@ type World struct {
 	boardTiles       [][2]int
 	gardenTiles      [][2]int
 	overview         string
+
+	// The mine (mine.go), by floor from 1.
+	mine       [MineFloors + 1]mineLevel
+	mineDoor   [2]int
+	forgeTiles [][2]int
 }
 
 func NewWorld(cfg Config) *World {
@@ -102,6 +107,7 @@ func NewWorld(cfg Config) *World {
 		crops:        make(map[CropKey]*Crop),
 		animals:      make(map[uint32]*Animal),
 	}
+	w.setupMine()
 	w.setupTown()
 	return w
 }
@@ -323,6 +329,7 @@ func (w *World) tick() {
 	w.tickAnimals(dt, now)
 	w.applyEnvironment(dt)
 	w.tickStorm()
+	w.tickFishing(dt)
 	if w.tickCount%10 == 0 {
 		w.tickLife()
 	}
@@ -335,6 +342,7 @@ func (w *World) tick() {
 	}
 	if w.tickCount%uint64(MobSpawnInterval) == 0 {
 		w.trySpawnMobs()
+		w.spawnMineMobs()
 	}
 	if w.persister != nil && w.tickCount%PlayerPersistInterval == 0 {
 		w.snapshotNamedPlayers()
@@ -444,7 +452,7 @@ func (w *World) snapshotNamedPlayers() {
 }
 
 func (w *World) movePlayer(p *Player, dt float64) {
-	if p.Sleep != Awake {
+	if p.Sleep != Awake || (p.Fishing != nil && p.Fishing.State == FishFight) {
 		return
 	}
 	var dx, dy float64
@@ -476,7 +484,7 @@ func (w *World) movePlayer(p *Player, dt float64) {
 // this tick's input. Invalid targets (out of range, non-mineable)
 // silently cancel the attempt.
 func (w *World) processMining(p *Player) {
-	if !p.Input.Mine {
+	if !p.Input.Mine || p.Fishing != nil {
 		p.MineActive = false
 		p.MineDamage = 0
 		return
@@ -491,8 +499,14 @@ func (w *World) processMining(p *Player) {
 		p.MineActive = true
 		p.MineTX, p.MineTY = tx, ty
 		p.MineDamage = 0
+		if need := oreNeeds[w.tmap.GetTile(tx, ty)]; need.Power > pickaxePower(p) {
+			w.sendSysMsg(p, "Duro demais! Para quebrar isto você precisa de uma picareta "+need.Tool+".")
+		}
 	}
 	tile := w.tmap.GetTile(tx, ty)
+	if OreNeeds(tile) > pickaxePower(p) {
+		return
+	}
 	// mineDamageFor returns 1 without a matching tool and the tool's
 	// MineMul when the category fits the tile (pickaxe↔rock/wall,
 	// axe↔tree/plankwall). Server-side authority: the client still
@@ -552,7 +566,7 @@ func (w *World) wearTool(p *Player, item ItemID) {
 }
 
 func (w *World) canMine(p *Player, tx, ty int) bool {
-	if tx < 0 || ty < 0 || tx >= w.tmap.WidthTiles() || ty >= w.tmap.HeightTiles() {
+	if !w.tmap.InBounds(tx, ty) {
 		return false
 	}
 	// Protected/owned tiles can't be mined (M15 zones).
@@ -583,8 +597,11 @@ func (w *World) breakTile(p *Player, tx, ty int, tile tilemap.Tile) {
 		// consistent with mob drops.
 		w.grantOrDrop(p, item, 1, time.Now())
 	}
+	if tile.IsOre() {
+		w.mineOre(p, tile)
+	}
 	w.broadcastTileChange(tx, ty, floor)
-	if w.persister != nil {
+	if w.persister != nil && w.floorOfTile(tx, ty) == 0 {
 		w.recordTile(tx, ty, floor)
 	}
 }
@@ -607,11 +624,11 @@ func (w *World) floorAt(tx, ty int) tilemap.Tile {
 //   - if the result is solid, no player AABB may overlap the target tile
 //     (non-solid placeables like beds skip this — they're walkable)
 func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
-	if tx < 0 || ty < 0 || tx >= w.tmap.WidthTiles() || ty >= w.tmap.HeightTiles() {
+	if !w.tmap.InBounds(tx, ty) {
 		return
 	}
-	// Protected/owned tiles can't be built on (M15 zones).
-	if !w.canEditTile(p, tx, ty) {
+	// Protected/owned tiles can't be built on (M15 zones), nor the mine.
+	if !w.canEditTile(p, tx, ty) || w.floorOfTile(tx, ty) > 0 {
 		return
 	}
 	// Seeds take the planting path (gated to tilled soil), not the generic
@@ -901,6 +918,10 @@ func (w *World) tryCraft(p *Player, rid uint8) {
 	if !ok {
 		return
 	}
+	if recipe.Forge && !w.nearTile(p, w.forgeTiles) {
+		w.sendSysMsg(p, "Isto só se faz na forja da Rosa, na cidade.")
+		return
+	}
 	for _, in := range recipe.Inputs {
 		if p.Inventory[in.Item] < in.Count {
 			return
@@ -1046,11 +1067,11 @@ func (w *World) visibleMobs(p *Player) []proto.MobState {
 // a mob was in the target tile (blocks mining this tick either way — the
 // alternative would be accidental terrain mining when attacker overshoots).
 func (w *World) processCombat(p *Player, now time.Time) bool {
-	if p.HP <= 0 || !p.Input.Mine {
+	if p.HP <= 0 || !p.Input.Mine || p.Fishing != nil {
 		return false
 	}
 	tx, ty := p.Input.MineX, p.Input.MineY
-	if tx < 0 || ty < 0 || tx >= w.tmap.WidthTiles() || ty >= w.tmap.HeightTiles() {
+	if !w.tmap.InBounds(tx, ty) {
 		return false
 	}
 	tl := float64(tx) * tilemap.TileSize
@@ -1122,7 +1143,10 @@ func (w *World) processCombat(p *Player, now time.Time) bool {
 // With no target, all kinds wander around their spawn origin.
 func (w *World) tickMobs(dt float64, now time.Time) {
 	for _, m := range w.mobs {
-		spec := w.mobSpecNow(m.Type)
+		spec := mobTypes[m.Type]
+		if w.levelOf(m.X, m.Y) == 0 {
+			spec = w.mobSpecNow(m.Type) // day and night only matter up there
+		}
 		// Aggro check: nearest player inside AggroRange who isn't safe in
 		// the village or in bed.
 		var nearest *Player
@@ -1223,6 +1247,7 @@ func (w *World) tickRangedMob(m *Mob, spec MobTypeSpec, target *Player, dx, dy, 
 func (w *World) applyMobHit(p *Player, damage int16) {
 	w.drain(p, damage)
 	p.Sleep = Awake
+	w.stopFishing(p)
 }
 
 // moveMob moves a mob, keeping it out of the village.
@@ -1267,8 +1292,6 @@ func (w *World) tickProjectiles(dt float64, now time.Time) {
 	if len(w.projectiles) == 0 {
 		return
 	}
-	mapWpx := w.tmap.WidthPx()
-	mapHpx := w.tmap.HeightPx()
 	for id, pr := range w.projectiles {
 		if now.After(pr.ExpiresAt) {
 			delete(w.projectiles, id)
@@ -1276,10 +1299,6 @@ func (w *World) tickProjectiles(dt float64, now time.Time) {
 		}
 		pr.X += pr.VX * dt
 		pr.Y += pr.VY * dt
-		if pr.X < 0 || pr.Y < 0 || pr.X >= mapWpx || pr.Y >= mapHpx {
-			delete(w.projectiles, id)
-			continue
-		}
 		// Terrain stop — walls etc. absorb arrows.
 		tx := int(pr.X) / tilemap.TileSize
 		ty := int(pr.Y) / tilemap.TileSize
@@ -1468,6 +1487,11 @@ func (w *World) tryToggleMount(p *Player) {
 		p.Vehicle = VehicleNone
 		return
 	}
+	if w.levelOf(p.X, p.Y) > 0 {
+		w.sendSysMsg(p, "Aqui embaixo só dá para andar a pé.")
+		return
+	}
+	w.stopFishing(p)
 	// Pick the fastest owned vehicle (registry is slow→fast; take the last
 	// one the player has).
 	best := VehicleNone
@@ -1485,7 +1509,7 @@ func (w *World) tryToggleMount(p *Player) {
 // Silent rejection on out-of-range or non-interactive tiles. Door toggles
 // and bed spawn-binding all validate on the world goroutine.
 func (w *World) tryInteract(p *Player, tx, ty int) {
-	if tx < 0 || ty < 0 || tx >= w.tmap.WidthTiles() || ty >= w.tmap.HeightTiles() {
+	if !w.tmap.InBounds(tx, ty) {
 		return
 	}
 	cx := float64(tx)*tilemap.TileSize + tilemap.TileSize/2
@@ -1497,6 +1521,9 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 	}
 	if p.Sleep != Awake {
 		p.Sleep = Awake
+		return
+	}
+	if p.Fishing != nil {
 		return
 	}
 	// Livestock collection takes priority: animals stand on ordinary
@@ -1514,6 +1541,12 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 	switch w.tmap.GetTile(tx, ty) {
 	case tilemap.TileBoard:
 		w.sendBoard(p)
+	case tilemap.TileWater:
+		w.tryFish(p, tx, ty)
+	case tilemap.TileMineDoor, tilemap.TileLadderUp:
+		w.sendMine(p)
+	case tilemap.TileLadderDown:
+		w.enterFloor(p, w.levelOf(p.X, p.Y)+1)
 	case tilemap.TileDoorClosed:
 		w.setStructureTile(tx, ty, tilemap.TileDoorOpen)
 	case tilemap.TileDoorOpen:
@@ -1948,7 +1981,7 @@ func (w *World) trySpawnMobs() {
 	}
 	chunkPx := tilemap.ChunkSize * tilemap.TileSize
 	active := map[tilemap.ChunkKey]struct{}{}
-	for _, p := range w.players {
+	for _, p := range w.playerList(0) {
 		pcx := int(p.X) / chunkPx
 		pcy := int(p.Y) / chunkPx
 		for cy := pcy - VisRadius; cy <= pcy+VisRadius; cy++ {
@@ -2025,6 +2058,9 @@ func (w *World) trySpawnMobs() {
 func (w *World) sendBeastsHome(per map[tilemap.ChunkKey]int) {
 	const chunkPx = tilemap.ChunkSize * tilemap.TileSize
 	for id, m := range w.mobs {
+		if w.levelOf(m.X, m.Y) > 0 {
+			continue
+		}
 		key := tilemap.ChunkKey{CX: int(m.X) / chunkPx, CY: int(m.Y) / chunkPx}
 		if !nightBeast[m.Type] && per[key] <= MobChunkCap {
 			continue
@@ -2061,18 +2097,22 @@ func (w *World) visibleOthers(p *Player) []proto.OtherState {
 		if q.Input.Mine {
 			o.Mine, o.MineX, o.MineY = true, q.Input.MineX, q.Input.MineY
 		}
+		if f := q.Fishing; f != nil {
+			o.Fish, o.FishX, o.FishY = uint8(f.State), f.TX, f.TY
+		}
 		out = append(out, o)
 	}
 	return out
 }
 
 func (w *World) shipChunks(p *Player) {
+	level := w.levelOf(p.X, p.Y)
 	pcx := int(p.X) / (tilemap.ChunkSize * tilemap.TileSize)
 	pcy := int(p.Y) / (tilemap.ChunkSize * tilemap.TileSize)
 
 	for cy := pcy - VisRadius; cy <= pcy+VisRadius; cy++ {
 		for cx := pcx - VisRadius; cx <= pcx+VisRadius; cx++ {
-			if cx < 0 || cy < 0 || cx >= w.tmap.WidthChunks || cy >= w.tmap.HeightChunks {
+			if !w.tmap.HasChunk(cx, cy) || w.floorOfTile(cx*tilemap.ChunkSize, cy*tilemap.ChunkSize) != level {
 				continue
 			}
 			key := tilemap.ChunkKey{CX: cx, CY: cy}
@@ -2154,7 +2194,10 @@ func (c joinCmd) apply(w *World) {
 		p.Look = DefaultLook(seed)
 	}
 	if c.params.HasSaved {
-		p.X, p.Y = w.freeSpotNear(c.params.X, c.params.Y)
+		p.X, p.Y = c.params.X, c.params.Y
+		if w.levelOf(p.X, p.Y) == 0 {
+			p.X, p.Y = w.freeSpotNear(p.X, p.Y)
+		}
 		for k, v := range c.params.Inventory {
 			if v != 0 {
 				p.Inventory[k] = v
@@ -2181,6 +2224,10 @@ func (c joinCmd) apply(w *World) {
 	} else {
 		p.X = w.tmap.SpawnX()
 		p.Y = w.tmap.SpawnY()
+	}
+	p.Life.upgradeStory()
+	if f := w.levelOf(p.X, p.Y); f > 0 {
+		w.enterFloor(p, f) // the floor may have changed since
 	}
 	// Everyone has a house in the city, and newcomers wake up in it.
 	if z := w.giveHouse(p); z != nil && !c.params.HasSaved {

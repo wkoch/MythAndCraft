@@ -7,6 +7,10 @@ type Map struct {
 	WidthChunks  int
 	HeightChunks int
 
+	// DeepChunks are extra rows below the surface, solid rock until dug (the
+	// mine). They don't count in the map's height.
+	DeepChunks int
+
 	chunks map[ChunkKey]*Chunk
 	gen    *Generator
 	plan   *Plan // authored land on top of the generator; may be nil
@@ -38,6 +42,16 @@ func (m *Map) HeightTiles() int  { return m.HeightChunks * ChunkSize }
 func (m *Map) WidthPx() float64  { return float64(m.WidthTiles() * TileSize) }
 func (m *Map) HeightPx() float64 { return float64(m.HeightTiles() * TileSize) }
 
+// HasChunk reports whether a chunk exists, on the surface or below it.
+func (m *Map) HasChunk(cx, cy int) bool {
+	return cx >= 0 && cy >= 0 && cx < m.WidthChunks && cy < m.HeightChunks+m.DeepChunks
+}
+
+// InBounds reports whether a tile exists, on the surface or below it.
+func (m *Map) InBounds(tx, ty int) bool {
+	return tx >= 0 && ty >= 0 && m.HasChunk(tx/ChunkSize, ty/ChunkSize)
+}
+
 // SpawnX, SpawnY return the world-pixel center of the spawn clearing.
 func (m *Map) SpawnX() float64 { return m.WidthPx() / 2 }
 func (m *Map) SpawnY() float64 { return m.HeightPx() / 2 }
@@ -50,7 +64,7 @@ func (m *Map) SetPlan(p *Plan) { m.plan = p }
 // target chunk is first generated (i.e. during startup), otherwise the
 // override has no effect on that already-materialized chunk.
 func (m *Map) AddOverride(cx, cy, lx, ly int, t Tile) {
-	if cx < 0 || cy < 0 || cx >= m.WidthChunks || cy >= m.HeightChunks {
+	if !m.HasChunk(cx, cy) {
 		return
 	}
 	if lx < 0 || ly < 0 || lx >= ChunkSize || ly >= ChunkSize {
@@ -68,7 +82,7 @@ func (m *Map) AddOverride(cx, cy, lx, ly int, t Tile) {
 // EnsureChunk returns the chunk at (cx, cy), generating it on first access.
 // Returns nil if the coordinates are out of bounds.
 func (m *Map) EnsureChunk(cx, cy int) *Chunk {
-	if cx < 0 || cy < 0 || cx >= m.WidthChunks || cy >= m.HeightChunks {
+	if !m.HasChunk(cx, cy) {
 		return nil
 	}
 	key := ChunkKey{cx, cy}
@@ -92,7 +106,7 @@ func (m *Map) EnsureChunk(cx, cy int) *Chunk {
 // Out-of-bounds queries return TileWall so collision treats the world
 // edge as impassable.
 func (m *Map) GetTile(tx, ty int) Tile {
-	if tx < 0 || ty < 0 || tx >= m.WidthTiles() || ty >= m.HeightTiles() {
+	if !m.InBounds(tx, ty) {
 		return TileWall
 	}
 	cx, cy := tx/ChunkSize, ty/ChunkSize
@@ -103,7 +117,7 @@ func (m *Map) GetTile(tx, ty int) Tile {
 
 // SetTile writes a tile. Silently ignores out-of-bounds writes.
 func (m *Map) SetTile(tx, ty int, t Tile) {
-	if tx < 0 || ty < 0 || tx >= m.WidthTiles() || ty >= m.HeightTiles() {
+	if !m.InBounds(tx, ty) {
 		return
 	}
 	cx, cy := tx/ChunkSize, ty/ChunkSize
@@ -122,6 +136,9 @@ func (m *Map) BiomeAt(tx, ty int) Biome { return m.gen.BiomeAt(tx, ty) }
 // GroundAt returns the bare floor at (tx, ty). Used when something standing
 // on the tile is broken.
 func (m *Map) GroundAt(tx, ty int) Tile {
+	if ty >= m.HeightTiles() {
+		return TileCave
+	}
 	if m.plan != nil && m.plan.Covers(tx, ty) {
 		return m.plan.GroundAt(tx, ty)
 	}
@@ -130,6 +147,9 @@ func (m *Map) GroundAt(tx, ty int) Tile {
 
 // GeneratedAt returns the original tile at (tx, ty), ignoring edits.
 func (m *Map) GeneratedAt(tx, ty int) Tile {
+	if ty >= m.HeightTiles() {
+		return TileCaveWall
+	}
 	if m.plan != nil && m.plan.Covers(tx, ty) {
 		return m.plan.At(tx, ty)
 	}

@@ -81,6 +81,9 @@ window.Art = (() => {
     // Kinds, bottom layer first. Each kind spills a little over the ones
     // before it, which turns tile borders into soft, irregular edges.
     const WATER = 0, SAND = 1, DIRT = 2, STONE = 3, SWAMP = 4, GRASS = 5, SNOW = 6, PATH = 7, FLOOR = 8;
+    // The mine: cave floor and solid rock, two kinds for each tier of floors.
+    const CAVE = 9;
+    const isRoof = (kind) => kind >= CAVE && (kind - CAVE) % 2 === 1;
     const GROUND = [
         { base: '#3f94bd' },
         { base: '#ecd6a0', rim: '#cfae74', hi: '#f6e5b8', lo: '#dfc288' },
@@ -91,6 +94,12 @@ window.Art = (() => {
         { base: '#eff4fa', rim: '#b9cbe0', hi: '#ffffff', lo: '#dce7f3' },
         { base: '#cdb794', rim: '#94805f', hi: '#dcc9a8', lo: '#b7a07c' },
         { base: '#c08a58' },
+        { base: '#8d6c55', rim: '#6f523f', hi: '#a07d63', lo: '#7a5b47' },
+        { base: '#46332f', rim: '#2c1f22', hi: '#543e38', lo: '#3a2a28', face: ['#8a644c', '#5d4238', '#a57c5f'] },
+        { base: '#75879a', rim: '#586a80', hi: '#8a9cae', lo: '#63758a' },
+        { base: '#333f55', rim: '#20293b', hi: '#3f4d66', lo: '#293448', face: ['#6e86a3', '#465a78', '#a3bdd2'] },
+        { base: '#8a5a55', rim: '#6c423f', hi: '#9f6b62', lo: '#754a47' },
+        { base: '#42262f', rim: '#28151d', hi: '#52303a', lo: '#351d26', face: ['#94504a', '#5f3036', '#c27a5a'] },
     ];
 
     // Seasons change the grass and the leaves: 0 spring, 1 summer, 2 autumn, 3 winter.
@@ -217,6 +226,12 @@ window.Art = (() => {
                 if (r() < 0.3) line(c, [a + 3, b + 3, a + w - 4, b + 2.6], 'rgba(255,248,226,0.6)', 1.3);
             }
             if (r() < 0.07) tuft(c, px(), py(), 0.6, GROUND[GRASS].tufts[0], 3);
+        } else if (isRoof(kind)) {
+            if (r() < 0.5) { const a = px(), b = py(), w = 5 + r() * 7; smooth(c, [a - w, b, a - w * 0.3, b - w * 0.5, a + w * 0.8, b - w * 0.35, a + w, b + w * 0.3, a, b + w * 0.45], r() < 0.5 ? g.hi : g.lo); }
+        } else if (kind >= CAVE) {
+            for (let i = 0; i < 2; i++) { const a = px(), b = py(), w = 3 + r() * 5; smooth(c, [a - w, b, a - w * 0.2, b - w * 0.55, a + w, b - w * 0.3, a + w * 0.8, b + w * 0.4, a - w * 0.5, b + w * 0.45], r() < 0.5 ? g.hi : g.lo); }
+            if (r() < 0.3) { const a = px(), b = py(); line(c, [a, b, a + 5, b + 2, a + 4, b + 6, a + 9, b + 8], g.rim, 1); }
+            if (r() < 0.16) { const a = px(), b = py(); ell(c, a, b + 0.8, 2.6, 1.6, g.rim); ell(c, a, b, 2.4, 1.5, g.hi); }
         } else if (kind === WATER) {
             for (let i = 0; i < 2; i++) if (r() < 0.55) { const a = px(), b = py(), w = 4 + r() * 5; line(c, [a - w, b, a, b - 2.6, a + w, b], 'rgba(150,212,226,0.42)', 1.4); }
         }
@@ -230,6 +245,26 @@ window.Art = (() => {
             c.fillRect(tx * T, y, T, 8);
             c.fillStyle = 'rgba(92,54,34,0.4)'; c.fillRect(tx * T, y + 7, T, 1); c.fillRect(seam, y, 1, 7);
         }
+    }
+
+    // cliff draws the rock face on the lower part of a solid tile that has
+    // open floor below it.
+    function cliff(c, g, tx, ty, left, right) {
+        const x = tx * T, y = ty * T, [a, b, hi] = g.face;
+        const top = (px) => y + 9 + noise(px / 9, ty, 12) * 5, low = (px) => y + T + 3 + noise(px / 7, ty, 14) * 3;
+        const x0 = x - (left ? 4 : 0), x1 = x + T + (right ? 4 : 0);
+        c.beginPath(); c.moveTo(x0, top(x0));
+        for (let px = x0 + 4; px <= x1; px += 4) c.lineTo(px, top(px));
+        for (let px = x1; px >= x0; px -= 4) c.lineTo(px, low(px));
+        c.closePath(); paint(c, vgrad(c, y + 8, y + T + 5, a, b));
+        c.save(); c.clip();
+        for (let i = 0; i < 4; i++) {
+            const px = x + hash(tx * 4 + i, ty, 15) * T, w = 5 + hash(tx * 4 + i, ty, 16) * 6, py = y + 14 + hash(tx * 4 + i, ty, 17) * 16;
+            smooth(c, [px - w, py + 3, px - w * 0.4, py - 4, px + w * 0.7, py - 3.4, px + w, py + 3, px, py + 6], i % 2 ? hi : b, null); c.globalAlpha = 0.5;
+        }
+        c.globalAlpha = 1; c.restore();
+        c.beginPath(); c.moveTo(x0, low(x0)); for (let px = x0 + 4; px <= x1; px += 4) c.lineTo(px, low(px)); c.strokeStyle = 'rgba(24,14,22,0.55)'; c.lineWidth = 2.4; c.stroke();
+        c.beginPath(); c.moveTo(x0, top(x0)); for (let px = x0 + 4; px <= x1; px += 4) c.lineTo(px, top(px)); c.strokeStyle = hi; c.lineWidth = 1.6; c.stroke();
     }
 
     // ground paints an n×n block of tiles whose first tile is (bx, by).
@@ -269,7 +304,7 @@ window.Art = (() => {
             blob(c, land.cells, land.notches, 8, '#8fd0d8');
             blob(c, land.cells, land.notches, 6, '#dff3ee');
         }
-        for (let k = SAND; k <= FLOOR; k++) {
+        for (let k = SAND; k < GROUND.length; k++) {
             const g = GROUND[k];
             const { cells, notches } = region((x, y) => at(x, y) === k);
             if (!cells.length) continue;
@@ -292,6 +327,7 @@ window.Art = (() => {
             }
             c.restore();
             for (const [x, y] of cells) if (!soilAt(x, y)) decorate(c, k, x, y);
+            if (isRoof(k)) for (const [x, y] of cells) if (at(x, y + 1) !== undefined && !isRoof(at(x, y + 1))) cliff(c, g, x, y, !isRoof(at(x - 1, y)), !isRoof(at(x + 1, y)));
         }
         const soil = region(soilAt);
         if (soil.cells.length) {
@@ -417,7 +453,7 @@ window.Art = (() => {
         ell(c, 15 * 0.86, 0.4, 3.4, 2.4, '#a19da0', INK, 1.1);
         c.restore();
         if (kind === SNOW) smooth(c, [-13, -11, -6, top - 2, 5, top - 2, 13, -12, 8, -11, 3, -14, -3, -11.5, -8, -12], '#f7fbff', '#b9cbe0', 0.9);
-        else if (kind !== STONE && v % 3) smooth(c, [-11, -12, -6, top - 0.5, 1, top, 2, -15, -4, -14], '#7fa650', '#5a7f3d', 0.8);
+        else if (kind !== STONE && kind < CAVE && v % 3) smooth(c, [-11, -12, -6, top - 0.5, 1, top, 2, -15, -4, -14], '#7fa650', '#5a7f3d', 0.8);
     }
 
     // Crops: stage 1..3. Drawn from the bottom edge of the tile, as separate
@@ -747,6 +783,153 @@ window.Art = (() => {
     // arrowDown points at something; bounce it from outside.
     function arrowDown(c) { poly(c, [0, 0, -9, -11, -3.6, -11, -3.6, -21, 3.6, -21, 3.6, -11, 9, -11], '#ffcf4d', INK, 1.8); }
 
+    // --- The mine ---
+    const ORES = {
+        38: ['#3a3440', '#5c5563', '#8d8797'], 39: ['#c8703c', '#e8965a', '#ffd0a0'], 40: ['#8fa9bd', '#bdd3e2', '#f2fbff'],
+        41: ['#dda32c', '#f8cd55', '#fff3b8'], 42: ['#8a57c0', '#b389e4', '#ecd8ff'], 43: ['#58c4d8', '#a5eef4', '#ffffff'],
+    };
+    function crystal(c, x, y, h, w, lean, [lo, mid, hi]) {
+        c.save(); c.translate(x, y); c.rotate(lean);
+        poly(c, [-w, 0, -w, -h * 0.65, 0, -h, w, -h * 0.65, w, 0], mid, INK, 1.4);
+        poly(c, [0, -h, w, -h * 0.65, w, 0, w * 0.25, 0, w * 0.2, -h * 0.6], lo); poly(c, [-w * 0.75, -h * 0.1, -w * 0.75, -h * 0.6, -w * 0.25, -h * 0.75, -w * 0.3, -h * 0.1], hi);
+        c.restore();
+    }
+    // ore is a rock with something in it; kind is the tile.
+    function ore(c, kind, v) {
+        const r = rng(v * 37 + kind), col = ORES[kind];
+        shadow(c, 15, 5, 2, -1);
+        if (kind >= 42) {
+            smooth(c, [-14, -1, -12, -7, 0, -10, 12, -7, 14, -1, 4, 2, -6, 2], '#77737d', INK, 1.8);
+            for (const [x, h, w, lean] of [[-8, 15, 3.4, -0.4], [8, 16, 3.6, 0.38], [0, 24, 4.6, 0.02], [4, 11, 3, 0.7]]) crystal(c, x, -5, h + r() * 3, w, lean, col);
+            smooth(c, [-12, 0, -8, -5, 0, -4, 7, -6, 12, -1, 4, 2, -5, 2], '#8f8b95', INK, 1.3);
+            return;
+        }
+        const top = -21 + r() * 3;
+        poly(c, [-14, -3, -13, -12, -5, top, 5, top + 1, 13, -11, 14.5, -3, 8, 1.5, -8, 1.5], '#7d7983', INK, 2.2);
+        poly(c, [-12, -11, -5, top + 1, 4, top + 2, 1, -11, -6, -8], '#a5a1aa'); poly(c, [12, -10.5, 13.4, -3, 7.6, 0.6, 7, -7], '#66626d');
+        for (const [x, y, s] of [[-6, -13, 3.6], [3, -15.4, 3], [-8, -5.4, 2.8], [2, -7, 4], [9, -7.6, 2.8]]) {
+            const a = x + r() * 2 - 1, b = y + r() * 2 - 1;
+            smooth(c, [a - s, b, a - s * 0.4, b - s * 0.9, a + s * 0.8, b - s * 0.7, a + s, b + s * 0.3, a, b + s * 0.8, a - s * 0.8, b + s * 0.6], col[1], INK, 1.1);
+            smooth(c, [a, b + s * 0.7, a + s * 0.9, b + s * 0.2, a + s * 0.7, b - s * 0.5, a + s * 0.2, b], col[0]); ell(c, a - s * 0.3, b - s * 0.3, s * 0.28, s * 0.22, col[2]);
+        }
+    }
+    function ladderUp(c) {
+        c.fillStyle = 'rgba(255,240,190,0.16)'; c.beginPath(); c.moveTo(-13, -56); c.lineTo(13, -56); c.lineTo(20, 4); c.lineTo(-20, 4); c.closePath(); c.fill();
+        shadow(c, 13, 4, 0, 0);
+        for (let y = -5; y > -54; y -= 8) { line(c, [-8, y, 8, y], INK, 5); line(c, [-8, y, 8, y], '#c4915c', 2.8); }
+        for (const x of [-8.5, 8.5]) { limb(c, x, 0, x * 0.94, -56, 3.4, '#a8713f'); line(c, [x - 0.8, -3, x * 0.94 - 0.8, -54], '#d3a26b', 1); }
+    }
+    function ladderDown(c) {
+        ell(c, 0, -14, 17, 13, '#6b5a52', INK, 1.8); ell(c, 0, -13, 14, 10, '#1d1520', INK, 1.3);
+        for (let i = 0; i < 9; i++) { const a = i * TAU / 9 + 0.2; ell(c, Math.cos(a) * 15.6, -14 + Math.sin(a) * 11.8, 3.6, 2.8, i % 2 ? '#a39da3' : '#8c868e', INK, 1.1); }
+        for (const x of [-5, 5]) limb(c, x, -9, x, -29, 2.6, '#a8713f');
+        for (const y of [-26, -19.5, -13]) { line(c, [-5, y, 5, y], INK, 4); line(c, [-5, y, 5, y], '#d3a26b', 2.2); }
+    }
+    // mineEntrance, seven tiles wide: a rocky hill with a timbered way in.
+    function mineEntrance(c) {
+        shadow(c, 112, 12, 0, -4);
+        const rockFace = (pts, a, b) => smooth(c, pts, vgrad(c, -130, 0, a, b), INK, 2);
+        rockFace([-112, 0, -114, -40, -92, -84, -58, -112, -20, -122, 26, -132, 62, -112, 96, -78, 114, -38, 112, 0, 40, 3, -40, 3], '#a39c9a', '#7a7278');
+        smooth(c, [-96, -70, -60, -104, -20, -114, 26, -124, 60, -104, 88, -76, 56, -88, 24, -100, -16, -94, -56, -84], season === 3 ? '#eef4f7' : GRASSES[season].base, season === 3 ? '#b9cbe0' : GRASSES[season].rim, 1.6);
+        for (const [x, y, s] of [[-82, -34, 15], [-58, -60, 13], [-88, -10, 12], [76, -44, 15], [54, -70, 12], [90, -14, 12], [-50, -22, 11], [54, -24, 12]]) {
+            smooth(c, [x - s, y + s * 0.5, x - s * 0.8, y - s * 0.4, x, y - s * 0.8, x + s, y - s * 0.3, x + s * 0.9, y + s * 0.6, x, y + s * 0.8], '#8d8589', '#625a62', 1.3);
+            smooth(c, [x - s * 0.7, y - s * 0.1, x - s * 0.2, y - s * 0.6, x + s * 0.6, y - s * 0.4, x, y], '#bab2ae');
+        }
+        c.beginPath(); c.moveTo(-27, 0); c.lineTo(-27, -40); c.quadraticCurveTo(-24, -58, 0, -59); c.quadraticCurveTo(24, -58, 27, -40); c.lineTo(27, 0); c.closePath(); paint(c, '#1f1622', INK, 1.6);
+        c.fillStyle = vgrad(c, -50, 0, 'rgba(255,190,90,0)', 'rgba(255,176,84,0.35)'); c.fillRect(-26, -44, 52, 44);
+        for (const x of [-7, 7]) line(c, [x * 0.55, -30, x, 0], '#8d99aa', 2.2);
+        for (const y of [-24, -15, -5]) line(c, [-9 - y * -0.12 + 3, y, 9 + y * -0.12 - 3, y], '#7a5236', 3);
+        for (const x of [-29, 29]) { box(c, x - 5, -58, 10, 58, 2, '#a8713f', INK, 1.6); line(c, [x - 1.6, -52, x - 1.6, -6], '#7a5236', 1.2); }
+        box(c, -41, -68, 82, 13, 3, '#b98552', INK, 1.7); line(c, [-36, -64, 34, -64], '#d9ab72', 1.8);
+        // Sign: crossed pickaxes.
+        box(c, -15, -90, 30, 21, 3, '#d3a26b', INK, 1.5);
+        for (const d of [-1, 1]) { c.save(); c.translate(0, -79); c.scale(d * 0.62, 0.62); c.rotate(-0.8); c.translate(-7, 0); tool(c, 'pickaxe', 'stone'); c.restore(); }
+        for (const x of [-20, 20]) { line(c, [x, -55, x, -49], INK, 1.4); box(c, x - 3.6, -49, 7.2, 9, 2, '#ffdc84', INK, 1.2); }
+        // Cart full of ore.
+        c.save(); c.translate(62, -2);
+        for (const [x, y, k] of [[-9, -25, 39], [1, -28, 41], [10, -25, 40], [-3, -23, 38]]) ell(c, x, y, 6, 5, ORES[k][1], INK, 1.3);
+        poly(c, [-18, -23, 18, -23, 14, -5, -14, -5], '#7f8594', INK, 1.7); line(c, [-15, -18, 15, -18], '#a7adbb', 2);
+        for (const x of [-9, 9]) { ell(c, x, -3, 4.6, 4.6, '#5a5662', INK, 1.4); ell(c, x, -3, 1.4, 1.4, '#cfd6dc'); }
+        c.restore();
+    }
+    // forge, four tiles wide: a stone workshop with the furnace in front.
+    function forge(c) {
+        shadow(c, 70, 9, 2, -2);
+        box(c, 30, -122, 22, 60, 2, '#8f8b90', INK, 1.6); box(c, 27, -127, 28, 9, 2, '#a9a5a8', INK, 1.5);
+        for (const y of [-112, -101]) line(c, [33, y, 49, y], '#6f6b74', 1.2);
+        box(c, -58, -60, 116, 59, 3, vgrad(c, -60, 0, '#b8b1ad', '#8f8888'), INK, 1.7);
+        for (let row = 0; row < 6; row++) for (let i = 0; i < 9; i++) { const x = -56 + i * 13 + (row % 2) * 6; if (x < 48) box(c, x, -58 + row * 9.6, 11, 7.6, 2, ['#a9a2a0', '#c4bdb8', '#9d9695'][(i * 5 + row * 3) % 3]); }
+        // Furnace.
+        c.beginPath(); c.moveTo(20, -2); c.lineTo(20, -32); c.quadraticCurveTo(22, -50, 39, -51); c.quadraticCurveTo(56, -50, 58, -32); c.lineTo(58, -2); c.closePath(); paint(c, '#7d7680', INK, 1.7);
+        c.beginPath(); c.moveTo(27, -7); c.lineTo(27, -26); c.quadraticCurveTo(29, -38, 39, -38); c.quadraticCurveTo(49, -38, 51, -26); c.lineTo(51, -7); c.closePath(); paint(c, '#3a1d1c', INK, 1.5);
+        smooth(c, [29, -7, 31, -20, 35, -14, 39, -31, 43, -15, 47, -22, 49, -7], '#f08a3a'); smooth(c, [33, -7, 36, -15, 39, -22, 43, -13, 45, -7], '#ffd75e');
+        box(c, 24, -8, 30, 7, 2, '#5f5964', INK, 1.4);
+        // Open workshop with hanging tools.
+        box(c, -50, -47, 62, 45, 2, '#4a3634', INK, 1.5);
+        for (const [x, k, t] of [[-41, 'pickaxe', 'copper'], [-27, 'axe', 'iron'], [-12, 'sword', 'gold']]) { c.save(); c.translate(x, -40); c.rotate(Math.PI / 2 - 0.12); c.scale(0.86, 0.86); tool(c, k, t); c.restore(); }
+        // Anvil on its block.
+        ell(c, -20, -3, 11, 4, '#8d6444', INK, 1.3); box(c, -30, -12, 20, 10, 2, '#a5764d', INK, 1.4);
+        smooth(c, [-39, -21, -30, -23, -8, -23, -7, -18, -14, -16, -14, -12, -27, -12, -27, -16, -33, -17], '#6d7382', INK, 1.5); line(c, [-30, -21, -10, -21], '#a7adbb', 1.6);
+        // Roof.
+        c.beginPath(); c.moveTo(-68, -54); c.lineTo(-54, -92); c.lineTo(54, -92); c.lineTo(68, -54); c.closePath(); paint(c, vgrad(c, -92, -54, '#7f8594', '#5c6272'), INK, 1.8);
+        c.save(); c.clip(); shingles(c, -68, 70, -86, -52, '#434858', 8);
+        if (season === 3) smooth(c, [-72, -100, 72, -100, 66, -74, 40, -68, 12, -77, -18, -69, -44, -78, -66, -70], 'rgba(246,250,254,0.94)');
+        c.restore();
+        box(c, -58, -96, 116, 7, 3, '#434858', INK, 1.4);
+        box(c, -17, -73, 34, 18, 3, '#d3a26b', INK, 1.4);
+        smooth(c, [-10, -67, -4, -68.5, 9, -68.5, 10, -65, 5, -63.6, 5, -60.6, -5, -60.6, -5, -63.6, -8, -64], '#6d7382', INK, 1.1);
+    }
+    // forgeFire is the moving part: smoke and sparks.
+    function forgeFire(c, t) {
+        for (let i = 0; i < 4; i++) { const k = (t * 0.22 + i / 4) % 1; c.globalAlpha = (1 - k) * 0.42; ell(c, 41 + Math.sin(t * 0.7 + i * 2) * 5 + k * 16, -130 - k * 46, 6 + k * 11, 5 + k * 9, '#e4e0e4'); }
+        for (let i = 0; i < 5; i++) { const k = (t * 0.8 + i * 0.2) % 1; c.globalAlpha = 1 - k; ell(c, 39 + Math.sin(i * 9 + t) * 9 * k, -16 - k * 22, 1.3, 1.3, i % 2 ? '#ffe28a' : '#ff9d4a'); }
+        c.globalAlpha = 1;
+    }
+
+    // --- Fishing ---
+    // Each fish: body, back and fin colors, half length, half height, marks.
+    const FISH = {
+        34: { body: '#dfe7ec', back: '#8fa7b5', fin: '#e0705a', len: 10, h: 4.6 },
+        35: { body: '#d9b8b4', back: '#8f7f8c', fin: '#b07f86', len: 11, h: 7, marks: 'bars' },
+        36: { body: '#b59a68', back: '#6e5836', fin: '#8a6f45', len: 13, h: 5, marks: 'spots' },
+        37: { body: '#e9d3b4', back: '#6f8f63', fin: '#c98a5a', len: 12.5, h: 5.2, marks: 'trout' },
+        38: { body: '#f0cf56', back: '#8aa040', fin: '#e0623a', len: 12.5, h: 6.6, marks: 'bars' },
+        39: { body: '#dfe0dc', back: '#8a8f98', fin: '#777d88', len: 14, h: 4.8, marks: 'spots', whiskers: true },
+        41: { body: '#ffd34e', back: '#d9932a', fin: '#ee7a2c', len: 14, h: 6.4, marks: 'scales' },
+    };
+    function fish(c, id) {
+        if (id === 40) { // eel
+            c.beginPath(); c.moveTo(-13, 6); c.bezierCurveTo(-8, -12, -2, -6, 0, 1); c.bezierCurveTo(2, 9, 8, 9, 11, -5);
+            c.strokeStyle = INK; c.lineWidth = 8.6; c.stroke(); c.strokeStyle = '#5d6b52'; c.lineWidth = 6; c.stroke();
+            c.save(); c.translate(-0.8, -1.4); c.strokeStyle = '#94a37a'; c.lineWidth = 1.6; c.stroke(); c.restore();
+            ell(c, 11.4, -7, 4.6, 4.2, '#5d6b52', INK, 1.3); ell(c, 12.8, -8, 1.2, 1.3, '#f3cf6a', INK, 0.7); return;
+        }
+        const f = FISH[id], L = f.len, H = f.h;
+        smooth(c, [-L + 3, 0, -L - 3, -H * 1.1, -L - 2, 0, -L - 3, H * 1.1], f.fin, INK, 1.3); poly(c, [-L + 4, -1.5, -L - 2.4, -H, -L - 0.5, 0, -L - 2.4, H, -L + 4, 1.5], f.fin);
+        smooth(c, [-L * 0.3, -H * 0.8, -L * 0.2, -H * 1.7, L * 0.35, -H * 1.35, L * 0.4, -H * 0.7], f.fin, INK, 1.3);
+        c.beginPath(); c.moveTo(-L + 2, 0); c.quadraticCurveTo(-L * 0.2, -H * 1.75, L, -0.6); c.quadraticCurveTo(L * 0.7, H * 1.2, 0, H); c.quadraticCurveTo(-L * 0.5, H * 0.9, -L + 2, 0); c.closePath(); paint(c, f.body, INK, 1.5);
+        c.save(); c.clip();
+        c.beginPath(); c.moveTo(-L - 2, -H * 2); c.lineTo(L + 2, -H * 2); c.lineTo(L + 2, -H * 0.4); c.quadraticCurveTo(0, -H * 0.05, -L - 2, -H * 0.1); c.closePath(); c.fillStyle = f.back; c.fill();
+        if (f.marks === 'bars') for (const x of [-5, 0, 5]) line(c, [x, -H * 1.2, x - 0.6, H * 0.3], 'rgba(50,34,40,0.55)', 2);
+        if (f.marks === 'spots') for (let i = 0; i < 14; i++) ell(c, -L + 4 + hash(i, id, 1) * (L * 1.5), -H * 0.7 + hash(i, id, 2) * H * 1.4, 1.1, 1, '#4b3b34');
+        if (f.marks === 'trout') { line(c, [-L, 0.4, L * 0.5, 0], '#e58a86', 1.8); for (let i = 0; i < 9; i++) ell(c, -L + 4 + i * 2, -H * 0.5 - (i % 2), 0.8, 0.8, '#3d4a35'); }
+        if (f.marks === 'scales') for (let i = 0; i < 12; i++) { c.beginPath(); c.arc(-7 + i % 4 * 4, -2 + (i / 4 | 0) * 3 - i % 4 % 2, 2, -1, 1.3); c.strokeStyle = '#c9811f'; c.lineWidth = 0.9; c.stroke(); }
+        c.restore();
+        line(c, [L * 0.42, -H * 0.5, L * 0.3, 0, L * 0.42, H * 0.5], 'rgba(60,34,40,0.55)', 1.1);
+        smooth(c, [L * 0.2, H * 0.1, -L * 0.15, H * 0.1, -L * 0.2, H * 0.6], f.fin, INK, 0.9);
+        ell(c, L * 0.66, -H * 0.28, 1.7, 1.7, '#fff', INK, 0.8); ell(c, L * 0.7, -H * 0.26, 0.9, 1, '#33262b');
+        if (f.whiskers) { line(c, [L - 1, 0.6, L + 2, 2, L + 1, 6], INK, 1); line(c, [L - 2, 1.4, L - 1, 4, L - 4, 7], INK, 1); }
+    }
+    // bobber floats at the end of a line; dip pulls it under.
+    function bobber(c, t, dip) {
+        const k = (t * (dip ? 2.2 : 0.55)) % 1;
+        c.globalAlpha = 1 - k; ell(c, 0, 0, 4 + k * (dip ? 15 : 9), 1.8 + k * (dip ? 6 : 3.6), null, 'rgba(240,250,255,0.95)', 1.4); c.globalAlpha = 1;
+        const y = dip ? 2.4 : Math.sin(t * 3) * 0.7;
+        c.save(); c.beginPath(); c.rect(-9, -16, 18, 17); c.clip(); c.translate(0, y);
+        ell(c, 0, -2.6, 3.4, 3.8, '#fff6e4', INK, 1.1); c.beginPath(); c.ellipse(0, -2.8, 3.4, 3.7, 0, Math.PI, 0); c.closePath(); paint(c, '#d8473f', INK, 1.1); line(c, [0, -6.4, 0, -9], INK, 1.4);
+        c.restore();
+    }
+
     // Wooden sign for a plot on sale.
     function saleSign(c) {
         shadow(c, 9, 3, 1, 0);
@@ -936,11 +1119,12 @@ window.Art = (() => {
         c.restore();
     }
 
-    const TIER = { wood: ['#c48a4c', '#8a5930'], stone: ['#b9b6b8', '#7c7983'], metal: ['#dfe6ee', '#8d99aa'] };
+    const TIER = { wood: ['#c48a4c', '#8a5930'], stone: ['#b9b6b8', '#7c7983'], copper: ['#e2935c', '#a65a30'], iron: ['#dfe9f1', '#8d9fb2'], gold: ['#f8d05a', '#c08a26'] };
     // tool is held at the origin, pointing along +x.
     function tool(c, kind, tier) {
         const [a, b] = TIER[tier] || TIER.wood;
         if (kind === 'hand') return;
+        if (kind === 'rod') { limb(c, -5, 0, 5, 0, 2.6, '#7a4f34'); line(c, [4, 0, 28, -1], INK, 2.8); line(c, [4, 0, 28, -1], '#d3a26b', 1.3); ell(c, 6, 2.4, 2.4, 2.4, '#8d99aa', INK, 1); return; }
         if (kind === 'sword') {
             limb(c, -4, 0, 1, 0, 2.2, '#7a4f34');
             poly(c, [3, -2.3, 19, -1.9, 23, 0, 19, 1.9, 3, 2.3], a, INK, 1.2); line(c, [4, 0, 19, 0], b, 0.9);
@@ -987,6 +1171,8 @@ window.Art = (() => {
         { skin: '#c98d63', hair: '#6f625e', shirt: '#6fa5b0', coat: '#fbf8f1', style: 'short', glasses: true, beard: '#7d706b' },
         { skin: '#b97a50', hair: '#3b2a28', shirt: '#c9803f', pants: '#5d4a42', style: 'short', beard: '#3b2a28', apron: '#8d6444' },
         { skin: '#f0c49c', hair: '#c9c2ba', shirt: '#d98aa0', style: 'bun', dress: true, apron: '#a9cf86', scarf: '#8cb872' },
+        { skin: '#c68f66', hair: '#f1ece4', shirt: '#e9a53f', pants: '#4d6f8f', outfit: 'overalls', style: 'short', beard: '#f1ece4', hat: 'straw', accent: '#4d6f8f' },
+        { skin: '#8a5a3c', hair: '#33232a', shirt: '#b0485e', pants: '#4a4552', style: 'ponytail', apron: '#6b4c42', accent: '#f3cf6a' },
     ];
 
     // =====================================================================
@@ -1203,8 +1389,33 @@ window.Art = (() => {
         for (const [x, y] of [[13.6, -28.6], [17, -29.8], [11, -23.6]]) ell(c, x, y, 1, 0.8, sp);
         ell(c, 19, -24, 2, 1.8, '#d8ee7a', INK, 0.9, 0.2); ell(c, 19.5, -24, 0.7, 1.4, '#33262b'); line(c, [15.8, -27, 21.6, -25.6], INK, 1.4);
     }
-    const MOBS = { 8: boar, 9: bear, 10: jaguar, 1: slime, 2: wolf, 3: skeleton, 4: ogre, 5: yeti, 6: vampire, 7: ghost };
-    const MOB_TOP = { 8: 32, 9: 57, 10: 35, 1: 24, 2: 37, 3: 43, 4: 76, 5: 74, 6: 50, 7: 48 };
+    function bat(c, t) {
+        const f = Math.sin(t * 3.2), y = -20 + Math.sin(t * 1.6) * 2.4, col = '#6d5a86', lo = '#493a62';
+        shadow(c, 9, 3, 0, 0);
+        c.save(); c.translate(0, y);
+        for (const d of [-1, 1]) smooth(c, [d * 3, -2, d * 9, -9 - f * 6, d * 20, -7 - f * 9, d * 18, 1 - f * 5, d * 13, -1 - f * 3, d * 9, 4 - f * 2, d * 4, 3], lo, INK, 1.5);
+        for (const d of [-1, 1]) line(c, [d * 4, -2, d * 10, -6 - f * 5, d * 18, -6 - f * 8], '#8d7aa8', 1.2);
+        poly(c, [-6, -5, -7, -14, -1.4, -8], col, INK, 1.4); poly(c, [6, -5, 7, -14, 1.4, -8], col, INK, 1.4);
+        smooth(c, [-7, -3, 0, -9, 7, -3, 6.4, 5, 0, 8.6, -6.4, 5], col, INK, 1.6); smooth(c, [-3.6, 2, 0, 0, 3.6, 2, 2.4, 6, -2.4, 6], '#a593bd');
+        for (const x of [-2.8, 2.8]) { ell(c, x, -1.6, 1.8, 2, '#ffe07a', INK, 0.8); ell(c, x + 0.4, -1.4, 0.7, 1.2, '#33262b'); }
+        for (const x of [-1.5, 1.5]) poly(c, [x - 0.9, 2.6, x, 5, x + 0.9, 2.6], '#fff', INK, 0.5);
+        c.restore();
+    }
+    function golem(c, t, moving) {
+        const s = moving ? Math.sin(t * 0.8) : 0, a = '#8f8a94', lo = '#67626e', hi = '#b9b4bb', g = '#7fe0d0';
+        const stone = (x, y, w, h, col) => { smooth(c, [x - w, y + h * 0.5, x - w * 0.9, y - h * 0.6, x - w * 0.2, y - h, x + w * 0.8, y - h * 0.8, x + w, y + h * 0.3, x + w * 0.5, y + h, x - w * 0.6, y + h * 0.95], col, INK, 1.7); smooth(c, [x - w * 0.65, y - h * 0.1, x - w * 0.3, y - h * 0.68, x + w * 0.45, y - h * 0.5, x - w * 0.1, y - h * 0.1], hi); };
+        shadow(c, 20, 6.4, 0, 0);
+        for (const d of [-1, 1]) stone(d * 8, -6 - Math.max(0, d * s) * 4, 6.6, 6, lo);
+        stone(-19, -22 + s * 3, 6, 10, lo);
+        stone(0, -25, 15.5, 14, a);
+        line(c, [-6, -27, -1, -22, -3, -17], g, 1.6); line(c, [4, -32, 7, -26, 5, -20], g, 1.6);
+        stone(19, -21 - s * 3, 6.6, 10.6, a); stone(20, -10 - s * 3, 6, 5.4, lo);
+        stone(1, -43, 9.4, 7.8, a);
+        for (const x of [-2.4, 5]) { ell(c, x, -42.6, 2.2, 1.8, '#1f2a30'); ell(c, x, -42.6, 1.4, 1.2, g); }
+        smooth(c, [-8, -48, -3, -52, 5, -51, 3, -48.4], '#7fa650', '#5a7f3d', 0.8);
+    }
+    const MOBS = { 11: bat, 12: golem, 8: boar, 9: bear, 10: jaguar, 1: slime, 2: wolf, 3: skeleton, 4: ogre, 5: yeti, 6: vampire, 7: ghost };
+    const MOB_TOP = { 11: 36, 12: 53, 8: 32, 9: 57, 10: 35, 1: 24, 2: 37, 3: 43, 4: 76, 5: 74, 6: 50, 7: 48 };
     const ANIMALS = { 1: chicken, 2: cow };
     const MOUNTS = { 1: horse, 2: moto, 3: car };
     const SEAT = { 1: 19, 2: 11, 3: 9 };
@@ -1215,6 +1426,8 @@ window.Art = (() => {
     function fit(c, k, dy, fn) { c.save(); c.translate(0, dy); c.scale(k, k); fn(); c.restore(); }
     function heldTool(kind, tier) { return (c) => { c.save(); c.rotate(-0.8); c.translate(-8, 0); c.scale(1.12, 1.12); tool(c, kind, tier); c.restore(); }; }
     function bottle(c, fill) { smooth(c, [-4, -10, 4, -10, 4, -5, 8, 1, 8, 12, -8, 12, -8, 1, -4, -5], '#eef6f6', INK, 1.4); smooth(c, [-6.6, 1, 6.6, 1, 6.6, 10.6, -6.6, 10.6], fill); box(c, -4.6, -13, 9.2, 4.4, 1.6, '#7aa3c0', INK, 1.2); line(c, [-4.6, 0, -4.6, 7], '#fff', 1.6); }
+    function nugget(c, kind) { fit(c, 0.92, 9, () => { const [lo, mid, hi] = ORES[kind]; smooth(c, [-13, 0, -13, -10, -5, -19, 5, -18, 13, -9, 12, 0, 3, 3, -7, 3], '#8f8b95', INK, 1.7); smooth(c, [-10, -8, -4, -16, 5, -15, 2, -9, -5, -5], mid, INK, 1.2); smooth(c, [1, -3, 5, -9, 11, -7, 9, -1, 4, 0], mid, INK, 1.2); smooth(c, [-9, -2, -5, -4, -2, -1, -6, 1], lo, INK, 1); ell(c, -3, -13, 2.2, 1.3, hi, null, 0, -0.5); ell(c, 6, -6.6, 1.5, 0.9, hi); }); }
+    function ingot(c, kind) { const [lo, mid, hi] = ORES[kind]; poly(c, [-14, 6, -9, -3, 9, -7, 14, 1, 10, 7, -9, 11], lo, INK, 1.7); poly(c, [-9, -3, 9, -7, 12, 0, -6, 4.4], mid); poly(c, [-14, 6, -9, -3, -6, 4.4, -9, 11], lo); line(c, [-7, -2, 8, -5.2], hi, 2); line(c, [-6, 4.4, 12, 0], INK, 1); line(c, [-9, -3, -6, 4.4, -9, 10], 'rgba(74,50,48,0.6)', 1); }
     const ICONS = {
         1: (c) => { for (const [x, y] of [[-3, 5], [3, -4]]) { limb(c, x - 7, y + 3, x + 6, y - 3, 7.4, '#a06d43'); ell(c, x - 8, y + 3.4, 3.2, 4, '#e2bd88', INK, 1.2, -0.3); ell(c, x - 8, y + 3.4, 1.5, 2, null, '#a9794a', 0.9, -0.3); } },
         2: (c) => fit(c, 0.86, 9, () => rock(c, 1, STONE)),
@@ -1239,7 +1452,18 @@ window.Art = (() => {
         30: (c) => { line(c, [-5, -7, 2, -15, 9, -5], INK, 4.4); line(c, [-5, -7, 2, -15, 9, -5], '#8fb0bd', 2); poly(c, [-6, -1, -13, -8, -15, -5, -6, 6], '#6f97a8', INK, 1.4); poly(c, [-16, -10, -11, -10.6, -15.6, -2.6], '#8fb0bd', INK, 1.3); smooth(c, [-7, -7, 9, -7, 11, 11, 2, 13, -8, 11], '#6f97a8', INK, 1.6); smooth(c, [-4, -4, 0, -4, 0, 8, -4, 8], '#a9c8d2'); ell(c, 1.4, -6.4, 8, 2.2, '#4e7484', INK, 1.2); for (const [x, y] of [[-15, 2], [-12, 7], [-16, 10]]) ell(c, x, y, 1.2, 1.8, '#5fb4e0'); },
         31: (c) => { limb(c, 5, 5, 11, 11, 3.4, '#f7efdc'); ell(c, 12.4, 9.6, 2.4, 2.4, '#f7efdc', INK, 1.1); ell(c, 9.6, 12.4, 2.4, 2.4, '#f7efdc', INK, 1.1); smooth(c, [-12, -8, -4, -14, 7, -9, 9, 2, 4, 9, -5, 7, -12, 1], '#b9583f', INK, 1.6); smooth(c, [-8, -7, -3, -10, 3, -7, 0, -4, -6, -3], '#de8a66'); line(c, [-6, 1, 0, 3, 4, 0], '#8f3f30', 1.4); },
         32: (c) => { smooth(c, [-14, 2, -11, -8, 0, -11, 11, -8, 14, 2, 10, 9, -10, 9], '#d8974a', INK, 1.6); smooth(c, [-10, -3, -5, -8, 5, -8, 9, -4, 2, -5], '#f0c07a'); for (const x of [-6, 0, 6]) line(c, [x - 2, -7, x + 1, -3, x + 1.6, 1], '#9b5f2c', 1.8); },
+        33: (c) => { c.save(); c.translate(-9, 10); c.rotate(-0.85); tool(c, 'rod'); c.restore(); line(c, [9.6, -11.6, 13, -2, 10.6, 5], '#fff6e4', 1.2); ell(c, 10.6, 7, 2.8, 3, '#d8473f', INK, 1.1); },
+        42: (c) => { ell(c, 0, 5, 14.5, 8, '#cfd9de', INK, 1.5); ell(c, 0, 4, 11.4, 5.6, '#f4f8f8'); c.save(); c.translate(0.5, 0.5); c.scale(0.86, 0.86); smooth(c, [-8, 0, -14, -5, -12, 0, -14, 5], '#a4602a', INK, 1.4); smooth(c, [-10, 0, -2, -7, 9, -5, 13, 0, 8, 5, -2, 6], '#cf8437', INK, 1.5); for (const x of [-4, 0, 4]) line(c, [x - 1, -4, x + 1.4, 3], '#7d4520', 1.7); ell(c, 9, -1.4, 1, 1, INK); c.restore(); smooth(c, [4, 9, 9, 5, 13, 7, 9, 10], '#7fa650', INK, 0.9); },
+        43: (c) => { for (const [x, y, s] of [[-5, 4, 8], [6, 5, 7], [1, -5, 8]]) { poly(c, [x - s, y + s * 0.4, x - s * 0.7, y - s * 0.5, x, y - s * 0.8, x + s * 0.8, y - s * 0.4, x + s * 0.9, y + s * 0.4, x + s * 0.2, y + s * 0.75], '#4a4452', INK, 1.5); poly(c, [x - s * 0.5, y - s * 0.3, x, y - s * 0.6, x + s * 0.4, y - s * 0.3, x - s * 0.1, y], '#86808f'); } },
+        44: (c) => nugget(c, 39), 45: (c) => nugget(c, 40), 46: (c) => nugget(c, 41),
+        47: (c) => ingot(c, 39), 48: (c) => ingot(c, 40), 49: (c) => ingot(c, 41),
+        50: (c) => { crystal(c, -5, 11, 17, 4, -0.35, ORES[42]); crystal(c, 6, 11, 15, 3.6, 0.4, ORES[42]); crystal(c, 0, 12, 25, 5, 0.02, ORES[42]); },
+        51: (c) => { poly(c, [-12, -4, -6.5, -11, 6.5, -11, 12, -4, 0, 12], ORES[43][1], INK, 1.7); poly(c, [-12, -4, -6.5, -11, -4.4, -4], '#d9fafc'); poly(c, [4.4, -4, 12, -4, 0, 12], ORES[43][0]); poly(c, [-4.4, -4, 0, -11, 4.4, -4], '#fff'); poly(c, [-12, -4, -4.4, -4, 0, 12], '#8fe4ec'); line(c, [-12, -4, 12, -4], 'rgba(74,50,48,0.5)', 1); },
+        52: heldTool('pickaxe', 'copper'), 53: heldTool('axe', 'copper'), 54: heldTool('sword', 'copper'),
+        55: heldTool('pickaxe', 'iron'), 56: heldTool('axe', 'iron'), 57: heldTool('sword', 'iron'),
+        58: heldTool('pickaxe', 'gold'), 59: heldTool('axe', 'gold'), 60: heldTool('sword', 'gold'),
     };
+    for (const id of [34, 35, 36, 37, 38, 39, 40, 41]) ICONS[id] = (c) => fish(c, id);
     function icon(c, id) { c.lineCap = c.lineJoin = 'round'; if (ICONS[id]) ICONS[id](c); else ell(c, 0, 0, 9, 9, '#ccc', INK); }
 
     // =====================================================================
@@ -1280,10 +1504,11 @@ window.Art = (() => {
     }
 
     return {
-        WATER, SAND, DIRT, STONE, SWAMP, GRASS, SNOW, PATH, FLOOR, GROUND,
+        WATER, SAND, DIRT, STONE, SWAMP, GRASS, SNOW, PATH, FLOOR, CAVE, GROUND,
         hash, ground, stamp, clearStamps, iconURL, icon,
         tree, rock, wheat, wall, door, bed, chest, market, hospital, saleSign,
         house, room, hall, clockHands, carpenter, fountain, fountainWater, board, lamp, fence, litter, arrowDown,
+        ore, ladderUp, ladderDown, mineEntrance, forge, forgeFire, bobber,
         setSeason, sleeper, human, LOOK, LOOK_FIELDS, decodeLook, NPC_LOOKS, MOBS, MOB_TOP, ANIMALS, MOUNTS, SEAT,
     };
 })();

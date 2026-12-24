@@ -138,11 +138,14 @@ func TestJobs(t *testing.T) {
 			case JobGarden:
 				p.X, p.Y = tileCenter(j.Spots[0][0], j.Spots[0][1]+1)
 				w.tryInteract(p, j.Spots[0][0], j.Spots[0][1])
-			case JobWood, JobStone:
+			case JobWood, JobStone, JobFish, JobCoal:
 				if steps == 1 {
 					p.Inventory[jobSpecs[k].Item] = j.Need + 1
 				}
-				w.tryDeliver(p)
+				if w.tryDeliver(p, npcDoctor) != "" {
+					t.Fatal("the doctor ordered nothing")
+				}
+				w.tryDeliver(p, jobSpecs[k].To)
 			case JobHunt:
 				w.countKill(p, MobSlime)
 			}
@@ -186,16 +189,20 @@ func TestStory(t *testing.T) {
 	at(2)
 	p.Life.Slept = true
 	at(3)
-	p.Money = FarmPrice
+	p.Life.Fish = 1
 	at(4)
+	p.Money = FarmPrice
+	at(5)
 	farm := firstFarm(w)
 	p.X, p.Y = tileCenter(farm.GateTX, farm.GateTY)
 	w.tryBuyFarm(p)
-	at(5)
-	p.Life.Wheat = 30
 	at(6)
-	w.animals[1] = newAnimal(1, AnimalCow, 0, 0, "a", time.Now())
+	p.Life.Wheat = 30
 	at(7)
+	p.Life.Deep = 5
+	at(8)
+	w.animals[1] = newAnimal(1, AnimalCow, 0, 0, "a", time.Now())
+	at(9)
 }
 
 // Moving an old village save keeps what its people had.

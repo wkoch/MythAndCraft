@@ -57,6 +57,8 @@ const (
 	BuildingHall      BuildingKind = 3
 	BuildingCarpenter BuildingKind = 4
 	BuildingFountain  BuildingKind = 5
+	BuildingMine      BuildingKind = 6
+	BuildingForge     BuildingKind = 7
 )
 
 // Building is an authored construction covering W×H tiles. Houses can be
@@ -188,7 +190,19 @@ func (w *World) setupCity() {
 		w.put(x, -3, tilemap.TileBoard)
 		w.boardTiles = append(w.boardTiles, [2]int{w.centerX + x, w.centerY - 3})
 	}
-	for _, x := range []int{-42, -30, -18, 17, 29, 41} {
+	// East of the square: the mine, in its hill, and the blacksmith.
+	w.fill(13, -13, 26, -3, grass)
+	w.fill(16, -4, 18, -3, path)
+	w.fill(21, -5, 25, -3, path)
+	w.addBuilding(BuildingMine, 0, 14, -7, 7, 3)
+	w.mineDoor = [2]int{w.centerX + 17, w.centerY - 5}
+	w.put(17, -5, tilemap.TileMineDoor)
+	w.addBuilding(BuildingForge, 0, 22, -7, 4, 2)
+	for x := 22; x <= 25; x++ {
+		w.put(x, -6, tilemap.TileForge)
+		w.forgeTiles = append(w.forgeTiles, [2]int{w.centerX + x, w.centerY - 6})
+	}
+	for _, x := range []int{-42, -30, -18, 20, 29, 41} {
 		w.put(x, -3, tilemap.TileLamp)
 		w.put(x, 2, tilemap.TileLamp)
 	}
@@ -207,6 +221,8 @@ func (w *World) setupCity() {
 		}
 	}
 	w.pond(35, -9, 7, 3)
+	w.fill(35, -8, 36, -5, tilemap.TileFloor) // pier
+	w.fill(33, -4, 36, -3, path)
 
 	w.zones = append(w.zones, &Zone{Type: ZoneSafe,
 		MinTX: w.centerX + cityMinX, MinTY: w.centerY + cityMinY,

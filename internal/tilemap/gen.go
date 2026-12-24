@@ -126,9 +126,10 @@ const (
 )
 
 // lakeAt returns TileWater or TileSand when (tx, ty) belongs to a lake or
-// its shore, else (0, false). Rocky and snowy biomes stay dry.
+// its shore, else (0, false). Rocky biomes stay dry, and in the snow the shore
+// is snow too.
 func (g *Generator) lakeAt(tx, ty int, b Biome) (Tile, bool) {
-	if b != BiomePlains && b != BiomeForest && b != BiomeSwamp {
+	if b != BiomePlains && b != BiomeForest && b != BiomeSwamp && b != BiomeSnow {
 		return 0, false
 	}
 	dx, dy := tx-g.clearingTX, ty-g.clearingTY
@@ -139,7 +140,7 @@ func (g *Generator) lakeAt(tx, ty int, b Biome) (Tile, bool) {
 	switch {
 	case n >= lakeWaterLevel:
 		return TileWater, true
-	case n >= lakeShoreLevel:
+	case n >= lakeShoreLevel && b != BiomeSnow:
 		return TileSand, true
 	}
 	return 0, false

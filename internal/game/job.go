@@ -21,23 +21,28 @@ const (
 	JobWood   JobKind = 4 // bring wood to the carpenter
 	JobStone  JobKind = 5 // bring stone to the carpenter
 	JobHunt   JobKind = 6 // beat monsters
+	JobFish   JobKind = 7 // bring fish to the market
+	JobCoal   JobKind = 8 // bring coal to the blacksmith
 )
 
 type jobSpec struct {
 	Need, Pay int
-	Item      ItemID // what the carpenter wants
+	Item      ItemID // deliveries: what to bring
+	To        int    // and to which NPC
 }
 
 var jobSpecs = map[JobKind]jobSpec{
 	JobLitter: {Need: 8, Pay: 20},
 	JobParcel: {Need: 2, Pay: 18},
 	JobGarden: {Need: 8, Pay: 24},
-	JobWood:   {Need: 12, Pay: 35, Item: ItemWood},
-	JobStone:  {Need: 12, Pay: 40, Item: ItemStone},
+	JobWood:   {Need: 12, Pay: 35, Item: ItemWood, To: npcCarpenter},
+	JobStone:  {Need: 12, Pay: 40, Item: ItemStone, To: npcCarpenter},
 	JobHunt:   {Need: 5, Pay: 60},
+	JobFish:   {Need: 4, Pay: 50, Item: ItemLambari, To: npcMerchant},
+	JobCoal:   {Need: 8, Pay: 55, Item: ItemCoal, To: npcSmith},
 }
 
-const jobKinds = 6
+const jobKinds = 8
 
 // Job is the work a player has taken on.
 type Job struct {
@@ -50,16 +55,20 @@ type Job struct {
 
 // Life is a player's progress through the game's story, saved as JSON.
 type Life struct {
-	Job     *Job  `json:"job,omitempty"`
-	JobsDay int   `json:"jobs_day,omitempty"` // day JobsDone refers to
-	Done    uint8 `json:"done,omitempty"`     // bit per JobKind finished that day
-	Jobs    int   `json:"jobs,omitempty"`     // finished in all
-	Goal    int   `json:"goal,omitempty"`     // index into the story, see goals
-	Wheat   int   `json:"wheat,omitempty"`    // harvested in all
-	Talked  bool  `json:"talked,omitempty"`   // met the mayor
-	Slept   bool  `json:"slept,omitempty"`    // slept in a bed
-	Yeti    bool  `json:"yeti,omitempty"`     // beat one
-	Vampire bool  `json:"vampire,omitempty"`  // beat one
+	Job     *Job   `json:"job,omitempty"`
+	JobsDay int    `json:"jobs_day,omitempty"` // day JobsDone refers to
+	Done    uint16 `json:"done,omitempty"`     // bit per JobKind finished that day
+	Jobs    int    `json:"jobs,omitempty"`     // finished in all
+	Goal    int    `json:"goal,omitempty"`     // index into the story, see goals
+	Wheat   int    `json:"wheat,omitempty"`    // harvested in all
+	Talked  bool   `json:"talked,omitempty"`   // met the mayor
+	Slept   bool   `json:"slept,omitempty"`    // slept in a bed
+	Yeti    bool   `json:"yeti,omitempty"`     // beat one
+	Vampire bool   `json:"vampire,omitempty"`  // beat one
+	Fish    int    `json:"fish,omitempty"`     // caught in all
+	Rod     bool   `json:"rod,omitempty"`      // got the free rod
+	Deep    int    `json:"deep,omitempty"`     // deepest mine floor reached
+	Story   int    `json:"story,omitempty"`    // storyVersion Goal refers to
 }
 
 // jobPay varies by up to 20% from day to day, the same for everyone.
@@ -190,11 +199,11 @@ func (w *World) tryGardenJob(p *Player, tx, ty int) bool {
 	return false
 }
 
-// tryDeliver hands the carpenter what they ordered. Returns the reply, or ""
-// if the player has no such job.
-func (w *World) tryDeliver(p *Player) string {
+// tryDeliver hands an NPC what they ordered. Returns the reply, or "" if the
+// player has no job for them.
+func (w *World) tryDeliver(p *Player, npc int) string {
 	j := p.Life.Job
-	if j == nil || jobSpecs[j.Kind].Item == ItemNone {
+	if j == nil || jobSpecs[j.Kind].To != npc {
 		return ""
 	}
 	item := jobSpecs[j.Kind].Item
@@ -225,7 +234,7 @@ func (w *World) countKill(p *Player, t MobType) {
 // --- Story ---
 
 // goal is one step of the story: how far along the player is. The texts live
-// in the client, by index, so steps are only ever added at the end.
+// in the client, by index. Reordering them needs a new storyVersion.
 type goal func(w *World, p *Player) (have, need int)
 
 func flag(done bool) (int, int) {
@@ -239,6 +248,7 @@ var goals = []goal{
 	func(w *World, p *Player) (int, int) { return flag(p.Life.Talked) },
 	func(w *World, p *Player) (int, int) { return flag(p.Life.Jobs > 0) },
 	func(w *World, p *Player) (int, int) { return flag(p.Life.Slept) },
+	func(w *World, p *Player) (int, int) { return flag(p.Life.Fish > 0) },
 	func(w *World, p *Player) (int, int) {
 		if w.ownedZone(p.Name, ZoneFarm) != nil {
 			return FarmPrice, FarmPrice
@@ -247,6 +257,7 @@ var goals = []goal{
 	},
 	func(w *World, p *Player) (int, int) { return flag(w.ownedZone(p.Name, ZoneFarm) != nil) },
 	func(w *World, p *Player) (int, int) { return p.Life.Wheat, 30 },
+	func(w *World, p *Player) (int, int) { return p.Life.Deep, 5 },
 	func(w *World, p *Player) (int, int) {
 		for _, a := range w.animals {
 			if p.Name != "" && a.Owner == p.Name {
@@ -258,6 +269,18 @@ var goals = []goal{
 	func(w *World, p *Player) (int, int) { return flag(p.Inventory[ItemColdCoat] > 0) },
 	func(w *World, p *Player) (int, int) { return flag(p.Life.Yeti) },
 	func(w *World, p *Player) (int, int) { return flag(p.Life.Vampire) },
+	func(w *World, p *Player) (int, int) { return p.Life.Deep, MineFloors },
+}
+
+const storyVersion = 1
+
+// upgradeStory moves a saved goal to its place in the current list. Version 1
+// added fishing and the mine.
+func (l *Life) upgradeStory() {
+	if l.Story < 1 {
+		l.Goal = []int{0, 1, 2, 4, 5, 6, 8, 9, 10, 11, 12}[min(max(l.Goal, 0), 10)]
+	}
+	l.Story = storyVersion
 }
 
 // tickLife runs twice a second: jobs, story and telling the client.

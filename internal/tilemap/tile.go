@@ -53,6 +53,20 @@ const (
 	TileFence    Tile = 31
 	TileBoard    Tile = 32 // job board; interact → offers
 	TileLamp     Tile = 33 // street lamp
+
+	// The mine (game/mine.go).
+	TileCave       Tile = 34 // cave floor
+	TileCaveWall   Tile = 35 // unbreakable
+	TileLadderUp   Tile = 36
+	TileLadderDown Tile = 37
+	TileCoal       Tile = 38
+	TileCopperOre  Tile = 39
+	TileIronOre    Tile = 40
+	TileGoldOre    Tile = 41
+	TileAmethyst   Tile = 42
+	TileDiamond    Tile = 43
+	TileMineDoor   Tile = 44 // entrance, in the city
+	TileForge      Tile = 45 // the blacksmith's; smelting happens next to it
 )
 
 type props struct {
@@ -110,10 +124,26 @@ var table = map[Tile]props{
 	TileFence:    {Solid: true},
 	TileBoard:    {Solid: true},
 	TileLamp:     {Solid: true},
+
+	TileCave:       {},
+	TileCaveWall:   {Solid: true},
+	TileLadderUp:   {Solid: true},
+	TileLadderDown: {Solid: true},
+	TileCoal:       {Solid: true, HP: 70},
+	TileCopperOre:  {Solid: true, HP: 90},
+	TileIronOre:    {Solid: true, HP: 170},
+	TileGoldOre:    {Solid: true, HP: 280},
+	TileAmethyst:   {Solid: true, HP: 150},
+	TileDiamond:    {Solid: true, HP: 360},
+	TileMineDoor:   {Solid: true},
+	TileForge:      {Solid: true},
 }
 
 func (t Tile) IsSolid() bool { return table[t].Solid }
 func (t Tile) HP() int16     { return table[t].HP }
+
+// IsOre reports whether the tile is an ore or gem of the mine.
+func (t Tile) IsOre() bool { return t >= TileCoal && t <= TileDiamond }
 
 // SolidTileIDs returns the list of tile IDs flagged as solid.
 func SolidTileIDs() []uint16 {

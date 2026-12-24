@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/wkoch/MythAndCraft/internal/tilemap"
 )
@@ -21,6 +22,8 @@ const (
 	npcDoctor    = 3
 	npcCarpenter = 4
 	npcGardener  = 5
+	npcFisher    = 6
+	npcSmith     = 7
 )
 
 // CenterX/CenterY return the NPC's pixel-center position for the wire format.
@@ -48,6 +51,15 @@ func (w *World) setupNPCs() {
 		"Esta é a horta da cidade. Pagamos a quem ajuda a regar!",
 		"Na sua fazenda é igual: planta que não é regada não cresce.",
 		"No inverno tudo cresce bem mais devagar.")
+	add(npcFisher, "Seu Nico", 34, -4,
+		"Chegue perto da água e aperte E. Quando o peixe morder, aperte E de novo, na hora!",
+		"Depois segure para subir a barra e solte para descer. O peixe tem que ficar dentro dela.",
+		"Cada água tem seus peixes, e alguns só aparecem à noite, na chuva ou em certa estação.",
+		"Dizem que existe um dourado por aí. Eu nunca consegui tirar da água.")
+	add(npcSmith, "Rosa, a ferreira", 24, -4,
+		"Com 3 minérios e 1 carvão eu faço uma barra. Com barras saem ferramentas de primeira.",
+		"Cobre quebra ferro, e ferro quebra ouro e diamante. Vá melhorando a picareta!",
+		"A cada cinco andares da mina há uma parada: na volta você desce direto até ela.")
 }
 
 // mayorLines tells each player the next step of the story.
@@ -88,10 +100,15 @@ func (w *World) tryTalkNPC(p *Player, tx, ty int) bool {
 		case npcMayor:
 			lines = w.mayorLines(p)
 			p.Life.Talked = true
-		case npcCarpenter:
-			if reply := w.tryDeliver(p); reply != "" {
-				lines = []string{reply}
+		case npcFisher:
+			if !p.Life.Rod && p.Inventory[ItemRod] == 0 {
+				w.grantOrDrop(p, ItemRod, 1, time.Now())
+				lines = append([]string{"Uma pessoa nova no lago! Tome, fique com esta vara velha. Ainda pesca muito bem."}, lines...)
 			}
+			p.Life.Rod = true
+		}
+		if reply := w.tryDeliver(p, n.ID); reply != "" {
+			lines = []string{reply}
 		}
 		w.sendNPCDialogue(p, n, lines)
 		return true
