@@ -903,3 +903,5 @@ dos Campos e dos Metais.
   se levanta ali mesmo com metade dela.
 - **Prédio**, a nona casa: qualquer pessoa pode dormir na cama dele.
 - **Clã** com mecânico e piloto, em sobrados novos dos dois lados.
+- **Corrigido:** quem entrava pela primeira vez (visitante ou conta nova) ficava
+  preso na tela "Quem é você?". O erro vinha da era 6.

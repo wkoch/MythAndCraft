@@ -1006,7 +1006,7 @@ window.UI = (() => {
         put(120, 190, () => Art.home(c, 1, 3, 3, 1, side, false));
         put(250, 226, () => { Art.campfire(c); Art.flame(c, 0.7, 1); });
         put(205, 232, () => Art.human(c, Art.dressed(code, 0, side), { dir: 'right', idle: 1 }));
-        put(296, 234, () => Art.human(c, Art.folkLook(side * 7 + 1, 1), { dir: 'left', idle: 1 }));
+        put(296, 234, () => Art.human(c, Art.folkLook(side, 1, 1), { dir: 'left', idle: 1 }));
         put(390, 196, () => Art.MOBS[side ? 20 : 13](c, 1, false));
         Art.setSeason(S ? S.sky.season : 0, S ? S.here : 0);
     }
