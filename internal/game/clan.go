@@ -46,8 +46,8 @@ var roleSpecs = [roles]roleSpec{
 		{"Sente perto do fogo. Ele nunca apaga aqui, e nenhuma fera chega perto.", "Meu avô dizia que existe outra gente do outro lado do mar.", "No norte o mar é de gelo. Dá para atravessar a pé, mas só com roupa de pele."},
 		{"Sente perto do fogo. Ele nunca apaga aqui, e nenhuma fera chega perto.", "Dizem que o sol nasce no mar, e que do outro lado ele dorme.", "No norte o mar endurece. Quem atravessa sem peles não volta igual."}}},
 	{"Caça para o clã", EraStone, [2]int{-11, -6}, [2]string{"Bron", "Taro"}, [2][]string{
-		{"Coelho e veado correm. Chegue devagar, ou jogue de longe.", "Não mexa com o mamute sozinho. Ele não ataca, mas também não perdoa.", "À noite tem um gato grande de dentes compridos. Fique no claro."},
-		{"Coelho e veado correm. Chegue devagar, ou jogue de longe.", "Não mexa com o mamute sozinho. Ele não ataca, mas também não perdoa.", "À noite o tigre anda sem barulho. Fique no claro."}}},
+		{"Coelho e veado correm. Chegue devagar, ou jogue de longe.", "Não mexa com o mamute sem ajuda. Ele não ataca, mas também não perdoa.", "À noite tem um gato grande de dentes compridos. Fique no claro."},
+		{"Coelho e veado correm. Chegue devagar, ou jogue de longe.", "Não mexa com o mamute sem ajuda. Ele não ataca, mas também não perdoa.", "À noite o tigre anda sem barulho. Fique no claro."}}},
 	{"Conhece as plantas", EraStone, [2]int{6, -6}, [2]string{"Ilva", "Hana"}, [2][]string{
 		{"O capim alto dá fibra. Torça três e você tem uma corda.", "Os arbustos dão frutinhas de novo no dia seguinte.", "Perto da água tem barro. Um dia vai servir para alguma coisa."},
 		{"O capim alto dá fibra. Torça três e você tem uma corda.", "Os arbustos dão frutinhas de novo no dia seguinte.", "Perto da água tem barro. Um dia vai servir para alguma coisa."}}},

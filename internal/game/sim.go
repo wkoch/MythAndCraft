@@ -120,7 +120,7 @@ func (w *World) Restore(kind, id, data string) error {
 		if h.Level < 1 || h.Level >= len(homeSpecs) {
 			return fmt.Errorf("level %d", h.Level)
 		}
-		h.zone = h.land()
+		h.zone = h.zoneOf(h.Land)
 		w.homes[h.ID] = h
 		w.zones = append(w.zones, h.zone)
 		w.nextHome = max(w.nextHome, h.ID+1)
@@ -348,6 +348,28 @@ func (w *World) dropStored(item ItemID, count int, x, y float64) {
 		g.Stored = true
 	}
 }
+
+// tryDrop leaves some of an item on the ground, a step away so that it isn't
+// picked up again at once.
+func (w *World) tryDrop(p *Player, item ItemID, count int) {
+	count = min(count, p.Inventory[item])
+	if count <= 0 || p.aboard() {
+		return
+	}
+	p.take(item, count)
+	x, y := p.X, p.Y
+	for _, d := range [...][2]float64{{0, 1}, {1, 0}, {-1, 0}, {0, -1}} {
+		x, y = p.X+d[0]*dropDistance, p.Y+d[1]*dropDistance
+		if !w.tmap.GetTile(int(x)/tilemap.TileSize, int(y)/tilemap.TileSize).IsSolid() {
+			break
+		}
+	}
+	w.dropStored(item, count, x, y)
+	w.sendInventory(p)
+	w.savePlayer(p)
+}
+
+const dropDistance = GroundItemPickupRadius + 14
 
 // --- Digging and fighting ---
 
@@ -819,6 +841,8 @@ func (c askCmd) apply(w *World) {
 		w.tryTell(p, a.NPC, KnowID(a.Know))
 	case proto.TypeWrite:
 		w.tryWrite(p, KnowID(a.Know))
+	case proto.TypeDrop:
+		w.tryDrop(p, ItemID(a.Item), a.N)
 	case proto.TypeMeet, proto.TypeTeach, proto.TypeGive:
 		q := w.players[a.To]
 		if q == nil || q == p || !near(p.X, p.Y, q.X, q.Y, teachRange) {

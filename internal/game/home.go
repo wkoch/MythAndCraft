@@ -18,6 +18,9 @@ type Home struct {
 	TX, TY int // the door
 	Level  int // from 1
 
+	// Land is the zone's corners: min x and y, max x and y.
+	Land [4]int
+
 	zone *Zone
 }
 
@@ -61,10 +64,51 @@ func (h *Home) chest() (int, int, bool) {
 	return x + h.spec().W - 2, y + 1, h.Level > 1
 }
 
-func (h *Home) land() *Zone {
+// fullLand is all the land a home of this level may have, in the order of Land.
+func (h *Home) fullLand() [4]int {
 	x, y := h.corner()
 	m := h.spec().Margin
-	return &Zone{ID: h.ID, Type: ZoneHome, Owner: h.Owner, MinTX: x - m, MinTY: y - m, MaxTX: x + h.spec().W - 1 + m, MaxTY: h.TY + m}
+	return [4]int{x - m, y - m, x + h.spec().W - 1 + m, h.TY + m}
+}
+
+func (h *Home) zoneOf(l [4]int) *Zone {
+	return &Zone{ID: h.ID, Type: ZoneHome, Owner: h.Owner, MinTX: l[0], MinTY: l[1], MaxTX: l[2], MaxTY: l[3]}
+}
+
+// claim gives a home its land. A tent's is fixed, and has room for the biggest
+// house; from there each side grows up to where someone else's land begins, so
+// having neighbors never keeps a home from growing.
+func (w *World) claim(h *Home) {
+	full := h.fullLand()
+	if h.Land == [4]int{} {
+		h.Land = full
+	}
+	for grew := true; grew; {
+		grew = false
+		for side, step := range [4]int{-1, -1, 1, 1} {
+			l := h.Land
+			if l[side] += step; (full[side]-l[side])*step >= 0 && w.inTheWay(h.zoneOf(l)) == nil {
+				h.Land, grew = l, true
+			}
+		}
+	}
+	h.zone = h.zoneOf(h.Land)
+	w.zones = append(w.zones, h.zone)
+}
+
+var outside = &Zone{} // stands for what is beyond the map
+
+// inTheWay returns what is in the way of a new zone, or nil.
+func (w *World) inTheWay(land *Zone) *Zone {
+	if land.MinTX < 0 || land.MinTY < 0 || land.MaxTX >= w.tmap.WidthTiles() || land.MaxTY >= w.tmap.HeightTiles() {
+		return outside
+	}
+	for _, z := range w.zones {
+		if z.touches(land) {
+			return z
+		}
+	}
+	return nil
 }
 
 func (w *World) homeOf(owner string) *Home {
@@ -87,15 +131,14 @@ func (w *World) atHome(p *Player) bool {
 
 // homeFits reports whether h can stand where it is; old is what it replaces.
 func (w *World) homeFits(h, old *Home) (string, bool) {
-	land := h.land()
-	if land.MinTX < 0 || land.MinTY < 0 || land.MaxTX >= w.tmap.WidthTiles() || land.MaxTY >= w.tmap.HeightTiles() {
-		return "Não dá para construir na beira do mundo.", false
-	}
-	for _, z := range w.zones {
-		if (old == nil || z != old.zone) && z.touches(land) {
-			if z.Type == ZoneSafe {
-				return "Aqui é perto demais do acampamento do clã.", false
-			}
+	if old == nil {
+		switch z := w.inTheWay(h.zoneOf(h.fullLand())); {
+		case z == nil:
+		case z == outside:
+			return "Não dá para construir na beira do mundo.", false
+		case z.Type == ZoneSafe:
+			return "Aqui é perto demais do acampamento do clã.", false
+		default:
 			return "Aqui é perto demais do terreno de " + z.Owner + ".", false
 		}
 	}
@@ -152,8 +195,7 @@ func (w *World) tryPitch(p *Player, tx, ty int) {
 // raise builds a home on the map and tells everyone.
 func (w *World) raise(h *Home) {
 	w.homes[h.ID] = h
-	h.zone = h.land()
-	w.zones = append(w.zones, h.zone)
+	w.claim(h)
 	x, y := h.corner()
 	s := h.spec()
 	for ty := y; ty <= h.TY; ty++ {

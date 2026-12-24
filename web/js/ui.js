@@ -1,193 +1,125 @@
-// Myth&Craft interface: HUD, menu window, character creator and title scene.
+// Myth&Craft interface: HUD, windows, character creator and title scene.
 // Plain DOM. main.js owns the game state and calls in here; clicks go back
 // through the handlers given to UI.start.
 window.UI = (() => {
     'use strict';
 
     const ITEM_NAME = {
-        1: 'Madeira', 2: 'Pedra', 3: 'Tijolo', 4: 'Prancha', 5: 'Gel', 6: 'Bandagem',
-        7: 'Pelagem', 8: 'Osso', 9: 'Coração de oni', 10: 'Picareta', 11: 'Machado', 12: 'Espada',
-        13: 'Porta', 14: 'Cama', 15: 'Baú', 16: 'Semente de trigo', 17: 'Trigo', 18: 'Galinha',
-        19: 'Vaca', 20: 'Ovo', 21: 'Leite', 22: 'Casaco de frio', 23: 'Pele do homem das neves',
-        24: 'Cavalo', 25: 'Moto', 26: 'Carro', 27: 'Picareta de pedra', 28: 'Machado de pedra', 29: 'Espada de pedra',
-        30: 'Regador', 31: 'Carne', 32: 'Pão',
+        1: 'Madeira', 2: 'Pedra', 3: 'Tijolo', 4: 'Tábua', 6: 'Emplastro de ervas', 7: 'Pele', 8: 'Osso',
+        13: 'Porta', 14: 'Cama de peles', 15: 'Baú', 16: 'Grãos selvagens', 17: 'Trigo', 18: 'Galinha', 19: 'Vaca', 20: 'Ovo', 21: 'Leite',
+        24: 'Cavalo', 27: 'Picareta de pedra', 28: 'Machado de pedra', 30: 'Moringa de barro', 31: 'Carne crua', 32: 'Pão',
         33: 'Vara de pescar', 34: 'Lambari', 35: 'Tilápia', 36: 'Traíra', 37: 'Truta', 38: 'Tucunaré', 39: 'Pintado', 40: 'Enguia', 41: 'Dourado', 42: 'Peixe assado',
-        43: 'Carvão', 44: 'Minério de cobre', 45: 'Minério de ferro', 46: 'Minério de ouro', 47: 'Barra de cobre', 48: 'Barra de ferro', 49: 'Barra de ouro',
-        50: 'Ametista', 51: 'Diamante', 52: 'Picareta de cobre', 53: 'Machado de cobre', 54: 'Espada de cobre',
-        55: 'Picareta de ferro', 56: 'Machado de ferro', 57: 'Espada de ferro', 58: 'Picareta de ouro', 59: 'Machado de ouro', 60: 'Espada de ouro',
+        43: 'Carvão', 44: 'Minério de cobre', 45: 'Minério de ferro', 46: 'Minério de ouro', 47: 'Barra de cobre', 48: 'Barra de ferro', 50: 'Ametista',
+        52: 'Picareta de cobre', 53: 'Machado de cobre', 54: 'Espada de cobre', 55: 'Picareta de ferro', 56: 'Machado de ferro', 57: 'Espada de ferro',
         61: 'Semente de cenoura', 62: 'Semente de batata', 63: 'Semente de morango', 64: 'Semente de tomate', 65: 'Semente de milho', 66: 'Semente de melancia', 67: 'Semente de abóbora', 68: 'Semente de berinjela', 69: 'Semente de girassol', 70: 'Semente de couve', 71: 'Semente de alho',
         72: 'Cenoura', 73: 'Batata', 74: 'Morango', 75: 'Tomate', 76: 'Milho', 77: 'Melancia', 78: 'Abóbora', 79: 'Berinjela', 80: 'Girassol', 81: 'Couve', 82: 'Alho',
-        91: 'Lírio vermelho', 92: 'Sal bento',
-        83: 'Sopa de legumes', 84: 'Geleia de morango', 85: 'Pizza', 86: 'Bolo de milho', 87: 'Torta de abóbora', 88: 'Berinjela recheada', 89: 'Cozido', 90: 'Pão de alho',
+        83: 'Sopa de legumes', 84: 'Geleia de frutas', 86: 'Bolo de milho', 87: 'Torta de abóbora', 88: 'Berinjela recheada', 89: 'Cozido',
+        93: 'Galho', 94: 'Fibra', 95: 'Sílex', 96: 'Frutinhas', 97: 'Carne assada', 98: 'Tocha', 99: 'Lança', 100: 'Corda', 101: 'Faca de sílex', 102: 'Roupa de peles',
+        103: 'Barro', 104: 'Pote', 105: 'Arco', 106: 'Flecha', 107: 'Cesto', 108: 'Erva', 109: 'Enxada', 110: 'Jangada', 111: 'Barco a vela',
+        112: 'Fogueira', 113: 'Tenda', 114: 'Forno de barro', 115: 'Fornalha', 116: 'Barraca de trocas', 117: 'Cogumelo', 118: 'Minério de estanho',
+        119: 'Barra de bronze', 120: 'Picareta de bronze', 121: 'Machado de bronze', 122: 'Espada de bronze', 123: 'Folha', 124: 'Tinta', 125: 'Mesa de escrita',
+        126: 'Tecido', 127: 'Roupa de tecido', 128: 'Chá de ervas', 129: 'Remédio', 130: 'Pena', 131: 'Carroça', 132: 'Cerca', 133: 'Espeto de cogumelo',
     };
     const ITEM_INFO = {
-        1: 'Vem das árvores. Base de quase tudo.', 2: 'Vem das rochas.', 3: 'Bom para paredes resistentes.',
-        4: 'Bom para paredes, portas e móveis.', 5: 'Deixado pelos guarda-chuvas assombrados.', 6: 'Remédio para quando a energia estiver baixa.',
-        7: 'Deixada pelos lobos da estrada. Serve para fazer uma cama.', 8: 'Deixado pelos arqueiros caídos.', 9: 'Troféu raro de um oni.',
-        10: 'Quebra rochas mais rápido.', 11: 'Corta árvores mais rápido.', 12: 'Aumenta o dano nos monstros.',
+        1: 'Vem das árvores, com um machado. Alimenta bem uma fogueira.', 2: 'Há pedrinhas soltas pelo chão. As rochas grandes pedem uma picareta.', 3: 'Barro queimado. Faz paredes firmes.',
+        4: 'Para paredes, portas, baús e casas.', 6: 'Fecha feridas: use quando a energia estiver baixa.', 7: 'Dos animais que você caça. Vira roupa, cama e tenda.', 8: 'Dos animais maiores. Um pedaço dá um bom anzol.',
         13: 'Abre e fecha com E.', 14: 'Durma nela à noite para recuperar toda a energia.', 15: 'Guarda itens. Abre com E.',
-        17: 'Venda no mercado ou faça pão.', 18: 'Solte na sua fazenda. Bota ovos.',
-        19: 'Solte na sua fazenda. Dá leite.', 20: 'Coma ou venda no mercado.', 21: 'Beba ou venda no mercado.',
-        22: 'Protege do frio e da nevasca só de estar na mochila.', 23: 'Deixada pelo homem das neves. Serve para fazer um casaco.',
-        24: 'Monte com M.', 25: 'Monte com M.', 26: 'Monte com M.',
-        27: 'Mais forte e durável que a de madeira.', 28: 'Mais forte e durável que o de madeira.', 29: 'Mais forte e durável que a de madeira.',
-        30: 'Regue as plantas com E. Elas só crescem com a terra molhada.', 31: 'Deixada por javalis e ursos.', 32: 'Feito de trigo. Dá bastante energia.',
-        33: 'Aponte para a água e aperte E.', 34: 'Pequeno e comum em qualquer água. Três deles rendem um peixe assado.', 35: 'Gosta de lagos e rios sem gelo. Some no inverno.',
-        36: 'Sai à noite, em lagos e pântanos.', 37: 'Vive nas águas geladas da neve. No outono e no inverno também desce para os lagos.', 38: 'Briga bastante. Aparece de dia, na primavera e no verão.',
-        39: 'Só morde quando chove.', 40: 'Escorregadia, dos pântanos.', 41: 'O peixe mais raro e mais brigador de todos.', 42: 'Dá bastante energia.',
-        43: 'Serve para fundir minério na forja.', 44: 'Três minérios e um carvão viram uma barra na forja.', 45: 'Três minérios e um carvão viram uma barra na forja.', 46: 'Três minérios e um carvão viram uma barra na forja.',
-        47: 'Para fazer ferramentas de cobre na forja.', 48: 'Para fazer ferramentas de ferro na forja.', 49: 'Para fazer ferramentas de ouro na forja.',
-        50: 'Uma pedra bonita. Vale um bom dinheiro.', 51: 'Raríssimo. Só nos andares mais fundos da mina.',
-        52: 'Quebra ferro.', 53: 'Corta árvores bem rápido.', 54: 'Corta mais que a de pedra.', 55: 'Quebra ouro e diamante.', 56: 'Corta árvores num instante.', 57: 'Muito afiada.',
-        58: 'A melhor picareta que existe.', 59: 'O melhor machado que existe.', 60: 'A melhor espada que existe.',
-        72: 'Boa crua, melhor ainda na sopa.', 73: 'Não se come crua. Vai bem na sopa e no cozido.', 74: 'Doce e vermelho. Três viram um pote de geleia.', 75: 'Vai na pizza e na berinjela recheada.',
-        76: 'Com ovo e leite, vira bolo.', 77: 'Pesada, fresca e valiosa. Uma só já devolve metade da energia.', 78: 'Demora, mas vale muito. Mais ainda como torta.', 79: 'Recheada com carne e tomate, vira um belo prato.',
-        80: 'Um presente que alegra quase todo mundo.', 81: 'Cresce mesmo no frio. Vai na sopa.', 82: 'Deixa qualquer pão melhor.',
-        83: 'Quentinha, com cenoura, batata e couve.', 84: 'Dura o ano inteiro.', 85: 'Massa de trigo, tomate e queijo do seu leite.', 86: 'Fofinho e amarelo.', 87: 'O prato mais caro da cidade.',
-        91: 'Colhido na névoa. Vale muito no mercado, e mais ainda no altar.', 92: 'Aperte G na névoa: afasta os vultos de perto e protege você por 20 segundos.',
-        88: 'Com carne e tomate.', 89: 'Carne, batata e cenoura na panela.', 90: 'O preferido do Seu Nico.',
+        16: 'Quem sabe plantar põe num canteiro. As galinhas-do-mato adoram.', 17: 'Vira pão. Auroques e cavalos comem da sua mão.', 18: 'Solte no seu terreno. Bota ovos.', 19: 'Solte no seu terreno. Dá leite.',
+        24: 'Monte e desmonte com M.', 27: 'Quebra rochas, carvão e cobre.', 28: 'Derruba árvores.', 30: 'Regue as plantas com E.', 31: 'Dá pouca energia assim. Asse no fogo.', 32: 'Dá bastante energia.',
+        33: 'Aponte para a água e aperte E.', 34: 'Pequeno e comum em qualquer água.', 35: 'Gosta de lagos e rios sem gelo. Some no inverno.', 36: 'Sai à noite, em lagos e pântanos.', 37: 'Vive nas águas geladas.',
+        38: 'Briga bastante. Aparece de dia, na primavera e no verão.', 39: 'Só morde quando chove.', 40: 'Escorregadia, dos pântanos.', 41: 'O peixe mais raro e mais brigador de todos.',
+        43: 'Queima forte: serve para fundir metal e fazer tinta.', 44: 'Três destes e um carvão viram uma barra na fornalha.', 45: 'Pede uma picareta de bronze para quebrar.', 46: 'Bonito e mole demais para ferramentas. Vale boas trocas.',
+        47: 'O primeiro metal. Para ferramentas de cobre.', 48: 'Para as melhores ferramentas desta época.', 50: 'Uma pedra bonita, boa para trocar.',
+        52: 'Quebra estanho e ametista.', 55: 'A melhor picareta que se sabe fazer.', 56: 'Corta árvores num instante.', 57: 'Muito afiada.',
+        73: 'Não se come crua. Vai bem na sopa e no cozido.', 76: 'Com ovo e leite, vira bolo.', 80: 'Alegra qualquer canto.',
+        93: 'Caído debaixo das árvores. Para fogo e cabos.', 94: 'Do capim alto. Torcida, vira corda.', 95: 'Pedra que faz faísca e corta.', 96: 'Do mato. O arbusto dá mais amanhã.', 97: 'Quentinha. Dá boa energia.',
+        98: 'À noite acende sozinha enquanto estiver na bolsa. Ilumina e deixa as feras receosas.', 99: 'Basta estar na bolsa: você ataca com ela.', 100: 'Amarra quase tudo.', 101: 'Corta melhor do que a mão vazia.', 102: 'Basta estar na bolsa. Protege do frio e deixa andar na neve.',
+        103: 'Da beira da água. Molda e queima no forno.', 104: 'Guarda água, chá e tinta.', 105: 'Com flechas na bolsa, clique num animal distante para atirar.', 106: 'Para o arco. Some quando atira.', 107: 'Basta estar na bolsa: cabe muito mais.',
+        108: 'Cura. Com fibra, vira emplastro.', 109: 'Aponte para o chão do seu terreno e aperte E para abrir um canteiro.', 110: 'Perto da água, aperte M. Serve para lagos e a beira do mar.', 111: 'Perto da água, aperte M. Vai pelo mar aberto, até o outro lado do mundo.',
+        112: 'Coloque no chão com o botão direito. Ilumina, aquece e afasta as feras. Ponha lenha com E.', 113: 'Coloque no chão com o botão direito: vira a sua casa, e o terreno em volta fica seu.', 114: 'Coloque no chão. Queima barro.', 115: 'Coloque no chão. Funde metal.',
+        116: 'Coloque no chão e diga o que dá e o que quer em troca. Funciona mesmo sem você.', 117: 'Dá para comer. No espeto é melhor.', 118: 'Misturado ao cobre, vira bronze.', 119: 'Dura. Os livros são trocados por ela.', 120: 'Quebra ferro e ouro.',
+        123: 'Fibra batida e seca. Para escrever.', 124: 'Carvão, frutinhas e um pote.', 125: 'Coloque no chão. É onde se escrevem livros.', 126: 'Para roupas e velas.', 127: 'Basta estar na bolsa. Protege do frio, com mais elegância.',
+        128: 'Devolve bastante energia.', 129: 'Devolve toda a energia.', 130: 'Das galinhas-do-mato. Para flechas e para escrever.', 131: 'Basta estar na bolsa: cabe muito mais do que no cesto.', 132: 'Marca o terreno e segura os animais.', 133: 'Dá boa energia.',
     };
-    const itemName = (id) => ITEM_NAME[id] || 'Item ' + id;
+    let S = null; // last state from main.js
+    let W = { recipes: [], tree: [], eras: [], bookBase: 500, bookCost: [], food: new Map(), crops: [], itemsPlaced: new Set() }; // what never changes
+    let on = {};  // handlers from main.js
+
+    const knowOf = (id) => W.tree.find((k) => k.id === id);
+    const knowName = (id) => (knowOf(id) || { name: '?' }).name;
+    const itemName = (id) => (id > W.bookBase ? 'Livro: ' + knowName(id - W.bookBase) : ITEM_NAME[id] || 'Item ' + id);
 
     // Plants. Times come in minutes of wet soil; a day lasts 20.
+    const SEASONS = ['primavera', 'verão', 'outono', 'inverno'];
+    const WEATHERS = ['Sol', 'Nublado', 'Chuva', 'Tempestade', 'Neve', 'Neblina'];
     const DAYS = { 10: 'meio dia', 15: 'menos de um dia', 20: '1 dia', 25: '1 dia e pouco', 30: '1 dia e meio', 40: '2 dias', 60: '3 dias' };
     const days = (min) => DAYS[min] || Math.round(min / 20) + ' dias';
     const seasonsOf = (crop) => crop.seasons.length > 3 ? 'o ano todo' : crop.seasons.map((s) => (s ? 'no ' : 'na ') + SEASONS[s]).join(' e ');
-    const growText = (crop) => days(crop.grow) + (crop.again ? ', e dá de novo' : '');
 
     const HELP = [
+        ['Primeiro dia', [
+            ['Juntar', 'chegue perto de pedras, galhos, capim alto, sílex e arbustos e aperte E, ou clique'],
+            ['Descobrir', 'ao mexer com as coisas, você tem ideias novas. A lista à esquerda mostra o que falta'],
+            ['Criar', 'aperte C para fazer o que você já sabe'],
+            ['Antes da noite', 'junte sílex e galhos para descobrir o fogo, ou volte ao acampamento do clã'],
+        ]],
         ['Andar e agir', [
             ['W A S D', 'andar (as setas também servem)'],
-            ['Botão esquerdo', 'segure para cortar, minerar ou atacar'],
-            ['Botão direito', 'colocar o item escolhido na barra'],
+            ['Botão esquerdo', 'segure para cortar, quebrar ou atacar'],
+            ['Botão direito', 'colocar no chão o item escolhido na barra'],
             ['1 a 0, ou a roda', 'escolher o item da barra'],
-            ['E', 'usar o que está sob o cursor: porta, cama, baú, loja, morador, animal'],
-            ['M', 'montar ou desmontar'],
-            ['H', 'comer algo ou usar uma bandagem'],
+            ['E', 'usar o que está sob o cursor ou bem perto'],
+            ['Segurar E', 'e passar o cursor: junta, abre canteiros, rega ou colhe em sequência'],
+            ['H', 'comer algo ou usar um emplastro'],
+            ['M', 'montar, embarcar e descer'],
             ['Z', 'dormir no chão, à noite'],
         ]],
-        ['Cidade e trabalho', [
-            ['Sua casa', 'todo jogador ganha uma na cidade, com cama e baú que só você abre'],
-            ['Quadro da praça', 'use E para ver os empregos; cada um pode ser feito uma vez por dia'],
-            ['Seta amarela', 'mostra para onde o trabalho ou o objetivo leva'],
-            ['Fazenda', 'junte o dinheiro, entre numa que esteja à venda e aperte B'],
-        ]],
-        ['Moradores', [
-            ['V', 'quem são, onde estão agora e do que gostam; "Encontrar" mostra o caminho'],
-            ['Conversar', 'chegue perto e aperte E, ou clique; todo dia conta para a amizade'],
-            ['Presentes', 'um por dia para cada morador; cada um tem seu gosto, e no aniversário vale o triplo'],
-            ['Rotina', 'eles trabalham, passeiam e dormem; na chuva ficam em casa, e dá para bater na porta'],
-            ['Amizade', 'com 5 corações, cada morador ajuda você de um jeito; outros mimos vêm no caminho'],
-        ]],
-        ['Fazenda', [
-            ['B', 'comprar a fazenda onde você está (uma por jogador)'],
-            ['E na grama', 'arar a terra da sua fazenda'],
-            ['E na planta seca', 'regar (precisa do regador na mochila); a chuva rega sozinha'],
-            ['E na planta madura', 'colher; algumas dão de novo sem plantar outra vez'],
-            ['Segurar E', 'e passar o cursor: ara, rega ou colhe um canteiro inteiro'],
-            ['Segurar o botão direito', 'e passar o cursor: planta em sequência'],
-            ['Estações', 'cada planta tem a sua; fora dela, para de crescer e espera (o que está maduro ainda pode ser colhido)'],
-            ['L', 'todas as plantas: quando crescem, quanto demoram e quanto valem'],
-            ['Balãozinho', 'o animal tem ovo ou leite: chegue perto e use E'],
-        ]],
-        ['Pesca', [
-            ['Vara', 'o Seu Nico, que passa o dia no lago da cidade, dá uma a quem conversa com ele'],
-            ['E na água', 'jogar a linha; quando aparecer o "!", aperte E de novo'],
-            ['Segurar E', 'sobe a barra verde; soltar desce. Mantenha o peixe dentro dela'],
-            ['Onde e quando', 'os peixes mudam com o lugar, a hora, a estação e a chuva'],
-        ]],
-        ['Mina', [
-            ['Entrada', 'fica na cidade, a leste da praça; são 15 andares'],
-            ['Parada', 'a cada cinco andares; dali em diante você desce direto até ela'],
-            ['Forja', 'na casa da Rosa, ao lado da mina, minério vira barra e barra vira ferramenta'],
-            ['Picaretas', 'ferro pede uma de cobre; ouro e diamante pedem uma de ferro'],
-        ]],
-        ['Névoa', [
-            ['Das 23h às 5h', 'a névoa desce e os vultos andam pela rua; não dá para lutar com eles'],
-            ['Calma', 'cai na névoa e perto dos vultos; a luz das lanternas de pedra, a comida e a casa trazem de volta. No zero, você perde energia'],
-            ['Parar', 'quem fica parado quase não é visto; quem anda é seguido'],
-            ['Sino', 'quando tocar, pare até o som sumir'],
-            ['G', 'jogar sal bento, que afasta os vultos (à venda no mercado)'],
-            ['Altar', 'a oeste da praça: oferendas viram fé, e fé vira calma e amuletos'],
-            ['R', 'as regras da vila. Quebrar uma é perigoso, mas rende, e revela um pedaço da história'],
-            ['Modo tranquilo', 'também em R: tira a névoa e os vultos só para você'],
-            ['Festival', 'no último dia de cada estação não há névoa, e as oferendas valem o dobro'],
-        ]],
-        ['Janelas', [
-            ['I ou Tab', 'mochila'],
-            ['C', 'criar itens'],
-            ['N', 'mapa'],
-            ['V', 'moradores'],
-            ['L', 'plantas'],
-            ['Enter', 'conversar com todos'],
-            ['Esc', 'fechar'],
-            ['J', 'ligar ou desligar o som'],
-            ['K', 'vender a pilha escolhida na barra'],
+        ['Noite e frio', [
+            ['Das 20h às 6h', 'as feras saem e vêm atrás de quem está no escuro'],
+            ['Fogueira', 'clareia, aquece e afasta as feras enquanto tiver lenha; ponha mais com E'],
+            ['Tocha', 'acende sozinha à noite; as feras pensam duas vezes'],
+            ['Chuva e inverno', 'dão um pouco de frio. Fogo, casa ou roupa de peles resolvem'],
+            ['Neve e gelo', 'só com roupa de peles ou de tecido'],
+            ['Tempestade', 'saia de onde o chão brilhar: ali vai cair um raio'],
         ]],
         ['Energia e sono', [
-            ['Energia', 'trabalhar, passar frio e levar golpes gasta; comer e dormir recupera'],
-            ['Cama', 'entre 18h e 6h, use E: recupera tudo, e nenhum monstro ataca'],
-            ['Chão', 'Z: recupera no máximo um quarto, e as feras podem te achar'],
+            ['Energia', 'trabalho, fome, frio e golpes gastam; comida e sono devolvem'],
+            ['Cama', 'das 18h às 6h, use E: devolve tudo'],
+            ['Chão', 'Z: devolve pouco. Durma perto do fogo'],
             ['Sem dormir', 'você amanhece com menos energia'],
-            ['Energia zero', 'você acorda no hospital, descansado, e a conta é de $ 40'],
-            ['Dívida', 'metade de cada venda vai para o hospital; ou pague lá com E'],
+            ['Energia zero', 'ninguém morre: você acorda na sua casa, na última fogueira ou no clã, e parte do que levava fica numa trouxa. A seta amarela mostra onde'],
         ]],
-        ['Dicas', [
-            ['Ferramentas', 'quebram com o uso; as de pedra duram mais'],
-            ['Neve', 'sem o casaco de frio você perde energia'],
-            ['Noite', 'das 20h às 6h saem ursos, gatos-fantasma e javalis; na cidade eles não entram'],
-            ['Tempestade', 'saia de onde o chão brilhar: ali vai cair um raio'],
-            ['Inverno', 'só couve, alho e trigo crescem, e o trigo na metade da velocidade'],
-            ['Portas', 'passe pela porta para entrar no mercado, no hospital, na forja, na carpintaria e na prefeitura'],
-            ['Mercado', 'no balcão da Greta: vende as sementes da estação e animais, e compra o que você produzir'],
-            ['Cozinha', 'um prato vale mais e dá mais energia do que os ingredientes soltos'],
+        ['Saberes', [
+            ['K', 'tudo o que dá para aprender, o que falta praticar e o que vem antes'],
+            ['Praticar', 'cada saber pede que você faça certas coisas algumas vezes'],
+            ['Aprender com alguém', 'chegue perto de outro jogador e aperte E: quem sabe ensina, se você já souber o que vem antes'],
+            ['Com o clã', 'o ancião ensina o que o clã sabe, em troca de comida. Você também pode ensinar o clã, e ele cresce'],
+            ['Livros', 'as coisas complexas só passam por livros. Para estudar é preciso saber ler e ter os saberes anteriores'],
+            ['Era', 'muda quando você aprende um terço do que é novo nela'],
+        ]],
+        ['Casa', [
+            ['Tenda', 'coloque no chão fora do acampamento: vira sua casa, e o terreno em volta fica seu'],
+            ['E na porta', 'melhorar a casa: tenda, cabana, casa e casa grande'],
+            ['Mudar de lugar', 'na mesma janela dá para desmontar e levar a tenda'],
+            ['Baú', 'a partir da cabana, só você abre o seu'],
+        ]],
+        ['Caça, pesca e plantio', [
+            ['Caçar', 'veados e coelhos fogem: cerque, use a lança ou, de longe, o arco'],
+            ['Pescar', 'com a vara, E na água; no "!", E de novo; depois segure E para manter o peixe na barra verde'],
+            ['Plantar', 'com a enxada, E no chão do seu terreno; botão direito planta; regue todo dia'],
+            ['L', 'todas as plantas: estação e tempo de cada uma'],
+            ['Amansar', 'quem sabe criar animais oferece grãos ou trigo, com E, até o bicho confiar'],
+        ]],
+        ['O mundo', [
+            ['Dois lados', 'Oeste e Leste, com um mar no meio. Dá para ir a pé pelo gelo do norte, ou de barco a vela'],
+            ['N', 'mapa: clareia por onde você passa. Clique nele para marcar um lugar'],
+            ['Trocas', 'não há dinheiro: o clã e as barracas trocam uma coisa por outra'],
+        ]],
+        ['Janelas', [
+            ['I ou Tab', 'bolsa'], ['C', 'criar'], ['K', 'saberes'], ['N', 'mapa'], ['L', 'plantas'],
+            ['Enter', 'conversar com todos'], ['Esc', 'fechar'], ['J', 'ligar ou desligar o som'],
         ]],
     ];
-
-    // The story, by the index the server sends (internal/game/job.go).
-    const GOALS = [
-        ['Conheça a prefeita', 'Siga a seta amarela até a Prefeita Ovis e aperte E perto dela. Se ela estiver em casa, bata na porta.'],
-        ['O primeiro trabalho', 'Escolha um serviço no quadro da praça e termine.'],
-        ['Uma noite de sono', 'Das 18h às 6h, durma na cama da sua casa.'],
-        ['O primeiro peixe', 'O Seu Nico, que passa o dia no lago a leste da praça, tem uma vara para você. Pesque alguma coisa.'],
-        ['Juntar dinheiro', 'Trabalhe e venda o que encontrar para poder comprar uma fazenda.'],
-        ['Sua própria fazenda', 'Entre numa fazenda à venda e aperte B.'],
-        ['As primeiras colheitas', 'Are a terra, plante, regue e faça 30 colheitas de qualquer planta.'],
-        ['Debaixo da terra', 'Desça até o andar 5 da mina, a leste da praça.'],
-        ['Companhia na fazenda', 'Compre uma galinha ou uma vaca no mercado e solte na fazenda.'],
-        ['Pronto para o frio', 'Consiga um casaco de frio.'],
-        ['O homem das neves', 'Vença um deles nas terras geladas.'],
-        ['A dama do pântano', 'Vença a dama de cabelos longos, nos pântanos.'],
-        ['O fundo da mina', 'Chegue ao andar 15.'],
-    ];
-    // Jobs by kind: title, how to do it, short reminder.
-    const JOBS = {
-        1: ['Limpar as ruas', (n) => 'Passe por cima dos ' + n + ' montes de lixo.', 'Recolha o lixo das ruas'],
-        2: ['Entregar uma encomenda', () => 'Busque o pacote no mercado e leve até a casa marcada.', 'Siga a seta amarela'],
-        3: ['Regar a horta', (n) => 'Regue ' + n + ' canteiros da Dona Flora com E. O regador é emprestado.', 'Use E nos canteiros marcados'],
-        4: ['Madeira para o Bento', (n) => 'Corte árvores fora da cidade e leve ' + n + ' madeiras ao carpinteiro.', 'Leve a madeira e fale com o Bento'],
-        5: ['Pedra para o Bento', (n) => 'Quebre rochas fora da cidade e leve ' + n + ' pedras ao carpinteiro.', 'Leve a pedra e fale com o Bento'],
-        6: ['Proteger as estradas', (n) => 'Vença ' + n + ' monstros fora da cidade.', 'Vença monstros fora da cidade'],
-        7: ['Lambaris para a Greta', (n) => 'Pesque ' + n + ' lambaris e leve à Greta, no mercado.', 'Leve os lambaris e fale com a Greta'],
-        8: ['Carvão para a Rosa', (n) => 'Traga ' + n + ' carvões da mina para a forja.', 'Leve o carvão e fale com a Rosa'],
-    };
-
-    // The village's rules, in the server's order (mist.go): what the board says
-    // and what whoever breaks them finds out.
-    const RULES = [
-        ['Às 23h, feche a porta. Não saia antes das 5h.', 'Foi às 23h que a encosta desceu sobre a aldeia velha. Quem estava na rua ainda procura a porta de casa. Quando vê alguém andando, vai atrás.'],
-        ['Não colha as flores vermelhas.', 'Ninguém plantou essas flores. Elas nasceram onde a terra parou: uma para cada pessoa que não foi encontrada.'],
-        ['Não aceite nada de quem não tem rosto.', 'Quando a última pessoa que se lembra de um rosto vai embora, ele se apaga. O presente é um pedido: lembre-se de mim.'],
-        ['O que está no altar é do altar.', 'As moedas pagam a travessia. Cada família deixou uma, para que os seus pudessem partir. As que faltam são de quem ainda anda por aqui.'],
-        ['Quando o sino tocar, não se mova.', 'O sino tocou tarde demais naquela noite. Quem correu, correu para a encosta. Quem parou para escutar viveu. Eles ainda obedecem ao sino.'],
-    ];
-    const LAST_WORD = 'Agora você sabe tudo o que a vila sabe. As regras não protegem os vivos dos mortos. Elas existem para deixá-los em paz.';
-    // Amulets: name, what it does, price in faith.
-    const CHARMS = {
-        1: ['Amuleto do Vento', 'Você anda um pouco mais rápido.', 40], 2: ['Amuleto da Calma', 'A névoa assusta metade.', 40],
-        3: ['Amuleto da Colheita', 'Às vezes, uma colheita rende mais um.', 60], 4: ['Amuleto do Vigor', 'Mais 20 de energia.', 60],
-        5: ['Amuleto da Lanterna', 'Sua luz alcança mais longe no escuro.', 25],
-    };
 
     // --- DOM helpers ---
     function el(tag, cls, kids) {
@@ -208,21 +140,30 @@ window.UI = (() => {
         n.style.backgroundImage = 'url(' + Art.iconURL(id) + ')';
         return n;
     }
+    const knowIcon = (id) => itemIcon(Art.KNOW_ICON[id] || 95);
+    // counted: an icon with how many, red when there aren't enough.
+    function counted(it, have) {
+        const n = el('span', 'need' + (have === undefined || have >= it.count ? '' : ' miss'), [itemIcon(it.item), have === undefined ? '×' + it.count : Math.min(have, 999) + '/' + it.count]);
+        n.title = itemName(it.item);
+        return n;
+    }
+    const has = (id) => (S && S.bag.get(id)) || 0;
+    function meter(cls, have, need, text) {
+        const fill = el('i');
+        fill.style.width = 100 * Math.min(1, have / need) + '%';
+        return el('div', 'bar ' + cls, [fill, el('span', '', [text])]);
+    }
 
-    // The red seal of the village, for titles and windows.
+    // The seal of the game, for the title and the windows: a hand painted on rock.
     (() => {
         const k = document.createElement('canvas'); k.width = k.height = 96;
         const c = k.getContext('2d'); c.lineCap = c.lineJoin = 'round';
-        c.fillStyle = '#b8382e'; c.beginPath(); c.roundRect(5, 5, 86, 86, 13); c.fill();
-        c.strokeStyle = '#f6efdf'; c.lineWidth = 3; c.beginPath(); c.roundRect(12, 12, 72, 72, 8); c.stroke();
-        c.save(); c.translate(48, 50); Art.kanji(c, 'mountain', 0, 0, 23, '#f6efdf', 8); c.restore();
+        c.fillStyle = '#b8562e'; c.beginPath(); c.ellipse(48, 48, 44, 42, 0.2, 0, 7); c.fill();
+        c.strokeStyle = c.fillStyle = '#f6e9d2'; c.lineWidth = 9;
+        for (const [x, y, x1, y1] of [[36, 52, 24, 30], [43, 48, 39, 20], [51, 48, 54, 19], [58, 51, 67, 26], [58, 64, 76, 50]]) { c.beginPath(); c.moveTo(x, y); c.lineTo(x1, y1); c.stroke(); }
+        c.beginPath(); c.ellipse(47, 63, 16, 17, 0, 0, 7); c.fill();
         document.documentElement.style.setProperty('--seal', 'url(' + k.toDataURL() + ')');
     })();
-    function charmIcon(id) {
-        const k = el('canvas', 'icon'); k.width = k.height = 128;
-        const c = k.getContext('2d'); c.scale(4, 4); c.translate(16, 17); c.lineCap = c.lineJoin = 'round'; Art.charm(c, id);
-        return k;
-    }
 
     // person draws a character on a canvas. crop: 'head' or 'full'.
     function paintPerson(canvas, look, crop, pose) {
@@ -240,11 +181,6 @@ window.UI = (() => {
         return k;
     }
 
-    const SEASONS = ['primavera', 'verão', 'outono', 'inverno'];
-    const WEATHERS = ['Sol', 'Nublado', 'Chuva', 'Tempestade', 'Neve', 'Neblina'];
-
-    let on = {}; // handlers from main.js
-
     // =====================================================================
     // HUD
     // =====================================================================
@@ -256,367 +192,126 @@ window.UI = (() => {
         return true;
     }
 
-    function start(handlers) {
+    function start(handlers, world) {
         on = handlers;
-        const bar = (cls) => {
-            const fill = el('i'), text = el('span');
-            return { root: el('div', 'bar ' + cls, [fill, text]), fill, text };
-        };
+        W = world;
         hud.face = el('canvas', 'face'); hud.face.width = hud.face.height = 128;
-        hud.name = el('b'); hud.level = el('span', 'level');
-        hud.hp = bar('hp'); hud.xp = bar('xp'); hud.calm = bar('calm');
-        const status = button('panel status', [hud.face, el('div', 'stats', [el('div', 'who', [hud.name, hud.level]), hud.hp.root, hud.calm.root, hud.xp.root])],
+        hud.name = el('b'); hud.era = el('span', 'level');
+        const fill = el('i'), text = el('span');
+        hud.hp = { root: el('div', 'bar hp', [fill, text]), fill, text };
+        hud.state = el('div', 'state');
+        const status = button('panel status', [hud.face, el('div', 'stats', [el('div', 'who', [hud.name]), hud.era, hud.hp.root, hud.state])],
             () => openMenu('look'), 'Seu personagem');
 
-        hud.sky = el('i', 'sky'); hud.time = el('b'); hud.money = el('span'); hud.debt = el('small', 'debt');
+        hud.sky = el('i', 'sky'); hud.time = el('b');
         hud.date = el('span'); hud.weather = el('span');
-        const clock = el('div', 'panel clock', [hud.sky, hud.time, el('div', 'date', [hud.date, hud.weather]),
-            el('div', 'money', [hud.money, hud.debt])]);
+        const clock = el('div', 'panel clock', [hud.sky, hud.time, el('div', 'date', [hud.date, hud.weather])]);
 
-        hud.goal = el('div', 'panel goal');
+        hud.goal = button('panel goal', [], () => openMenu('know'), 'Próximas descobertas');
         hud.toast = el('div', 'toast');
         hud.prompt = el('div', 'prompt');
-        hud.cold = el('div', 'cold', ['Que frio! Compre um casaco no mercado.']);
+        hud.cold = el('div', 'cold', ['Que frio! Sem roupa de peles não dá para ficar aqui.']);
         hud.hotbar = el('div', 'panel hotbar');
-        const dock = el('div', 'dock', [
-            button('dockbtn', ['Mochila', el('kbd', '', ['I'])], () => toggleMenu('bag')),
-            button('dockbtn', ['Criar', el('kbd', '', ['C'])], () => toggleMenu('craft')),
-            button('dockbtn', ['Mapa', el('kbd', '', ['N'])], () => toggleMenu('map')),
-            button('dockbtn', ['Moradores', el('kbd', '', ['V'])], () => toggleMenu('folk')),
-            button('dockbtn', ['Regras', el('kbd', '', ['R'])], () => toggleMenu('rules')),
-            button('dockbtn', ['?'], () => toggleMenu('help'), 'Ajuda'),
-        ]);
-        hud.root = el('div', '', [status, hud.goal, hud.toast, clock, hud.cold, el('div', 'bottom', [hud.prompt, hud.hotbar]), dock]);
+        const dockTab = (id, label, key) => button('dockbtn', [label, el('kbd', '', [key])], () => { closePopup(); toggleMenu(id); });
+        const dock = el('div', 'dock', [dockTab('bag', 'Bolsa', 'I'), dockTab('craft', 'Criar', 'C'), dockTab('know', 'Saberes', 'K'), dockTab('map', 'Mapa', 'N'),
+            button('dockbtn', ['?'], () => { closePopup(); toggleMenu('help'); }, 'Ajuda')]);
+        hud.root = el('div', '', [el('div', 'topleft', [status, hud.goal]), hud.toast, clock, hud.cold, el('div', 'bottom', [hud.prompt, hud.hotbar]), dock]);
         hud.root.id = 'hud';
         document.body.append(hud.root);
     }
 
     // update refreshes the HUD from the game state; cheap to call every frame.
     function update(s) {
-        if (changed('look', s.look)) paintPerson(hud.face, Art.decodeLook(s.look), 'head');
+        S = s;
+        if (changed('look', s.look + s.wear + s.side)) paintPerson(hud.face, Art.dressed(s.look, s.wear, s.side), 'head');
         if (changed('name', s.name)) hud.name.textContent = s.name || 'Visitante';
-        if (changed('level', s.level)) hud.level.textContent = 'Nível ' + s.level;
+        if (changed('era', s.know.era)) hud.era.textContent = W.eras[s.know.era] || '';
         const hp = Math.max(0, s.hp);
         if (changed('hp', hp + '/' + s.maxHP)) {
             hud.hp.fill.style.width = 100 * hp / s.maxHP + '%';
             hud.hp.text.textContent = hp + ' / ' + s.maxHP + ' de energia';
             hud.hp.root.classList.toggle('low', hp < s.maxHP * 0.3);
         }
-        if (changed('calm', s.calm + '/' + s.spirit.quiet)) {
-            hud.calm.fill.style.width = s.calm + '%';
-            hud.calm.text.textContent = s.calm > 70 ? 'calma' : s.calm > 40 ? 'inquietação' : s.calm > 0 ? 'medo' : 'pânico';
-            hud.calm.root.classList.toggle('low', s.calm <= 40);
-            hud.calm.root.style.display = s.spirit.quiet ? 'none' : '';
-        }
-        if (changed('xp', s.xp + '/' + s.xpNeed)) {
-            hud.xp.fill.style.width = 100 * s.xp / s.xpNeed + '%';
-            hud.xp.text.textContent = s.xp + ' / ' + s.xpNeed + ' de experiência';
-        }
-        if (changed('money', s.money)) hud.money.textContent = '$ ' + s.money;
-        if (changed('debt', s.debt)) hud.debt.textContent = s.debt ? 'deve $ ' + s.debt : '';
+        if (changed('state', s.chill > 0)) hud.state.textContent = s.chill > 0 ? 'Com frio! Procure fogo' : '';
         if (changed('date', s.sky.day + '/' + s.sky.season)) hud.date.textContent = 'Dia ' + s.sky.day + ' de ' + SEASONS[s.sky.season];
-        if (changed('weather', s.sky.weather + '/' + s.floor + '/' + s.spirit.festival)) {
-            hud.weather.textContent = s.floor ? 'Mina, andar ' + s.floor : s.spirit.festival ? 'Noite das Lanternas' : WEATHERS[s.sky.weather];
+        if (changed('weather', s.sky.weather + '/' + s.here)) {
+            hud.weather.textContent = (s.here ? 'Leste' : 'Oeste') + ' · ' + WEATHERS[s.sky.weather];
             hud.sky.classList.toggle('dull', s.sky.weather !== 0);
         }
         const min = Math.floor(s.time * 144) * 10;
         if (changed('time', min)) {
             hud.time.textContent = String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
             hud.sky.classList.toggle('night', s.time < 6 / 24 || s.time >= 19 / 24);
+            if (min === 1120 && !s.home) toast('Está escurecendo', 'Fique perto do fogo');
         }
         if (changed('prompt', s.prompt || '')) {
             hud.prompt.textContent = s.prompt || '';
             hud.prompt.classList.toggle('show', !!s.prompt);
         }
-        if (changed('cold', s.cold)) hud.cold.classList.toggle('show', s.cold);
+        if (changed('cold', s.chill >= 1)) hud.cold.classList.toggle('show', s.chill >= 1);
         if (changed('slots', s.slots.map((x) => x.item + ':' + (s.bag.get(x.item) || 0)).join() + '|' + s.active)) drawHotbar(s);
-        const j = s.job, g = s.goal;
-        if (g && changed('goal', [g.goal, g.have, g.need, j && [j.kind, j.have, j.need, s.bag.get(JOB_ITEM[j.kind]) || 0]].join())) drawGoal(s);
-        state = s;
-        if (changed('forge', s.forge)) refresh();
+        if (know !== s.know) { know = s.know; drawGoal(); }
+        if (tab === 'craft' && performance.now() > nearAt) {
+            nearAt = performance.now() + 300;
+            const near = [...s.stations()].sort().join();
+            if (near !== nearNow) { nearNow = near; render(); }
+        }
         if (tab === 'map' && performance.now() > mapAt) { mapAt = performance.now() + 200; paintMap(); }
     }
-    let state = null;
+    let know = null, nearAt = 0, nearNow = '';
 
-    // drawGoal shows the step of the story and the current job.
-    const JOB_ITEM = { 4: 1, 5: 2, 7: 34, 8: 43 };
-    function drawGoal(s) {
-        const kids = [], g = GOALS[s.goal.goal], j = s.job;
-        const progress = (have, need, text) => {
-            const fill = el('i'); fill.style.width = 100 * Math.min(1, have / need) + '%';
-            return el('div', 'bar xp', [fill, el('span', '', [text])]);
-        };
-        if (j) {
-            const have = JOB_ITEM[j.kind] ? Math.min(j.need, s.bag.get(JOB_ITEM[j.kind]) || 0) : j.have;
-            kids.push(el('b', 'jobline', [JOBS[j.kind][0]]), el('p', '', [JOB_ITEM[j.kind] && have < j.need ? JOBS[j.kind][1](j.need) : JOBS[j.kind][2]]), progress(have, j.need, have + ' de ' + j.need + ' · paga $ ' + j.pay));
-        }
-        if (g) {
-            kids.push(el('b', '', [g[0]]));
-            if (!j) kids.push(el('p', '', [g[1]]));
-            if (s.goal.need > 1) kids.push(progress(s.goal.have, s.goal.need, (s.goal.goal === 4 ? '$ ' : '') + s.goal.have + ' de ' + s.goal.need));
-        }
-        hud.goal.replaceChildren(...kids);
+    // --- Discoveries ---
+    const lacks = (k) => k.needs.filter((n) => !S.know.known.has(n));
+    const done = (k) => k.practice.reduce((t, p) => t + Math.min(1, (S.know.did[p.key] || 0) / p.n), 0) / k.practice.length;
+    // nextIdeas lists what can be learned now, the closest first.
+    const nextIdeas = () => W.tree.filter((k) => !S.know.known.has(k.id) && !lacks(k).length).sort((a, b) => done(b) - done(a) || a.era - b.era || a.id - b.id);
+    function drawGoal() {
+        const kids = nextIdeas().slice(0, 3).map((k) => el('div', 'idea', [knowIcon(k.id), el('div', 'grow', [el('b', '', [k.name]),
+            ...k.practice.map((p) => { const have = Math.min(p.n, S.know.did[p.key] || 0); return el('p', have >= p.n ? 'ok' : '', [p.text, el('em', '', [have + '/' + p.n])]); })])]));
+        hud.goal.replaceChildren(...(kids.length ? [el('small', '', ['Próximas descobertas']), ...kids] : []));
         hud.goal.classList.toggle('show', kids.length > 0);
     }
-    let toastTimer = 0;
-    function goalDone(i) {
-        if (GOALS[i]) toast('Objetivo concluído', GOALS[i][0]);
-    }
+
     // toast shows a short title in the middle of the screen for a moment. When
-    // several come at once, each has its turn.
-    const waiting = [];
-    let toastAt = -9999;
-    function toast(small, big, icon) {
-        if (performance.now() < toastAt + 2600 || waiting.length) {
-            if (waiting.push([small, big, icon]) === 1) setTimeout(nextToast, Math.max(0, toastAt + 2600 - performance.now()));
+    // several come at once, they wait for each other.
+    let toastTimer = 0, toastAt = -9999, waiting = [];
+    function toast(small, big, icon, more) {
+        if (performance.now() - toastAt < 2500 || waiting.length) {
+            waiting.push([small, big, icon, more]);
+            if (waiting.length === 1) setTimeout(nextToast, 2600);
             return;
         }
-        showToast(small, big, icon);
+        showToast(small, big, icon, more);
     }
     function nextToast() {
         if (waiting.length) showToast(...waiting.shift());
         if (waiting.length) setTimeout(nextToast, 2600);
     }
-    function showToast(small, big, icon) {
+    function showToast(small, big, icon, more) {
         toastAt = performance.now();
-        hud.toast.replaceChildren(...(icon ? [itemIcon(icon)] : []), el('small', '', [small]), el('b', '', [big]));
+        hud.toast.replaceChildren(...(icon ? [itemIcon(icon)] : []), el('small', '', [small]), el('b', '', [big]), ...(more ? [el('small', '', [more])] : []));
         hud.toast.classList.add('show');
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => hud.toast.classList.remove('show'), 4500);
     }
-
-    const caught = (item, price) => toast('Você pescou', itemName(item) + (price ? ' ($ ' + price + ')' : ''), item);
-
-    // --- Job board ---
-    let boardBox = null;
-    function showBoard(offers, job) {
-        closeBoard();
-        const rows = offers.map((o) => {
-            const [title, how] = JOBS[o.kind], mine = job && job.kind === o.kind;
-            const b = button('main' + (mine ? ' quit' : ''), [mine ? 'Desistir' : o.done ? 'Feito hoje' : 'Aceitar'], () => { on.job(mine ? 0 : o.kind); closeBoard(); });
-            b.disabled = !mine && (o.done || !!job);
-            return el('div', 'offer' + (b.disabled ? ' no' : ''), [el('div', 'grow', [el('b', '', [title]), el('p', '', [how(o.need)])]), el('span', 'pay', ['$ ' + o.pay]), b]);
-        });
-        boardBox = el('div', 'overlay show', [el('div', 'panel window boardbox', [
-            el('div', 'chead', [el('span', '', ['Quadro de empregos']), button('', ['Fechar'], closeBoard)]), ...rows,
-            el('p', 'chint', [job ? 'Termine o trabalho atual antes de aceitar outro.' : 'Um trabalho por vez. Amanhã há vagas novas.'])])]);
-        document.body.append(boardBox);
-    }
-    // showMine asks which floor to go to.
-    function showMine(m) {
-        closeBoard();
-        const go = (f, label) => button('main big' + (f ? '' : ' quit'), [label || (f ? 'Andar ' + f : 'Sair para a cidade')], () => { on.mine(f); closeBoard(); });
-        const next = m.here ? 'Você está no andar ' + m.here + '.' : m.deepest ? 'Você já chegou ao andar ' + m.deepest + '.' : 'Leve uma picareta, comida e uma espada. É escuro lá embaixo!';
-        boardBox = el('div', 'overlay show', [el('div', 'panel window minebox', [
-            el('div', 'chead', [el('span', '', ['Mina']), button('', ['Fechar'], closeBoard)]), el('p', '', [next]),
-            el('div', 'floors', m.floors.map((f) => go(f))),
-            el('p', 'chint', [m.deepest < 5 ? 'Chegue ao andar 5 para poder voltar direto a ele.' : 'Cada parada fica a cinco andares da outra.'])])]);
-        document.body.append(boardBox);
-    }
-    function closeBoard() { if (boardBox) { boardBox.remove(); boardBox = null; atShrine = false; } }
-
-    // --- The shrine and the stranger ---
-    let atShrine = false;
-    const faithOf = (item) => (item === 91 ? 15 : Math.max(1, Math.min(20, Math.floor((state.sell.get(item) || 0) / 6)))) * (state.spirit.festival ? 2 : 1); // OfferingFaith in the server
-    function showShrine() {
-        const s = state, sp = s.spirit, old = boardBox && atShrine && boardBox.querySelector('.gifts'), top = old ? old.scrollTop : 0;
-        closeBoard();
-        atShrine = true;
-        const gifts = [...s.bag].filter(([id, n]) => n > 0 && s.sell.has(id)).sort((a, b) => faithOf(b[0]) - faithOf(a[0]) || a[0] - b[0]);
-        const grid = el('div', 'gifts', gifts.map(([id, n]) => button('slot', [itemIcon(id), el('small', 'faith', ['+' + faithOf(id)]), el('em', '', [String(n)])], () => on.shrine('offer', id), 'Oferecer ' + itemName(id) + ': +' + faithOf(id) + ' de fé')));
-        const pray = button('main', [sp.prayed ? 'Você já rezou hoje' : 'Rezar'], () => on.shrine('pray')); pray.disabled = !!sp.prayed;
-        const take = button('main quit', [sp.took ? 'O prato está vazio' : 'Pegar as moedas'], () => on.shrine('take')); take.disabled = !!sp.took;
-        const charms = Object.entries(CHARMS).map(([id, [name, what, price]]) => {
-            const mine = sp.owned.includes(+id), worn = sp.worn.includes(+id);
-            const b = button('main' + (worn ? ' quit' : ''), [worn ? 'Tirar' : mine ? 'Usar' : price + ' de fé'], () => on.shrine(mine ? 'wear' : 'buy', +id));
-            b.disabled = !mine && sp.faith < price;
-            return el('div', 'offer' + (worn ? ' worn' : ''), [charmIcon(+id), el('div', 'grow', [el('b', '', [name]), el('p', '', [what])]), b]);
-        });
-        boardBox = el('div', 'overlay show', [el('div', 'panel window shrinebox', [
-            el('div', 'chead', [el('span', '', ['Altar da montanha']), el('b', 'faithnow', [sp.faith + ' de fé']), button('', ['Fechar'], closeBoard)]),
-            el('div', 'cols', [
-                el('div', 'grow', [el('h3', '', ['Oferendas']), el('p', 'chint left', [sp.festival ? 'Noite das Lanternas: tudo vale o dobro. Cada oferenda também acalma.' : 'O que você deixa aqui vira fé e acalma. Quanto mais valioso, mais fé.']),
-                    gifts.length ? grid : el('p', 'dlgline', ['Você não tem nada para oferecer.']),
-                    el('div', 'altar', [pray, ...(sp.quiet ? [] : [take])]), ...(sp.quiet ? [] : [el('p', 'chint left', ['Há $ 30 em moedas velhas no prato. O que está no altar é do altar.'])])]),
-                el('div', 'grow', [el('h3', '', ['Amuletos']), el('p', 'chint left', ['Dá para usar dois ao mesmo tempo.']), ...charms])])])]);
-        document.body.append(boardBox);
-        const list = boardBox.querySelector('.gifts'); if (list) list.scrollTop = top;
-    }
-    function showStranger() {
-        closeBoard();
-        const face = el('canvas', 'person'); face.width = face.height = 300;
-        const c = face.getContext('2d'); c.lineCap = c.lineJoin = 'round'; c.scale(3.9, 3.9); c.translate(36, 76); Art.stranger(c, 1, 'down');
-        const say = (what) => () => { on.shrine(what); closeBoard(); };
-        boardBox = el('div', 'overlay talk show', [el('div', 'panel window talkbox odd', [face, el('div', 'grow', [
-            el('div', 'chead', [el('span', '', ['Quem espera na névoa']), button('', ['Afastar-se'], closeBoard)]),
-            el('p', 'dlgline', ['Alguém estende um embrulho de seda. Debaixo do guarda-chuva, onde devia haver um rosto, não há nada.']),
-            el('div', 'talkfoot', [button('main', ['Recusar com uma reverência'], say('refuse')), button('main quit', ['Aceitar o embrulho'], say('accept'))])])])]);
-        document.body.append(boardBox);
-    }
-    // refreshSpirit redraws whatever shows faith, amulets or rules.
-    function refreshSpirit(spirit) {
-        if (!state) return;
-        state.spirit = spirit;
-        if (atShrine) showShrine();
-        if (tab === 'rules') render();
-    }
-    function ruleBroken(i) { toast('Você quebrou uma regra da vila', 'Uma história se revelou (R)'); if (RULES[i] && state) state.spirit.broke |= 1 << i; }
-    function rulesTab() {
-        const sp = state.spirit, knows = RULES.map((r, i) => !!(sp.broke >> i & 1)), n = knows.filter(Boolean).length;
-        const quiet = button('main' + (sp.quiet ? ' quit' : ''), [sp.quiet ? 'Trazer a névoa de volta' : 'Ligar o modo tranquilo'], () => on.shrine('quiet', sp.quiet ? 0 : 1));
-        return el('div', 'rules', [el('h2', '', ['Regras de Kirimori']),
-            ...RULES.map(([rule, story], i) => el('div', 'rule' + (knows[i] ? ' broken' : ''), [el('i', '', [['一', '二', '三', '四', '五'][i]]), el('div', 'grow', [el('b', '', [rule]), el('p', '', [knows[i] ? story : '. . .'])])])),
-            n === RULES.length ? el('p', 'lastword', [LAST_WORD]) : el('p', 'chint', [n ? n + ' de 5 histórias descobertas.' : 'A vila não explica as regras. Só quem quebra uma descobre o motivo.']),
-            el('div', 'quietbox', [el('p', 'grow', [sp.quiet ? 'Modo tranquilo ligado: para você não há névoa, vultos nem sino.' : 'Prefere só plantar e pescar? O modo tranquilo tira a névoa, os vultos e o medo, só para você.']), quiet])]);
-    }
-
-    // --- Residents ---
-    // What each one does for friends with 5 hearts or more (friend.go).
-    const PERKS = {
-        1: 'Seus trabalhos pagam 20% a mais', 2: '10% de desconto no mercado', 3: 'Metade da conta do hospital', 4: 'Uma madeira a mais por árvore',
-        5: 'Suas colheitas rendem mais', 6: 'Os peixes mordem mais depressa', 7: 'Suas ferramentas duram 50% mais',
-    };
-    const PERK_HEARTS = 5;
-    const heartURL = {};
-    function heartIcon(full) {
-        if (!heartURL[full]) {
-            const k = document.createElement('canvas'); k.width = k.height = 48;
-            const c = k.getContext('2d'); c.scale(1.9, 1.9); c.translate(12.6, 13.4); Art.heart(c, full);
-            heartURL[full] = 'url(' + k.toDataURL() + ')';
-        }
-        const n = el('i', 'heart'); n.style.backgroundImage = heartURL[full];
-        return n;
-    }
-    function heartsRow(points) {
-        const full = Math.floor(points / 100), row = el('span', 'hearts');
-        for (let i = 0; i < 10; i++) {
-            const heart = heartIcon(i < full);
-            if (i === full && points % 100) { const part = heartIcon(true); part.style.clipPath = 'inset(0 ' + (88 - points % 100 * 0.76) + '% 0 0)'; heart.append(part); }
-            row.append(heart);
-        }
-        row.title = full + ' de 10 corações';
-        row.setAttribute('role', 'img'); row.setAttribute('aria-label', row.title);
-        return row;
-    }
-    const lookOf = (npc) => Art.NPC_LOOKS[(npc - 1) % Art.NPC_LOOKS.length];
-
-    // showTalk is the conversation window: what they say, how close the player
-    // is to them and, once a day, a present.
-    let talkBox = null;
-    function closeTalk() { if (talkBox) { talkBox.remove(); talkBox = null; on.talkClosed(); } }
-    function showTalk(m) {
-        closeBoard();
-        if (talkBox) talkBox.remove();
-        const lines = el('div', '', m.lines.map((l) => el('p', 'dlgline', [l.replace(/\$ /g, '$\u00a0')])));
-        if (m.item) lines.append(el('p', 'got', [itemIcon(m.item), 'Você ganhou: ' + itemName(m.item)]));
-        const up = m.up ? el('b', m.up > 0 ? 'up' : 'up bad', [m.up > 0 ? 'Amizade +' + m.up : 'Amizade −' + -m.up]) : '';
-        const foot = el('div', 'talkfoot', [heartsRow(m.points), up]);
-        if (m.can_gift) foot.append(button('main', ['Dar um presente'], () => pickGift(m, lines, foot)));
-        talkBox = el('div', 'overlay talk show', [el('div', 'panel window talkbox', [person(lookOf(m.npc), 'head', 300),
-            el('div', 'grow', [el('div', 'chead', [el('span', '', [m.name]), button('', ['Fechar'], closeTalk)]), lines, foot])])]);
-        document.body.append(talkBox);
-    }
-    function pickGift(m, lines, foot) {
-        const known = (state.friends.get(m.npc) || {}).likes || [];
-        const items = [...state.bag].filter(([id, n]) => n > 0 && state.sell.has(id)).sort((a, b) => known.includes(b[0]) - known.includes(a[0]) || a[0] - b[0]);
-        foot.lastChild.remove();
-        if (!items.length) { lines.replaceChildren(el('p', 'dlgline', ['Você não tem nada na mochila que sirva de presente.'])); return; }
-        lines.replaceChildren(el('p', 'chint', ['Escolha o que dar. É um presente por dia.']), el('div', 'gifts', items.map(([id, n]) => {
-            const b = button('slot', [itemIcon(id), el('em', '', [String(n)])], () => on.gift(m.npc, id), itemName(id) + (known.includes(id) ? ' (gosta muito)' : ''));
-            if (known.includes(id)) b.append(heartIcon(true));
-            return b;
-        })));
-    }
-
-    function folkTab() {
-        const s = state;
-        return el('div', 'folk', s.npcs.map((n) => {
-            const f = s.friends.get(n.id) || { points: 0 }, met = !!f.met, perk = f.points >= PERK_HEARTS * 100;
-            const info = [el('div', 'who', [el('b', '', [n.name]), el('span', 'at', [f.at || ''])]),
-                el('div', 'who', [heartsRow(f.points), button('find', ['Encontrar'], () => { on.find(n.id); closeMenu(); }, 'Mostrar o caminho até ' + n.name)])];
-            if (!met) info.push(el('p', '', ['Vocês ainda não conversaram.']));
-            else {
-                const today = f.talked && f.gave ? 'Hoje vocês já conversaram e você deu um presente.' : f.talked ? 'Hoje vocês já conversaram. Falta um presente!' : f.gave ? 'Hoje você já deu um presente.' : 'Vocês ainda não se falaram hoje.';
-                info.push(el('p', '', [today]), el('p', '', ['Aniversário: dia ' + n.day + ' ' + (n.season === 0 ? 'da ' : 'do ') + SEASONS[n.season]]));
-                info.push(f.likes ? el('p', 'likes', ['Gosta de ', ...f.likes.map((id) => { const i = itemIcon(id); i.title = itemName(id); return i; })]) : el('p', '', ['Você ainda não sabe do que gosta.']));
-            }
-            info.push(el('p', 'perk' + (perk ? ' on' : ''), [perk ? PERKS[n.id] + '.' : met ? 'Com ' + PERK_HEARTS + ' corações: ' + PERKS[n.id].toLowerCase() + '.' : '']));
-            return el('div', 'resident' + (met ? '' : ' new'), [person(lookOf(n.id), 'head', 200), el('div', 'grow', info)]);
-        }));
-    }
-    function refreshFolk() { if (tab === 'folk') render(); }
-
-    // --- Map ---
-    let mapAt = 0, mapCanvas = null, land = null;
-    const LAND = { p: '#8fa56c', f: '#4d6b4a', q: '#918f88', c: '#8d7359', s: '#e3e8e8', m: '#535f47', w: '#3f6c78', r: '#d3c4a2', g: '#9bb074' };
-    function mapTab() {
-        mapCanvas = el('canvas', 'map');
-        mapCanvas.width = mapCanvas.height = 1024;
-        const key = (color, text) => { const i = el('i'); i.style.background = color; return el('p', '', [i, text]); };
-        const house = state.map.zones.find((z) => z.type === 3 && state.myName && z.owner === state.myName);
-        return el('div', 'cols mapcols', [mapCanvas, el('div', 'legend', [
-            el('h3', '', ['Mapa']), key('#e23f35', 'Você'), key('#3f7fd0', 'Outros jogadores por perto'), key('#e58bb0', 'Moradores'), key('#ffcf4d', 'Para onde ir'),
-            key('#7fdc5a', 'Sua fazenda e sua casa'), key('#fff3c4', 'Fazendas à venda'), key('#c9826b', 'Fazendas com dono'),
-            el('p', '', [house ? 'Sua casa na cidade é a número ' + house.id + '.' : 'Com uma conta, você ganha uma casa na cidade.']),
-            el('p', '', ['O branco é neve, o verde escuro é floresta, o marrom esverdeado é pântano.']),
-        ])]);
-    }
-    function paintMap() {
-        const m = state.map, c = mapCanvas.getContext('2d'), k = mapCanvas.width / m.w;
-        if (!land) {
-            const n = m.w / m.cell;
-            land = document.createElement('canvas'); land.width = n; land.height = m.h / m.cell;
-            const l = land.getContext('2d');
-            for (let i = 0; i < m.cells.length; i++) { l.fillStyle = LAND[m.cells[i]]; l.fillRect(i % n, Math.floor(i / n), 1, 1); }
-        }
-        c.imageSmoothingEnabled = true;
-        c.drawImage(land, 0, 0, mapCanvas.width, m.h * k);
-        c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-        const text = (t, x, y, size) => { c.font = '700 ' + size + 'px "Noto Serif", Georgia, serif'; c.lineWidth = 5; c.strokeStyle = 'rgba(255,250,235,0.9)'; c.strokeText(t, x, y); c.fillStyle = '#2b2730'; c.fillText(t, x, y); };
-        for (const z of m.zones) {
-            if (z.type !== 2) continue;
-            const mine = state.myName && z.owner === state.myName, x = z.min_tx * k, y = z.min_ty * k, w = (z.max_tx - z.min_tx + 1) * k, h = (z.max_ty - z.min_ty + 1) * k;
-            c.fillStyle = mine ? '#7fdc5a' : z.owner ? '#c9826b' : '#fff3c4';
-            c.globalAlpha = 0.75; c.fillRect(x, y, w, h); c.globalAlpha = 1;
-            c.strokeStyle = '#7a5236'; c.lineWidth = 2.5; c.strokeRect(x, y, w, h);
-            c.fillStyle = '#7a5236'; c.fillRect((z.gate_tx - 1) * k, z.gate_ty * k - 2, 3 * k, 5);
-        }
-        for (const b of m.buildings) {
-            const z = b.kind === 1 && m.zones.find((q) => q.id === b.zone), mine = z && state.myName && z.owner === state.myName;
-            c.fillStyle = mine ? '#7fdc5a' : b.kind > 2 ? '#5a7fa8' : '#b5563f'; c.strokeStyle = '#2b2730'; c.lineWidth = mine ? 2.5 : 1.2;
-            c.fillRect(b.tx * k, b.ty * k, b.w * k, b.h * k); c.strokeRect(b.tx * k, b.ty * k, b.w * k, b.h * k);
-        }
-        for (const z of m.zones) {
-            if (z.type !== 2) continue;
-            const x = (z.min_tx + z.max_tx + 1) / 2 * k, y = z.min_ty * k, h = (z.max_ty - z.min_ty + 1) * k;
-            text(String(z.id - 100), x, y + h * 0.3, 26);
-            if (z.owner) text(z.owner.length > 12 ? z.owner.slice(0, 11) + '…' : z.owner, x, y + h * 0.75, 17);
-        }
-        const mid = m.w / 2 * k;
-        text('Kirimori', mid, m.h / 2 * k + 6, 24);
-        const altar = m.buildings.find((b) => b.kind === 10);
-        if (altar) text('⛩', (altar.tx + altar.w / 2) * k, altar.ty * k - 8, 26);
-        const dot = (x, y, r, color) => { c.beginPath(); c.arc(x / 32 * k, y / 32 * k, r, 0, 7); c.fillStyle = color; c.fill(); c.strokeStyle = '#fffaf0'; c.lineWidth = 3; c.stroke(); };
-        const shaft = m.buildings.find((b) => b.kind === 6);
-        if (state.floor && shaft) { // underground: show the way in
-            dot((shaft.tx + shaft.w / 2) * 32, (shaft.ty + shaft.h) * 32, 10, '#e23f35');
-            return;
-        }
-        for (const n of state.npcs) if (n.x !== undefined && !n.inside) dot(...state.outdoors(n.x, n.y), 7, '#e58bb0');
-        for (const o of state.others.values()) dot(...state.outdoors(o.x, o.y), 7, '#3f7fd0');
-        if (state.guide) dot(...state.outdoors(...state.guide), 9, '#ffcf4d');
-        dot(...state.outdoors(state.me.x, state.me.y), 10, '#e23f35');
+    // learned tells of a new idea, and what it is good for.
+    function learned(m) {
+        const k = knowOf(m.know);
+        if (!k) return;
+        const made = [...new Set(W.recipes.filter((r) => r.know === k.id).map((r) => itemName(r.out.item).toLowerCase()))];
+        toast(['Você descobriu', (m.from || 'Alguém') + ' ensinou você', 'Você aprendeu com o livro', 'O raio mostrou'][m.how] || 'Você aprendeu', k.name, Art.KNOW_ICON[k.id],
+            made.length ? 'C: fazer ' + made.slice(0, 3).join(', ') : '');
     }
 
     function drawHotbar(s) {
         // Ten at a time: the ones next to the chosen slot.
+        hud.hotbar.style.display = s.slots.length ? '' : 'none';
         const from = Math.floor(s.active / 10) * 10, page = s.slots.slice(from, from + 10);
         const blank = Array.from({ length: 10 - page.length }, () => el('span', 'slot blank'));
         const pages = s.slots.length > 10 ? [el('span', 'pages', [from / 10 + 1 + '/' + Math.ceil(s.slots.length / 10)])] : [];
         hud.hotbar.replaceChildren(...page.map((slot, k) => {
-            const i = from + k;
-            const n = s.bag.get(slot.item) || 0;
-            const b = button('slot' + (i === s.active ? ' on' : '') + (n ? '' : ' empty'),
+            const i = from + k, n = s.bag.get(slot.item) || 0;
+            const b = button('slot' + (i === s.active ? ' on' : '') + (n ? '' : ' out'),
                 [el('small', '', [String((i + 1) % 10)]), itemIcon(slot.item)], () => on.slot(i), itemName(slot.item));
             if (n) b.append(el('em', '', [String(n)]));
             b.tabIndex = -1;
@@ -627,10 +322,12 @@ window.UI = (() => {
     // =====================================================================
     // Menu window
     // =====================================================================
-    const TABS = [['bag', 'Mochila'], ['craft', 'Criar'], ['map', 'Mapa'], ['folk', 'Moradores'], ['plants', 'Plantas'], ['rules', 'Regras'], ['look', 'Personagem'], ['help', 'Ajuda']];
-    let menu = null, tab = '', picked = 0, creator = null;
+    const TABS = [['bag', 'Bolsa'], ['craft', 'Criar'], ['know', 'Saberes'], ['map', 'Mapa'], ['plants', 'Plantas'], ['look', 'Personagem'], ['help', 'Ajuda']];
+    let menu = null, tab = '', picked = 0, creator = null, bench = 0;
 
-    function openMenu(name) {
+    // openMenu opens a tab. For the craft tab, at is the station being used.
+    function openMenu(name, at) {
+        bench = at || 0;
         if (!menu) {
             const tabs = TABS.map(([id, label]) => button('tab', [label], () => openMenu(id)));
             const body = el('div', 'body');
@@ -639,10 +336,12 @@ window.UI = (() => {
             menu.root.addEventListener('mousedown', (e) => { if (e.target === menu.root) closeMenu(); });
             document.body.append(menu.root);
         }
+        if (!S) return;
         tab = name;
         TABS.forEach(([id], i) => menu.tabs[i].classList.toggle('on', id === name));
         stopCreator();
         menu.root.classList.add('show');
+        menu.body.scrollTop = 0;
         render();
     }
     function closeMenu() {
@@ -654,102 +353,342 @@ window.UI = (() => {
     }
     function toggleMenu(name) { if (tab === name) closeMenu(); else openMenu(name); }
 
-    // refresh redraws the open tab after the inventory changes.
-    function refresh() { if (atShrine) showShrine(); if (tab === 'bag' || tab === 'craft' || tab === 'plants') render(); }
+    // refresh redraws what is open after the bag or the knowledge changes.
+    function refresh() {
+        if (['bag', 'craft', 'plants', 'know'].includes(tab)) render();
+        if (popup && popup.render) popup.render();
+    }
 
+    const VIEW = { bag: bagTab, craft: craftTab, know: knowTab, map: mapTab, plants: plantsTab, help: helpTab };
     function render() {
         const top = menu.body.scrollTop;
-        if (tab === 'bag') menu.body.replaceChildren(bagTab());
-        else if (tab === 'craft') menu.body.replaceChildren(craftTab());
-        else if (tab === 'map') { menu.body.replaceChildren(mapTab()); paintMap(); }
-        else if (tab === 'folk') menu.body.replaceChildren(folkTab());
-        else if (tab === 'plants') menu.body.replaceChildren(plantsTab());
-        else if (tab === 'rules') menu.body.replaceChildren(rulesTab());
-        else if (tab === 'help') menu.body.replaceChildren(helpTab());
-        else {
-            creator = buildCreator(state.look, 'Salvar', (code) => { on.look(code); closeMenu(); });
+        if (tab === 'look') {
+            creator = buildCreator(S.look, 'Salvar', (code) => { on.look(code); closeMenu(); });
             menu.body.replaceChildren(creator.root);
-        }
+        } else menu.body.replaceChildren(VIEW[tab]());
+        if (tab === 'map') paintMap();
         menu.body.scrollTop = top;
     }
 
+    const bagItems = () => [...S.bag].filter(([, n]) => n > 0).sort((a, b) => a[0] - b[0]);
     function bagTab() {
-        const s = state, items = [...s.bag].filter(([, n]) => n > 0).sort((a, b) => a[0] - b[0]);
-        const total = items.reduce((t, [, n]) => t + n, 0);
+        const s = S, items = bagItems(), total = items.reduce((t, [, n]) => t + n, 0);
         if (!items.some(([id]) => id === picked)) picked = items.length ? items[0][0] : 0;
-        const cells = items.map(([id, n]) => {
-            const b = button('slot' + (id === picked ? ' on' : ''), [itemIcon(id), el('em', '', [String(n)])],
-                () => { picked = id; render(); }, itemName(id));
-            return b;
-        });
+        const cells = items.map(([id, n]) => button('slot' + (id === picked ? ' on' : ''), [itemIcon(id), el('em', '', [String(n)])], () => { picked = id; render(); }, itemName(id)));
         while (cells.length < 24) cells.push(el('span', 'slot blank'));
-        const fill = el('i'); fill.style.width = Math.min(100, 100 * total / s.cap) + '%';
-        const left = el('div', 'grow', [el('div', 'grid', cells),
-            el('div', 'bar cap' + (total >= s.cap * 0.9 ? ' low' : ''), [fill, el('span', '', [total + ' de ' + s.cap + ' espaços'])])]);
-        const card = el('div', 'detail');
-        if (picked) {
+        const full = total >= s.cap * 0.9;
+        const left = el('div', 'grow', [el('div', 'grid', cells), meter('cap' + (full ? ' low' : ''), total, s.cap, total + ' de ' + s.cap + ' espaços')]);
+        const card = el('div', 'detail'), book = picked > W.bookBase && knowOf(picked - W.bookBase);
+        if (book) {
+            const lack = lacks(book);
+            card.append(itemIcon(picked), el('h3', '', [itemName(picked)]), el('p', '', [book.text]));
+            const why = s.know.known.has(book.id) ? 'Você já sabe isto. Serve para trocar.' : !s.know.known.has(43) ? 'Primeiro é preciso aprender a ler.' : lack.length ? 'Antes você precisa saber: ' + lack.map(knowName).join(', ') + '.' : '';
+            if (why) card.append(el('p', 'price', [why])); else card.append(button('main', ['Estudar'], () => on.use(picked)));
+        } else if (picked) {
             card.append(itemIcon(picked), el('h3', '', [itemName(picked)]), el('p', '', [ITEM_INFO[picked] || seedInfo(picked)]));
-            if (s.sell.has(picked)) card.append(el('p', 'price', ['Vale $ ' + s.sell.get(picked) + ' no mercado']));
-            if (s.food.has(picked)) {
-                card.append(el('p', '', ['Dá ' + s.food.get(picked) + ' de energia']));
-                const b = button('main', [picked === 6 ? 'Usar' : 'Comer'], () => on.use(picked));
+            if (W.food.has(picked)) {
+                card.append(el('p', 'price', ['Dá ' + W.food.get(picked) + ' de energia']));
+                const b = button('main', [picked === 6 || picked === 129 ? 'Usar' : picked === 128 ? 'Beber' : 'Comer'], () => on.use(picked));
                 b.disabled = s.hp >= s.maxHP;
                 card.append(b);
             }
             const slot = s.slots.findIndex((x) => x.item === picked);
             if (slot >= 0) card.append(button('main', ['Segurar'], () => { on.slot(slot); closeMenu(); }));
-        } else card.append(el('p', '', ['Sua mochila está vazia. Corte árvores e quebre rochas para começar.']));
+        } else card.append(el('p', '', ['Sua bolsa está vazia. Procure pedras, galhos e frutinhas pelo chão.']));
+        if (picked) card.append(button('second', ['Largar no chão'], (e) => on.ask('drop', { item: picked, n: e.shiftKey ? 1 : has(picked) }), 'Larga a pilha. Com Shift, larga um'));
         return el('div', 'cols', [left, card]);
     }
 
     function seedInfo(id) {
-        const c = state.crops.find((x) => x.seed === id);
-        return c ? 'Cresce ' + seasonsOf(c) + ', em ' + growText(c) + '. Plante em terra arada e regue todo dia.' : '';
+        const c = W.crops.find((x) => x.seed === id);
+        return c ? 'Cresce ' + seasonsOf(c) + ', em ' + days(c.grow) + (c.again ? ', e dá de novo' : '') + '. Plante num canteiro e regue todo dia.' : '';
     }
     // plantsTab lists what grows, this season's first.
     function plantsTab() {
-        const s = state, now = (c) => c.seasons.includes(s.sky.season);
-        const card = (c) => {
-            const price = (s.prices.find((p) => p.item === c.seed) || {}).price;
-            return el('div', 'recipe plant' + (now(c) ? '' : ' no'), [itemIcon(c.item), el('div', 'grow', [
-                el('b', '', [itemName(c.item)]),
-                el('div', 'when', SEASONS.map((n, i) => el('span', 's' + i + (c.seasons.includes(i) ? ' on' : ''), [n]))),
-                el('p', '', ['Leva ' + days(c.grow) + (c.again ? '. Dá de novo a cada ' + days(c.again).replace(/^1 /, '') : '')]),
-                el('p', '', ['Semente $\u00a0' + price + '. Rende ' + c.yield + ', a $\u00a0' + s.sell.get(c.item) + ' cada']),
-            ])]);
-        };
-        const list = (pick) => el('div', 'recipes', s.crops.filter(pick).map(card));
-        return el('div', '', [el('h3', 'group', ['Para plantar agora, ' + (s.sky.season ? 'no ' : 'na ') + SEASONS[s.sky.season]]), list(now),
+        const now = (c) => c.seasons.includes(S.sky.season);
+        const card = (c) => el('div', 'recipe plant' + (now(c) ? '' : ' no'), [itemIcon(c.item), el('div', 'grow', [
+            el('b', '', [itemName(c.item)]),
+            el('div', 'when', SEASONS.map((n, i) => el('span', 's' + i + (c.seasons.includes(i) ? ' on' : ''), [n]))),
+            el('p', '', ['Leva ' + days(c.grow) + (c.again ? '. Dá de novo a cada ' + days(c.again).replace(/^1 /, '') : '') + '. Rende ' + c.yield]),
+        ])]);
+        const list = (pick) => el('div', 'recipes', W.crops.filter(pick).map(card));
+        return el('div', '', [el('h3', 'group', ['Para plantar agora, ' + (S.sky.season ? 'no ' : 'na ') + SEASONS[S.sky.season]]), list(now),
             el('h3', 'group', ['Em outras estações']), list((c) => !now(c)),
-            el('p', 'chint', ['O tempo só conta com a terra molhada: regue uma vez por dia, ou deixe a chuva fazer isso.'])]);
+            el('p', 'chint', ['As sementes aparecem no capim alto, para quem já sabe plantar, ou nas trocas do clã. O tempo só conta com a terra molhada.'])]);
     }
 
+    // --- Making things ---
+    const PLACE = ['Com as mãos', 'Perto do fogo', 'No forno de barro', 'Na fornalha', 'Na mesa de escrita'];
     function craftTab() {
-        const s = state;
+        const near = S.stations(), kids = [];
+        nearNow = [...near].sort().join();
         const card = (r) => {
-            const out = r.outputs[0];
-            const can = (!r.forge || s.forge) && r.inputs.every((i) => (s.bag.get(i.item) || 0) >= i.count);
-            const needs = r.inputs.map((i) => {
-                const have = s.bag.get(i.item) || 0;
-                const n = el('span', 'need' + (have >= i.count ? '' : ' miss'), [itemIcon(i.item), Math.min(have, 999) + '/' + i.count]);
-                n.title = itemName(i.item);
-                return n;
-            });
-            const b = button('main', ['Criar'], () => on.craft(r.id));
+            const can = near.has(r.at || 0) && r.in.every((i) => has(i.item) >= i.count);
+            const b = button('main', ['Criar'], () => on.ask('craft', { rid: r.id }));
             b.disabled = !can;
-            return el('div', 'recipe' + (can ? '' : ' no'), [itemIcon(out.item),
-                el('div', 'grow', [el('b', '', [itemName(out.item) + (out.count > 1 ? ' ×' + out.count : '')]), el('div', 'needs', needs)]), b]);
+            return el('div', 'recipe' + (can ? '' : ' no'), [itemIcon(r.out.item),
+                el('div', 'grow', [el('b', '', [itemName(r.out.item) + (r.out.count > 1 ? ' ×' + r.out.count : '')]), el('div', 'needs', r.in.map((i) => counted(i, has(i.item))))]), b]);
         };
-        const dish = (r) => r.outputs[0].item !== 6 && s.food.has(r.outputs[0].item);
-        const group = (pick) => el('div', 'recipes', s.recipes.filter(pick).map(card));
-        const smith = [el('h3', 'group', [s.forge ? 'Na forja' : 'Na forja da Rosa, a leste da praça']), group((r) => r.forge)];
-        const hand = [el('h3', 'group', ['Em qualquer lugar']), group((r) => !r.forge && !dish(r)), el('h3', 'group', ['Comida']), group(dish)];
-        return el('div', '', s.forge ? [...smith, ...hand] : [...hand, ...smith]);
+        // What can be made here comes first.
+        for (const at of [0, 1, 2, 3, 4].sort((a, b) => (b === bench) - (a === bench) || near.has(b) - near.has(a) || a - b)) {
+            const list = W.recipes.filter((r) => (r.at || 0) === at && S.know.known.has(r.know)), books = at === 4 && S.know.known.has(45);
+            if (!list.length && !books) continue;
+            kids.push(el('h3', 'group' + (near.has(at) ? '' : ' far'), [PLACE[at] + (near.has(at) ? '' : ' (chegue perto)')]));
+            if (list.length) kids.push(el('div', 'recipes', list.map(card)));
+            if (books) kids.push(writing(near.has(4)));
+        }
+        if (!kids.length) kids.push(el('p', 'chint empty', ['Você ainda não sabe fazer nada. Junte pedras, sílex, galhos e fibras: as ideias vêm de mexer com as coisas.']));
+        else if (nextIdeas().length) kids.push(el('p', 'chint', ['Aprenda mais para fazer mais coisas. Aperte K para ver os saberes.']));
+        return el('div', '', kids);
+    }
+    // writing lists what the player could put in a book.
+    function writing(near) {
+        const can = near && W.bookCost.every((i) => has(i.item) >= i.count);
+        const list = W.tree.filter((k) => S.know.known.has(k.id)).map((k) => {
+            const b = button('main', ['Escrever'], () => on.ask('write', { know: k.id }));
+            b.disabled = !can;
+            return el('div', 'recipe' + (can ? '' : ' no'), [itemIcon(W.bookBase + k.id), el('div', 'grow', [el('b', '', [k.name]), el('p', 'small', [k.book ? 'Só se aprende por livro' : 'Também se ensina falando'])]), b]);
+        });
+        return el('div', '', [el('div', 'needs wide', ['Cada livro usa', ...W.bookCost.map((i) => counted(i, has(i.item)))]), el('div', 'recipes', list)]);
+    }
+
+    // --- Knowledge ---
+    function knowTab() {
+        const card = (k) => {
+            const known = S.know.known.has(k.id), lack = lacks(k), kids = [el('b', '', [k.name + (k.book && !known ? ' (livro)' : '')]), el('p', 'small', [k.text])];
+            if (known) kids.push(el('p', 'ok', ['Você sabe']));
+            else if (lack.length) kids.push(el('p', 'lack', ['Antes: ' + lack.map(knowName).join(', ')]));
+            else for (const p of k.practice) { const have = Math.min(p.n, S.know.did[p.key] || 0); kids.push(meter('xp', have, p.n, p.text + ': ' + have + ' de ' + p.n)); }
+            return el('div', 'recipe know' + (known ? ' known' : lack.length ? ' no' : ' next'), [knowIcon(k.id), el('div', 'grow', kids)]);
+        };
+        const kids = [el('p', 'chint', ['Cada saber vem depois de outros. Pratique para descobrir por conta própria, aprenda com alguém ou, se for complexo, estude um livro.'])];
+        W.eras.forEach((name, era) => {
+            const list = W.tree.filter((k) => k.era === era);
+            if (!list.length) return;
+            const n = list.filter((k) => S.know.known.has(k.id)).length;
+            kids.push(el('h3', 'group', [name, el('small', '', [' ' + n + ' de ' + list.length])]), el('div', 'recipes', list.map(card)));
+        });
+        return el('div', '', kids);
+    }
+
+    // --- Map ---
+    const LAND = { p: '#94ab6d', f: '#5d7f4d', q: '#a29d92', m: '#7f7a78', s: '#e6ebeb', w: '#5d6b4c', g: '#3d6242', b: '#dccb9e', i: '#c3dde6', a: '#6fa6b3', d: '#3f6f8c' };
+    let mapCanvas = null, mapAt = 0, land = null, landVersion = -1;
+    function mapTab() {
+        mapCanvas = el('canvas', 'map');
+        mapCanvas.width = 1536; mapCanvas.height = 768;
+        mapCanvas.onclick = (e) => {
+            const r = mapCanvas.getBoundingClientRect();
+            on.goTo([(e.clientX - r.left) / r.width * S.map.w * 32, (e.clientY - r.top) / r.height * S.map.h * 32]);
+            mapAt = 0;
+        };
+        const camp = S.map.camps[S.side], go = (label, spot) => button('main', [label], () => { on.goTo(spot); closeMenu(); });
+        const ways = [go('Ir ao acampamento', [(camp[0] + 0.5) * 32, (camp[1] + 2.5) * 32])];
+        if (S.home) ways.push(go('Ir para casa', S.home));
+        if (S.left) ways.push(go('Buscar minha trouxa', S.left));
+        if (S.guide) ways.push(button('main second', ['Tirar a seta'], () => { on.goTo(null); mapAt = 0; }));
+        const key = (color, text) => { const i = el('i'); i.style.background = color; return el('span', '', [i, text]); };
+        return el('div', 'mapbox', [mapCanvas, el('div', 'legend', [key('#e23f35', 'Você'), key('#3f7fd0', 'Outros jogadores'), key('#e8873a', 'Fogueiras dos clãs'), key('#7fdc5a', 'Sua casa'), key('#c9826b', 'Outras casas'), key('#ffcf4d', 'Para onde ir')]),
+            el('div', 'legend', [...ways, el('span', 'chint', ['O mapa clareia por onde você passa. Clique nele para marcar um lugar.'])])]);
+    }
+    const seenAt = (tx, ty) => { const m = S.map, i = Math.floor(ty / m.chunk) * m.cw + Math.floor(tx / m.chunk); return !!(m.seen[i >> 3] & (1 << (i & 7))); };
+    function paintMap() {
+        const m = S.map, c = mapCanvas.getContext('2d'), k = mapCanvas.width / m.w;
+        if (landVersion !== m.version) {
+            landVersion = m.version;
+            const n = m.w / m.cell;
+            if (!land) { land = document.createElement('canvas'); land.width = n; land.height = m.h / m.cell; }
+            const l = land.getContext('2d');
+            l.clearRect(0, 0, n, land.height);
+            for (let i = 0; i < m.cells.length; i++) {
+                const x = i % n, y = Math.floor(i / n);
+                if (seenAt(x * m.cell, y * m.cell)) { l.fillStyle = LAND[m.cells[i]] || LAND.p; l.fillRect(x, y, 1, 1); }
+            }
+        }
+        c.fillStyle = '#cdbd97'; c.fillRect(0, 0, mapCanvas.width, mapCanvas.height);
+        c.fillStyle = 'rgba(120,94,60,0.16)';
+        for (let i = 0; i < 420; i++) c.fillRect(Art.hash(i, 1, 3) * 1536, Art.hash(i, 2, 3) * 768, 26 * Art.hash(i, 3, 3), 1.4);
+        c.imageSmoothingEnabled = true;
+        c.drawImage(land, 0, 0, mapCanvas.width, mapCanvas.height);
+        c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+        const text = (t, x, y, size) => { c.font = '700 ' + size + 'px "Noto Serif", Georgia, serif'; c.lineWidth = 6; c.strokeStyle = 'rgba(255,250,235,0.9)'; c.strokeText(t, x, y); c.fillStyle = '#2b2730'; c.fillText(t, x, y); };
+        const dot = (x, y, r, color) => { c.beginPath(); c.arc(x / 32 * k, y / 32 * k, r, 0, 7); c.fillStyle = color; c.fill(); c.strokeStyle = '#fffaf0'; c.lineWidth = 3; c.stroke(); };
+        for (const b of m.builds.values()) {
+            if (b.kind !== 1 || !seenAt(b.tx, b.ty)) continue;
+            const mine = S.name && b.owner === S.name;
+            dot((b.tx + b.w / 2) * 32, (b.ty + b.h / 2) * 32, mine ? 11 : 7, mine ? '#7fdc5a' : '#c9826b');
+        }
+        m.camps.forEach(([tx, ty], side) => {
+            if (side !== S.side && !seenAt(tx, ty)) return;
+            dot(tx * 32, ty * 32, 10, '#e8873a');
+            text(side === S.side ? 'Seu clã' : 'Clã do ' + (side ? 'Leste' : 'Oeste'), tx * k, ty * k - 26, 24);
+        });
+        for (const o of S.others.values()) { dot(o.x, o.y, 8, '#3f7fd0'); text(o.name, o.x / 32 * k, o.y / 32 * k + 24, 18); }
+        if (S.guide) dot(S.guide[0], S.guide[1], 10, '#ffcf4d');
+        dot(S.me.x, S.me.y, 11, '#e23f35');
+        text('Oeste', 90, 30, 26); text('Leste', 1446, 30, 26);
     }
 
     function helpTab() {
         return el('div', 'help', HELP.map(([title, rows]) => el('section', '', [el('h3', '', [title]),
             ...rows.map(([k, d]) => el('p', '', [el('b', '', [k]), d]))])));
+    }
+
+    // =====================================================================
+    // Windows about someone or something nearby. One at a time.
+    // =====================================================================
+    let popup = null; // {kind, root, body, render, data}
+    function closePopup() {
+        if (!popup) return;
+        popup.root.remove();
+        popup = null;
+        on.closed();
+        if (document.activeElement) document.activeElement.blur();
+    }
+    // openPopup shows a window. build returns its children, again on refresh.
+    function openPopup(kind, cls, data, build) {
+        if (popup) popup.root.remove();
+        const body = el('div', 'panel window ' + cls), root = el('div', 'overlay show', [body]);
+        root.addEventListener('mousedown', (e) => { if (e.target === root) closePopup(); });
+        popup = { kind, root, body, data, render() {
+            const list = body.querySelector('.scroll'), top = list ? list.scrollTop : 0;
+            body.replaceChildren(...build(popup.data));
+            const now = body.querySelector('.scroll');
+            if (now) now.scrollTop = top;
+        } };
+        popup.render();
+        document.body.append(root);
+    }
+    const head = (title) => el('div', 'chead', [el('span', '', [title]), button('', ['Fechar'], closePopup)]);
+    // deal: a row that gives something for something, with a button.
+    function deal(give, want, label, act, left) {
+        const b = button('main', [label], act), can = has(want.item) >= want.count && left !== 0;
+        b.disabled = !can;
+        return el('div', 'offer' + (can ? '' : ' no'), [itemIcon(give.item), el('div', 'grow', [el('b', '', [itemName(give.item) + (give.count > 1 ? ' ×' + give.count : '')]), ...(left === undefined ? [] : [el('p', 'small', [left ? 'Há para ' + left + (left > 1 ? ' trocas' : ' troca') : 'Acabou'])])]),
+            el('span', 'for', ['por']), counted(want, has(want.item)), b]);
+    }
+
+    // --- Talking to the clan ---
+    function showTalk(m, npc) {
+        openPopup('talk', 'talkbox', m, (m) => {
+            const rows = [];
+            for (const l of m.learn || []) {
+                const k = knowOf(l.know), ok = l.ready && !l.book && has(l.price.item) >= l.price.count, lack = lacks(k);
+                const b = button('main', ['Aprender'], () => on.ask('lesson', { npc: m.npc, know: l.know }));
+                b.disabled = !ok;
+                rows.push(['learn', el('div', 'offer' + (ok ? '' : ' no'), [knowIcon(l.know), el('div', 'grow', [el('b', '', [k.name]), el('p', 'small', [l.book ? 'Só com um livro' : lack.length ? 'Antes: ' + lack.map(knowName).join(', ') : k.text])]),
+                    ...(l.book || lack.length ? [] : [counted(l.price, has(l.price.item))]), b])]);
+            }
+            for (const l of m.tell || []) {
+                const k = knowOf(l.know), book = !l.book || has(W.bookBase + l.know) > 0, ok = l.ready && book;
+                const b = button('main', ['Ensinar'], () => on.ask('tell', { npc: m.npc, know: l.know }));
+                b.disabled = !ok;
+                rows.push(['tell', el('div', 'offer' + (ok ? '' : ' no'), [knowIcon(l.know), el('div', 'grow', [el('b', '', [k.name]), el('p', 'small', [!l.ready ? 'O clã ainda não entenderia' : !book ? 'Traga um livro sobre isto' : 'O clã aprende, cresce e agradece com um presente'])]), b])]);
+            }
+            (m.swaps || []).forEach((s, i) => rows.push(['swap', deal(s.give, s.want, 'Trocar', () => on.ask('swap', { npc: m.npc, n: i }))]));
+            if (/escri/i.test(m.role)) for (const [id] of bagItems()) if (id > W.bookBase) {
+                rows.push(['book', el('div', 'offer', [itemIcon(id), el('div', 'grow', [el('b', '', [itemName(id)])]), counted({ item: 119, count: 2 }), button('main', ['Entregar'], () => on.ask('sell_book', { npc: m.npc, item: id }))])]);
+            }
+            const TITLE = { learn: 'O que o clã pode ensinar', tell: 'O que você pode ensinar ao clã', swap: 'Trocas', book: 'Deixar livros na estante' };
+            const list = [];
+            for (const kind of ['learn', 'tell', 'swap', 'book']) {
+                const mine = rows.filter((r) => r[0] === kind).map((r) => r[1]);
+                if (mine.length) list.push(el('h3', 'group', [TITLE[kind]]), ...mine);
+            }
+            return [el('div', 'talkhead', [person(Art.folkLook(npc ? npc.id : m.npc, m.era), 'head', 300), el('div', 'grow', [el('div', 'chead', [el('span', '', [m.name, el('small', '', [m.role])]), button('', ['Fechar'], closePopup)]), el('p', 'dlgline', [m.says])])]),
+                ...(list.length ? [el('div', 'scroll', list)] : [])];
+        });
+    }
+
+    // --- Teaching and giving to another player ---
+    function showMeet(m, other) {
+        openPopup('meet', 'talkbox', m, (m) => {
+            const who = m.name || 'visitante';
+            const teach = m.teach.slice().sort((a, b) => !!b.ready - !!a.ready).map((t) => {
+                const k = knowOf(t.know), ok = t.ready && !t.book, b = button('main', ['Ensinar'], () => on.ask('teach', { to: m.id, know: t.know }));
+                b.disabled = !ok;
+                return el('div', 'offer' + (ok ? '' : ' no'), [knowIcon(t.know), el('div', 'grow', [el('b', '', [k.name]), el('p', 'small', [t.book ? 'Só com um livro' : t.ready ? k.text : 'Ainda falta aprender o que vem antes: ' + k.needs.map(knowName).join(', ')])]), b]);
+            });
+            const give = bagItems().map(([id, n]) => button('slot', [itemIcon(id), el('em', '', [String(n)])], (e) => on.ask('give', { to: m.id, item: id, n: e.shiftKey ? n : 1 }), 'Dar ' + itemName(id)));
+            return [el('div', 'talkhead', [person(Art.dressed(other.look || '000000000', other.wear || 0, other.side || 0), 'head', 300), el('div', 'grow', [el('div', 'chead', [el('span', '', [who, el('small', '', [W.eras[m.era] || ''])]), button('', ['Fechar'], closePopup)]),
+                el('p', 'dlgline', [teach.length ? 'O que você quer ensinar ou dar?' : who + ' já sabe tudo o que você sabe.'])])]),
+            el('div', 'scroll', [...(teach.length ? [el('h3', 'group', ['Ensinar']), ...teach] : []),
+                el('h3', 'group', ['Dar']), give.length ? el('div', 'gifts', give) : el('p', 'chint', ['Sua bolsa está vazia.']), el('p', 'chint', ['Cada clique dá um. Com Shift, dá a pilha.'])])];
+        });
+    }
+
+    // --- The player's home ---
+    function showHome(m, side) {
+        let sure = false;
+        openPopup('home', 'homebox', m, (m) => {
+            const lack = m.know && !S.know.known.has(m.know), ready = m.next && !lack && m.cost.every((i) => has(i.item) >= i.count);
+            const pic = el('canvas', 'homepic'); pic.width = 720; pic.height = 420;
+            const c = pic.getContext('2d'); c.lineCap = c.lineJoin = 'round';
+            c.fillStyle = '#8fa86a'; c.fillRect(0, 0, 720, 420);
+            const SIZE = [[3, 3], [5, 5], [7, 6], [9, 7]], show = (lv, x, k, alpha) => { c.save(); c.globalAlpha = alpha; c.translate(x, 390); c.scale(k, k); Art.home(c, lv, SIZE[lv - 1][0], SIZE[lv - 1][1], 1, side, false); c.restore(); };
+            if (m.next) { show(m.level, 170, 1.2, 1); show(m.level + 1, 500, 1.2, 0.55); } else show(m.level, 360, 1.3, 1);
+            const grow = m.next ? [el('h3', '', ['Próximo passo: ' + m.next]), el('div', 'needs wide', m.cost.map((i) => counted(i, has(i.item)))),
+                ...(lack ? [el('p', 'lack', ['Antes você precisa aprender: ' + knowName(m.know)])] : [])] : [el('p', '', ['Não há casa maior que esta, por enquanto.'])];
+            const up = button('main big', ['Construir'], () => on.ask('grow_home')); up.disabled = !ready;
+            const leave = button('main quit', [sure ? 'Desmontar mesmo' : 'Desmontar'], () => { if (sure) { on.ask('leave_home'); closePopup(); } else { sure = true; popup.render(); } });
+            return [head('Sua ' + m.name), pic, ...grow, el('div', 'foot', [...(m.next ? [up] : []), leave]),
+                el('p', 'chint', [sure ? 'A tenda volta para a bolsa. O que estava no baú e metade do material ficam no chão.' : 'Desmontar serve para morar em outro lugar.'])];
+        });
+    }
+
+    // --- Chests ---
+    // moving lists items that a click moves to the other side.
+    const moving = (items, act) => el('div', 'clist', items.map(([id, n]) => button('citem', [itemIcon(id), itemName(id) + ' ×' + n], (e) => act(id, e.shiftKey ? 1 : n))));
+    function store(m) {
+        const xfer = (toChest) => (item, count) => on.ask('chest_xfer', { tx: m.tx, ty: m.ty, item, count, to_chest: toChest });
+        const items = (m.items || []).map((i) => [i.id, i.count]), total = items.reduce((t, i) => t + i[1], 0);
+        return [el('div', 'ccols', [el('div', 'ccol', [el('div', 'ctitle', ['Guardado (' + total + ' de ' + m.cap + ')']), moving(items, xfer(false))]), el('div', 'ccol', [el('div', 'ctitle', ['Você']), moving(bagItems(), xfer(true))])]),
+            el('p', 'chint', ['Clique para mover a pilha. Com Shift, move só um.'])];
+    }
+    // showChest returns whether it only updated a window that was open.
+    function showChest(m) {
+        if (popup && popup.kind === 'stall' && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data.stock = m; popup.render(); return true; }
+        if (popup && popup.kind === 'chest' && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data = m; popup.render(); return true; }
+        openPopup('chest', 'cpanel', m, (m) => [head('Baú'), ...store(m)]);
+        return false;
+    }
+
+    // --- Stalls ---
+    function showStall(m) {
+        const same = popup && popup.kind === 'stall' && popup.data.tx === m.tx && popup.data.ty === m.ty;
+        if (same) { m.stock = popup.data.stock; m.draft = popup.data.draft; popup.data = m; popup.render(); return; }
+        openPopup('stall', 'cpanel', m, (m) => {
+            if (!m.mine) return [head('Barraca de ' + m.owner), el('div', 'scroll', (m.offers || []).length ? m.offers.map((o, i) => deal(o.give, o.want, 'Trocar', () => on.ask('stall_buy', { tx: m.tx, ty: m.ty, n: i }), o.left)) : [el('p', 'chint', ['Não há nada à mostra agora.'])])];
+            // Up to four offers, kept in a draft until they are saved.
+            const d = m.draft || (m.draft = [0, 1, 2, 3].map((i) => { const o = (m.offers || [])[i]; return o ? [o.give.item, o.give.count, o.want.item, o.want.count] : [0, 1, 0, 1]; }));
+            const mine = new Set([...bagItems().map(([id]) => id), ...((m.stock || {}).items || []).map((i) => i.id), ...d.map((x) => x[0])]);
+            const all = [...Object.keys(ITEM_NAME).map(Number), ...W.tree.map((k) => W.bookBase + k.id)];
+            const pick = (row, at, ids) => {
+                const sel = el('select', '', [el('option', '', ['(nada)']), ...ids.filter((id) => id).sort((a, b) => itemName(a).localeCompare(itemName(b), 'pt-BR')).map((id) => { const o = el('option', '', [itemName(id)]); o.value = id; return o; })]);
+                sel.options[0].value = 0; sel.value = row[at]; sel.onchange = () => { row[at] = Number(sel.value); popup.render(); };
+                const n = el('input'); n.type = 'number'; n.min = 1; n.max = 99; n.value = row[at + 1]; n.setAttribute('aria-label', 'Quantos'); n.onchange = () => { row[at + 1] = Math.max(1, Math.min(99, Math.floor(Number(n.value) || 1))); n.value = row[at + 1]; };
+                return [row[at] ? itemIcon(row[at]) : el('span', 'icon'), n, sel];
+            };
+            const rows = d.map((row) => el('div', 'offerset', [...pick(row, 0, [...mine]), el('span', 'for', ['por']), ...pick(row, 2, all)]));
+            const save = button('main', ['Salvar ofertas'], () => { on.ask('stall_set', { tx: m.tx, ty: m.ty, offers: d.filter((x) => x[0] && x[2]).map((x) => ({ give: { item: x[0], count: x[1] }, want: { item: x[2], count: x[3] } })) }); toast('Barraca', 'Ofertas salvas'); });
+            return [head('Sua barraca'), el('div', 'ctitle', ['O que você dá, e o que quer em troca']), ...rows, el('div', 'foot', [save]), ...(m.stock ? store(m.stock) : [])];
+        });
+    }
+
+    // fainted tells the player what running out of energy cost them.
+    function fainted(m) {
+        if (first) return;
+        closePopup();
+        const lines = ['Sua energia acabou, e você acordou ' + (m.where || 'no acampamento') + '. Você ainda está sem forças: coma alguma coisa e descanse.'];
+        if (m.lost) lines.push('Parte do que você carregava ficou numa trouxa, no lugar onde você caiu. A seta amarela mostra onde.');
+        const ok = button('main big', ['Levantar'], () => { first.remove(); first = null; });
+        const pic = el('canvas', 'person'); pic.width = 300; pic.height = 300;
+        const c = pic.getContext('2d'); c.scale(5, 5); c.translate(30, 46); c.lineCap = c.lineJoin = 'round';
+        Art.campfire(c); Art.flame(c, 1.2, 1);
+        first = el('div', 'overlay show wake', [el('div', 'panel window talkbox', [el('div', 'talkhead', [pic,
+            el('div', 'grow', [el('h2', '', ['Você acordou']), ...lines.map((l) => el('p', 'dlgline', [l])), ok])])])]);
+        document.body.append(first);
+        ok.focus();
     }
 
     // =====================================================================
@@ -759,10 +698,10 @@ window.UI = (() => {
         ['skin', 'Pele'],
         ['style', 'Cabelo', 'head', ['Curto', 'Espetado', 'Cacheado', 'Raspado', 'Comprido', 'Rabo de cavalo', 'Tranças', 'Coque', 'Chanel']],
         ['hair', 'Cor do cabelo'],
-        ['outfit', 'Roupa', 'full', ['Kosode', 'Roupa de trabalho', 'Quimono', 'Haori']],
+        ['outfit', 'Roupa', 'full', ['Camisa', 'Macacão', 'Vestido', 'Colete']],
         ['shirt', 'Cor da roupa'],
-        ['pants', 'Cor da faixa'],
-        ['hat', 'Acessório', 'head', ['Nenhum', 'Chapéu de palha', 'Hachimaki', 'Lenço', 'Kanzashi', 'Flores']],
+        ['pants', 'Segunda cor'],
+        ['hat', 'Acessório', 'head', ['Nenhum', 'Chapéu de palha', 'Faixa', 'Lenço', 'Laço', 'Flores']],
         ['accent', 'Cor do acessório'],
     ];
 
@@ -833,97 +772,104 @@ window.UI = (() => {
                 el('div', 'choices', [button('choice', ['◀'], turn(-1), 'Girar para a esquerda'), button('choice', ['Sortear'], shuffle), button('choice', ['▶'], turn(1), 'Girar para a direita')]),
                 button('main big', [doneLabel], () => onDone(text(c))),
             ]),
-            el('div', 'right', rows.map((r) => r.root)),
+            el('div', 'right', [...rows.map((r) => r.root), el('p', 'chint', ['No começo todos vestem peles. Estas roupas aparecem quando você aprender a tecer.'])]),
         ]);
         return { root, stop: () => cancelAnimationFrame(timer) };
     }
     function stopCreator() { if (creator) { creator.stop(); creator = null; } }
 
-    // welcome opens the creator over the game, for a player without a look.
-    const DOCTOR = 2; // his place among the villagers
+    // begin asks a new player who they are and where they want to live.
     let first = null;
-    function newCharacter(code) {
-        const made = buildCreator(code, 'Jogar', (look) => { made.stop(); first.remove(); first = null; on.look(look); });
-        first = el('div', 'overlay show', [el('div', 'panel window menu', [el('h2', '', ['Crie seu personagem']), el('div', 'body', [made.root])])]);
-        document.body.append(first);
+    function begin(code, chooseLook, chooseSide) {
+        const show = (title, kids, cls) => {
+            if (first) first.remove();
+            first = el('div', 'overlay show', [el('div', 'panel window ' + cls, [el('h2', '', [title]), ...kids])]);
+            document.body.append(first);
+        };
+        const finish = () => { if (first) first.remove(); first = null; };
+        const sides = () => {
+            if (!chooseSide) { finish(); return; }
+            const card = (side, name, text) => {
+                const pic = el('canvas'); pic.width = 720; pic.height = 420;
+                sideScene(pic, side, code);
+                return button('sidecard', [pic, el('b', '', [name]), el('p', '', [text])], () => { on.begin(side); finish(); });
+            };
+            show('Onde você nasceu?', [el('div', 'sidecards', [
+                card(0, 'Oeste', 'Carvalhos, bétulas e pinheiros. À noite, o dente-de-sabre ronda a floresta.'),
+                card(1, 'Leste', 'Cerejeiras, bambuzais e cedros. À noite, o tigre anda sem fazer barulho.')]),
+            el('p', 'chint', ['Cada lado tem o seu clã e evolui no seu tempo. Mais tarde você pode atravessar o gelo do norte a pé, ou o mar de barco.'])], 'sidebox');
+        };
+        if (!chooseLook) { sides(); return; }
+        const made = buildCreator(code, chooseSide ? 'Continuar' : 'Jogar', (look) => { made.stop(); code = look; on.look(look); sides(); });
+        show('Quem é você?', [el('div', 'body', [made.root])], 'menu');
     }
-
-    // hospital tells the player what running out of energy cost them.
-    function hospital(m) {
-        if (first) return;
-        const lines = ['Sua energia acabou e alguém te trouxe para cá. Agora você está descansado.',
-            'A conta foi de $ ' + m.bill + '. ' + (m.paid === m.bill ? 'Você já pagou tudo.'
-                : m.paid ? 'Você pagou $ ' + m.paid + ' e ficou devendo o resto.' : 'Você não tinha dinheiro e ficou devendo.')];
-        if (m.debt) lines.push('Sua dívida é de $ ' + m.debt + '. Metade de cada venda vai para pagá-la, ou pague no balcão do hospital com E.');
-        const done = button('main big', ['Levantar'], () => { first.remove(); first = null; });
-        first = el('div', 'overlay show wake', [el('div', 'panel window talkbox', [
-            person(Art.NPC_LOOKS[DOCTOR], 'head', 300),
-            el('div', 'grow', [el('h2', '', ['Você acordou no hospital']), ...lines.map((l) => el('p', 'dlgline', [l])), done]),
-        ])]);
-        document.body.append(first);
-        done.focus();
+    // sideScene draws a small camp of one side of the world.
+    function sideScene(pic, side, code) {
+        const c = pic.getContext('2d'), art = side ? Art : West;
+        c.scale(1.5, 1.5); c.lineCap = c.lineJoin = 'round';
+        Art.setSeason(0, side);
+        Art.ground(c, 0, 0, 16, (x, y) => (y > 7.4 && x > 9 ? Art.WATER : y > 6.6 && x > 8 ? Art.SAND : Art.GRASS), () => 0);
+        const put = (x, y, f) => { c.save(); c.translate(x, y); f(); c.restore(); };
+        for (let i = 0; i < 9; i++) put(18 + i * 56, 84 + (i * 37 % 22), () => art.tree(c, i + 1, Art.GRASS));
+        put(120, 190, () => Art.home(c, 1, 3, 3, 1, side, false));
+        put(250, 226, () => { Art.campfire(c); Art.flame(c, 0.7, 1); });
+        put(205, 232, () => Art.human(c, Art.dressed(code, 0, side), { dir: 'right', idle: 1 }));
+        put(296, 234, () => Art.human(c, Art.folkLook(side * 7 + 1, 1), { dir: 'left', idle: 1 }));
+        put(390, 196, () => Art.MOBS[side ? 20 : 13](c, 1, false));
+        Art.setSeason(S ? S.sky.season : 0, S ? S.here : 0);
     }
 
     // =====================================================================
     // Title scene, behind the login card
     // =====================================================================
+    // A night by the fire: the West on one side, the East on the other.
     function titleScene(canvas) {
         const draw = () => {
             if (!document.getElementById('auth')) { removeEventListener('resize', draw); return; }
             const dpr = devicePixelRatio || 1, w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
             canvas.width = w; canvas.height = h;
-            const z = h / 480, c = canvas.getContext('2d'), tw = Math.ceil(w / z / 32), mid = tw / 2;
+            const z = h / 480, c = canvas.getContext('2d'), W2 = w / z, tw = Math.ceil(W2 / 32), mid = tw / 2, n = 8;
             c.scale(z, z);
-            const n = 8;
-            const kind = (x, y) => {
-                const d = Math.hypot((x - mid - 10) / 1.5, y - 12.5);
-                return d < 2.6 ? Art.WATER : d < 3.7 ? Art.SAND : Math.abs(y - 8.4 - Math.sin(x / 3) * 0.8) < 0.8 ? Art.DIRT : Art.GRASS;
-            };
-            const soil = (x, y) => x >= Math.floor(mid) - 11 && x < Math.floor(mid) - 6 && y >= 10 && y <= 12;
+            const kind = (x, y) => { const d = Math.abs(x - mid + Math.sin(y / 2) * 0.7); return d < 1.5 && y < 7 ? Art.WATER : d < 2.3 && y < 7.8 ? Art.SAND : Math.hypot(x - mid, (y - 11.4) * 1.6) < 6 ? Art.DIRT : Art.GRASS; };
             for (let y = 0; y < 16; y += n) for (let x = 0; x < tw + n; x += n) {
                 c.save(); c.beginPath(); c.rect(x * 32, y * 32, n * 32, n * 32); c.clip();
-                Art.ground(c, x, y, n, kind, soil); c.restore();
+                Art.ground(c, x, y, n, kind, () => 0); c.restore();
             }
             const things = [], add = (x, y, f) => things.push([y, x, f]);
-            add(mid - 9.4, 7.2, (k) => Art.shrine(k)); add(mid + 9.4, 7.2, (k) => Art.market(k)); add(mid, 7.6, (k) => { k.scale(1.75, 1.75); Art.torii(k); });
-            for (let x = 0; x < tw + 1; x += 1.5) {
-                const i = Math.round(x * 2);
-                if (Math.abs(x - mid) > 4) add(x + Art.hash(i, 1, 1) * 0.6, 2.2 + Art.hash(i, 2, 1) * 1.4, (k) => Art.tree(k, i, Art.GRASS));
-                if (Math.abs(x - mid) > 13) add(x, 14.6 + Art.hash(i, 3, 1), (k) => Art.tree(k, i + 3, Art.GRASS));
+            for (let x = 0; x < tw + 1; x += 1.3) {
+                const i = Math.round(x * 2), art = x < mid ? West : Art, far = Math.abs(x - mid);
+                if (far > 3) add(x + Art.hash(i, 1, 1) * 0.6, 2.6 + Art.hash(i, 2, 1) * 1.6, (k) => art.tree(k, i, Art.GRASS));
+                if (far > 9.5) add(x, 5.6 + Art.hash(i, 4, 1) * 2, (k) => art.tree(k, i + 5, Art.GRASS));
+                if (far > 11) add(x, 14.4 + Art.hash(i, 3, 1), (k) => art.tree(k, i + 3, Art.GRASS));
             }
-            for (let y = 10; y <= 12; y++) for (let x = Math.floor(mid) - 11; x < Math.floor(mid) - 6; x++) add(x + 0.5, y + 1, (k) => Art.crop(k, [9, 4, 7][y - 10], 3, x));
-            const cast = [[-6.2, 9.1, '014310140', 'right'], [-5, 9.6, '125424144', 'left'], [6, 9.2, '132021131', 'right'], [12.6, 9.2, '041002035', 'left'],
-                [-4.6, 12.8, '156123157', 'left'], [5.4, 12.2, '023614222', 'right']];
-            for (const [x, y, code, dir] of cast) add(mid + x, y, (k) => Art.human(k, Art.decodeLook(code), { dir, idle: 1 }));
-            for (const x of [-12.8, -6.6, 6.6, 12.4]) add(mid + x, 7.6, (k) => Art.lamp(k));
-            for (let i = 0; i < 26; i++) { const x = mid + (Art.hash(i, 1, 8) - 0.5) * tw, y = 13.4 + Art.hash(i, 2, 8) * 1.6; if (kind(x, y) !== Art.WATER) add(x, y, (k) => Art.lily(k, i)); }
-            add(mid - 5.5, 12, (k) => Art.ANIMALS[1](k, 1, false)); add(mid - 4.6, 11, (k) => Art.ANIMALS[2](k, 1, false));
+            add(mid - 7.4, 8.6, (k) => Art.home(k, 1, 3, 3, 1, 0, true)); add(mid + 7.4, 8.6, (k) => Art.home(k, 1, 3, 3, 1, 1, true));
+            add(mid - 11, 11.4, (k) => Art.home(k, 1, 3, 3, 2, 0, true)); add(mid + 11, 11.4, (k) => Art.home(k, 1, 3, 3, 2, 1, true));
+            const cast = [[-5.6, 11, '014310140', 'right', 0, 0], [-6.4, 12.8, '125424144', 'right', 1, 0], [-7.7, 11.7, '132021131', 'right', 0, 0], [5.7, 11.2, '041002035', 'left', 1, 1], [6.6, 12.9, '156123157', 'left', 0, 1], [7.7, 11.9, '023614222', 'left', 0, 1]];
+            for (const [x, y, code, dir, wear, side] of cast) add(mid + x, y, (k) => Art.human(k, Art.dressed(code, wear, side), { dir, idle: 1 }));
+            add(mid, 14.7, (k) => { k.scale(1.5, 1.5); Art.bonfire(k); Art.flame(k, 1.3, 2); });
+            for (let i = 0; i < 34; i++) { const x = mid + (Art.hash(i, 1, 8) - 0.5) * tw, y = 9 + Art.hash(i, 2, 8) * 6; if (kind(x, y) === Art.GRASS) add(x, y, (k) => [Art.tallGrass, Art.herb, Art.pebbles, Art.twigs][i % 4](k, i)); }
             things.sort((a, b) => a[0] - b[0]);
             for (const [y, x, f] of things) { c.save(); c.translate(x * 32, y * 32); c.lineCap = c.lineJoin = 'round'; f(c); c.restore(); }
-            // Dusk, the lamps already lit, and mist coming down.
-            const W = w / z, wash = c.createLinearGradient(0, 0, 0, 480);
-            wash.addColorStop(0, 'rgba(38,32,66,0.72)'); wash.addColorStop(0.55, 'rgba(70,48,78,0.38)'); wash.addColorStop(1, 'rgba(24,18,40,0.62)');
-            c.fillStyle = wash; c.fillRect(0, 0, W, 480);
+            // Night, and the fire.
+            c.globalCompositeOperation = 'multiply';
+            const g = c.createRadialGradient(W2 / 2, 440, 60, W2 / 2, 440, 560);
+            g.addColorStop(0, '#fff0d8'); g.addColorStop(0.4, '#b98f86'); g.addColorStop(1, '#31345e');
+            c.fillStyle = g; c.fillRect(0, 0, W2, 480);
             c.globalCompositeOperation = 'screen';
-            const glow = (x, y, r) => { const g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, 'rgba(255,180,90,0.5)'); g.addColorStop(1, 'rgba(255,140,60,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
-            for (const x of [-12.8, -6.6, 6.6, 12.4]) glow((mid + x) * 32, 7.6 * 32 - 34, 90);
-            for (const x of [-10.3, -8.4, 7.9, 10.9]) glow((mid + x) * 32, 7.2 * 32 - 44, 60);
+            const glow = (x, y, r, a) => { const q = c.createRadialGradient(x, y, 1, x, y, r); q.addColorStop(0, 'rgba(255,160,70,' + a + ')'); q.addColorStop(1, 'rgba(255,120,40,0)'); c.fillStyle = q; c.fillRect(x - r, y - r, r * 2, r * 2); };
+            glow(W2 / 2, 440, 380, 0.4);
+            for (const [x, y] of [[-7.4, 8.2], [7.4, 8.2], [-11, 11], [11, 11]]) glow((mid + x) * 32, y * 32, 70, 0.4);
             c.globalCompositeOperation = 'source-over';
-            for (let i = 0; i < 26; i++) {
-                const x = Art.hash(i, 5, 8) * W, y = 40 + Art.hash(i, 6, 8) * 430, r = 90 + Art.hash(i, 7, 8) * 130;
-                c.save(); c.translate(x, y); c.scale(1, 0.32); const g = c.createRadialGradient(0, 0, 2, 0, 0, r); g.addColorStop(0, 'rgba(208,206,220,0.2)'); g.addColorStop(1, 'rgba(200,198,214,0)'); c.fillStyle = g; c.fillRect(-r, -r, r * 2, r * 2); c.restore();
-            }
         };
         addEventListener('resize', draw);
         draw();
     }
 
     return {
-        el, button, itemIcon, itemName, seasonsOf, growText, seasonName: (i) => SEASONS[i], person, start, update, refresh, newCharacter, hospital, titleScene,
-        goalDone, toast, caught, showBoard, showMine, closeBoard, showShrine, showStranger, refreshSpirit, ruleBroken, showTalk, closeTalk, refreshFolk,
-        openMenu, closeMenu, toggleMenu,
+        el, button, itemIcon, itemName, seasonsOf, person, start, update, refresh, begin, titleScene, toast, learned,
+        showTalk, showMeet, showHome, showChest, showStall, fainted, closePopup, openMenu, closeMenu, toggleMenu,
         get menuOpen() { return !!tab; },
-        get boardOpen() { return !!boardBox; },
+        get popup() { return popup ? popup.kind : ''; },
         get creating() { return !!first; },
     };
 })();

@@ -764,3 +764,29 @@ Versão de teste com outra estética e uma mecânica nova. Não está no `main`.
 - **Noite das Lanternas:** último dia da estação, sem névoa e com fé em dobro.
 - **Modo tranquilo:** desliga névoa, vultos e medo para quem quiser só a fazenda.
 - Sem mudança no banco: o progresso novo vai no JSON `life` do jogador.
+
+## M36 — As eras (branch `eras`)
+
+O jogo recomeça no tempo das cavernas e avança com o que as pessoas aprendem.
+O desenho completo está em [ERAS.md](ERAS.md). Estão jogáveis as eras da Pedra,
+dos Campos e dos Metais.
+
+- **Mundo novo**, 3072×1536 tiles, com Oeste e Leste separados por mar e ligados
+  por uma passagem de gelo no norte. Cada lado tem árvores, feras, casas e
+  roupas próprias.
+- **Saberes** (36) em ordem: cada um pede os anteriores e prática. Descobrir
+  por conta própria, aprender com outro jogador ou com o clã, ou estudar um livro.
+- **Livros**: 7 saberes só passam por livro. Escrever pede folha, tinta e couro.
+- **Clã** em cada lado: ensina, aprende e cresce; chegam até quatro pessoas
+  novas para trabalhar e as tendas viram casas.
+- **Fogueira**: ilumina, aquece, cozinha e afasta as feras enquanto tem lenha.
+- **Casa**: tenda, cabana, casa e casa grande no mesmo lugar. O terreno cresce
+  até onde começa o do vizinho.
+- **Sem energia**, a pessoa acorda em casa ou na última fogueira, e metade do que
+  levava fica numa trouxa no lugar onde caiu.
+- **Barraca de trocas** entre jogadores, jangada, barco a vela, cavalo e carroça.
+- Largar coisas no chão pela bolsa.
+- Saves de antes deste marco são recusados (esquema 15); o banco padrão é
+  `eras.db`.
+- Saíram: cidade, empregos, dinheiro, lojas, hospital, mina em andares, amizade
+  e o que só elas usavam. Continuam no `main`.

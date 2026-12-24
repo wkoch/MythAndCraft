@@ -62,11 +62,11 @@ type biomeSpec struct {
 
 var biomeSpecs = [...]biomeSpec{
 	BiomePlains: {TileGrass, []scatter{{TileTree, 60}, {TileTallGrass, 15}, {TilePebbles, 75}, {TileTwigs, 60}, {TileBush, 110},
-		{TileWildGrain, 100}, {TileHerb, 170}, {TileFlint, 220}, {TileRock, 220}, {TileDirt, 45}}},
+		{TileWildGrain, 100}, {TileHerb, 170}, {TileFlint, 220}, {TileRock, 220}}},
 	BiomeForest: {TileGrass, []scatter{{TileTree, 8}, {TileTwigs, 28}, {TileTallGrass, 40}, {TileBush, 60}, {TileMushroom, 90},
-		{TileHerb, 80}, {TilePebbles, 110}, {TileRock, 120}, {TileDirt, 30}}},
+		{TileHerb, 80}, {TilePebbles, 110}, {TileRock, 120}}},
 	BiomeQuarry: {TileStone, []scatter{{TileRock, 11}, {TileCopperOre, 70}, {TileTinOre, 140}, {TileCoal, 120}, {TilePebbles, 20},
-		{TileFlint, 40}, {TileTree, 200}, {TileTallGrass, 60}, {TileDirt, 60}}},
+		{TileFlint, 40}, {TileTree, 200}, {TileTallGrass, 60}}},
 	BiomeMountain: {TileCave, []scatter{{TileRock, 7}, {TileIronOre, 60}, {TileCoal, 60}, {TileTinOre, 90}, {TileCopperOre, 140},
 		{TileGoldOre, 420}, {TileAmethyst, 700}, {TilePebbles, 25}, {TileFlint, 60}}},
 	BiomeSnow:        {TileSnow, []scatter{{TileTree, 18}, {TileTwigs, 60}, {TileRock, 80}, {TilePebbles, 110}, {TileBush, 260}}},

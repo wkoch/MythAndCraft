@@ -416,6 +416,20 @@ func TestHomeGrows(t *testing.T) {
 	if h == nil || !w.canEditTile(p, tx+3, ty+1) || w.canEditTile(q, tx+3, ty+1) {
 		t.Fatal("the land should be ana's")
 	}
+	x, y := p.X, p.Y
+	setHour(w, 22)
+	p.X, p.Y = tileCenter(tx, ty)
+	if (sleepCmd{p.ID}).apply(w); p.Sleep != SleepBed {
+		t.Fatal("at home people sleep in bed")
+	}
+	p.Sleep, p.X, p.Y = Awake, x, y
+	p.Inventory[ItemBerries] = 5
+	if w.tryDrop(p, ItemBerries, 9); p.Inventory[ItemBerries] != 0 || len(w.ground) != 1 {
+		t.Fatal("dropped the berries")
+	}
+	if w.processPickups(); p.Inventory[ItemBerries] != 0 {
+		t.Fatal("picked up at once what was dropped")
+	}
 	w.tryPlace(p, tx+1, ty+2, ItemTent)
 	if len(w.homes) != 1 || p.Inventory[ItemTent] != 1 {
 		t.Fatal("one home each")
@@ -457,6 +471,43 @@ func TestHomeGrows(t *testing.T) {
 	w.tryLeaveHome(p)
 	if len(w.homes) != 0 || p.Inventory[ItemTent] != 2 || w.zoneAt(tx, ty) != nil || len(w.containers) != 0 {
 		t.Fatal("should be all gone")
+	}
+}
+
+// Someone living as close as possible, or the camp, doesn't keep a home from
+// growing; the lands never overlap.
+func TestNeighborsLeaveRoom(t *testing.T) {
+	w := testWorld()
+	p, q := newcomer(w, "ana"), newcomer(w, "beto")
+	tx, ty := away(w, p)
+	for i, r := range []*Player{p, q} {
+		r.X, r.Y = tileCenter(tx+11*i, ty+1)
+		r.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse}
+		r.Inventory[ItemTent] = 1
+		w.tryPlace(r, tx+11*i, ty, ItemTent)
+	}
+	if len(w.homes) != 2 {
+		t.Fatal("eleven tiles apart is enough for two tents")
+	}
+	for l := 2; l < len(homeSpecs); l++ {
+		for _, r := range []*Player{p, q} {
+			for _, c := range homeSpecs[l].Cost {
+				r.Inventory[c.Item] = c.Count
+			}
+			if w.tryGrowHome(r); w.homeOf(r.Name).Level != l {
+				t.Fatalf("%s couldn't reach level %d", r.Name, l)
+			}
+		}
+	}
+	a, b := w.homeOf("ana"), w.homeOf("beto")
+	if a.zone.touches(b.zone) || a.zone.MaxTX+1 != b.zone.MinTX || a.Land[0] != a.fullLand()[0] || b.Land[2] != b.fullLand()[2] {
+		t.Fatal("bad lands", a.Land, b.Land)
+	}
+	for _, h := range []*Home{a, b} {
+		x, y := h.corner()
+		if x < h.Land[0] || y < h.Land[1] || x+h.spec().W-1 > h.Land[2] || h.TY >= h.Land[3] {
+			t.Fatal("the house sticks out of its land")
+		}
 	}
 }
 

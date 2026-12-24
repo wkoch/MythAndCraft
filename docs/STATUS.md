@@ -1,5 +1,11 @@
 # Status do Projeto — MythAndCraft
 
+> **Branch `eras`:** este ramo é outro jogo sobre a mesma base. Vale o que está
+> em [ERAS.md](ERAS.md) e no marco M36 do [CHANGELOG](CHANGELOG.md). O texto
+> abaixo descreve o jogo do `main`.
+>
+> Rodar: `go run ./cmd/server -addr :8082` (banco `eras.db`).
+
 **Última análise:** 2026-05-31
 **Veredito:** 🎉 **Roadmap de design original COMPLETO (M0–M25).** Todos os
 sistemas da visão Stardew+Minecraft implementados. Build/vet/test limpos.

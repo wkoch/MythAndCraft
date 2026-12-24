@@ -342,6 +342,12 @@ func (c sleepCmd) apply(w *World) {
 			w.sendSysMsg(p, "Aqui balança demais para dormir.")
 			return
 		}
+		if w.atHome(p) {
+			bx, by := w.homeOf(p.Name).bed()
+			x, y := tileCenter(bx, by)
+			w.trySleep(p, SleepBed, x, y)
+			return
+		}
 		w.trySleep(p, SleepGround, 0, 0)
 	}
 }

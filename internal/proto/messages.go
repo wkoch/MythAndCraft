@@ -44,6 +44,7 @@ const (
 	TypeTeach     = "teach"
 	TypeGive      = "give"
 	TypeWrite     = "write"
+	TypeDrop      = "drop" // leave N of Item on the ground
 	TypeTalk      = "talk"
 	TypeSwap      = "swap" // N is the index of the trade
 	TypeSellBook  = "sell_book"
