@@ -36,6 +36,9 @@ A travessia tem três formas, cada uma de uma época:
 - **de barco a vela**, pelo mar;
 - **de avião**, muito mais tarde.
 
+O balão passa por cima de rios, lagos e montanhas, e também do mar, para quem
+levar bastante carvão: é lento e gasta um pedaço a cada quarenta passos.
+
 Jangada serve para lagos e para a beira do mar, não para o mar fundo.
 
 Os outros povos vêm do folclore, que é de todos. Tolkien serve de inspiração
@@ -61,7 +64,7 @@ Não há pontos para distribuir.
 | 2. Campos | plantio, cerâmica, pesca, criação, jangada, tecido | casa simples | jogável |
 | 3. Metais | cobre, bronze, ferro, escrita, livros, cavalo, barco | casa grande | jogável |
 | 4. Reinos | vikings e samurais, ninjas, castelos, moinhos, moeda, navios | casa de pedra, castelo | jogável |
-| 5. Impressão | imprensa, pólvora, lentes, cirurgia, universidades | sobrado | planejada |
+| 5. Impressão | imprensa, pólvora, mosquete, lentes, cirurgia, bibliotecas, carruagem, balão | palácio | jogável |
 | 6. Indústria | carvão, vapor, trem, fábricas, vacina | casa de tijolo | planejada |
 | 7. Motores | petróleo, eletricidade, carros, aviões, antibióticos | prédio | planejada |
 | 8. Informação | computadores, internet, robôs, satélites | casa moderna | planejada |

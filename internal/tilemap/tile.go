@@ -125,6 +125,14 @@ const (
 	TileRampart Tile = 94 // wall of cut stone
 	TileMill    Tile = 95
 
+	// The age of print.
+	TilePress    Tile = 96
+	TileKeg      Tile = 97 // of powder; interact → light the fuse
+	TileBookcase Tile = 98
+	TileSulfur   Tile = 99
+	// 100 to 187 are the crops.
+	TileSaltpeter Tile = 190
+
 	// Every crop but wheat (game/plants.go) takes 8 IDs from here on: four
 	// stages dry, then the first three watered. 90 and 91 are taken by the
 	// client's animal ghosts.
@@ -222,6 +230,12 @@ var table = map[Tile]props{
 	TileRampart:  {Solid: true, HP: 600},
 	TileMill:     {Solid: true, HP: 90},
 
+	TilePress:     {Solid: true, HP: 90},
+	TileKeg:       {Solid: true, HP: 20},
+	TileBookcase:  {Solid: true, HP: 50},
+	TileSulfur:    {Solid: true, HP: 150},
+	TileSaltpeter: {Solid: true, HP: 110},
+
 	TileCave:       {},
 	TileCaveWall:   {Solid: true},
 	TileLadderUp:   {Solid: true},
@@ -289,7 +303,9 @@ func (t Tile) IsSolid() bool { return table[t].Solid }
 func (t Tile) HP() int16     { return table[t].HP }
 
 // IsOre reports whether the tile is an ore or a gem.
-func (t Tile) IsOre() bool { return (t >= TileCoal && t <= TileDiamond) || t == TileTinOre }
+func (t Tile) IsOre() bool {
+	return (t >= TileCoal && t <= TileDiamond) || t == TileTinOre || t == TileSulfur || t == TileSaltpeter
+}
 
 // IsWater reports whether only boats go there.
 func (t Tile) IsWater() bool { return t == TileWater || t == TileDeep }

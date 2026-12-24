@@ -1128,7 +1128,7 @@ window.Art = (() => {
         if (side) { if (!swinging) arm(-0.5, -s * 5.5 - 0.5, 0); }
         else if (back && swinging) toolArm(7);
 
-        const extra = look.armor || look.kin || look.cape || look.fur || look.wear === 5;
+        const extra = look.armor || look.kin || look.cape || look.fur || look.ruff || look.wear === 5;
         if (extra && !back) WORN.behind(c, look, side, back, pose.idle || 0);
         // Body.
         c.beginPath();
@@ -1305,6 +1305,16 @@ window.Art = (() => {
             limb(c, -7, 0, 0, 0, 2.6, '#6b3f2c'); ell(c, -8.4, 0, 2.2, 2.2, '#e2b24e', INK, 1);
             poly(c, [3, -3, 25, -2.2, 30, 0, 25, 2.2, 3, 3], a, INK, 1.2); line(c, [4, 0, 24, 0], b, 1.2); poly(c, [1, -7, 4, -7.6, 4, 7.6, 1, 7], '#e2b24e', INK, 1.1); return;
         }
+        if (kind === 'musket') {
+            smooth(c, [-12, -1, -11, 5, -4, 4, 2, 2, 2, -2, -5, -1.4], '#8a5638', INK, 1.3); box(c, 0, -1, 20, 3.4, 1, '#8a5638', INK, 1.1);
+            line(c, [1, -1.6, 32, -1.6], INK, 4.6); line(c, [1, -1.6, 32, -1.6], a, 2.4); line(c, [3, -2.2, 31, -2.2], '#fff', 0.8); for (const x of [10, 20]) line(c, [x, -3.4, x, 2.4], '#e2b24e', 1.8);
+            smooth(c, [2, -3, 1, -8, 5, -7, 6, -3], b, INK, 1); return;
+        }
+        if (kind === 'fiddle') {
+            limb(c, 6, 0, 21, 0, 2, '#4a3230'); ell(c, 22, 0, 2.4, 2, '#8a4a30', INK, 1);
+            smooth(c, [-9, -5, -3, -7, 1, -3.6, 6, -5, 10, 0, 6, 5, 1, 3.6, -3, 7, -9, 5, -11, 0], '#b8683a', INK, 1.4); ell(c, 0, 0, 1.8, 1.8, '#4a2a22');
+            for (const y of [-1, 0.6]) line(c, [-7, y, 21, y * 0.6], '#f6ead0', 0.7); line(c, [-4, -10, 9, 9], INK, 2.4); line(c, [-4, -10, 9, 9], '#efe2c2', 1.1); return;
+        }
         if (kind === 'rod') { limb(c, -5, 0, 5, 0, 2.6, '#7a4f34'); line(c, [4, 0, 28, -1], INK, 2.8); line(c, [4, 0, 28, -1], '#d3a26b', 1.3); ell(c, 6, 2.4, 2.4, 2.4, '#8d99aa', INK, 1); return; }
         if (kind === 'sword') {
             limb(c, -4, 0, 1, 0, 2.2, '#7a4f34');
@@ -1381,7 +1391,8 @@ window.Art = (() => {
     }
     // folkLook is how someone of a clan or of another people looks. role: see
     // game.Role (elder, hunter, gatherer, farmer, trader, smith, scribe, guard,
-    // cook, scout; then master of the forge, miner, healer, weaver).
+    // cook, scout; then master of the forge, miner, healer, weaver; then the
+    // clan's doctor and inventor).
     const FOLK = [
         { skin: '#e8b890', hair: '#ded6cc', style: 'long', beard: '#ded6cc', girl: false, c: '#77659c', hat: 'feather', accent: '#b5493c' },
         { skin: '#c98d63', hair: '#5a3a2a', style: 'ponytail', girl: false, beard: '#5a3a2a', c: '#64865a', hat: 'none' },
@@ -1397,6 +1408,8 @@ window.Art = (() => {
         { skin: '#f0c49c', hair: '#8f8a90', style: 'bun', girl: true, c: '#4f6a78', hat: 'cap', accent: '#e2b24e', kin: 'dwarf', small: 0.8 },
         { skin: '#fbe6d2', hair: '#e8d9a0', style: 'long', girl: true, c: '#7fa58a', hat: 'flowers', accent: '#cfa6e0', kin: 'elf', small: 1.07, dress: true },
         { skin: '#f3dcc4', hair: '#7a5236', style: 'long', girl: false, c: '#5f7f5a', hat: 'none', kin: 'elf', small: 1.07, cape: '#48644f' },
+        { skin: '#c98d63', hair: '#5a3a2a', style: 'bun', girl: true, c: '#3f7f80', hat: 'cap', accent: '#fbf6e6', apron: '#fbf6e6' },
+        { skin: '#f3c9a2', hair: '#c9c2bc', style: 'curly', girl: false, beard: '#c9c2bc', c: '#7a4d8a', hat: 'beanie', accent: '#e2b24e' },
     ];
     const FOLK_EAST = [
         { skin: '#e2ab80', hair: '#e6dfd4', style: 'bun', girl: true, c: '#4d3f66', hat: 'flowers', accent: '#a33d33' },
@@ -1413,9 +1426,11 @@ window.Art = (() => {
         { skin: '#dd7458', hair: '#2b2328', style: 'short', girl: false, c: '#5a4468', hat: 'cap', accent: '#e2b24e', kin: 'tengu' },
         { skin: '#fbe6d2', hair: '#f4efe6', style: 'long', girl: true, c: '#c8453a', hat: 'none', kin: 'fox', dress: true },
         { skin: '#f3d3b4', hair: '#dd8a3c', style: 'ponytail', girl: false, c: '#e9dfc8', hat: 'none', accent: '#c8453a', kin: 'fox' },
+        { skin: '#e8b890', hair: '#241a1e', style: 'bun', girl: true, c: '#4b8683', hat: 'none', apron: '#fbf6e6' },
+        { skin: '#c68f66', hair: '#8f8a90', style: 'spiky', girl: false, beard: '#8f8a90', c: '#a05a2c', hat: 'cap', accent: '#35466e' },
     ];
     function folkLook(sd, role, era) {
-        const folk = role > 9; // the others don't change with the clan's age
+        const folk = role > 9 && role < 14; // the others don't change with the clan's age
         if (folk) era = 4;
         const key = 'npc' + sd + '.' + role + '|' + era;
         let look = wardrobe.get(key);
@@ -1426,7 +1441,8 @@ window.Art = (() => {
                 pants: cloth ? ['#5a4638', '#46547a', '#6b5344'][role % 3] : f.skin, outfit: cloth ? f.armor || f.cape || f.kin && !f.girl ? 'shirt' : f.girl && role !== 5 && role !== 11 ? 'dress' : [3, 5, 11].includes(role) ? 'overalls' : 'vest' : 'shirt',
                 boots: cloth ? undefined : '#94704f', hat: cloth ? f.hat : rough, accent: f.accent || f.c };
             if (f.armor) look.metal = Art.METAL[f.armor];
-            if (era > 3 && !folk && !sd && !f.armor && !f.cape) look.fur = ['#8a6a50', '#b9a48c', '#5c4c48'][role % 3];
+            if (era > 4 && !folk && !sd && !f.armor && !f.cape && !f.beard) look.ruff = true;
+            if (era === 4 && !folk && !sd && !f.armor && !f.cape) look.fur = ['#8a6a50', '#b9a48c', '#5c4c48'][role % 3];
             wardrobe.set(key, look);
         }
         return look;

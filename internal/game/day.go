@@ -156,6 +156,10 @@ func (w *World) trySleep(p *Player, how SleepState, x, y float64) {
 		p.Sleep = Awake
 		return
 	}
+	if w.flying(p) {
+		w.sendSysMsg(p, "Pouse antes de dormir.")
+		return
+	}
 	if !w.canSleepNow() {
 		w.sendSysMsg(p, "Ainda é cedo. Dá para dormir das 18h às 6h.")
 		return

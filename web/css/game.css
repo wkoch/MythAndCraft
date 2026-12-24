@@ -136,11 +136,11 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
 .detail p { line-height: 1.4; }
 .detail .second { margin-top: auto; color: var(--soft); font-weight: 700; text-decoration: underline; }
 .detail .price { color: #8a5a1e; font-weight: 800; }
-.recipes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.recipes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
 .recipe { display: flex; align-items: center; gap: 0.8rem; background: var(--paper-2); border-radius: 0.2rem; padding: 0.6rem 0.8rem; }
 .recipe > .icon { width: 3.6rem; height: 3.6rem; flex: none; }
 .recipe.no > .icon { opacity: 0.5; }
-.needs { display: flex; gap: 0.8rem; margin-top: 0.2rem; }
+.needs { display: flex; flex-wrap: wrap; gap: 0.1rem 0.8rem; margin-top: 0.2rem; }
 .need { display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 800; color: #47704a; }
 .need.miss { color: #b03d33; }
 .need .icon { width: 1.6rem; height: 1.6rem; }

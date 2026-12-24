@@ -59,6 +59,8 @@ type World struct {
 	regrow  map[[2]int]growth
 	bundles map[[2]int]*Bundle
 	stalls  map[[2]int]*Stall
+	shelves map[[2]int]*Shelf
+	fuses   map[[2]int]fuse // kegs about to go off
 
 	overview func() string
 }
@@ -84,6 +86,8 @@ func NewWorld(cfg Config) *World {
 		bundles:      make(map[[2]int]*Bundle),
 		stalls:       make(map[[2]int]*Stall),
 		lairs:        make(map[int]uint64),
+		shelves:      make(map[[2]int]*Shelf),
+		fuses:        make(map[[2]int]fuse),
 	}
 	w.overview = sync.OnceValue(w.drawOverview)
 	w.setupClans()
@@ -118,6 +122,14 @@ func (w *World) Restore(kind, id, data string) error {
 		s := &Stall{}
 		w.stalls[at] = s
 		return read(s)
+	case "shelf":
+		s := &Shelf{}
+		err := read(s)
+		if s.Books == nil {
+			s.Books = map[KnowID]int{}
+		}
+		w.shelves[at] = s
+		return err
 	case "lair":
 		var back uint64
 		err := read(&back)
@@ -216,6 +228,9 @@ func (c joinCmd) apply(w *World) {
 					}
 				}
 			}
+			if p.Vehicle == VehicleNone && p.Inventory[ItemBalloon] > 0 {
+				p.Vehicle = VehicleBalloon
+			}
 		}
 		if !p.aboard() {
 			p.X, p.Y = w.freeSpotNear(p.X, p.Y)
@@ -259,12 +274,16 @@ func (w *World) tick() {
 	}
 	w.tickGuests()
 	for _, p := range w.players {
-		if !w.processCombat(p, now) {
+		if !w.flying(p) && !w.processCombat(p, now) {
 			w.processMining(p)
 		}
 	}
 	w.tickMobs(dt, now)
 	w.tickProjectiles(dt, now)
+	w.tickFuses(now)
+	if w.tickCount%40 == 0 {
+		w.tickMusic()
+	}
 	if w.tickCount%CropTickInterval == 0 {
 		w.tickCrops(CropTickInterval * w.cfg.TickRate)
 	}
@@ -321,19 +340,16 @@ func (w *World) movePlayer(p *Player, dt float64) {
 	if dx == 0 && dy == 0 {
 		return
 	}
+	p.PlayUntil = 0
 	if dx != 0 && dy != 0 {
 		dx /= math.Sqrt2
 		dy /= math.Sqrt2
 	}
 	step := p.EffectiveSpeed() * dt
 	x, y := tilemap.MoveIn(w.solidFor(p), p.X, p.Y, p.W, p.H, dx*step, dy*step)
-	if p.aboard() {
-		if p.Sailed += dist(x, y, p.X, p.Y); p.Sailed > tilemap.TileSize*10 {
-			p.Sailed = 0
-			w.did(p, didSail, 10)
-		}
-	}
+	gone := dist(x, y, p.X, p.Y)
 	p.X, p.Y = x, y
+	w.travel(p, gone)
 }
 
 // grantItemsCapped puts what fits of (item, count) in the bag and returns how
@@ -430,6 +446,15 @@ func (w *World) breakTile(p *Player, tx, ty int, tile tilemap.Tile) {
 		w.save("stall", spotKey(tx, ty), nil)
 	case tilemap.TileCampfire, tilemap.TileCampfireOut:
 		w.forgetFire(tx, ty)
+	case tilemap.TileBookcase:
+		if s := w.shelves[at]; s != nil {
+			x, y := tileCenter(tx, ty)
+			for k, n := range s.Books {
+				w.dropStored(bookOf(k), n, x, y)
+			}
+		}
+		delete(w.shelves, at)
+		w.save("shelf", spotKey(tx, ty), nil)
 	}
 	if days := regrowDays(tile); days > 0 && w.tmap.GeneratedAt(tx, ty) == tile {
 		w.growBack(tx, ty, tile, days)
@@ -472,17 +497,21 @@ func (w *World) processCombat(p *Player, now time.Time) bool {
 	}
 	d := dist(cx, cy, p.X, p.Y)
 	if d > AttackRange {
-		damage, speed := p.bow()
-		if damage > 0 && p.Inventory[ItemArrow] > 0 && now.After(p.NextAttackAt) {
-			p.NextAttackAt = now.Add(750 * ms)
-			p.take(ItemArrow, 1)
+		g := p.gun()
+		if g != nil && now.After(p.NextAttackAt) {
+			p.NextAttackAt = now.Add(g.Every)
+			p.take(g.Ammo, 1)
 			w.sendInventory(p)
 			w.nextProjectileID++
-			w.projectiles[w.nextProjectileID] = &Projectile{ID: w.nextProjectileID, OwnerPlayer: p.ID, X: p.X, Y: p.Y - 8,
-				VX: (cx - p.X) / d * speed, VY: (cy - p.Y) / d * speed, Damage: damage,
-				ExpiresAt: now.Add(arrowFlight)}
+			w.projectiles[w.nextProjectileID] = &Projectile{ID: w.nextProjectileID, OwnerPlayer: p.ID, Type: g.Type, X: p.X, Y: p.Y - 8,
+				VX: (cx - p.X) / d * g.Speed, VY: (cy - p.Y) / d * g.Speed, Damage: g.Damage,
+				ExpiresAt: now.Add(g.Flight)}
+			if g.Type == ShotBall {
+				w.effect("shot", p.X, p.Y, effectReach, 0)
+				w.noise(p.X, p.Y, now)
+			}
 		}
-		return target != nil || damage > 0
+		return target != nil || g != nil
 	}
 	if target == nil {
 		return false
@@ -568,6 +597,10 @@ func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
 		w.sendSysMsg(p, "Entre com uma conta para ter uma barraca.")
 		return
 	}
+	if t == tilemap.TileBookcase && p.Name == "" {
+		w.sendSysMsg(p, "Entre com uma conta para ter uma estante.")
+		return
+	}
 	p.take(item, 1)
 	w.sendInventory(p)
 	w.put(tx, ty, t)
@@ -581,6 +614,10 @@ func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
 			w.stalls[[2]int{tx, ty}] = s
 			w.save("stall", spotKey(tx, ty), s)
 		}
+	case tilemap.TileBookcase:
+		s := &Shelf{Owner: p.Name, Books: map[KnowID]int{}}
+		w.shelves[[2]int{tx, ty}] = s
+		w.save("shelf", spotKey(tx, ty), s)
 	case tilemap.TileCampfire:
 		w.lightFire(tx, ty, fireStart)
 		p.Life.Fire = &[2]int{tx, ty}
@@ -615,6 +652,9 @@ func (w *World) tryUse(p *Player, item ItemID) {
 		w.tryStudy(p, k)
 		return
 	}
+	if w.tryUseTool(p, item, time.Now()) {
+		return
+	}
 	n := consumables[item]
 	if n <= 0 || p.HP >= p.MaxHP() && item != ItemElixir {
 		return
@@ -638,7 +678,7 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 		p.Sleep = Awake
 		return
 	}
-	if p.Fishing != nil {
+	if p.Fishing != nil || w.flying(p) {
 		return
 	}
 	if w.tryCollectAnimal(p, tx, ty) || w.tryFeed(p, tx, ty, time.Now()) {
@@ -665,6 +705,10 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 		w.takeBundle(p, tx, ty)
 	case tilemap.TileStall:
 		w.sendStall(p, tx, ty)
+	case tilemap.TileBookcase:
+		w.sendShelf(p, tx, ty)
+	case tilemap.TileKeg:
+		w.lightKeg(p, tx, ty)
 	case tilemap.TileBushBare:
 		w.sendSysMsg(p, "Já colheram tudo. Amanhã tem mais.")
 	case tilemap.TileDoorClosed:
@@ -711,7 +755,7 @@ func (w *World) sendTick(p *Player) {
 		T: proto.TypeTick, Seq: p.LastSeq, X: p.X, Y: p.Y,
 		HP: p.HP, MaxHP: p.MaxHP(), Sleep: uint8(p.Sleep), AttackDmg: p.AttackDamage(),
 		Chill: p.Chill, Speed: p.EffectiveSpeed(), Vehicle: uint8(p.Vehicle),
-		Wear: w.wear(p), Brave: w.brave(p), Torch: w.torch(p), Bag: p.bagCap(), TimeOfDay: w.TimeOfDay(),
+		Wear: w.wear(p), Brave: w.brave(p), Plays: w.playing(p), Torch: w.torch(p), Bag: p.bagCap(), TimeOfDay: w.TimeOfDay(),
 		Others: w.visibleOthers(p), Mobs: w.visibleMobs(p), Animals: w.visibleAnimals(p),
 		NPCs: w.npcsFor(p), GroundItems: w.visibleGroundItems(p), Projectiles: w.visibleProjectiles(p),
 	}
@@ -725,7 +769,7 @@ func (w *World) visibleOthers(p *Player) []proto.OtherState {
 			continue
 		}
 		o := proto.OtherState{ID: q.ID, Name: q.Name, Look: q.Look, X: q.X, Y: q.Y, Vehicle: uint8(q.Vehicle), Sleep: uint8(q.Sleep),
-			Side: uint8(q.Life.Side), Wear: w.wear(q), Brave: w.brave(q), Host: q.Host, Torch: w.torch(q), Away: q.Away}
+			Side: uint8(q.Life.Side), Wear: w.wear(q), Brave: w.brave(q), Plays: w.playing(q), Host: q.Host, Torch: w.torch(q), Away: q.Away}
 		if q.Input.Mine {
 			o.Mine, o.MineX, o.MineY = true, q.Input.MineX, q.Input.MineY
 		}
@@ -740,9 +784,7 @@ func (w *World) visibleOthers(p *Player) []proto.OtherState {
 func (w *World) shipChunks(p *Player) {
 	const chunkPx = tilemap.ChunkSize * tilemap.TileSize
 	pcx, pcy := int(p.X)/chunkPx, int(p.Y)/chunkPx
-	if p.Life.Seen == nil {
-		p.Life.Seen = make([]byte, (w.tmap.WidthChunks*w.tmap.HeightChunks+7)/8)
-	}
+	w.startMap(p)
 	for cy := pcy - VisRadius; cy <= pcy+VisRadius; cy++ {
 		for cx := pcx - VisRadius; cx <= pcx+VisRadius; cx++ {
 			if !w.tmap.HasChunk(cx, cy) {
@@ -872,7 +914,11 @@ func (c askCmd) apply(w *World) {
 	case proto.TypeTell:
 		w.tryTell(p, a.NPC, KnowID(a.Know))
 	case proto.TypeWrite:
-		w.tryWrite(p, KnowID(a.Know))
+		w.tryWrite(p, KnowID(a.Know), a.N == 1)
+	case proto.TypeShelfPut, proto.TypeShelfTake, proto.TypeShelfStudy:
+		w.shelfAsk(p, c.kind, a.TX, a.TY, KnowID(a.Know))
+	case proto.TypeMount:
+		w.tryToggleMount(p, a.N == 1)
 	case proto.TypeDrop:
 		w.tryDrop(p, ItemID(a.Item), a.N)
 	case proto.TypeMeet, proto.TypeTeach, proto.TypeGive:

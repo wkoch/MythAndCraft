@@ -241,12 +241,12 @@ func TestShipTakesFriends(t *testing.T) {
 		}
 	}
 	a.Inventory[ItemShip] = 1
-	w.tryToggleMount(a)
+	w.tryToggleMount(a, false)
 	if a.Vehicle != VehicleShip {
 		t.Fatal("not aboard")
 	}
 	b.X, b.Y = tileCenter(tx, ty)
-	w.tryToggleMount(b)
+	w.tryToggleMount(b, false)
 	if b.Vehicle != VehicleGuest {
 		t.Fatal("no room for a friend")
 	}
@@ -264,7 +264,7 @@ func TestShipTakesFriends(t *testing.T) {
 		w.movePlayer(a, 0.05)
 		w.tickGuests()
 	}
-	w.tryToggleMount(a)
+	w.tryToggleMount(a, false)
 	w.tickGuests()
 	if a.aboard() || b.aboard() || tilemap.SolidAt(w.tmap, b.X, b.Y, PlayerSize, PlayerSize) || w.tmap.GetTile(int(b.X)/32, int(b.Y)/32).IsWater() {
 		t.Fatal("both should be ashore")

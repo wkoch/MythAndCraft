@@ -70,6 +70,20 @@ const (
 	KnowLongbow    KnowID = 71 // these three come from other peoples (folk.go)
 	KnowElixir     KnowID = 72
 	KnowDeepForge  KnowID = 73
+
+	KnowPress     KnowID = 80
+	KnowGlass     KnowID = 81
+	KnowGunpowder KnowID = 82
+	KnowMusket    KnowID = 83
+	KnowFireworks KnowID = 84
+	KnowLenses    KnowID = 85
+	KnowSurgery   KnowID = 86
+	KnowLibrary   KnowID = 87
+	KnowCarriage  KnowID = 88
+	KnowBalloon   KnowID = 89
+	KnowPastry    KnowID = 90
+	KnowMusic     KnowID = 91
+	KnowPalace    KnowID = 92
 )
 
 // Eras. Stable on the wire.
@@ -78,9 +92,10 @@ const (
 	EraFields   = 2
 	EraMetal    = 3
 	EraKingdoms = 4
+	EraPrint    = 5
 )
 
-var eraNames = [...]string{"", "Idade da Pedra", "Idade dos Campos", "Idade dos Metais", "Idade dos Reinos"}
+var eraNames = [...]string{"", "Idade da Pedra", "Idade dos Campos", "Idade dos Metais", "Idade dos Reinos", "Idade da Impressão"}
 
 // Things done, for practice. Items use got and made.
 const (
@@ -93,6 +108,8 @@ const (
 	didTame    = "tame"
 	didSail    = "sail"  // tiles crossed by raft or boat
 	didBeast   = "beast" // beat one that attacks people
+	didWrite   = "write" // wrote a book
+	didRide    = "ride"  // tiles crossed on a mount
 )
 
 func got(id ItemID) string  { return fmt.Sprint("g", id) }
@@ -217,6 +234,33 @@ var knowledge = []Knowledge{
 	{KnowLongbow, EraKingdoms, "Arco longo", true, "Um arco da altura de quem atira. A flecha vai mais longe e bate com o dobro da força.", []KnowID{KnowBow, KnowCarpentry}, nil},
 	{KnowElixir, EraKingdoms, "Elixir", true, "Devolve toda a energia e dá coragem: por um tempo os golpes doem menos, e nem frio nem fome incomodam.", []KnowID{KnowMedicine}, nil},
 	{KnowDeepForge, EraKingdoms, "Forja profunda", true, "Aço e ametista no fogo da montanha viram aço lunar, o mais forte que existe. Com escamas de dragão, faz a melhor armadura.", []KnowID{KnowSteel}, nil},
+
+	{KnowGlass, EraPrint, "Vidro", false, "Areia derretida que deixa a luz passar. A areia se faz moendo pedra.", []KnowID{KnowMill, KnowCopper},
+		[]Practice{{made(ItemBrick), 30, "Queimar tijolos"}, {got(ItemCoal), 60, "Quebrar carvão"}}},
+	{KnowPastry, EraPrint, "Massas e bolos", false, "Macarrão com queijo, e bolos que se dividem com quem está por perto.", []KnowID{KnowMill, KnowPreserves},
+		[]Practice{{made(ItemFlour), 60, "Moer farinha"}, {got(ItemEgg), 8, "Juntar ovos"}}},
+	{KnowMusic, EraPrint, "Música", false, "Cordas esticadas numa caixa de madeira. Quem ouve descansa um pouco.", []KnowID{KnowCarpentry, KnowWeaving},
+		[]Practice{{made(ItemFeast), 3, "Preparar banquetes"}, {made(ItemRope), 40, "Fazer cordas"}}},
+	{KnowPress, EraPrint, "Imprensa", true, "Letras de metal, tinta e uma prensa: quatro livros iguais pelo trabalho de dois.", []KnowID{KnowBooks, KnowIron},
+		[]Practice{{didWrite, 4, "Escrever livros"}, {made(ItemSheet), 60, "Fazer folhas"}}},
+	{KnowLibrary, EraPrint, "Biblioteca", false, "Uma estante aberta a todos. Quem passa pode estudar ali mesmo, sem levar o livro.", []KnowID{KnowPress, KnowGlass},
+		[]Practice{{didWrite, 8, "Escrever ou imprimir livros"}}},
+	{KnowGunpowder, EraPrint, "Pólvora", true, "Salitre, enxofre e carvão. Queima tão depressa que empurra tudo em volta.", []KnowID{KnowIron, KnowRemedies},
+		[]Practice{{got(ItemSaltpeter), 6, "Quebrar salitre nos pedregais"}, {got(ItemSulfur), 6, "Quebrar enxofre nas montanhas"}}},
+	{KnowFireworks, EraPrint, "Fogos e barris", true, "Fogos que espantam as feras e barris que abrem a montanha. Acenda e corra.", []KnowID{KnowGunpowder, KnowWriting},
+		[]Practice{{made(ItemPowder), 24, "Fazer pólvora"}}},
+	{KnowMusket, EraPrint, "Mosquete", true, "Um tiro forte e de muito longe, mas demora para carregar, e o barulho corre a mata inteira.", []KnowID{KnowGunpowder, KnowSteel},
+		[]Practice{{made(ItemPowder), 12, "Fazer pólvora"}, {didBeast, 25, "Vencer feras"}}},
+	{KnowLenses, EraPrint, "Lentes", true, "Vidro curvo aproxima o que está longe. Permite fazer uma luneta, que clareia o mapa.", []KnowID{KnowGlass, KnowReading},
+		[]Practice{{made(ItemGlass), 12, "Fazer vidro"}}},
+	{KnowSurgery, EraPrint, "Cirurgia", true, "Limpar, abrir, costurar. Quem sabe cuida de todos em volta de uma vez.", []KnowID{KnowMedicine, KnowSteel, KnowGlass},
+		[]Practice{{made(ItemMedicine), 6, "Fazer remédios"}, {made(ItemCloth), 12, "Tecer"}}},
+	{KnowCarriage, EraPrint, "Carruagem", true, "Molas de aço, bancos de couro e lugar para três amigos. Leva mais carga do que a carroça.", []KnowID{KnowCart, KnowSaddle, KnowSteel},
+		[]Practice{{didRide, 1200, "Cavalgar"}, {made(ItemPlank), 80, "Serrar tábuas"}}},
+	{KnowBalloon, EraPrint, "Balão", true, "O ar quente sobe, e leva um cesto junto. Passa por cima de rios, matas e montanhas.", []KnowID{KnowWeaving, KnowLenses, KnowGunpowder},
+		[]Practice{{didFeed, 40, "Pôr lenha no fogo e ver a fumaça subir"}, {made(ItemCloth), 30, "Tecer"}}},
+	{KnowPalace, EraPrint, "Palácio", true, "Janelas do chão ao teto, um jardim e música no salão.", []KnowID{KnowCastle, KnowGlass},
+		[]Practice{{made(ItemGlass), 30, "Fazer vidro"}, {made(ItemBlock), 240, "Cortar blocos de pedra"}}},
 }
 
 var knowByID = func() map[KnowID]*Knowledge {
@@ -416,29 +460,51 @@ func bookAbout(item ItemID) *Knowledge {
 	return knowByID[KnowID(item-ItemBooks)]
 }
 
-// tryWrite makes a book about something the player knows.
-func (w *World) tryWrite(p *Player, id KnowID) {
+// printCost is what it takes to print printCopies of a book.
+var printCost = []ItemCount{{ItemSheet, 12}, {ItemInk, 2}, {ItemHide, 2}}
+
+const printCopies = 4
+
+// PrintCost and PrintCopies are read-only.
+func PrintCost() []ItemCount { return printCost }
+func PrintCopies() int       { return printCopies }
+
+// tryWrite makes a book about something the player knows, or several at once
+// with a press.
+func (w *World) tryWrite(p *Player, id KnowID, press bool) {
 	k := knowByID[id]
+	at, cost, copies := AtDesk, bookCost, 1
+	if press {
+		at, cost, copies = AtPress, printCost, printCopies
+	}
 	switch {
 	case k == nil || !p.knows(id):
 		return
 	case !p.knows(KnowBooks):
 		w.sendSysMsg(p, "Você ainda não sabe fazer livros.")
 		return
-	case !w.nearStation(p, AtDesk):
-		w.sendSysMsg(p, "Fique perto "+stationNames[AtDesk]+".")
+	case press && !p.knows(KnowPress):
+		w.sendSysMsg(p, "Você ainda não sabe imprimir.")
 		return
-	case !p.has(bookCost):
+	case !w.nearStation(p, at):
+		w.sendSysMsg(p, "Fique perto "+stationNames[at]+".")
+		return
+	case !p.has(cost):
 		w.sendSysMsg(p, "Falta material para o livro.")
 		return
 	}
-	for _, c := range bookCost {
+	for _, c := range cost {
 		p.take(c.Item, c.Count)
 	}
 	w.drain(p, EnergyStudy)
-	w.give(p, bookOf(id), 1)
+	w.give(p, bookOf(id), copies)
+	w.did(p, didWrite, 1)
 	w.sendInventory(p)
-	w.sendSysMsg(p, "Você escreveu um livro: "+k.Name+".")
+	if press {
+		w.sendSysMsg(p, fmt.Sprintf("A prensa tirou %d livros: %s.", copies, k.Name))
+	} else {
+		w.sendSysMsg(p, "Você escreveu um livro: "+k.Name+".")
+	}
 }
 
 // tryStudy reads a book. The book stays with the reader.

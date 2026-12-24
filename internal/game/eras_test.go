@@ -117,7 +117,7 @@ func TestEverythingCanBeLearnedAlone(t *testing.T) {
 			for _, in := range r.In {
 				ok = ok && have[in.Item]
 			}
-			station := r.At == ByHand || r.At == AtFire && have[ItemCampfire] || r.At == AtKiln && have[ItemKiln] || r.At == AtFurnace && have[ItemFurnace] || r.At == AtDesk && have[ItemScribeDesk] || r.At == AtMill && have[ItemMill]
+			station := r.At == ByHand || r.At == AtFire && have[ItemCampfire] || r.At == AtKiln && have[ItemKiln] || r.At == AtFurnace && have[ItemFurnace] || r.At == AtDesk && have[ItemScribeDesk] || r.At == AtMill && have[ItemMill] || r.At == AtPress && have[ItemPress]
 			if ok && station {
 				get(r.Out.Item)
 			}
@@ -138,6 +138,10 @@ func TestEverythingCanBeLearnedAlone(t *testing.T) {
 				return known[KnowTaming]
 			case didSail:
 				return have[ItemRaft]
+			case didWrite:
+				return known[KnowBooks] && have[ItemScribeDesk] && have[ItemInk]
+			case didRide:
+				return have[ItemHorse]
 			}
 			for id := range have {
 				if key == got(id) || key == made(id) {
@@ -277,7 +281,7 @@ func TestTeachingIsSequential(t *testing.T) {
 	for _, c := range bookCost {
 		a.Inventory[c.Item] = c.Count
 	}
-	w.tryWrite(a, KnowBronze)
+	w.tryWrite(a, KnowBronze, false)
 	book := bookOf(KnowBronze)
 	w.tryGive(a, b, book, 1)
 	if b.Inventory[book] != 1 {
@@ -438,7 +442,7 @@ func TestHomeGrows(t *testing.T) {
 	if w.homeOf("ana").Level != 1 {
 		t.Fatal("grew without knowing how")
 	}
-	p.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle}
+	p.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace}
 	for l := 2; l < len(homeSpecs); l++ {
 		for _, c := range homeSpecs[l].Cost {
 			p.Inventory[c.Item] = c.Count
@@ -492,7 +496,7 @@ func TestNeighborsLeaveRoom(t *testing.T) {
 	tx, ty := away(w, p)
 	for i, r := range []*Player{p, q} {
 		r.X, r.Y = tileCenter(tx+11*i, ty+1)
-		r.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle}
+		r.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace}
 		r.Inventory[ItemTent] = 1
 		w.tryPlace(r, tx+11*i, ty, ItemTent)
 	}
@@ -598,7 +602,7 @@ func TestClanLearnsAndGrows(t *testing.T) {
 		}
 		w.tryTell(p, elder.ID, k.ID)
 	}
-	if w.clans[0].era != EraKingdoms || here() != int(roles) || w.clans[1].era != EraStone {
+	if w.clans[0].era != EraPrint || here() != int(roles) || w.clans[1].era != EraStone {
 		t.Fatalf("era %d with %d people", w.clans[0].era, here())
 	}
 	if len(w.clans[0].Shelf) == 0 {
@@ -684,7 +688,7 @@ func TestBoats(t *testing.T) {
 		}
 	}
 	p.Inventory[ItemRaft] = 1
-	w.tryToggleMount(p)
+	w.tryToggleMount(p, false)
 	if p.Vehicle != VehicleRaft {
 		t.Fatal("not aboard")
 	}
@@ -695,7 +699,7 @@ func TestBoats(t *testing.T) {
 	if x, _ := p.tile(); x != tx+4 {
 		t.Fatalf("the raft should stop at the deep: %d, start %d", x, tx)
 	}
-	w.tryToggleMount(p)
+	w.tryToggleMount(p, false)
 	if !p.aboard() {
 		t.Fatal("left the raft in the middle of the water")
 	}
@@ -703,12 +707,12 @@ func TestBoats(t *testing.T) {
 	for i := 0; i < 100; i++ {
 		w.movePlayer(p, 0.05)
 	}
-	w.tryToggleMount(p)
+	w.tryToggleMount(p, false)
 	if x, _ := p.tile(); p.aboard() || x > tx {
 		t.Fatal("should be ashore")
 	}
 	p.Inventory[ItemBoat] = 1
-	w.tryToggleMount(p)
+	w.tryToggleMount(p, false)
 	p.Input = Input{Right: true}
 	for i := 0; i < 100; i++ {
 		w.movePlayer(p, 0.05)

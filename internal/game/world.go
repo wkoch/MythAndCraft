@@ -122,12 +122,6 @@ func (w *World) ChestTransfer(id string, tx, ty int, item ItemID, count int, toC
 	w.commands <- chestTransferCmd{id: id, tx: tx, ty: ty, item: item, count: count, toChest: toChest}
 }
 
-// ToggleMount mounts the player's best owned vehicle, or dismounts if
-// already riding. Validation happens on the world goroutine.
-func (w *World) ToggleMount(id string) {
-	w.commands <- mountCmd{id: id}
-}
-
 // Chat queues a chat line from a player for broadcast (M25). Sanitized +
 // validated on the world goroutine.
 func (w *World) Chat(id, text string) {
@@ -232,6 +226,12 @@ func (w *World) canMine(p *Player, tx, ty int) bool {
 		return false
 	}
 	if st := w.stalls[[2]int{tx, ty}]; st != nil && st.Owner != p.Name {
+		return false
+	}
+	if s := w.shelves[[2]int{tx, ty}]; s != nil && s.Owner != p.Name {
+		return false
+	}
+	if _, lit := w.fuses[[2]int{tx, ty}]; lit {
 		return false
 	}
 	for _, h := range w.homes { // the house itself changes only by its door
@@ -594,6 +594,12 @@ func (w *World) tickProjectiles(dt float64, now time.Time) {
 		// Terrain stop — walls etc. absorb arrows.
 		tx := int(pr.X) / tilemap.TileSize
 		ty := int(pr.Y) / tilemap.TileSize
+		if by := w.players[pr.OwnerPlayer]; pr.Type == ShotBall && by != nil && w.tmap.GetTile(tx, ty) == tilemap.TileKeg && w.canEditTile(by, tx, ty) {
+			delete(w.fuses, [2]int{tx, ty})
+			delete(w.projectiles, id)
+			w.explode(tx, ty, by, now)
+			continue
+		}
 		if w.tmap.IsSolid(tx, ty) || (pr.OwnerPlayer == "" && w.inSafeZone(pr.X, pr.Y)) {
 			delete(w.projectiles, id)
 			continue
@@ -604,7 +610,7 @@ func (w *World) tickProjectiles(dt float64, now time.Time) {
 		}
 		// Player hit: first overlap wins.
 		for _, p := range w.players {
-			if p.HP <= 0 || p.Away || p.Sleep == SleepBed {
+			if p.HP <= 0 || p.Away || p.Sleep == SleepBed || w.flying(p) {
 				continue
 			}
 			pl := p.X - p.W/2 - ProjectileHitbox
@@ -668,7 +674,7 @@ func (w *World) processPickups() {
 		var best *Player
 		bestSq := prSq
 		for _, p := range w.players {
-			if p.HP <= 0 || p.Away {
+			if p.HP <= 0 || p.Away || w.flying(p) {
 				continue
 			}
 			dx := p.X - g.X
@@ -1010,16 +1016,6 @@ func (c chestTransferCmd) apply(w *World) {
 		return
 	}
 	w.tryChestTransfer(p, c.tx, c.ty, c.item, c.count, c.toChest)
-}
-
-type mountCmd struct{ id string }
-
-func (c mountCmd) apply(w *World) {
-	p := w.actor(c.id)
-	if p == nil {
-		return
-	}
-	w.tryToggleMount(p)
 }
 
 type setLookCmd struct{ id, look string }

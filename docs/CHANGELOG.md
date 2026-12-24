@@ -826,3 +826,28 @@ dos Campos e dos Metais.
   passava disso, e a tela perdia a casa nova, a bolsa e os avisos até a pessoa
   entrar de novo.
 - A pessoa é avisada quando a bolsa está cheia e algo fica no chão.
+
+## M39 — A Idade da Impressão ✅
+- **13 saberes novos** (80 a 92): imprensa, vidro, pólvora, mosquete, fogos e
+  barris, lentes, cirurgia, biblioteca, carruagem, balão, massas e bolos, música
+  e palácio. Itens 157 a 174, receitas 110 a 125, regras em `print.go` e desenhos
+  em `print.js`.
+- **Prensa:** quatro livros iguais de uma vez. **Estante:** quem sabe ler estuda
+  ali de graça, e o livro continua nela; só o dono tira.
+- **Pólvora:** o barril tem pavio de três segundos e meio e abre rochas, minérios
+  e árvores em volta, sem tocar no que alguém construiu. Um tiro também o acende.
+  Enxofre e salitre são minérios novos, nas montanhas e nos pedregais.
+- **Mosquete:** o tiro mais forte e mais longo, com dois segundos para carregar.
+  O barulho espanta a caça e, à noite, chama as feras.
+- **Fogos de artifício** espantam as feras; o **estojo de cirurgia** e o **bolo**
+  servem a todos em volta; a **rabeca** descansa quem está perto.
+- **Luneta:** clareia o mapa em volta, e mais ainda do alto.
+- **Carruagem** (três amigos, muita carga) e **balão** (dois amigos), que passa
+  por cima de tudo, gasta carvão e só pousa em lugar aberto. Tecla B.
+- **Palácio**, a sétima casa. Para crescer, a casa usa também o que está no baú
+  dela.
+- **Clã** com médica e inventor, em sobrados de madeira no Oeste e casas de
+  comércio no Leste.
+- Tecla F repete o último objeto usado (fogos, luneta, estojo ou rabeca).
+- **Corrigido:** quem ficava atrás de uma casa sumia; agora ela fica translúcida.
+  A aba Criar não corta mais os botões das receitas longas.

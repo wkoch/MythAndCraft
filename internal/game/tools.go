@@ -86,6 +86,8 @@ var tileNeeds = map[tilemap.Tile]tileNeed{
 	tilemap.TileTinOre:    {ToolPickaxe, 6, "Duro demais! Precisa de uma picareta de cobre."},
 	tilemap.TileIronOre:   {ToolPickaxe, 9, "Duro demais! Precisa de uma picareta de bronze."},
 	tilemap.TileGoldOre:   {ToolPickaxe, 9, "Duro demais! Precisa de uma picareta de bronze."},
+	tilemap.TileSaltpeter: {ToolPickaxe, 6, "Duro demais! Precisa de uma picareta de cobre."},
+	tilemap.TileSulfur:    {ToolPickaxe, 9, "Duro demais! Precisa de uma picareta de bronze."},
 	tilemap.TileAmethyst:  {ToolPickaxe, 6, "Duro demais! Precisa de uma picareta de cobre."},
 }
 
@@ -100,7 +102,7 @@ func toolMatchesTile(cat ToolCategory, t tilemap.Tile) bool {
 	case ToolPickaxe:
 		return t == tilemap.TileRock || t == tilemap.TileWall || t == tilemap.TileRampart || t == tilemap.TileLamp || t == tilemap.TileFurnace || t == tilemap.TileKiln || t.IsOre()
 	case ToolAxe:
-		return t == tilemap.TileTree || t == tilemap.TilePlankWall || t == tilemap.TileFence || t == tilemap.TileMill
+		return t == tilemap.TileTree || t == tilemap.TilePlankWall || t == tilemap.TileFence || t == tilemap.TileMill || t == tilemap.TilePress || t == tilemap.TileKeg || t == tilemap.TileBookcase
 	}
 	return false
 }

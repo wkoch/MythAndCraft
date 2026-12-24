@@ -159,6 +159,26 @@ const (
 	ItemLamp         ItemID = 155
 	ItemMeatPie      ItemID = 156
 
+	// The age of print.
+	ItemPress     ItemID = 157
+	ItemSand      ItemID = 158
+	ItemGlass     ItemID = 159
+	ItemSulfur    ItemID = 160
+	ItemSaltpeter ItemID = 161
+	ItemPowder    ItemID = 162
+	ItemMusket    ItemID = 163
+	ItemCartridge ItemID = 164
+	ItemKeg       ItemID = 165
+	ItemFirework  ItemID = 166
+	ItemSpyglass  ItemID = 167
+	ItemMedKit    ItemID = 168
+	ItemBookcase  ItemID = 169
+	ItemCarriage  ItemID = 170
+	ItemBalloon   ItemID = 171
+	ItemPasta     ItemID = 172
+	ItemCake      ItemID = 173 // shared with whoever is close
+	ItemFiddle    ItemID = 174
+
 	// A book teaches one thing: its ID is this plus the KnowID.
 	ItemBooks ItemID = 500
 )
@@ -168,6 +188,7 @@ const (
 	BagBase   = 60
 	BagBasket = 40
 	BagCart   = 100
+	BagCoach  = 160 // a carriage, instead of a cart
 )
 
 // bagCap is how many items a player can carry.
@@ -176,7 +197,9 @@ func (p *Player) bagCap() int {
 	if p.Inventory[ItemBasket] > 0 {
 		n += BagBasket
 	}
-	if p.Inventory[ItemCart] > 0 {
+	if p.Inventory[ItemCarriage] > 0 {
+		n += BagCoach
+	} else if p.Inventory[ItemCart] > 0 {
 		n += BagCart
 	}
 	return n
@@ -198,6 +221,7 @@ var consumables = map[ItemID]int16{
 	ItemCarrot: 8, ItemStrawberry: 8, ItemTomato: 8, ItemCorn: 10, ItemKale: 8, ItemMelon: 50,
 	ItemSoup: 55, ItemJam: 30, ItemCornCake: 65, ItemPumpkinPie: 100, ItemStuffedEggplant: 60, ItemStew: 70,
 	ItemCheese: 40, ItemMeatPie: 110, ItemFeast: 160, ItemElixir: 200,
+	ItemPasta: 130, ItemCake: 110,
 }
 
 // ItemCount is some of an item.
@@ -228,6 +252,8 @@ var dropTable = map[tilemap.Tile]ItemID{
 	tilemap.TileScribeDesk: ItemScribeDesk, tilemap.TileStall: ItemStall,
 	tilemap.TileRampart: ItemBlock, tilemap.TileMill: ItemMill, tilemap.TileLamp: ItemLamp,
 	tilemap.TileCoal: ItemCoal, tilemap.TileCopperOre: ItemCopperOre, tilemap.TileIronOre: ItemIronOre,
+	tilemap.TilePress: ItemPress, tilemap.TileKeg: ItemKeg, tilemap.TileBookcase: ItemBookcase,
+	tilemap.TileSulfur: ItemSulfur, tilemap.TileSaltpeter: ItemSaltpeter,
 	tilemap.TileGoldOre: ItemGoldOre, tilemap.TileTinOre: ItemTinOre, tilemap.TileAmethyst: ItemAmethyst,
 }
 
@@ -249,6 +275,7 @@ var placeTable = map[ItemID]tilemap.Tile{
 	ItemCampfire: tilemap.TileCampfire, ItemKiln: tilemap.TileKiln, ItemFurnace: tilemap.TileFurnace,
 	ItemScribeDesk: tilemap.TileScribeDesk, ItemStall: tilemap.TileStall,
 	ItemBlock: tilemap.TileRampart, ItemMill: tilemap.TileMill, ItemLamp: tilemap.TileLamp,
+	ItemPress: tilemap.TilePress, ItemKeg: tilemap.TileKeg, ItemBookcase: tilemap.TileBookcase,
 }
 
 // PlaceableItem is an item and the tile it becomes.
@@ -289,6 +316,7 @@ const (
 	AtFurnace
 	AtDesk
 	AtMill
+	AtPress
 )
 
 var stationTiles = map[Station][]tilemap.Tile{
@@ -297,9 +325,10 @@ var stationTiles = map[Station][]tilemap.Tile{
 	AtFurnace: {tilemap.TileFurnace},
 	AtDesk:    {tilemap.TileScribeDesk},
 	AtMill:    {tilemap.TileMill},
+	AtPress:   {tilemap.TilePress},
 }
 
-var stationNames = [...]string{"", "de uma fogueira acesa", "de um forno de barro", "de uma fornalha", "de uma mesa de escrita", "de um moinho"}
+var stationNames = [...]string{"", "de uma fogueira acesa", "de um forno de barro", "de uma fornalha", "de uma mesa de escrita", "de um moinho", "de uma prensa"}
 
 // Recipe turns items into others, for whoever knows how.
 type Recipe struct {
@@ -403,6 +432,23 @@ var recipes = []Recipe{
 	mk(100, KnowDeepForge, AtFurnace, ItemMoonSword, 1, ItemCount{ItemMoonBar, 3}, ItemCount{ItemHide, 1}),
 	mk(101, KnowDeepForge, AtFurnace, ItemMoonPickaxe, 1, ItemCount{ItemMoonBar, 3}, ItemCount{ItemWood, 1}),
 	mk(102, KnowDeepForge, AtFurnace, ItemMoonArmor, 1, ItemCount{ItemMoonBar, 4}, ItemCount{ItemScale, 4}, ItemCount{ItemCloth, 2}),
+
+	mk(110, KnowPress, ByHand, ItemPress, 1, ItemCount{ItemPlank, 20}, ItemCount{ItemIronBar, 6}, ItemCount{ItemRope, 4}),
+	mk(111, KnowGlass, AtMill, ItemSand, 3, ItemCount{ItemStone, 2}),
+	mk(112, KnowGlass, AtFurnace, ItemGlass, 1, ItemCount{ItemSand, 2}, ItemCount{ItemCoal, 1}),
+	mk(113, KnowGunpowder, ByHand, ItemPowder, 4, ItemCount{ItemSaltpeter, 1}, ItemCount{ItemSulfur, 1}, ItemCount{ItemCoal, 2}),
+	mk(114, KnowMusket, AtFurnace, ItemMusket, 1, ItemCount{ItemSteelBar, 4}, ItemCount{ItemPlank, 2}, ItemCount{ItemFlint, 1}),
+	mk(115, KnowMusket, ByHand, ItemCartridge, 6, ItemCount{ItemPowder, 2}, ItemCount{ItemIronBar, 1}, ItemCount{ItemSheet, 1}),
+	mk(116, KnowFireworks, ByHand, ItemKeg, 1, ItemCount{ItemPlank, 3}, ItemCount{ItemPowder, 8}, ItemCount{ItemRope, 1}),
+	mk(117, KnowFireworks, ByHand, ItemFirework, 3, ItemCount{ItemPowder, 2}, ItemCount{ItemSheet, 2}, ItemCount{ItemTwig, 3}),
+	mk(118, KnowLenses, ByHand, ItemSpyglass, 1, ItemCount{ItemGlass, 3}, ItemCount{ItemBronzeBar, 2}, ItemCount{ItemHide, 1}),
+	mk(119, KnowSurgery, ByHand, ItemMedKit, 2, ItemCount{ItemSteelBar, 1}, ItemCount{ItemMedicine, 2}, ItemCount{ItemCloth, 2}, ItemCount{ItemGlass, 1}),
+	mk(120, KnowLibrary, ByHand, ItemBookcase, 1, ItemCount{ItemPlank, 14}, ItemCount{ItemGlass, 2}),
+	mk(121, KnowCarriage, ByHand, ItemCarriage, 1, ItemCount{ItemCart, 1}, ItemCount{ItemSaddled, 1}, ItemCount{ItemPlank, 24}, ItemCount{ItemSteelBar, 4}, ItemCount{ItemHide, 6}),
+	mk(122, KnowBalloon, ByHand, ItemBalloon, 1, ItemCount{ItemCloth, 30}, ItemCount{ItemRope, 16}, ItemCount{ItemBasket, 1}, ItemCount{ItemCopperBar, 2}),
+	mk(123, KnowPastry, AtFire, ItemPasta, 2, ItemCount{ItemFlour, 3}, ItemCount{ItemEgg, 1}, ItemCount{ItemTomato, 1}, ItemCount{ItemCheese, 1}),
+	mk(124, KnowPastry, AtFire, ItemCake, 1, ItemCount{ItemFlour, 3}, ItemCount{ItemEgg, 2}, ItemCount{ItemMilk, 1}, ItemCount{ItemBerries, 6}),
+	mk(125, KnowMusic, ByHand, ItemFiddle, 1, ItemCount{ItemPlank, 3}, ItemCount{ItemRope, 2}, ItemCount{ItemHide, 1}),
 }
 
 // AllRecipes returns the full recipe table. Read-only.

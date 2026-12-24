@@ -40,6 +40,7 @@ var homeSpecs = [...]homeSpec{
 	{"casa grande", 9, 7, 14, KnowBigHouse, []ItemCount{{ItemPlank, 40}, {ItemBrick, 20}, {ItemIronBar, 4}}},
 	{"casa de pedra", 9, 8, 18, KnowStoneHouse, []ItemCount{{ItemBlock, 60}, {ItemPlank, 40}, {ItemIronBar, 6}}},
 	{"castelo", 11, 10, 24, KnowCastle, []ItemCount{{ItemBlock, 160}, {ItemPlank, 60}, {ItemSteelBar, 10}, {ItemCloth, 20}}},
+	{"palácio", 11, 10, 28, KnowPalace, []ItemCount{{ItemBlock, 120}, {ItemGlass, 40}, {ItemBrick, 40}, {ItemSteelBar, 10}, {ItemCloth, 20}}},
 }
 
 func (h *Home) spec() *homeSpec { return &homeSpecs[h.Level] }
@@ -274,11 +275,25 @@ func (w *World) sendHome(p *Player, h *Home) {
 	if h.Level+1 < len(homeSpecs) {
 		next := homeSpecs[h.Level+1]
 		msg.Next, msg.Know, msg.Cost = next.Name, uint8(next.Know), wireItems(next.Cost)
+		if chest := w.chestOf(h); chest != nil {
+			for _, c := range next.Cost {
+				msg.Chest = append(msg.Chest, proto.ItemCount{Item: uint16(c.Item), Count: chest.Inventory[c.Item]})
+			}
+		}
 	}
 	w.send(p, msg)
 }
 
-// tryGrowHome builds the next level.
+// chestOf returns the chest that comes with a home, or nil.
+func (w *World) chestOf(h *Home) *Container {
+	if cx, cy, ok := h.chest(); ok {
+		return w.containers[ContainerKey{cx, cy}]
+	}
+	return nil
+}
+
+// tryGrowHome builds the next level, with what is in the bag and in the home's
+// own chest: a castle takes more than anyone can carry.
 func (w *World) tryGrowHome(p *Player) {
 	h := w.homeOf(p.Name)
 	if h == nil || h.Level+1 >= len(homeSpecs) || !w.byDoor(p, h) {
@@ -291,16 +306,28 @@ func (w *World) tryGrowHome(p *Player) {
 		w.sendSysMsg(p, "Antes você precisa aprender: "+knowByID[s.Know].Name+".")
 		return
 	}
-	if !p.has(s.Cost) {
-		w.sendSysMsg(p, "Ainda falta material.")
-		return
+	stored := map[ItemID]int{}
+	if chest := w.chestOf(h); chest != nil {
+		stored = chest.Inventory
+	}
+	for _, c := range s.Cost {
+		if p.Inventory[c.Item]+stored[c.Item] < c.Count {
+			w.sendSysMsg(p, "Ainda falta material.")
+			return
+		}
 	}
 	if why, ok := w.homeFits(&next, h); !ok {
 		w.sendSysMsg(p, why)
 		return
 	}
 	for _, c := range s.Cost {
-		p.take(c.Item, c.Count)
+		n := min(c.Count, p.Inventory[c.Item])
+		if n > 0 {
+			p.take(c.Item, n)
+		}
+		if stored[c.Item] -= c.Count - n; stored[c.Item] <= 0 {
+			delete(stored, c.Item)
+		}
 	}
 	kept := w.raze(h)
 	w.raise(&next)

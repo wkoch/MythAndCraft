@@ -82,10 +82,15 @@ type Player struct {
 	TorchTicks   int  // left in the torch in hand
 	lit          bool // it has been burning
 
-	// Host is who steers the ship this player is a guest on.
+	// Host is who steers what this player is a guest on.
 	Host string
 
 	BraveUntil uint64 // clock tick when the elixir wears off
+
+	// Music (print.go): until when they play, and what listening gave today.
+	PlayUntil uint64
+	CheerDay  int
+	Cheer     int16
 
 	Away bool // has the pause menu open (away.go)
 
@@ -94,7 +99,7 @@ type Player struct {
 	// Vehicle is what the player is riding. A boat's place is saved with the
 	// player: they come back aboard.
 	Vehicle VehicleType
-	Sailed  float64 // pixels, up to a tile
+	Sailed  float64 // pixels since it last counted
 
 	// Sent tracks chunks already shipped so we don't re-send them.
 	Sent map[tilemap.ChunkKey]struct{}
@@ -107,7 +112,13 @@ func (p *Player) MaxHP() int16 { return PlayerMaxHP + EnergyPerKnow*int16(len(p.
 func (p *Player) AttackDamage() int16 { return AttackDamage + bestTool(p, ToolSword).DamageBonus }
 
 // EffectiveSpeed returns the player's movement speed including any mount.
-func (p *Player) EffectiveSpeed() float64 { return p.Speed * speedMultFor(p.Vehicle) }
+func (p *Player) EffectiveSpeed() float64 {
+	v := p.Speed * speedMultFor(p.Vehicle)
+	if p.Vehicle == VehicleBalloon && p.Inventory[ItemCoal] == 0 {
+		v *= driftSpeed
+	}
+	return v
+}
 
 // take removes n of an item from the bag.
 func (p *Player) take(item ItemID, n int) {
@@ -173,13 +184,29 @@ const braveTicks = 3 * HourTicks
 // brave reports whether an elixir is at work.
 func (w *World) brave(p *Player) bool { return w.clock < p.BraveUntil }
 
-// bow is how hard and how fast the best bow in the bag shoots; 0 is none.
-func (p *Player) bow() (damage int16, speed float64) {
-	switch {
-	case p.Inventory[ItemLongbow] > 0:
-		return arrowDamage * 2, arrowSpeed * 1.35
-	case p.Inventory[ItemBow] > 0:
-		return arrowDamage, arrowSpeed
+// shot is what someone shoots with.
+type shot struct {
+	Ammo   ItemID
+	Type   MobType // of the projectile
+	Damage int16
+	Speed  float64
+	Every  time.Duration
+	Flight time.Duration
+}
+
+// ShotBall marks a musket ball among the projectiles. Stable on the wire.
+const ShotBall MobType = 255
+
+// gun returns the best thing in the bag to shoot with, or nil if there is none
+// or nothing to load it with.
+func (p *Player) gun() *shot {
+	switch arrows := p.Inventory[ItemArrow] > 0; {
+	case p.Inventory[ItemMusket] > 0 && p.Inventory[ItemCartridge] > 0:
+		return &shot{ItemCartridge, ShotBall, 115, 900, 2200 * ms, 760 * ms}
+	case arrows && p.Inventory[ItemLongbow] > 0:
+		return &shot{ItemArrow, MobNone, arrowDamage * 2, arrowSpeed * 1.35, 750 * ms, arrowFlight}
+	case arrows && p.Inventory[ItemBow] > 0:
+		return &shot{ItemArrow, MobNone, arrowDamage, arrowSpeed, 750 * ms, arrowFlight}
 	}
-	return 0, 0
+	return nil
 }

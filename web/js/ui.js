@@ -22,6 +22,8 @@ window.UI = (() => {
         134: 'Bloco de pedra', 135: 'Barra de aço', 136: 'Picareta de aço', 137: 'Machado de aço', 138: 'Espada de aço', 139: 'Armadura', 140: 'Moinho', 141: 'Farinha', 142: 'Moeda',
         143: 'Queijo', 144: 'Banquete', 145: 'Navio', 146: 'Cavalo selado', 147: 'Manto da noite', 148: 'Arco longo', 149: 'Elixir', 150: 'Barra de aço lunar', 151: 'Espada lunar', 152: 'Picareta lunar', 153: 'Armadura lunar',
         154: 'Escama de dragão', 155: 'Lanterna', 156: 'Torta de carne',
+        157: 'Prensa', 158: 'Areia', 159: 'Vidro', 160: 'Enxofre', 161: 'Salitre', 162: 'Pólvora', 163: 'Mosquete', 164: 'Cartucho', 165: 'Barril de pólvora', 166: 'Fogos de artifício',
+        167: 'Luneta', 168: 'Estojo de cirurgia', 169: 'Estante de livros', 170: 'Carruagem', 171: 'Balão', 172: 'Macarrão', 173: 'Bolo de festa', 174: 'Rabeca',
     };
     const ITEM_INFO = {
         1: 'Vem das árvores, com um machado. Alimenta bem uma fogueira.', 2: 'Há pedrinhas soltas pelo chão. As rochas grandes pedem uma picareta.', 3: 'Barro queimado. Faz paredes firmes.',
@@ -48,12 +50,17 @@ window.UI = (() => {
         143: 'Leite que não estraga. Boa energia, e as aldeias compram.', 144: 'Devolve energia de sobra.', 145: 'Perto da água, aperte M. Muito rápido, e até cinco amigos podem subir junto.', 146: 'Monte e desmonte com M. O mais rápido por terra.', 147: 'Basta estar na bolsa, sem tocha acesa: à noite as feras demoram muito mais a notar você, e a caça também. Protege do frio.',
         148: 'Com flechas na bolsa. Atira mais longe e com o dobro da força.', 149: 'Devolve toda a energia. Por três horas os golpes doem metade, e o frio não pega.', 150: 'Aço que bebeu a luz da ametista. Das forjas das montanhas.', 151: 'A espada mais forte que existe.', 152: 'Nada resiste a ela.', 153: 'Basta estar na bolsa: tira mais da metade de cada golpe. Não protege do frio.',
         154: 'De um dragão vencido. Não queima.', 155: 'Coloque no chão. Ilumina para sempre, mas não aquece nem afasta as feras.', 156: 'Farinha, carne e ovo. Dá muita energia.',
+        157: 'Coloque no chão. Quem sabe imprimir tira quatro livros de uma vez.', 158: 'Pedra moída bem fina. Derretida, vira vidro.', 159: 'Para lentes, estantes e janelas de palácio.', 160: 'Pedra amarela das montanhas. Pede uma picareta de bronze.', 161: 'Pedra branca dos pedregais e das montanhas. Pede uma picareta de cobre.', 162: 'Salitre, enxofre e carvão. Longe do fogo!',
+        163: 'Com cartuchos na bolsa. O tiro mais forte e o que vai mais longe, mas demora a carregar. O barulho espanta a caça e, à noite, chama as feras.', 164: 'Para o mosquete. Some quando atira.', 165: 'Coloque no chão, acenda e corra: quebra rochas, minérios e árvores em volta, sem estragar o que alguém construiu. Um tiro de mosquete também acende.', 166: 'Espanta as feras em volta por alguns segundos. Dragões não ligam.',
+        167: 'Clareia o mapa em volta e mostra aldeias e covis. Vê menos à noite e muito mais do alto de um balão.', 168: 'Cuida de você e de todos em volta. Só quem estudou cirurgia sabe usar.', 169: 'Coloque no chão. Qualquer pessoa pode estudar os livros que estiverem nela, sem levar nenhum.', 170: 'Longe da água, aperte M. Leva três amigos e muita carga.', 171: 'Aperte B para subir e para descer. Passa por cima de tudo, com um amigo ou dois. Gasta carvão no caminho.',
+        172: 'Com tomate e queijo. Dá bastante energia.', 173: 'Quem come divide: dá energia para todos em volta.', 174: 'Toque para descansar quem está por perto. Anda e a música para.',
     };
     const COIN = 142; // weighs nothing
+    const GADGETS = { 166: 'Soltar', 167: 'Olhar longe', 168: 'Cuidar de todos', 174: 'Tocar' }; // used, but not eaten
     const FOLK = { 1: ['anões', 'tengu'], 2: ['elfos', 'kitsune'] };
     const folkName = (p) => FOLK[p.kind][p.side];
     let S = null; // last state from main.js
-    let W = { recipes: [], tree: [], eras: [], bookBase: 500, bookCost: [], food: new Map(), crops: [], itemsPlaced: new Set() }; // what never changes
+    let W = { recipes: [], tree: [], eras: [], bookBase: 500, bookCost: [], printCost: [], printCopies: 0, food: new Map(), crops: [], itemsPlaced: new Set() }; // what never changes
     let on = {};  // handlers from main.js
 
     const knowOf = (id) => W.tree.find((k) => k.id === id);
@@ -91,7 +98,9 @@ window.UI = (() => {
         ]],
         ['Atalhos', [
             ['H', 'comer algo ou usar um emplastro'],
-            ['M', 'montar, embarcar e descer. Perto do navio de alguém, sobe junto'],
+            ['M', 'montar, embarcar e descer. Perto do navio, da carruagem ou do balão de alguém, sobe junto'],
+            ['B', 'subir no balão e pousar'],
+            ['F', 'usar de novo o último objeto usado: fogos, luneta, estojo ou rabeca'],
             ['Z', 'dormir onde estiver, à noite'],
             ['Esc', 'fecha a janela aberta ou abre o menu. No menu você fica transparente: nada vê nem machuca você'],
         ]],
@@ -120,7 +129,7 @@ window.UI = (() => {
         ]],
         ['Casa', [
             ['Tenda', 'coloque no chão fora do acampamento: vira sua casa, e o terreno em volta fica seu'],
-            ['Porta', 'E ou clique nela para melhorar a casa: tenda, cabana, casa, casa grande, casa de pedra e castelo'],
+            ['Porta', 'E ou clique nela para melhorar a casa: tenda, cabana, casa, casa grande, casa de pedra, castelo e palácio. O material pode estar na bolsa ou no baú da casa'],
             ['Mudar de lugar', 'na mesma janela dá para desmontar e levar a tenda'],
             ['Baú', 'a partir da cabana, só você abre o seu'],
         ]],
@@ -137,6 +146,13 @@ window.UI = (() => {
             ['Trocas', 'no começo é uma coisa por outra. Quem aprende a cunhar moedas pode comprar e vender em todas as aldeias'],
             ['Outros povos', 'vivem longe, nas montanhas e nas grandes florestas. O ancião do clã conta onde, quando você chega à Idade dos Metais. Eles vendem livros que ninguém mais tem'],
             ['Dragões', 'cada lado tem um, dormindo sobre o ouro. O fogo e as tochas não assustam: leve armadura, arco e amigos'],
+        ]],
+        ['Pólvora, livros e balão', [
+            ['Barril', 'coloque perto das rochas, acenda com E ou com um clique e corra: ele abre a montanha'],
+            ['Mosquete', 'atira como o arco, muito mais longe. Leva dois segundos para carregar'],
+            ['Prensa', 'quatro livros iguais de uma vez. Na aba Criar, perto da prensa'],
+            ['Estante', 'deixe livros nela, e quem passar pode estudar. Só o dono tira'],
+            ['Balão', 'B sobe e pousa, num lugar aberto. Sem carvão ele quase para; não sobe em tempestade'],
         ]],
         ['Janelas', [
             ['I ou Tab', 'bolsa'], ['C', 'criar'], ['K', 'saberes'], ['N', 'mapa'], ['L', 'plantas'],
@@ -416,10 +432,11 @@ window.UI = (() => {
             card.append(itemIcon(picked), el('h3', '', [itemName(picked)]), el('p', '', [ITEM_INFO[picked] || seedInfo(picked)]));
             if (W.food.has(picked)) {
                 card.append(el('p', 'price', ['Dá ' + W.food.get(picked) + ' de energia']));
-                const b = button('main', [picked === 6 || picked === 129 ? 'Usar' : picked === 128 ? 'Beber' : 'Comer'], () => on.use(picked));
-                b.disabled = s.hp >= s.maxHP;
+                const b = button('main', [picked === 6 || picked === 129 ? 'Usar' : picked === 128 || picked === 149 ? 'Beber' : picked === 173 ? 'Dividir' : 'Comer'], () => on.use(picked));
+                b.disabled = s.hp >= s.maxHP && picked !== 149 && picked !== 173;
                 card.append(b);
             }
+            if (GADGETS[picked]) card.append(button('main', [GADGETS[picked]], () => { on.use(picked); closeMenu(); }));
             const slot = s.slots.findIndex((x) => x.item === picked);
             if (slot >= 0) card.append(button('main', ['Segurar'], () => { on.slot(slot, true); closeMenu(); }));
         } else card.append(el('p', '', ['Sua bolsa está vazia. Procure pedras, galhos e frutinhas pelo chão.']));
@@ -446,7 +463,7 @@ window.UI = (() => {
     }
 
     // --- Making things ---
-    const PLACE = ['Com as mãos', 'Perto do fogo', 'No forno de barro', 'Na fornalha', 'Na mesa de escrita', 'No moinho'];
+    const PLACE = ['Com as mãos', 'Perto do fogo', 'No forno de barro', 'Na fornalha', 'Na mesa de escrita', 'No moinho', 'Na prensa'];
     function craftTab() {
         const near = S.stations(), kids = [];
         nearNow = [...near].sort().join();
@@ -458,26 +475,26 @@ window.UI = (() => {
                 el('div', 'grow', [el('b', '', [itemName(r.out.item) + (r.out.count > 1 ? ' ×' + r.out.count : '')]), el('div', 'needs', r.in.map((i) => counted(i, has(i.item))))]), b]);
         };
         // What can be made here comes first.
-        for (const at of [0, 1, 2, 3, 4, 5].sort((a, b) => (b === bench) - (a === bench) || near.has(b) - near.has(a) || a - b)) {
-            const list = W.recipes.filter((r) => (r.at || 0) === at && S.know.known.has(r.know)), books = at === 4 && S.know.known.has(45);
+        for (const at of [0, 1, 2, 3, 4, 5, 6].sort((a, b) => (b === bench) - (a === bench) || near.has(b) - near.has(a) || a - b)) {
+            const list = W.recipes.filter((r) => (r.at || 0) === at && S.know.known.has(r.know)), books = S.know.known.has(45) && (at === 4 || at === 6 && S.know.known.has(80));
             if (!list.length && !books) continue;
             kids.push(el('h3', 'group' + (near.has(at) ? '' : ' far'), [PLACE[at] + (near.has(at) ? '' : ' (chegue perto)')]));
             if (list.length) kids.push(el('div', 'recipes', list.map(card)));
-            if (books) kids.push(writing(near.has(4)));
+            if (books) kids.push(writing(near.has(at), at === 6));
         }
         if (!kids.length) kids.push(el('p', 'chint empty', ['Você ainda não sabe fazer nada. Junte pedras, sílex, galhos e fibras: as ideias vêm de mexer com as coisas.']));
         else if (nextIdeas().length) kids.push(el('p', 'chint', ['Aprenda mais para fazer mais coisas. Aperte K para ver os saberes.']));
         return el('div', '', kids);
     }
-    // writing lists what the player could put in a book.
-    function writing(near) {
-        const can = near && W.bookCost.every((i) => has(i.item) >= i.count);
-        const list = W.tree.filter((k) => S.know.known.has(k.id)).map((k) => {
-            const b = button('main', ['Escrever'], () => on.ask('write', { know: k.id }));
+    // writing lists what the player could put in a book, or print.
+    function writing(near, press) {
+        const cost = press ? W.printCost : W.bookCost, can = near && cost.every((i) => has(i.item) >= i.count);
+        const list = W.tree.filter((k) => S.know.known.has(k.id)).sort((a, b) => !!b.book - !!a.book || b.id - a.id).map((k) => {
+            const b = button('main', [press ? 'Imprimir' : 'Escrever'], () => on.ask('write', { know: k.id, n: press ? 1 : 0 }));
             b.disabled = !can;
             return el('div', 'recipe' + (can ? '' : ' no'), [itemIcon(W.bookBase + k.id), el('div', 'grow', [el('b', '', [k.name]), el('p', 'small', [k.book ? 'Só se aprende por livro' : 'Também se ensina falando'])]), b]);
         });
-        return el('div', '', [el('div', 'needs wide', ['Cada livro usa', ...W.bookCost.map((i) => counted(i, has(i.item)))]), el('div', 'recipes', list)]);
+        return el('div', '', [el('div', 'needs wide', [press ? W.printCopies + ' livros usam' : 'Cada livro usa', ...cost.map((i) => counted(i, has(i.item)))]), el('div', 'recipes', list)]);
     }
 
     // --- Knowledge ---
@@ -715,18 +732,18 @@ window.UI = (() => {
     function showHome(m, side) {
         let sure = false;
         openPopup('home', 'homebox', m, (m) => {
-            const lack = m.know && !S.know.known.has(m.know), ready = m.next && !lack && m.cost.every((i) => has(i.item) >= i.count);
+            const lack = m.know && !S.know.known.has(m.know), own = (i) => has(i.item) + ((m.chest || []).find((x) => x.item === i.item) || { count: 0 }).count, ready = m.next && !lack && m.cost.every((i) => own(i) >= i.count);
             const pic = el('canvas', 'homepic'); pic.width = 720; pic.height = 420;
             const c = pic.getContext('2d'); c.lineCap = c.lineJoin = 'round';
             c.fillStyle = '#8fa86a'; c.fillRect(0, 0, 720, 420);
-            const SIZE = [[3, 3], [5, 5], [7, 6], [9, 7], [9, 8], [11, 10]], show = (lv, x, k, alpha) => { c.save(); c.globalAlpha = alpha; c.translate(x, 390); c.scale(k, k); Art.home(c, lv, SIZE[lv - 1][0], SIZE[lv - 1][1], 1, side, false); c.restore(); };
+            const SIZE = [[3, 3], [5, 5], [7, 6], [9, 7], [9, 8], [11, 10], [11, 10]], show = (lv, x, k, alpha) => { c.save(); c.globalAlpha = alpha; c.translate(x, 390); c.scale(k, k); Art.home(c, lv, SIZE[lv - 1][0], SIZE[lv - 1][1], 1, side, false); c.restore(); };
             const k = m.level + (m.next ? 1 : 0) > 5 ? 0.86 : m.next && m.level > 3 ? 1 : 1.2; // the big ones have to fit
             if (m.next) { show(m.level, 175, k, 1); show(m.level + 1, 510, k, 0.55); } else show(m.level, 360, k * 1.05, 1);
-            const grow = m.next ? [el('h3', '', ['Próximo passo: ' + m.next]), el('div', 'needs wide', m.cost.map((i) => counted(i, has(i.item)))),
+            const grow = m.next ? [el('h3', '', ['Próximo passo: ' + m.next]), el('div', 'needs wide', m.cost.map((i) => counted(i, own(i)))), ...(m.chest ? [el('p', 'chint', ['Vale o que está na bolsa e no baú da casa.'])] : []),
                 ...(lack ? [el('p', 'lack', ['Antes você precisa aprender: ' + knowName(m.know)])] : [])] : [el('p', '', ['Não há casa maior que esta, por enquanto.'])];
             const up = button('main big', ['Construir'], () => on.ask('grow_home')); up.disabled = !ready;
             const leave = button('main quit', [sure ? 'Desmontar mesmo' : 'Desmontar'], () => { if (sure) { on.ask('leave_home'); closePopup(); } else { sure = true; popup.render(); } });
-            return [head('Sua ' + m.name), pic, ...grow, el('div', 'foot', [...(m.next ? [up] : []), leave]),
+            return [head((/^(castelo|palácio)/.test(m.name) ? 'Seu ' : 'Sua ') + m.name), pic, ...grow, el('div', 'foot', [...(m.next ? [up] : []), leave]),
                 el('p', 'chint', [sure ? 'A tenda volta para a bolsa. O que estava no baú e metade do material ficam no chão.' : 'Desmontar serve para morar em outro lugar.'])];
         });
     }
@@ -768,6 +785,25 @@ window.UI = (() => {
             const save = button('main', ['Salvar ofertas'], () => { on.ask('stall_set', { tx: m.tx, ty: m.ty, offers: d.filter((x) => x[0] && x[2]).map((x) => ({ give: { item: x[0], count: x[1] }, want: { item: x[2], count: x[3] } })) }); toast('Barraca', 'Ofertas salvas'); });
             return [head('Sua barraca'), el('div', 'ctitle', ['O que você dá, e o que quer em troca']), ...rows, el('div', 'foot', [save]), ...(m.stock ? store(m.stock) : [])];
         });
+    }
+
+    // --- Bookcases ---
+    function showShelf(m) {
+        if (popup && popup.kind === 'shelf' && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data = m; popup.render(); return true; }
+        openPopup('shelf', 'cpanel', m, (m) => {
+            const act = (t, know) => () => on.ask(t, { tx: m.tx, ty: m.ty, know });
+            const rows = m.books.map((b) => {
+                const k = knowOf(b.know), known = b.known || S.know.known.has(b.know), lack = lacks(k), study = button('main', ['Estudar'], act('shelf_study', b.know));
+                study.disabled = known || !b.ready;
+                return el('div', 'offer' + (study.disabled ? ' no' : ''), [itemIcon(W.bookBase + b.know), el('div', 'grow', [el('b', '', [k.name + (b.n > 1 ? ' ×' + b.n : '')]),
+                    el('p', 'small', [known ? 'Você já sabe' : !S.know.known.has(43) ? 'Primeiro é preciso aprender a ler' : lack.length ? 'Antes: ' + lack.map(knowName).join(', ') : k.text])]),
+                ...(m.mine ? [button('main second', ['Tirar'], act('shelf_take', b.know))] : []), study]);
+            });
+            const mine = bagItems().filter(([id]) => id > W.bookBase).map(([id, n]) => el('div', 'offer', [itemIcon(id), el('div', 'grow', [el('b', '', [itemName(id) + (n > 1 ? ' ×' + n : '')])]), button('main', ['Deixar aqui'], act('shelf_put', id - W.bookBase))]));
+            return [head(m.mine ? 'Sua estante' : 'Estante de ' + m.owner), el('p', 'chint', ['Quem sabe ler pode estudar aqui de graça. O livro continua na estante para os próximos.']),
+                el('div', 'scroll', [...(rows.length ? rows : [el('p', 'chint', ['A estante está vazia.'])]), ...(mine.length ? [el('h3', 'group', ['Livros na sua bolsa']), ...mine] : [])])];
+        });
+        return false;
     }
 
     // fainted tells the player what running out of energy cost them.
@@ -962,7 +998,7 @@ window.UI = (() => {
 
     return {
         el, button, itemIcon, itemName, folkName, seasonsOf, person, start, update, refresh, begin, titleScene, toast, learned,
-        showTalk, showMeet, showHome, showChest, showStall, fainted, showPause, pauseBack, move, closePopup, openMenu, closeMenu, toggleMenu,
+        showTalk, showMeet, showHome, showChest, showStall, showShelf, fainted, GADGETS, showPause, pauseBack, move, closePopup, openMenu, closeMenu, toggleMenu,
         get menuOpen() { return !!tab; },
         get popup() { return popup ? popup.kind : ''; },
         get creating() { return !!first; },

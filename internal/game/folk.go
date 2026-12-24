@@ -191,17 +191,21 @@ func (w *World) rumor(p *Player, n *NPC) string {
 // tickFinds marks the places players run into by themselves.
 func (w *World) tickFinds() {
 	for _, p := range w.players {
-		for id, pl := range w.places {
-			if x, y := tileCenter(pl.TX, pl.TY); !near(p.X, p.Y, x, y, 480) || slices.Contains(p.Life.Heard, id) {
-				continue
-			}
-			p.Life.Heard = append(p.Life.Heard, id)
-			w.send(p, proto.Heard{T: proto.TypeHeard, Places: p.Life.Heard})
-			if pl.Kind == PlaceLair {
-				w.sendSysMsg(p, "O chão treme. Você encontrou o covil de um dragão! Marquei no seu mapa.")
-			} else {
-				w.sendSysMsg(p, "Você encontrou a aldeia dos "+folkNames[pl.Kind][pl.Side]+"! Marquei no seu mapa.")
-			}
+		w.findPlaces(p, 480)
+	}
+}
+
+func (w *World) findPlaces(p *Player, reach float64) {
+	for id, pl := range w.places {
+		if x, y := tileCenter(pl.TX, pl.TY); !near(p.X, p.Y, x, y, reach) || slices.Contains(p.Life.Heard, id) {
+			continue
+		}
+		p.Life.Heard = append(p.Life.Heard, id)
+		w.send(p, proto.Heard{T: proto.TypeHeard, Places: p.Life.Heard})
+		if pl.Kind == PlaceLair {
+			w.sendSysMsg(p, "O chão treme. Você encontrou o covil de um dragão! Marquei no seu mapa.")
+		} else {
+			w.sendSysMsg(p, "Você encontrou a aldeia dos "+folkNames[pl.Kind][pl.Side]+"! Marquei no seu mapa.")
 		}
 	}
 }

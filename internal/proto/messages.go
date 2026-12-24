@@ -17,7 +17,7 @@ const (
 	TypeInteract   = "interact"
 	TypeChestState = "chest"
 	TypeChestXfer  = "chest_xfer"
-	TypeMount      = "mount"
+	TypeMount      = "mount" // N is 1 for the balloon
 	TypeSysMsg     = "sys_msg"
 	TypeChat       = "chat"     // client → server: send a chat line
 	TypeChatMsg    = "chat_msg" // server → clients: a broadcast chat line
@@ -37,25 +37,31 @@ const (
 	TypeStall   = "stall"   // opens a stall
 	TypeHome    = "home"    // opens the player's home window
 	TypeHeard   = "heard"   // the places someone told the player about
+	TypeEffect  = "effect"  // something that lasts a moment
+	TypeSeen    = "seen"    // the map got clearer
+	TypeShelf   = "shelf"   // opens a bookcase
 
 	// Asked by the client with an Ask; Meet and Talk are also the answers,
 	// which open a window.
-	TypeBegin     = "begin" // N is the side
-	TypeMeet      = "meet"
-	TypeTeach     = "teach"
-	TypeGive      = "give"
-	TypeWrite     = "write"
-	TypeDrop      = "drop" // leave N of Item on the ground
-	TypeTalk      = "talk"
-	TypeSwap      = "swap" // N is the index of the trade
-	TypeSellBook  = "sell_book"
-	TypeLesson    = "lesson" // the clan teaches the player
-	TypeTell      = "tell"   // the player teaches the clan
-	TypeGrowHome  = "grow_home"
-	TypeLeaveHome = "leave_home"
-	TypeStallSet  = "stall_set"
-	TypeStallBuy  = "stall_buy" // N is the index of the offer
-	TypeAway      = "away"      // N is 1 when the pause menu opens and 0 when it closes
+	TypeBegin      = "begin" // N is the side
+	TypeMeet       = "meet"
+	TypeTeach      = "teach"
+	TypeGive       = "give"
+	TypeWrite      = "write" // N is 1 to print several with a press
+	TypeDrop       = "drop"  // leave N of Item on the ground
+	TypeTalk       = "talk"
+	TypeSwap       = "swap" // N is the index of the trade
+	TypeSellBook   = "sell_book"
+	TypeLesson     = "lesson" // the clan teaches the player
+	TypeTell       = "tell"   // the player teaches the clan
+	TypeGrowHome   = "grow_home"
+	TypeLeaveHome  = "leave_home"
+	TypeStallSet   = "stall_set"
+	TypeStallBuy   = "stall_buy" // N is the index of the offer
+	TypeShelfPut   = "shelf_put"
+	TypeShelfTake  = "shelf_take"
+	TypeShelfStudy = "shelf_study"
+	TypeAway       = "away" // N is 1 when the pause menu opens and 0 when it closes
 )
 
 // Envelope is used to peek the message type before full decoding.
@@ -292,6 +298,7 @@ type Tick struct {
 	Wear        uint8             `json:"wear,omitempty"`    // 0 hides, 1 furs, 2 cloth, 3 armour, 4 moon armour, 5 cloak
 	Torch       bool              `json:"torch,omitempty"`   // in hand and lit
 	Brave       bool              `json:"brave,omitempty"`   // an elixir is at work
+	Plays       bool              `json:"plays,omitempty"`   // an instrument
 	Bag         int               `json:"bag"`               // how much fits
 	Speed       float64           `json:"speed,omitempty"`   // effective speed incl. mount (M21)
 	Vehicle     uint8             `json:"vehicle,omitempty"` // own mount type (M21)
@@ -349,6 +356,7 @@ type OtherState struct {
 	Wear    uint8   `json:"wear,omitempty"`
 	Torch   bool    `json:"torch,omitempty"`
 	Brave   bool    `json:"brave,omitempty"`
+	Plays   bool    `json:"plays,omitempty"`
 	Host    string  `json:"host,omitempty"` // whose ship they are on
 	Away    bool    `json:"away,omitempty"` // has the pause menu open
 }
@@ -418,12 +426,13 @@ type Practice struct {
 	Text string `json:"text"`
 }
 
-// Vehicle: Goes is 0 on land, 1 on shallow water, 2 on any water.
+// Vehicle: Goes is 0 on land, 1 on shallow water, 2 on any water, 3 in the air.
 type Vehicle struct {
-	Type uint8   `json:"type"`
-	Item uint16  `json:"item"`
-	Mult float64 `json:"mult"`
-	Goes uint8   `json:"goes,omitempty"`
+	Type  uint8   `json:"type"`
+	Item  uint16  `json:"item"`
+	Mult  float64 `json:"mult"`
+	Goes  uint8   `json:"goes,omitempty"`
+	Seats int     `json:"seats,omitempty"` // for friends
 }
 
 // Welcome is sent once on connect with everything that doesn't change while
@@ -460,6 +469,8 @@ type Welcome struct {
 	Eras           []string        `json:"eras"`  // 0 is empty
 	Books          uint16          `json:"books"` // a book's item is this plus what it teaches
 	BookCost       []ItemCount     `json:"book_cost"`
+	PrintCost      []ItemCount     `json:"print_cost"` // for PrintCopies books
+	PrintCopies    int             `json:"print_copies"`
 	Food           []ItemCount     `json:"food"` // Count is the energy it gives
 	Crops          []Crop          `json:"crops"`
 
@@ -495,6 +506,41 @@ type Landmark struct {
 type Heard struct {
 	T      string `json:"t"`
 	Places []int  `json:"places"`
+}
+
+// Effect is something that lasts a moment: "fuse" (N is how long, in ms),
+// "boom", "firework" (N picks its colours), "shot" or "heal".
+type Effect struct {
+	T    string  `json:"t"`
+	Kind string  `json:"kind"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	N    int     `json:"n,omitempty"`
+}
+
+// Seen is Welcome.Seen again, after a look through a spyglass.
+type Seen struct {
+	T    string `json:"t"`
+	Seen []byte `json:"seen"`
+}
+
+// Shelf opens the window of a bookcase.
+type Shelf struct {
+	T     string      `json:"t"`
+	TX    int         `json:"tx"`
+	TY    int         `json:"ty"`
+	Owner string      `json:"owner"`
+	Mine  bool        `json:"mine,omitempty"`
+	Books []ShelfBook `json:"books"`
+}
+
+// ShelfBook says how many copies there are and whether the reader already
+// knows it or could learn it now.
+type ShelfBook struct {
+	Know  uint8 `json:"know"`
+	N     int   `json:"n"`
+	Known bool  `json:"known,omitempty"`
+	Ready bool  `json:"ready,omitempty"`
 }
 
 // Zone is land with rules. Type: 1 a camp, 3 someone's. Bounds inclusive.
@@ -632,6 +678,7 @@ type Home struct {
 	Next  string      `json:"next,omitempty"`
 	Know  uint8       `json:"know,omitempty"`
 	Cost  []ItemCount `json:"cost,omitempty"`
+	Chest []ItemCount `json:"chest,omitempty"` // how much of Cost is in the chest at home
 }
 
 // Stall opens a stall. The owner also gets its ChestState.

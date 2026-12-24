@@ -139,8 +139,6 @@ func (s *Server) HandleWS(w http.ResponseWriter, r *http.Request) {
 			s.World.Reel(player.ID, r.Hold)
 		case proto.TypeSleep:
 			s.World.Sleep(player.ID)
-		case proto.TypeMount:
-			s.World.ToggleMount(player.ID)
 		case proto.TypeChat:
 			var ch proto.Chat
 			if err := json.Unmarshal(data, &ch); err != nil {
@@ -315,7 +313,8 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 		MapCW: m.WidthChunks, MapCH: m.HeightChunks,
 		PlayerW: p.W, PlayerH: p.H,
 		SolidTiles: tilemap.SolidTileIDs(),
-		Eras:       game.EraNames(), Books: uint16(game.ItemBooks), BookCost: wireItems(game.BookCost()), Food: wireItems(game.Consumables()),
+		Eras:       game.EraNames(), Books: uint16(game.ItemBooks), BookCost: wireItems(game.BookCost()),
+		PrintCost: wireItems(game.PrintCost()), PrintCopies: game.PrintCopies(), Food: wireItems(game.Consumables()),
 		MineRange: game.MineRange, FireRadius: game.FireRadius,
 		Builds: scene.Builds, NPCs: scene.NPCs, Heard: scene.Life.Heard,
 		Overview: s.World.Overview(), MapCell: game.MapCellTiles,
@@ -335,7 +334,7 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 		msg.Tools = append(msg.Tools, proto.Tool{Item: uint16(t.Item), Kind: uint8(t.Category), Power: int(t.Power)})
 	}
 	for _, v := range game.VehicleSpecs() {
-		msg.Vehicles = append(msg.Vehicles, proto.Vehicle{Type: uint8(v.Type), Item: uint16(v.Item), Mult: v.SpeedMult, Goes: v.Goes})
+		msg.Vehicles = append(msg.Vehicles, proto.Vehicle{Type: uint8(v.Type), Item: uint16(v.Item), Mult: v.SpeedMult, Goes: v.Goes, Seats: v.Seats})
 	}
 	for _, t := range game.CropTypes() {
 		c := proto.Crop{Seed: uint16(t.Seed), Item: uint16(t.Item), Grow: int(t.Grow.Minutes()), Again: int(t.Again.Minutes()), Yield: t.Yield}

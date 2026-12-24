@@ -8,7 +8,7 @@ type Projectile struct {
 	ID          uint32
 	OwnerMob    uint32  // mob that fired it, for attribution/debug
 	OwnerPlayer string  // ID of the player who shot it, "" for mobs
-	Type        MobType // 0 is an arrow from a player
+	Type        MobType // 0 is an arrow from a player, ShotBall a musket ball
 	X, Y        float64
 	VX, VY      float64
 	Damage      int16

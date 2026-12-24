@@ -34,6 +34,8 @@ const (
 	RoleMiner
 	RoleHealer
 	RoleWeaver
+	RoleDoctor // came later, but live with the clans
+	RoleInventor
 	roles
 )
 
@@ -44,6 +46,9 @@ type roleSpec struct {
 	Names [tilemap.Sides]string
 	Says  [tilemap.Sides][]string // one per day; index 0 on the first talk
 }
+
+// withClan reports whether a role is of someone from a clan.
+func (r Role) withClan() bool { return r < clanRoles || r >= RoleDoctor }
 
 const lotW, lotH = 5, 4
 
@@ -93,6 +98,12 @@ var roleSpecs = [roles]roleSpec{
 	{"Faz arcos e tecidos", EraStone, [2]int{}, [2]string{"Faelan", "Yuzu"}, [2][]string{
 		{"Um arco longo se escolhe pela altura de quem atira.", "A flecha já sabe o caminho. Você só não atrapalha."},
 		{"Um arco longo se escolhe pela altura de quem atira.", "Já fui uma raposa pequena. Hoje sou uma raposa que tece."}}},
+	{"Cuida dos doentes", EraPrint, [2]int{-3, -14}, [2]string{"Astrid", "Chiyo"}, [2][]string{
+		{"Lave as mãos. Sim, você. Antes e depois.", "Um corte limpo e uma boa costura salvam mais gente do que qualquer amuleto.", "Leve um estojo quando for viajar com os amigos. E alguém que saiba usar."},
+		{"Lave as mãos. Sim, você. Antes e depois.", "Um corte limpo e uma boa costura salvam mais gente do que qualquer amuleto.", "Leve um estojo quando for viajar com os amigos. E alguém que saiba usar."}}},
+	{"Inventa coisas", EraPrint, [2]int{11, -5}, [2]string{"Nils", "Gen"}, [2][]string{
+		{"Não encoste nisso! Nem nisso. Bom, naquilo pode.", "O ar quente sobe. Só falta um saco grande o bastante.", "Barril aceso é igual a visita chata: afaste-se sem se despedir.", "Do alto a gente vê que o mundo é redondo. Ou que eu preciso dormir."},
+		{"Não encoste nisso! Nem nisso. Bom, naquilo pode.", "O ar quente sobe. Só falta um saco grande o bastante.", "Barril aceso é igual a visita chata: afaste-se sem se despedir.", "Fogos no céu, e todo mundo olha para cima ao mesmo tempo. É por isso que eu faço."}}},
 }
 
 // swap is a trade the clan always accepts.
@@ -185,6 +196,20 @@ var swaps = [roles][]swap{
 		{coins(3), ItemCount{ItemFiber, 12}, EraStone},
 		{coins(3), ItemCount{ItemFeather, 5}, EraStone},
 	},
+	RoleDoctor: {
+		{ItemCount{ItemMedicine, 1}, coins(14), EraPrint},
+		{ItemCount{ItemMedKit, 1}, coins(45), EraPrint},
+		{ItemCount{ItemBandage, 3}, coins(8), EraPrint},
+		{coins(9), ItemCount{ItemGlass, 3}, EraPrint},
+	},
+	RoleInventor: {
+		{ItemCount{ItemPowder, 4}, coins(12), EraPrint},
+		{ItemCount{ItemCartridge, 6}, coins(12), EraPrint},
+		{ItemCount{ItemFirework, 2}, coins(10), EraPrint},
+		{ItemCount{ItemSpyglass, 1}, coins(40), EraPrint},
+		{coins(7), ItemCount{ItemSaltpeter, 3}, EraPrint},
+		{coins(9), ItemCount{ItemSulfur, 3}, EraPrint},
+	},
 }
 
 func coins(n int) ItemCount { return ItemCount{ItemCoin, n} }
@@ -251,7 +276,10 @@ func (w *World) setupClans() {
 		plan.Put(cx, cy, tilemap.TileBonfire)
 		w.tmap.AddPlan(plan)
 		w.zones = append(w.zones, &Zone{Type: ZoneSafe, MinTX: cx - campHalf, MinTY: cy - campHalf, MaxTX: cx + campHalf, MaxTY: cy + campHalf})
-		for r := Role(0); r < clanRoles; r++ {
+		for r := Role(0); r < roles; r++ {
+			if !r.withClan() {
+				continue
+			}
 			lot := roleSpecs[r].Lot
 			w.addNPC(s, r, [2]int{cx + lot[0], cy + lot[1]}, c.fire)
 		}
@@ -285,6 +313,9 @@ func (w *World) settleClans() {
 			}
 		}
 		for _, p := range w.players {
+			if p.aboard() {
+				continue
+			}
 			p.X, p.Y = w.freeSpotNear(p.X, p.Y)
 		}
 	}
@@ -331,7 +362,11 @@ func (w *World) npcGoal(n *NPC) (x, y float64, inside bool) {
 	case h >= 23 || h < DawnHour:
 		return fx, fy, true
 	case h >= 18:
-		a := math.Pi*0.15 + float64(n.Role)*2*math.Pi/float64(clanRoles)
+		seat := float64(n.Role)
+		if n.Role >= RoleDoctor {
+			seat = float64(n.Role-RoleDoctor)*5 + 2.5 // between the others
+		}
+		a := math.Pi*0.15 + seat*2*math.Pi/float64(clanRoles)
 		return n.Fire[0] + math.Cos(a)*78, n.Fire[1] + math.Sin(a)*62, false
 	}
 	return fx, fy, false
@@ -413,6 +448,11 @@ func (w *World) npcNear(p *Player, id int) *NPC {
 // price is what the clan asks to teach something.
 func (c *Clan) price(k *Knowledge) ItemCount {
 	switch k.Era {
+	case EraPrint:
+		if c.knows(KnowCoin) {
+			return coins(25)
+		}
+		return ItemCount{ItemMeatPie, 4}
 	case EraKingdoms:
 		if c.knows(KnowCoin) {
 			return coins(12)
@@ -428,6 +468,8 @@ func (c *Clan) price(k *Knowledge) ItemCount {
 
 // Books are worth metal.
 const bookSells, bookBuys = 3, 2 // bronze bars
+
+const clanCopies = 3 // of each book, at most
 
 func (w *World) sendTalk(p *Player, n *NPC, says string) {
 	c := &w.clans[n.Side]
@@ -530,6 +572,10 @@ func (w *World) trySellBook(p *Player, npc int, item ItemID) {
 		return
 	}
 	c := &w.clans[n.Side]
+	if c.Shelf[k.ID] >= clanCopies {
+		w.sendTalk(p, n, "Desse eu já tenho bastante. Outra pessoa pode querer.")
+		return
+	}
 	p.take(item, 1)
 	c.Shelf[k.ID]++
 	w.give(p, ItemBronzeBar, bookBuys)
@@ -599,7 +645,7 @@ func (w *World) tryTell(p *Player, npc int, id KnowID) {
 	w.savePlayer(p)
 }
 
-var clanGifts = map[int]ItemCount{EraStone: {ItemHide, 2}, EraFields: {ItemCloth, 2}, EraMetal: {ItemBronzeBar, 3}, EraKingdoms: {ItemCoin, 15}}
+var clanGifts = map[int]ItemCount{EraStone: {ItemHide, 2}, EraFields: {ItemCloth, 2}, EraMetal: {ItemBronzeBar, 3}, EraKingdoms: {ItemCoin, 15}, EraPrint: {ItemCoin, 25}}
 
 var sideNames = [...]string{"Oeste", "Leste"}
 

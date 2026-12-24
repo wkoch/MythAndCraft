@@ -121,6 +121,9 @@ type Mob struct {
 	Scared time.Time // until then, it keeps running
 	Calmed time.Time // until then, it isn't afraid
 	Fed    int       // times someone fed it
+
+	Spooked        time.Time // until then, it runs from this spot
+	SpookX, SpookY float64
 }
 
 const (
@@ -341,6 +344,12 @@ func (w *World) tickMobs(dt float64, now time.Time) {
 		spec := mobTypes[m.Type]
 		if night && spec.Mood == Hunter {
 			spec.Damage += spec.Damage / 5
+		}
+		if now.Before(m.Spooked) {
+			d := math.Max(1, dist(m.X, m.Y, m.SpookX, m.SpookY))
+			w.flee(m, spec, (m.X-m.SpookX)/d, (m.Y-m.SpookY)/d, dt)
+			m.OriginX, m.OriginY = m.X, m.Y
+			continue
 		}
 		if p := w.targetOf(m, &spec, now); p != nil {
 			dx, dy := p.X-m.X, p.Y-m.Y
