@@ -62,12 +62,15 @@ func mineTier(floor int) int { return min((floor-1)/5, len(mineTiers)-1) }
 // mineColumns is how many floors fit side by side.
 func (w *World) mineColumns() int { return max(1, w.tmap.WidthTiles()/floorSide) }
 
+// setupMine makes room under the surface, for the floors and the rooms.
 func (w *World) setupMine() {
 	cols := w.mineColumns()
-	w.tmap.DeepChunks = (MineFloors + cols - 1) / cols * floorSide / tilemap.ChunkSize
+	levels := MineFloors + len(roomPlans)
+	w.tmap.DeepChunks = (levels + cols - 1) / cols * floorSide / tilemap.ChunkSize
 }
 
-// floorOfTile returns the mine floor a tile belongs to; 0 is the surface.
+// floorOfTile returns the mine floor a tile belongs to; 0 is the surface. Past
+// MineFloors come the rooms of the city (rooms.go).
 func (w *World) floorOfTile(tx, ty int) int {
 	if ty < w.tmap.HeightTiles() {
 		return 0
@@ -297,7 +300,9 @@ func (w *World) sendMine(p *Player) {
 // tryMineGo takes the ladder up, or the mine's entrance, to a floor.
 func (w *World) tryMineGo(p *Player, floor int) {
 	ladder := w.mineDoor
-	if here := w.levelOf(p.X, p.Y); here > 0 {
+	if here := w.levelOf(p.X, p.Y); here > MineFloors {
+		return
+	} else if here > 0 {
 		ladder = w.mine[here].Up
 	}
 	if w.nearTile(p, [][2]int{ladder}) && slices.Contains(w.floorChoices(p), floor) {

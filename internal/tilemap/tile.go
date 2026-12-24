@@ -25,8 +25,8 @@ const (
 	TileDoorOpen   Tile = 15 // non-solid; interact → closed
 	TileBed        Tile = 16 // non-solid; interact → set personal spawn
 	TileChest      Tile = 17 // solid; interact → open storage panel
-	TileMarket     Tile = 18 // solid, indestructible; interact → shop (M16)
-	TileHospital   Tile = 19 // solid, indestructible; interact → paid heal (M16.5)
+	TileMarket     Tile = 18 // solid, indestructible; interact → shop (M16); the counter in the market
+	TileHospital   Tile = 19 // solid, indestructible; interact → paid heal (M16.5); the front desk
 
 	// Farming (M18). Soil is tilled ground (interact on grass/dirt); a seed
 	// placed on it becomes a crop that advances through growth stages over
@@ -66,7 +66,28 @@ const (
 	TileAmethyst   Tile = 42
 	TileDiamond    Tile = 43
 	TileMineDoor   Tile = 44 // entrance, in the city
-	TileForge      Tile = 45 // the blacksmith's; smelting happens next to it
+	TileForge      Tile = 45 // the blacksmith's furnace; smelting happens next to it
+
+	// Rooms of the public buildings (game/rooms.go).
+	TileRoomWall   Tile = 46
+	TileRoomFloor  Tile = 47
+	TileDoorway    Tile = 48 // step on it to go in or out
+	TileHomeDoor   Tile = 49 // the residents' own door; interact → knock
+	TileCounter    Tile = 50
+	TileShelf      Tile = 51
+	TileTable      Tile = 52
+	TileChair      Tile = 53
+	TilePlant      Tile = 54
+	TileCrate      Tile = 55
+	TileBarrel     Tile = 56
+	TilePatientBed Tile = 57 // upper half
+	TileBedFoot    Tile = 58 // lower half
+	TileWorkbench  Tile = 59
+	TileLumber     Tile = 60
+	TileAnvil      Tile = 61
+	TileToolRack   Tile = 62
+	TileDesk       Tile = 63
+	TileBench      Tile = 64
 
 	// Every crop but wheat (game/plants.go) takes 8 IDs from here on: four
 	// stages dry, then the first three watered. 90 and 91 are taken by the
@@ -175,6 +196,26 @@ var table = map[Tile]props{
 	TileDiamond:    {Solid: true, HP: 360},
 	TileMineDoor:   {Solid: true},
 	TileForge:      {Solid: true},
+
+	TileRoomWall:   {Solid: true},
+	TileRoomFloor:  {},
+	TileDoorway:    {},
+	TileHomeDoor:   {Solid: true},
+	TileCounter:    {Solid: true},
+	TileShelf:      {Solid: true},
+	TileTable:      {Solid: true},
+	TileChair:      {Solid: true},
+	TilePlant:      {Solid: true},
+	TileCrate:      {Solid: true},
+	TileBarrel:     {Solid: true},
+	TilePatientBed: {Solid: true},
+	TileBedFoot:    {Solid: true},
+	TileWorkbench:  {Solid: true},
+	TileLumber:     {Solid: true},
+	TileAnvil:      {Solid: true},
+	TileToolRack:   {Solid: true},
+	TileDesk:       {Solid: true},
+	TileBench:      {Solid: true},
 }
 
 func (t Tile) IsSolid() bool { return table[t].Solid }

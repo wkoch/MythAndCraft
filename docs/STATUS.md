@@ -92,6 +92,8 @@ go run ./cmd/server            # :8080, tick 50ms, db mythandcraft.db
   monta/desmonta o melhor possuído; compráveis; mount efêmero, item persiste
 - ✅ **Moradores** (M22, refeitos no M33): 7, com rotina por hora e clima, amizade
   de 10 corações, presentes, aniversários e ajudas. A amizade é salva por jogador
+- ✅ **Interior das lojas** (M35): prefeitura, mercado, hospital, carpintaria e
+  forja têm salas mobiliadas, onde os moradores trabalham e atendem
 
 ## Lacunas vs. visão original (lado "Stardew Valley")
 - ✅ **Economia / dinheiro** — moeda + venda (M14) + compra/mercado (M16)

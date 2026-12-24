@@ -102,7 +102,7 @@ func TestHospitalBillAndDebt(t *testing.T) {
 	p.Inventory[ItemWood] = 10
 	w.applyMobHit(p, 999)
 	w.sendFaintedToHospital()
-	if !w.nearHospital(p) || p.HP != p.MaxHP() {
+	if in := w.buildingAround(int(p.X)/tilemap.TileSize, int(p.Y)/tilemap.TileSize); in == nil || in.Kind != BuildingHospital || p.HP != p.MaxHP() {
 		t.Fatalf("should wake up rested at the hospital, at (%.0f,%.0f) with %d", p.X, p.Y, p.HP)
 	}
 	if p.Money != 0 || p.Debt != HospitalBill-15 || p.Inventory[ItemWood] != 10 {
@@ -120,8 +120,9 @@ func TestHospitalBillAndDebt(t *testing.T) {
 	if p.Money != 5 || p.Debt != debt-5 {
 		t.Fatalf("sale of 10 should split 5/5, got money %d debt %d", p.Money, debt-p.Debt)
 	}
-	// Paying at the hospital.
+	// Paying at the hospital's desk.
 	p.Money = 500
+	p.X, p.Y = tileCenter(w.hospitalTiles[0][0], w.hospitalTiles[0][1]+1)
 	w.tryHeal(p)
 	if p.Debt != 0 || p.Money != 500-(debt-5) {
 		t.Fatalf("paying off: money %d debt %d", p.Money, p.Debt)

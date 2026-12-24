@@ -97,7 +97,7 @@ window.UI = (() => {
         ['Mina', [
             ['Entrada', 'fica na cidade, a leste da praça; são 15 andares'],
             ['Parada', 'a cada cinco andares; dali em diante você desce direto até ela'],
-            ['Forja', 'ao lado da mina, a Rosa transforma minério em barras e barras em ferramentas'],
+            ['Forja', 'na casa da Rosa, ao lado da mina, minério vira barra e barra vira ferramenta'],
             ['Picaretas', 'ferro pede uma de cobre; ouro e diamante pedem uma de ferro'],
         ]],
         ['Janelas', [
@@ -125,7 +125,8 @@ window.UI = (() => {
             ['Noite', 'das 20h às 6h saem ursos, onças e javalis; na cidade eles não entram'],
             ['Tempestade', 'saia de onde o chão brilhar: ali vai cair um raio'],
             ['Inverno', 'só couve, alho e trigo crescem, e o trigo na metade da velocidade'],
-            ['Mercado', 'vende as sementes da estação e animais, e compra o que você produzir'],
+            ['Portas', 'passe pela porta para entrar no mercado, no hospital, na forja, na carpintaria e na prefeitura'],
+            ['Mercado', 'no balcão da Greta: vende as sementes da estação e animais, e compra o que você produzir'],
             ['Cozinha', 'um prato vale mais e dá mais energia do que os ingredientes soltos'],
         ]],
     ];
@@ -477,10 +478,10 @@ window.UI = (() => {
             dot((shaft.tx + shaft.w / 2) * 32, (shaft.ty + shaft.h) * 32, 10, '#e23f35');
             return;
         }
-        for (const n of state.npcs) if (n.x !== undefined && !n.inside) dot(n.x, n.y, 7, '#e58bb0');
-        for (const o of state.others.values()) dot(o.x, o.y, 7, '#3f7fd0');
-        if (state.guide) dot(state.guide[0], state.guide[1], 9, '#ffcf4d');
-        dot(state.me.x, state.me.y, 10, '#e23f35');
+        for (const n of state.npcs) if (n.x !== undefined && !n.inside) dot(...state.outdoors(n.x, n.y), 7, '#e58bb0');
+        for (const o of state.others.values()) dot(...state.outdoors(o.x, o.y), 7, '#3f7fd0');
+        if (state.guide) dot(...state.outdoors(...state.guide), 9, '#ffcf4d');
+        dot(...state.outdoors(state.me.x, state.me.y), 10, '#e23f35');
     }
 
     function drawHotbar(s) {
@@ -728,7 +729,7 @@ window.UI = (() => {
         const lines = ['Sua energia acabou e alguém te trouxe para cá. Agora você está descansado.',
             'A conta foi de $ ' + m.bill + '. ' + (m.paid === m.bill ? 'Você já pagou tudo.'
                 : m.paid ? 'Você pagou $ ' + m.paid + ' e ficou devendo o resto.' : 'Você não tinha dinheiro e ficou devendo.')];
-        if (m.debt) lines.push('Sua dívida é de $ ' + m.debt + '. Metade de cada venda vai para pagá-la, ou pague aqui no hospital com E.');
+        if (m.debt) lines.push('Sua dívida é de $ ' + m.debt + '. Metade de cada venda vai para pagá-la, ou pague no balcão do hospital com E.');
         const done = button('main big', ['Levantar'], () => { first.remove(); first = null; });
         first = el('div', 'overlay show wake', [el('div', 'panel window talkbox', [
             person(Art.NPC_LOOKS[DOCTOR], 'head', 300),

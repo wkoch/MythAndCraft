@@ -437,6 +437,10 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 	pbuildings := make([]proto.Building, len(buildings))
 	for i, b := range buildings {
 		pbuildings[i] = proto.Building{Kind: uint8(b.Kind), Zone: b.ZoneID, TX: b.TX, TY: b.TY, W: b.W, H: b.H}
+		if r := b.Room; r != nil {
+			pbuildings[i].DoorTX, pbuildings[i].DoorTY = b.Door()
+			pbuildings[i].Room = &proto.Room{TX: r.TX, TY: r.TY, W: r.W, H: r.H, DoorTX: r.Door[0]}
+		}
 	}
 
 	mkPrices := func(entries []game.PriceEntry) []proto.PriceItem {

@@ -29,6 +29,8 @@ type NPC struct {
 	busy  uint64     // talking until this tick
 	sent  npcVisible // last state every client nearby got
 	moved bool       // changed since then
+	// Went through a door: whoever saw them leave may be far away by now.
+	warped bool
 }
 
 const (
@@ -132,10 +134,10 @@ func (w *World) tryTalkNPC(p *Player, tx, ty int) bool {
 	return w.tryKnock(p, tx, ty)
 }
 
-// tryKnock calls whoever is at home behind the door at (tx, ty): the ground in
-// front of it or, where the wall has no other use, the door itself.
+// tryKnock calls whoever is at home behind the door at (tx, ty), or behind the
+// one that opens to that tile.
 func (w *World) tryKnock(p *Player, tx, ty int) bool {
-	if w.tmap.InBounds(tx, ty) && w.tmap.GetTile(tx, ty) == tilemap.TileBuilding {
+	if w.tmap.InBounds(tx, ty) && w.tmap.GetTile(tx, ty) == tilemap.TileHomeDoor {
 		ty++
 	}
 	var home []*NPC
@@ -284,7 +286,7 @@ func (w *World) npcsFor(p *Player) []proto.NPCState {
 	all := !p.metNPCs || w.tickCount%npcRefreshTicks == 0
 	var out []proto.NPCState
 	for _, n := range w.npcs {
-		if all || n.moved && near(p.X, p.Y, n.X, n.Y, VisRadius*tilemap.ChunkSize*tilemap.TileSize) {
+		if all || n.warped || n.moved && near(p.X, p.Y, n.X, n.Y, VisRadius*tilemap.ChunkSize*tilemap.TileSize) {
 			out = append(out, n.wire())
 		}
 	}

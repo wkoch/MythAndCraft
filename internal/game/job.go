@@ -109,8 +109,8 @@ func (w *World) tryTakeJob(p *Player, k JobKind) {
 		j.Spots = w.litterSpots(spec.Need)
 	case JobParcel:
 		house := w.buildingOf(1 + mobRNG.Intn(HouseCount))
-		dx, dy := house.door()
-		j.Spots = [][2]int{{w.marketTiles[0][0] - 1, w.marketTiles[0][1] + 2}, {dx, dy + 1}}
+		dx, dy := house.Door()
+		j.Spots = [][2]int{{w.marketTiles[2][0], w.marketTiles[2][1] + 1}, {dx, dy + 1}}
 	case JobGarden:
 		for _, i := range mobRNG.Perm(len(w.gardenTiles))[:spec.Need] {
 			j.Spots = append(j.Spots, w.gardenTiles[i])

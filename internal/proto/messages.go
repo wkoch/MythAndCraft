@@ -309,6 +309,20 @@ type Building struct {
 	TY   int   `json:"ty"`
 	W    int   `json:"w"`
 	H    int   `json:"h"`
+
+	// Public ones people can go into: the door's tile and the room inside.
+	DoorTX int   `json:"door_tx,omitempty"`
+	DoorTY int   `json:"door_ty,omitempty"`
+	Room   *Room `json:"room,omitempty"`
+}
+
+// Room is the inside of a building, elsewhere on the map; walls included.
+type Room struct {
+	TX     int `json:"tx"`
+	TY     int `json:"ty"`
+	W      int `json:"w"`
+	H      int `json:"h"`
+	DoorTX int `json:"door_tx"`
 }
 
 // JobOffer is one line of the job board. Done: already finished today.

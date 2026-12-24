@@ -17,6 +17,10 @@ func TestCityIsWalkable(t *testing.T) {
 	for queue := [][2]int{start}; len(queue) > 0; queue = queue[1:] {
 		for _, d := range [][2]int{{0, 1}, {1, 0}, {0, -1}, {-1, 0}} {
 			n := [2]int{queue[0][0] + d[0], queue[0][1] + d[1]}
+			if to, ok := w.doors[n]; ok && !seen[n] {
+				seen[n], seen[to] = true, true
+				queue = append(queue, to)
+			}
 			if !seen[n] && !w.tmap.IsSolid(n[0], n[1]) {
 				seen[n] = true
 				queue = append(queue, n)
@@ -35,7 +39,7 @@ func TestCityIsWalkable(t *testing.T) {
 			}
 		}
 	}
-	for _, list := range [][][2]int{w.marketTiles, w.hospitalTiles, w.boardTiles, w.gardenTiles} {
+	for _, list := range [][][2]int{w.marketTiles, w.hospitalTiles, w.forgeTiles, w.boardTiles, w.gardenTiles} {
 		for _, s := range list {
 			if !beside(s[0], s[1]) {
 				t.Errorf("can't reach %v", s)

@@ -21,8 +21,9 @@ func TestRoutinesAreWalkable(t *testing.T) {
 			t.Errorf("place %q is empty", name)
 		}
 		for _, s := range pl.Spots {
-			tile := [2]int{w.centerX + s.X, w.centerY + s.Y}
-			if other, dup := taken[tile]; dup {
+			x, y := w.tileOf(name, s)
+			tile := [2]int{x, y}
+			if other, dup := taken[tile]; dup && other != name {
 				t.Errorf("%s and %s share %v", name, other, tile)
 			}
 			taken[tile] = name
@@ -36,8 +37,11 @@ func TestRoutinesAreWalkable(t *testing.T) {
 		}
 	}
 	for _, n := range w.npcs {
-		home := homes[n.ID]
-		if w.walkway([2]int{w.centerX, w.centerY}, [2]int{w.centerX + home[0], w.centerY + home[1]}) == nil {
+		home := w.publicBuilding(homes[n.ID]).Room.Home
+		if other, dup := taken[home]; dup {
+			t.Errorf("%s blocks the door of %s", other, n.Name)
+		}
+		if w.walkway([2]int{w.centerX, w.centerY}, home) == nil {
 			t.Errorf("%s can't get home", n.Name)
 		}
 		last := 0
@@ -86,7 +90,8 @@ func TestResidentsFollowTheirDay(t *testing.T) {
 		}
 		w.tickNPCs(0.05)
 		for j, n := range w.npcs {
-			if math.Hypot(n.X-before[j][0], n.Y-before[j][1]) > npcSpeed*0.05+0.01 {
+			if d := math.Hypot(n.X-before[j][0], n.Y-before[j][1]); d > npcSpeed*0.05+0.01 &&
+				w.doors[[2]int{int(before[j][0]) / tilemap.TileSize, int(before[j][1]) / tilemap.TileSize}] == [2]int{} {
 				t.Fatalf("%s jumped at hour %d", n.Name, w.hour())
 			}
 			if w.tmap.IsSolid(n.TX, n.TY) {

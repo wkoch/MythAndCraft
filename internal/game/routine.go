@@ -36,7 +36,8 @@ const (
 	npcStagger      = 45  // ticks between one resident leaving and the next
 )
 
-// spot is a tile, relative to the map center, and what is done there.
+// spot is a tile and what is done there. It is relative to the map center or,
+// in a place that has one, to the corner of the room.
 type spot struct {
 	X, Y int
 	Face Facing
@@ -48,6 +49,7 @@ type spot struct {
 type place struct {
 	Label   string // where someone is, as the client shows it
 	Leisure bool   // nobody goes when it rains or snows
+	In      BuildingKind
 	Spots   []spot
 }
 
@@ -57,20 +59,23 @@ const (
 )
 
 var places = map[string]place{
-	"hall":      {Label: "em frente à prefeitura", Spots: []spot{{-5, -7, FaceDown, 0}}},
-	"market":    {Label: "no mercado", Spots: []spot{{5, -7, FaceDown, 0}}},
-	"hospital":  {Label: "em frente ao hospital", Spots: []spot{{-10, -7, FaceDown, 0}}},
-	"carpentry": {Label: "na carpintaria", Spots: []spot{{8, -7, FaceRight, DoSaw}}},
+	"hall": {Label: "na prefeitura", In: BuildingHall, Spots: []spot{{6, 2, FaceDown, 0}, {6, 2, FaceDown, 0}, {2, 2, FaceUp, 0}}},
+	"market": {Label: "no mercado", In: BuildingMarket, Spots: []spot{{9, 2, FaceDown, 0}, {9, 2, FaceDown, 0}, {9, 2, FaceDown, 0},
+		{3, 2, FaceUp, 0}}},
+	"hospital": {Label: "no hospital", In: BuildingHospital, Spots: []spot{{2, 2, FaceDown, 0}, {2, 2, FaceDown, 0}, {10, 3, FaceRight, 0},
+		{2, 2, FaceUp, 0}, {10, 5, FaceLeft, 0}}},
+	"carpentry": {Label: "na carpintaria", In: BuildingCarpenter, Spots: []spot{{4, 3, FaceRight, DoSaw}, {4, 3, FaceRight, DoSaw},
+		{7, 5, FaceRight, DoSmith}}},
 	"garden": {Label: "na horta", Leisure: true, Spots: []spot{{-37, -11, FaceUp, DoWater}, {-33, -11, FaceDown, DoWater},
 		{-30, -9, FaceUp, DoWater}, {-38, -9, FaceUp, DoWater}, {-34, -7, FaceDown, 0}}},
 	"pier":  {Label: "pescando no lago", Spots: []spot{{35, -7, FaceLeft, DoFish}}},
-	"forge": {Label: "na forja", Spots: []spot{{22, -5, FaceRight, DoSmith}}},
+	"forge": {Label: "na forja", In: BuildingForge, Spots: []spot{{4, 3, FaceRight, DoSmith}, {4, 3, FaceRight, DoSmith}, {4, 2, FaceUp, 0}}},
 
 	"streets": {Label: "passeando pela cidade", Leisure: true, Spots: []spot{{-15, 0, FaceDown, 0}, {-26, -2, FaceUp, 0},
 		{-1, 10, FaceDown, 0}, {17, 1, FaceDown, 0}}},
 	"visits":    {Label: "visitando pacientes", Spots: []spot{{-11, -16, FaceUp, 0}, {-21, -16, FaceUp, 0}, {9, -16, FaceUp, 0}}},
-	"shopping1": {Label: "fazendo compras", Leisure: true, Spots: []spot{{4, -6, FaceUp, 0}}},
-	"shopping2": {Label: "vendendo peixe no mercado", Leisure: true, Spots: []spot{{6, -6, FaceUp, 0}}},
+	"shopping1": {Label: "fazendo compras", In: BuildingMarket, Spots: []spot{{5, 2, FaceUp, 0}, {3, 5, FaceRight, 0}}},
+	"shopping2": {Label: "vendendo peixe no mercado", In: BuildingMarket, Spots: []spot{{8, 4, FaceUp, 0}}},
 	"lake1":     {Label: "na beira do lago", Leisure: true, Spots: []spot{{33, -5, FaceUp, 0}}},
 	"lake2":     {Label: "na beira do lago", Leisure: true, Spots: []spot{{38, -5, FaceUp, 0}}},
 	"lake3":     {Label: "na beira do lago", Leisure: true, Spots: []spot{{36, -6, FaceLeft, 0}}},
@@ -79,16 +84,27 @@ var places = map[string]place{
 		{0, -3, FaceRight, 0}, {-2, -4, FaceDown, 0}, {-6, -4, FaceRight, 0}, {2, -3, FaceLeft, 0}}},
 }
 
-// homes is the ground in front of each resident's door. Dona Flora lives with
-// her son, the doctor; Seu Nico with his daughter Rosa.
-var homes = map[int][2]int{
-	npcMayor: {-5, -8}, npcMerchant: {5, -8}, npcDoctor: {-10, -8}, npcCarpenter: {9, -8},
-	npcGardener: {-10, -8}, npcFisher: {24, -5}, npcSmith: {24, -5},
+// homes is where each resident lives: behind a door in the room where they
+// work. Dona Flora lives with her son, the doctor; Seu Nico with his daughter
+// Rosa.
+var homes = map[int]BuildingKind{
+	npcMayor: BuildingHall, npcMerchant: BuildingMarket, npcDoctor: BuildingHospital, npcCarpenter: BuildingCarpenter,
+	npcGardener: BuildingHospital, npcFisher: BuildingForge, npcSmith: BuildingForge,
 }
 
-// HomeOf returns the pixel center of the ground in front of an NPC's door.
+// HomeOf returns the pixel center of the floor in front of an NPC's door.
 func (w *World) HomeOf(npc int) (x, y float64) {
-	return tileCenter(w.centerX+homes[npc][0], w.centerY+homes[npc][1])
+	at := w.publicBuilding(homes[npc]).Room.Home
+	return tileCenter(at[0], at[1])
+}
+
+// tileOf turns a spot of a place into a tile of the map.
+func (w *World) tileOf(at string, s spot) (tx, ty int) {
+	if in := places[at].In; in != 0 {
+		r := w.publicBuilding(in).Room
+		return r.TX + s.X, r.TY + s.Y
+	}
+	return w.centerX + s.X, w.centerY + s.Y
 }
 
 type stop struct {
@@ -130,16 +146,20 @@ func (w *World) routineOf(n *NPC) string {
 	return at
 }
 
-// spotOf returns where in a place a resident stands now.
+// spotOf returns where in a place a resident stands now, as a tile of the map.
 func (w *World) spotOf(n *NPC, at string) spot {
 	if at == placeHome {
-		return spot{X: homes[n.ID][0], Y: homes[n.ID][1]}
+		home := w.publicBuilding(homes[n.ID]).Room.Home
+		return spot{X: home[0], Y: home[1]}
 	}
 	spots := places[at].Spots
+	i := int(w.clock/(HourTicks/2)) % len(spots)
 	if at == placeSquare {
-		return spots[n.ID-1]
+		i = n.ID - 1
 	}
-	return spots[int(w.clock/(HourTicks/2))%len(spots)]
+	s := spots[i]
+	s.X, s.Y = w.tileOf(at, s)
+	return s
 }
 
 // whereIs says where a resident is, for the players' list.
@@ -161,7 +181,7 @@ func (w *World) placeNPCs() {
 		n.place = w.routineOf(n)
 		n.goal = w.spotOf(n, n.place)
 		n.path = nil
-		n.standAt(w.centerX+n.goal.X, w.centerY+n.goal.Y)
+		n.standAt(n.goal.X, n.goal.Y)
 		n.arrive()
 	}
 }
@@ -176,6 +196,7 @@ func (w *World) tickNPCs(dt float64) {
 		w.tickNPC(n, dt)
 		now := npcVisible{n.X, n.Y, n.Face, n.Doing, n.Inside}
 		n.moved = now != n.sent
+		n.warped = w.levelOf(now.x, now.y) != w.levelOf(n.sent.x, n.sent.y)
 		n.sent = now
 	}
 }
@@ -187,7 +208,7 @@ func (w *World) tickNPC(n *NPC, dt float64) {
 	}
 	if at := w.routineOf(n); at != n.place || w.spotOf(n, at) != n.goal {
 		n.place, n.goal = at, w.spotOf(n, at)
-		to := [2]int{w.centerX + n.goal.X, w.centerY + n.goal.Y}
+		to := [2]int{n.goal.X, n.goal.Y}
 		n.path = w.walkway([2]int{n.TX, n.TY}, to)
 		n.Inside, n.Doing = false, DoNothing
 		if n.path == nil {
@@ -198,6 +219,11 @@ func (w *World) tickNPC(n *NPC, dt float64) {
 		x, y := tileCenter(n.path[0][0], n.path[0][1])
 		dx, dy := x-n.X, y-n.Y
 		d := math.Hypot(dx, dy)
+		if d > 2*tilemap.TileSize { // the other side of a doorway
+			n.standAt(n.path[0][0], n.path[0][1])
+			n.path = n.path[1:]
+			continue
+		}
 		switch {
 		case math.Abs(dx) > math.Abs(dy) && dx < 0:
 			n.Face = FaceLeft
@@ -228,8 +254,14 @@ func (w *World) tickNPC(n *NPC, dt float64) {
 // stepCost is how much residents avoid walking on a tile: they like the
 // pavement, and never cut through walls or other people's houses. 0 = no way.
 func (w *World) stepCost(tx, ty int) int {
+	if w.tmap.IsSolid(tx, ty) {
+		return 0
+	}
+	if _, ok := w.doors[[2]int{tx, ty}]; ok || w.buildingAround(tx, ty) != nil {
+		return 5
+	}
 	x, y := tx-w.centerX, ty-w.centerY
-	if x < cityMinX || x > cityMaxX || y < cityMinY || y > cityMaxY || w.tmap.IsSolid(tx, ty) {
+	if x < cityMinX || x > cityMaxX || y < cityMinY || y > cityMaxY {
 		return 0
 	}
 	for _, b := range w.buildings {
@@ -266,6 +298,19 @@ func (q *nodeQueue) Pop() any {
 
 var sides = [4][2]int{{0, 1}, {1, 0}, {0, -1}, {-1, 0}}
 
+// nextTo lists the tiles one step away: the four sides, in order, and then the
+// other side of a doorway.
+func (w *World) nextTo(at [2]int) [][2]int {
+	out := make([][2]int, 0, 5)
+	for _, d := range sides {
+		out = append(out, [2]int{at[0] + d[0], at[1] + d[1]})
+	}
+	if to, ok := w.doors[at]; ok {
+		out = append(out, to)
+	}
+	return out
+}
+
 // walkway finds the easiest way between two tiles of the city, without the
 // first one. Returns nil if there is none.
 func (w *World) walkway(from, to [2]int) [][2]int {
@@ -283,8 +328,7 @@ func (w *World) walkway(from, to [2]int) [][2]int {
 			break
 		}
 		step := max(1, w.stepCost(n.at[0], n.at[1]))
-		for _, d := range sides {
-			next := [2]int{n.at[0] + d[0], n.at[1] + d[1]}
+		for _, next := range w.nextTo(n.at) {
 			if next != from && w.stepCost(next[0], next[1]) == 0 {
 				continue
 			}
@@ -301,10 +345,13 @@ func (w *World) walkway(from, to [2]int) [][2]int {
 	dir := 0
 	for at := from; at != to; {
 		// Keep going straight while that is as good as turning.
-		best := -1
-		for i := 0; i < 4; i++ {
-			k := (dir + i) % 4
-			next := [2]int{at[0] + sides[k][0], at[1] + sides[k][1]}
+		best, around := -1, w.nextTo(at)
+		for i := range around {
+			k := i
+			if i < 4 {
+				k = (dir + i) % 4
+			}
+			next := around[k]
 			if !done[next] || cost[next]+max(1, w.stepCost(next[0], next[1])) != cost[at] {
 				continue
 			}
@@ -314,8 +361,9 @@ func (w *World) walkway(from, to [2]int) [][2]int {
 		if best < 0 {
 			return nil
 		}
-		dir = best
-		at = [2]int{at[0] + sides[dir][0], at[1] + sides[dir][1]}
+		if at = around[best]; best < 4 {
+			dir = best
+		}
 		path = append(path, at)
 	}
 	return path

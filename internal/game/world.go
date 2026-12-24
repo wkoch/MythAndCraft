@@ -90,6 +90,8 @@ type World struct {
 	mine       [MineFloors + 1]mineLevel
 	mineDoor   [2]int
 	forgeTiles [][2]int
+
+	doors map[[2]int][2]int // the two sides of each doorway (rooms.go)
 }
 
 func NewWorld(cfg Config) *World {
@@ -483,6 +485,7 @@ func (w *World) movePlayer(p *Player, dt float64) {
 	}
 	spd := p.EffectiveSpeed()
 	p.X, p.Y = tilemap.Move(w.tmap, p.X, p.Y, p.W, p.H, dx*spd*dt, dy*spd*dt)
+	w.tryDoor(p, int(p.X)/tilemap.TileSize, int(p.Y)/tilemap.TileSize)
 }
 
 // processMining advances or resets a player's mining attempt based on
@@ -1488,7 +1491,11 @@ func (w *World) tryToggleMount(p *Player) {
 		p.Vehicle = VehicleNone
 		return
 	}
-	if w.levelOf(p.X, p.Y) > 0 {
+	switch l := w.levelOf(p.X, p.Y); {
+	case l > MineFloors:
+		w.sendSysMsg(p, "Aqui dentro só dá para andar a pé.")
+		return
+	case l > 0:
 		w.sendSysMsg(p, "Aqui embaixo só dá para andar a pé.")
 		return
 	}
@@ -1546,6 +1553,8 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 		w.tryFish(p, tx, ty)
 	case tilemap.TileMineDoor, tilemap.TileLadderUp:
 		w.sendMine(p)
+	case tilemap.TileDoorway:
+		w.tryDoor(p, tx, ty)
 	case tilemap.TileLadderDown:
 		w.enterFloor(p, w.levelOf(p.X, p.Y)+1)
 	case tilemap.TileDoorClosed:
@@ -2219,7 +2228,9 @@ func (c joinCmd) apply(w *World) {
 		p.Y = w.tmap.SpawnY()
 	}
 	p.Life.upgradeStory()
-	if f := w.levelOf(p.X, p.Y); f > 0 {
+	if w.leaveRoom(p) {
+		// Whoever left the game in a shop comes back in front of it.
+	} else if f := w.levelOf(p.X, p.Y); f > 0 {
 		w.enterFloor(p, f) // the floor may have changed since
 	}
 	// Everyone has a house in the city, and newcomers wake up in it.

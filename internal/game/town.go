@@ -59,15 +59,19 @@ const (
 	BuildingFountain  BuildingKind = 5
 	BuildingMine      BuildingKind = 6
 	BuildingForge     BuildingKind = 7
+	BuildingMarket    BuildingKind = 8
+	BuildingHospital  BuildingKind = 9
 )
 
 // Building is an authored construction covering W×H tiles. Houses can be
 // entered: walls all around, a doorway in the bottom row, a bed and a chest.
+// The inside of the public ones is somewhere else (rooms.go).
 type Building struct {
 	Kind   BuildingKind
 	ZoneID int // the house or farm it belongs to; 0 = public
 	TX, TY int
 	W, H   int
+	Room   *Room // public ones people can go into; else nil
 }
 
 func (b *Building) enterable() bool {
@@ -77,8 +81,8 @@ func (b *Building) contains(tx, ty int) bool {
 	return tx >= b.TX && tx < b.TX+b.W && ty >= b.TY && ty < b.TY+b.H
 }
 
-// door is the doorway tile; bed and chest are the furniture it comes with.
-func (b *Building) door() (int, int)  { return b.TX + b.W/2, b.TY + b.H - 1 }
+// Door is the doorway tile; bed and chest are the furniture houses come with.
+func (b *Building) Door() (int, int)  { return b.TX + (b.W-1)/2, b.TY + b.H - 1 }
 func (b *Building) bed() (int, int)   { return b.TX + 1, b.TY + 2 }
 func (b *Building) chest() (int, int) { return b.TX + b.W - 2, b.TY + 1 }
 
@@ -176,13 +180,9 @@ func (w *World) setupCity() {
 		}
 	}
 
-	// Around the square. Shops are listed middle tile first.
-	for _, dx := range []int{0, -1, 1} {
-		w.put(5+dx, -9, tilemap.TileMarket)
-		w.marketTiles = append(w.marketTiles, [2]int{w.centerX + 5 + dx, w.centerY - 9})
-		w.put(-10+dx, -9, tilemap.TileHospital)
-		w.hospitalTiles = append(w.hospitalTiles, [2]int{w.centerX - 10 + dx, w.centerY - 9})
-	}
+	// Around the square.
+	w.addBuilding(BuildingHospital, 0, -11, -10, 3, 2)
+	w.addBuilding(BuildingMarket, 0, 4, -10, 3, 2)
 	w.addBuilding(BuildingHall, 0, -7, -10, 5, 2)
 	w.addBuilding(BuildingCarpenter, 0, 8, -10, 4, 2)
 	w.addBuilding(BuildingFountain, 0, -2, -6, 4, 2)
@@ -198,10 +198,6 @@ func (w *World) setupCity() {
 	w.mineDoor = [2]int{w.centerX + 17, w.centerY - 5}
 	w.put(17, -5, tilemap.TileMineDoor)
 	w.addBuilding(BuildingForge, 0, 22, -7, 4, 2)
-	for x := 22; x <= 25; x++ {
-		w.put(x, -6, tilemap.TileForge)
-		w.forgeTiles = append(w.forgeTiles, [2]int{w.centerX + x, w.centerY - 6})
-	}
 	for _, x := range []int{-42, -30, -18, 20, 29, 41} {
 		w.put(x, -3, tilemap.TileLamp)
 		w.put(x, 2, tilemap.TileLamp)
@@ -227,6 +223,7 @@ func (w *World) setupCity() {
 	w.zones = append(w.zones, &Zone{Type: ZoneSafe,
 		MinTX: w.centerX + cityMinX, MinTY: w.centerY + cityMinY,
 		MaxTX: w.centerX + cityMaxX, MaxTY: w.centerY + cityMaxY})
+	w.setupRooms()
 }
 
 // addBuilding raises a building; x and y are relative to the map center.
@@ -242,7 +239,7 @@ func (w *World) addBuilding(kind BuildingKind, zone, x, y, bw, bh int) *Building
 		}
 	}
 	if b.enterable() {
-		dx, dy := b.door()
+		dx, dy := b.Door()
 		w.plan.Put(dx, dy, tilemap.TileFloor)
 		bx, by := b.bed()
 		w.plan.Put(bx, by, tilemap.TileBed)

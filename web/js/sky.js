@@ -133,8 +133,10 @@ window.Sky = (() => {
 
     // draw paints everything above the world. s: {x, y, w, h: the view;
     // tod; now; lights: [[x, y, radius, power]] on screen; cold: the player is
-    // on snow, where rain falls as snow; cave: underground, always dark; me: {x, y} on screen}
+    // on snow, where rain falls as snow; cave: underground, always dark;
+    // room: in a public building, the least darkness there; me: {x, y} on screen}
     function draw(c, s) {
+        if (s.room) { drawVeil(c, s, '34,18,44', Math.max(s.room, darkness(s.tod) * 0.5), s.lights); return; }
         if (s.cave) { drawVeil(c, s, '14,8,18', 0.9, s.lights); return; }
         const now = s.now, rain = amount(RAIN, now), storm = amount(STORM, now), fog = amount(FOG, now);
         const gray = Math.min(1.4, amount(CLOUDY, now) * 0.5 + rain * 0.75 + storm * 1.4 + amount(SNOW, now) * 0.35);

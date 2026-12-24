@@ -202,9 +202,8 @@ func (w *World) sendFaintedToHospital() {
 		if p.HP > 0 {
 			continue
 		}
-		mid := w.hospitalTiles[0]
-		p.X, p.Y = w.freeSpotNear(float64(mid[0]+1)*tilemap.TileSize+tilemap.TileSize/2,
-			float64(mid[1]+1)*tilemap.TileSize+tilemap.TileSize/2)
+		bed := w.publicBuilding(BuildingHospital).Room.Bedside
+		p.X, p.Y = tileCenter(bed[0], bed[1])
 		p.HP = p.MaxHP()
 		p.Sleep, p.Vehicle = Awake, VehicleNone
 		p.MineActive, p.MineDamage = false, 0

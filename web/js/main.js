@@ -115,6 +115,7 @@
         splash: () => { noise(0.16, 0.12); tone(520, 0.12, 'sine', 0.09, 210); },
         bite: () => { tone(880, 0.07, 'square', 0.1); setTimeout(() => tone(1175, 0.12, 'square', 0.1), 80); },
         catch: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.12, 'triangle', 0.13), i * 85)),
+        door: () => { tone(190, 0.09, 'triangle', 0.1, 130); setTimeout(() => noise(0.05, 0.08), 90); },
         stairs: () => [0, 1, 2, 3].forEach((i) => setTimeout(() => tone(210 - i * 22, 0.06, 'square', 0.07), i * 95)),
     };
 
@@ -507,6 +508,18 @@
         const tx = Math.floor(x / tileSize), ty = Math.floor(y / tileSize);
         return buildings.find((b) => canEnter(b) && tx >= b.tx && tx < b.tx + b.w && ty >= b.ty && ty < b.ty + b.h) || null;
     }
+    // roomAt returns the public building whose room is around a world position.
+    // Rooms are levels of their own, after the mine's floors.
+    function roomAt(x, y) {
+        const tx = Math.floor(x / tileSize), ty = Math.floor(y / tileSize);
+        return buildings.find(({ room: r }) => r && tx >= r.tx && tx < r.tx + r.w && ty >= r.ty && ty < r.ty + r.h) || null;
+    }
+    const mineFloor = (x, y) => (roomAt(x, y) ? 0 : floorOf(x, y));
+    // outdoors: a position as the map shows it; rooms are at their front door.
+    function outdoors(x, y) {
+        const b = roomAt(x, y);
+        return b ? [(b.door_tx + 0.5) * tileSize, (b.door_ty + 0.9) * tileSize] : [x, y];
+    }
     const myZone = (type) => zones.find((z) => z.type === type && myName && z.owner === myName);
 
     // --- Coord helpers ---
@@ -709,17 +722,27 @@
         ws.send(JSON.stringify({ t: 'sell', item: slot.item, count }));
     }
 
-    // tryInteract sends a "use this tile" action for the tile under the
-    // cursor (toggle door, bind bed). The server validates range + tile
+    // aimedTile is the tile E acts on: the one under the cursor or, inside a
+    // shop with the cursor on nothing useful, the counter the player leans on.
+    function aimedTile() {
+        const w = mouseWorld();
+        const under = w && [Math.floor(w.x / tileSize), Math.floor(w.y / tileSize)];
+        if (!me || !roomAt(me.x, me.y) || (w && (npcUnder() || hintAt(...under)))) return under;
+        const x = Math.floor(me.x / tileSize), y = Math.floor(me.y / tileSize);
+        return [[x, y - 1], [x - 1, y], [x + 1, y], [x, y + 1]].find(([tx, ty]) => [18, 19, 45, 49].includes(getTile(tx, ty)) &&
+            Math.hypot((tx + 0.5) * tileSize - me.x, (ty + 0.5) * tileSize - me.y) < 46 && hintAt(tx, ty)) || under;
+    }
+
+    // tryInteract sends a "use this tile" action for the aimed tile
+    // (toggle door, bind bed). The server validates range + tile
     // type, so we only do a cheap local range gate to avoid spam.
     function tryInteract() {
         if (!me || ws.readyState !== WebSocket.OPEN) return;
-        const w = mouseWorld();
-        if (!w) return;
         const who = talkTarget();
         if (who) { talkTo(who); return; }
-        const tx = Math.floor(w.x / tileSize);
-        const ty = Math.floor(w.y / tileSize);
+        const aim = aimedTile();
+        if (!aim) return;
+        const [tx, ty] = aim;
         const cx = tx * tileSize + tileSize / 2;
         const cy = ty * tileSize + tileSize / 2;
         const dx = cx - me.x, dy = cy - me.y;
@@ -751,11 +774,13 @@
         if (msg.item) { sfx('catch'); UI.caught(msg.item, shopSell.get(msg.item)); }
         else if (msg.lost) { sfx('splash'); log('sys', 'O peixe escapou!'); }
     }
-    // nearForge mirrors the server: close to any tile of its front.
+    // nearForge mirrors the server: close to any tile of the furnace.
     function nearForge() {
         return !!me && buildings.some((b) => {
-            if (b.kind !== 7) return false;
-            for (let i = 0; i < b.w; i++) if (Math.hypot((b.tx + i + 0.5) * tileSize - me.x, (b.ty + b.h - 0.5) * tileSize - me.y) <= mineRange) return true;
+            if (b.kind !== 7 || b !== roomAt(me.x, me.y)) return false;
+            for (let ty = b.room.ty; ty < b.room.ty + b.room.h; ty++) for (let tx = b.room.tx; tx < b.room.tx + b.room.w; tx++) {
+                if (getTile(tx, ty) === FORGE && Math.hypot((tx + 0.5) * tileSize - me.x, (ty + 0.5) * tileSize - me.y) <= mineRange) return true;
+            }
             return false;
         });
     }
@@ -956,7 +981,7 @@
     // talkTarget is who E would talk to: the resident under the cursor or, when
     // the cursor is on nothing useful, one right beside the player.
     function talkTarget() {
-        if (!me || floorOf(me.x, me.y)) return null;
+        if (!me || mineFloor(me.x, me.y)) return null;
         const n = npcUnder();
         if (n) return inTalkReach(n) ? n : null;
         if (tileHint()) return null;
@@ -965,10 +990,10 @@
     function talkTo(n) {
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'talk', npc: n.id }));
     }
-    // atDoor: is this the door of a resident who is at home? The server also
-    // takes the wall above it (tryKnock).
+    // atDoor: is this the door of a resident who is at home, or the floor in
+    // front of it? (See tryKnock in the server.)
     function atDoor(tx, ty) {
-        const y = getTile(tx, ty) === 30 ? ty + 1 : ty;
+        const y = getTile(tx, ty) === 49 ? ty + 1 : ty;
         return npcs.some((n) => n.inside && Math.floor(n.x / tileSize) === tx && Math.floor(n.y / tileSize) === y);
     }
 
@@ -1171,10 +1196,11 @@
                 const respawned = jumpSq > (tileSize * 8) * (tileSize * 8);
                 const was = floorOf(me.x, me.y), is = floorOf(msg.x, msg.y);
                 if (was !== is) {
-                    fadeUntil = performance.now() + 420;
-                    sfx('stairs');
+                    const room = roomAt(msg.x, msg.y) || roomAt(me.x, me.y);
+                    fadeUntil = performance.now() + (room ? 300 : 420);
+                    sfx(room ? 'door' : 'stairs');
                     UI.closeBoard();
-                    if (is) UI.toast('Mina', 'Andar ' + is);
+                    if (is && !room) UI.toast('Mina', 'Andar ' + is);
                 }
                 me.x = msg.x;
                 me.y = msg.y;
@@ -1602,7 +1628,6 @@
     // half/up: how far the picture reaches sideways and upwards.
     // z: depth of its feet, measured from the tile's top edge.
     // only: draw it from this tile alone, when a picture covers several.
-    const middle = (tx, ty) => { const t = getTile(tx, ty); return getTile(tx - 1, ty) === t && getTile(tx + 1, ty) === t; };
     const OBJECTS = {
         10: { half: 34, up: 78, z: 27, foot: 27, wind: 0.02, draw: (c, v, k) => Art.tree(c, v, k), varied: true },
         11: { half: 20, up: 27, z: 27, foot: 27, draw: (c, v, k) => Art.rock(c, v, k), varied: true },
@@ -1612,8 +1637,6 @@
         15: { half: 18, up: 52, z: 32, draw: (c) => Art.door(c, true) },
         16: { half: 18, up: 46, z: 1, draw: (c) => Art.bed(c) },
         17: { half: 18, up: 31, z: 30, foot: 30, draw: (c) => Art.chest(c) },
-        18: { half: 60, up: 86, z: 31, only: middle, draw: (c) => Art.market(c) },
-        19: { half: 60, up: 107, z: 31, only: middle, draw: (c) => Art.hospital(c) },
         31: { half: 20, up: 50, z: 24, draw: (c, v) => Art.fence(c, v) },
         32: { half: 40, up: 62, z: 28, dx: 16, only: (tx, ty) => getTile(tx + 1, ty) === 32, draw: (c) => Art.board(c) },
         33: { half: 12, up: 70, z: 24, foot: 24, draw: (c) => Art.lamp(c) },
@@ -1623,8 +1646,31 @@
     OBJECTS[37] = { half: 22, up: 36, z: 6, foot: 30, draw: (c) => Art.ladderDown(c) };
     for (let t = 38; t <= 43; t++) OBJECTS[t] = { half: 20, up: 36, z: 27, foot: 27, draw: (c, v) => Art.ore(c, t, v), varied: true };
 
-    // Buildings nobody walks into, by kind.
-    const PUBLIC = { 3: Art.hall, 4: Art.carpenter, 5: Art.fountain, 6: Art.mineEntrance, 7: Art.forge };
+    // Furniture of the rooms. What stands side by side in `run` is drawn as one
+    // piece, from its leftmost tile. How it looks depends on whose room it is.
+    const roomKind = (tx, ty) => (roomAt(tx * tileSize, ty * tileSize) || {}).kind || 0;
+    const furniture = (ids, up, draw, more) => { for (const t of ids) OBJECTS[t] = Object.assign({ half: 20, up, z: 30, run: ids, only: (tx, ty) => !ids.includes(getTile(tx - 1, ty)), draw }, more); };
+    const single = (t, up, draw, more) => { OBJECTS[t] = Object.assign({ half: 24, up, z: 30, draw, look: (tx, ty) => Art.hash(tx, ty, 9) * 12 | 0, kind: true }, more); };
+    furniture([18, 19, 50], 62, Art.counter);
+    furniture([51], 78, Art.shelf);
+    furniture([63], 62, Art.deskBig);
+    furniture([64], 40, Art.benchSeat);
+    furniture([59], 58, Art.workbench);
+    furniture([60], 44, Art.lumber);
+    furniture([62], 74, Art.toolRack);
+    furniture([45], 122, Art.furnace, { moving: Art.furnaceFire });
+    single(49, 60, Art.homeDoor, { z: 1 });
+    single(52, 40, Art.tableTop);
+    single(53, 44, Art.chair, { look: (tx, ty) => (getTile(tx - 1, ty) === 52 ? 1 : 0) });
+    single(54, 60, Art.potted);
+    single(55, 48, Art.crate);
+    single(56, 46, Art.barrel);
+    single(57, 74, Art.patientBed, { z: 62, foot: 64 });
+    single(61, 42, Art.anvil);
+
+    // Buildings that aren't houses, by kind.
+    const PUBLIC = { 3: Art.hall, 4: Art.carpenter, 5: Art.fountain, 6: Art.mineEntrance, 7: Art.forge, 8: Art.market, 9: Art.hospital };
+    const NAMES = { 3: 'Prefeitura', 4: 'Carpintaria', 7: 'Forja', 8: 'Mercado', 9: 'Hospital' };
     const lamps = []; // [x, y] of street lamps in the chunks received
 
     for (const t of [...Object.keys(WHEAT).map(Number), ...Array.from({ length: 88 }, (_, i) => CROPS + i)]) {
@@ -1636,6 +1682,15 @@
     function stampObject(t, tx, ty, skew) {
         const o = OBJECTS[t];
         const joins = (dx, dy, bit) => (getTile(tx + dx, ty + dy) === 31 ? bit : 0);
+        if (o.run || o.kind) {
+            let n = 1;
+            while (o.run && o.run.includes(getTile(tx + n, ty))) n++;
+            const kind = roomKind(tx, ty), look = o.run ? n : o.look(tx, ty), half = o.run ? n * 16 + 14 : o.half;
+            Art.stamp(ctx, zoom, t + '.' + look + '.' + kind, half, o.up, 10, (c) => o.draw(c, look, kind),
+                (tx + n / 2) * tileSize - camX, ty * tileSize + (o.foot || 32) - camY, skew);
+            if (o.moving) at((tx + n / 2) * tileSize - camX, (ty + 1) * tileSize - camY, (c) => o.moving(c, performance.now() / 1000));
+            return;
+        }
         const v = o.varied ? Art.hash(tx, ty, 9) * 10 | 0
             : t === 31 ? joins(-1, 0, 1) + joins(1, 0, 2) + joins(0, -1, 4) + joins(0, 1, 8) : 0;
         // A plant that waits for its season looks withered.
@@ -1963,6 +2018,7 @@
             } else {
                 add(y, () => {
                     stamp('', 215, PUBLIC[b.kind]);
+                    if (NAMES[b.kind] && Math.hypot(self.x - x, self.y - y) < 130) names.push(() => drawLabel(NAMES[b.kind], (b.door_tx + 0.5) * tileSize - camX, y - 47 - camY));
                     if (b.kind === 3) at(x - camX, y - camY, (c) => Art.clockHands(c, timeOfDay));
                     if (b.kind === 5) at(x - camX, y - camY, (c) => Art.fountainWater(c, now / 1000));
                     if (b.kind === 7) at(x - camX, y - camY, (c) => Art.forgeFire(c, now / 1000));
@@ -1989,12 +2045,12 @@
             const fade = Math.min(1, (now - n.doorAt) / 300), alpha = n.inside ? 1 - fade : fade;
             const v = viewPos(n, now);
             if (alpha <= 0 || !onScreen(v.x, v.y)) return;
-            const act = npcPose(n, i, v, self, now), wet = !act.tool && Sky.wetness(now) > 0.2;
+            const act = npcPose(n, i, v, self, now), indoors = roomAt(v.x, v.y), wet = !indoors && !act.tool && Sky.wetness(now) > 0.2;
             const x = v.x - camX, y = v.y + 12 - camY;
             add(v.y + 12, () => {
                 ctx.globalAlpha = alpha;
                 at(x, y, (c) => {
-                    if (n.doing === 4 && !act.moving) { c.save(); c.translate(30, 0); Art.trestle(c); c.restore(); }
+                    if (n.doing === 4 && !act.moving && !indoors) { c.save(); c.translate(30, 0); Art.trestle(c); c.restore(); }
                     Art.human(c, Art.NPC_LOOKS[i % Art.NPC_LOOKS.length], act);
                     if (wet) { if (act.dir === 'left') c.scale(-1, 1); Art.umbrella(c, UMBRELLAS[i % UMBRELLAS.length]); }
                 });
@@ -2070,14 +2126,23 @@
             Math.min(predictedMine.damage / predictedMine.hp, 1), '#ffc65c');
     }
 
-    // guideTo says where the current job or goal wants the player to go.
+    // guideTo says where to go now for the current job or goal: there or, when
+    // it is in another room, the door that leads there.
     function guideTo() {
+        const g = goalSpot();
+        if (!g) return null;
+        const from = roomAt(me.x, me.y);
+        if (roomAt(g[0], g[1]) === from) return g;
+        const door = from ? [(from.room.door_tx + 0.5) * tileSize, (from.room.ty + from.room.h - 0.5) * tileSize] : outdoors(g[0], g[1]);
+        return [...door, true];
+    }
+    function goalSpot() {
         const npc = (id) => { const n = npcs.find((x) => x.id === id); return n && n.x !== undefined ? (n.inside ? [n.home_x, n.home_y] : [n.x, n.y]) : null; };
         const near = (list) => list.sort((a, b) => Math.hypot(a[0] - me.x, a[1] - me.y) - Math.hypot(b[0] - me.x, b[1] - me.y))[0];
         const center = ([tx, ty]) => [tx * tileSize + 16, ty * tileSize + 16];
         const lake = () => (inventory.get(ROD) ? [(worldW / 2) + 36 * tileSize, (worldH / 2) - 4.5 * tileSize] : npc(6));
         const mineDoor = () => { const b = buildings.find((x) => x.kind === 6); return b && [(b.tx + b.w / 2) * tileSize, (b.ty + b.h) * tileSize - 10]; };
-        if (floorOf(me.x, me.y)) return null;
+        if (mineFloor(me.x, me.y)) return null;
         const sought = seeking && npc(seeking);
         if (sought) {
             if (Math.hypot(sought[0] - me.x, sought[1] - me.y) > 110) return sought;
@@ -2108,7 +2173,7 @@
         if (!g) return;
         const x = g[0] - camX, y = g[1] - camY, m = 40, low = VH * 0.84; // the hotbar is below that
         if (x > m && x < VW - m && y > m && y < low) {
-            if (!job || !job.spots) at(x, y - 60 + Math.sin(now / 200) * 3, Art.arrowDown);
+            if (!job || !job.spots || g[2]) at(x, y - 60 + Math.sin(now / 200) * 3, Art.arrowDown);
             return;
         }
         // Where the line from the player to it leaves the view.
@@ -2137,21 +2202,20 @@
             : 'Esta fazenda custa $ ' + farmPrice + '. Você tem $ ' + playerMoney;
     }
 
-    // tileHint returns a call-to-action for the tile under the
-    // cursor (within reach), or null. Mirrors the server's interact gates:
+    // tileHint says what E would do; hintAt returns a call-to-action for one
+    // tile (within reach), or null. Mirrors the server's interact gates:
     // grass/dirt → till (E); soil → plant the active seed (click); plants →
     // water, harvest or take out (E).
     function tileHint() {
-        if (!me) return null;
-        const w = mouseWorld();
-        if (!w) return null;
-        const tx = Math.floor(w.x / tileSize);
-        const ty = Math.floor(w.y / tileSize);
+        const aim = me && aimedTile();
+        return aim ? hintAt(...aim) : null;
+    }
+    function hintAt(tx, ty) {
         const cx = tx * tileSize + tileSize / 2;
         const cy = ty * tileSize + tileSize / 2;
         const dx = cx - me.x, dy = cy - me.y;
         if (dx * dx + dy * dy > mineRangeSq) {
-            const useful = [16, 18, 19, 32, 36, 37, 44, 45].includes(getTile(tx, ty)) ;
+            const useful = [16, 18, 19, 32, 36, 37, 44, 45, 48].includes(getTile(tx, ty));
             return useful && dx * dx + dy * dy < mineRangeSq * 9 ? 'Chegue mais perto' : null;
         }
         if (atDoor(tx, ty)) return 'E: bater na porta';
@@ -2164,6 +2228,7 @@
         const t = getTile(tx, ty);
         if (t === 32) return 'E: ver os empregos';
         if (t === 18) return 'E: comprar e vender';
+        if (t === 48) return roomAt(me.x, me.y) ? 'E: sair' : 'E: entrar';
         if (t === 44) return 'E: entrar na mina';
         if (t === 36) return 'E: subir';
         if (t === 37) return 'E: descer para o próximo andar';
@@ -2206,6 +2271,22 @@
         }
     }
 
+    // drawRoom paints a room's floor and walls; its furniture comes with
+    // everything else that stands.
+    function drawRoom(b) {
+        const { tx, ty, w, h } = b.room, night = Sky.darkness(timeOfDay) > 0.45;
+        ctx.fillStyle = '#1b1218';
+        ctx.fillRect(0, 0, VW, VH);
+        Art.stamp(ctx, zoom, 'room' + b.kind + night, w * 16, h * tileSize + 64, 6, (c) => Art.roomInside(c, b.kind, w, h, night),
+            (tx + w / 2) * tileSize - camX, (ty + h) * tileSize - camY);
+    }
+    // roomLights: lamps on the ceiling, and the fire in the forge.
+    function roomLights(b, light, now) {
+        const { tx, ty, w, h } = b.room, y = (ty + h / 2) * tileSize;
+        for (const k of [0.27, 0.73]) light((tx + w * k) * tileSize, y, 240, 0.72);
+        if (b.kind === 7) light((tx + 4) * tileSize, (ty + 2) * tileSize, 200 + Math.sin(now / 130) * 8, 0.9);
+    }
+
     function render() {
         setLayer(zoom);
         ctx.fillStyle = '#000';
@@ -2217,14 +2298,18 @@
             const self = viewPos(me, now);
             const follow = (p, view, from, size) => from + snap(view >= size ? (size - view) / 2
                 : Math.max(0, Math.min(size - view, p - from - view / 2)));
-            const floor = floorOf(self.x, self.y), side = floorSide * tileSize;
-            camX = floor ? follow(self.x, VW, Math.floor(self.x / side) * side, side) : follow(self.x, VW, 0, worldW);
-            camY = floor ? follow(self.y, VH, worldH + Math.floor((self.y - worldH) / side) * side, side) : follow(self.y, VH, 0, worldH);
+            const room = roomAt(self.x, self.y), r = room && room.room;
+            const floor = room ? 0 : floorOf(self.x, self.y), side = floorSide * tileSize;
+            camX = floor ? follow(self.x, VW, Math.floor(self.x / side) * side, side) : r ? follow(self.x, VW, r.tx * tileSize, r.w * tileSize) : follow(self.x, VW, 0, worldW);
+            camY = floor ? follow(self.y, VH, worldH + Math.floor((self.y - worldH) / side) * side, side) : r ? follow(self.y, VH, r.ty * tileSize - 64, r.h * tileSize + 84) : follow(self.y, VH, 0, worldH);
 
             const target = hoverTarget();
-            drawTerrain();
-            drawWaterGlints(now);
-            Sky.drawWarnings(ctx, camX, camY, now);
+            if (room) drawRoom(room);
+            else {
+                drawTerrain();
+                drawWaterGlints(now);
+                Sky.drawWarnings(ctx, camX, camY, now);
+            }
             drawTarget(target, now);
             drawStanding(self, target, now);
             drawProjectiles(now);
@@ -2234,29 +2319,29 @@
             const lights = [];
             const light = (x, y, r, power) => { if (inView(x, y)) lights.push([x - camX, y - camY, r, power]); };
             if (floor) mineLights(self, light, now);
+            else if (room) roomLights(room, light, now);
             else if (Sky.darkness(timeOfDay) > 0) {
                 light(self.x, self.y - 8, 150, 0.8);
                 for (const o of others.values()) { const v = viewPos(o, now); light(v.x, v.y - 8, 120, 0.7); }
                 // The city keeps its lamps on.
                 for (const n of npcs) {
-                    light(n.home_x, n.home_y - 24, 190, 0.85);
                     if (n.x !== undefined && !n.inside) { const v = viewPos(n, now); light(v.x, v.y - 8, 130, 0.8); }
                 }
-                for (const b of buildings) if (b.kind >= 6) light((b.tx + b.w / 2) * tileSize, (b.ty + b.h) * tileSize - 26, 170, 0.9);
+                for (const b of buildings) if (b.room) light((b.door_tx + 0.5) * tileSize, (b.door_ty + 1) * tileSize - 24, 190, 0.85); else if (b.kind === 6) light((b.tx + b.w / 2) * tileSize, (b.ty + b.h) * tileSize - 26, 170, 0.9);
                 for (const [x, y] of lamps) light(x, y, 170, 0.9);
-                const room = buildingAt(self.x, self.y);
+                const house = buildingAt(self.x, self.y);
                 for (const b of buildings) {
                     const z = canEnter(b) && zones.find((zz) => zz.id === b.zone);
-                    if (z && z.owner && b !== room) light((b.tx + b.w / 2) * tileSize, (b.ty + b.h) * tileSize - 24, b.w * 19, 0.8);
+                    if (z && z.owner && b !== house) light((b.tx + b.w / 2) * tileSize, (b.ty + b.h) * tileSize - 24, b.w * 19, 0.8);
                 }
-                if (room) light((room.tx + room.w / 2) * tileSize, (room.ty + room.h / 2) * tileSize, 260, 0.9);
+                if (house) light((house.tx + house.w / 2) * tileSize, (house.ty + house.h / 2) * tileSize, 260, 0.9);
             }
             Sky.draw(ctx, {
-                x: camX, y: camY, w: VW, h: VH, tod: timeOfDay, now, lights, cave: floor > 0,
+                x: camX, y: camY, w: VW, h: VH, tod: timeOfDay, now, lights, cave: floor > 0, room: room && (room.kind === 7 ? 0.3 : 0.001),
                 cold: groundKind(Math.floor(me.x / tileSize), Math.floor(me.y / tileSize)) === Art.SNOW,
                 me: { x: self.x - camX, y: self.y - camY },
             });
-            rainSound(floor ? 0 : Sky.wetness(now));
+            rainSound(floor ? 0 : Sky.wetness(now) * (room ? 0.35 : 1));
             drawFight(self, now);
             if (mySleep) { ctx.fillStyle = 'rgba(14,12,40,0.45)'; ctx.fillRect(0, 0, VW, VH); }
 
@@ -2279,7 +2364,7 @@
                 hp: playerHP, maxHP: playerMaxHP,
                 xp: ((playerXP % xpPerLevel) + xpPerLevel) % xpPerLevel, xpNeed: xpPerLevel,
                 money: playerMoney, debt: playerDebt, sky, food, time: timeOfDay, cold: playerCold,
-                goal, job, map: landMap, myName, me: self, others, guide: guideTo(), floor, forge: nearForge(),
+                goal, job, map: landMap, myName, me: self, others, guide: goalSpot(), outdoors, floor, forge: nearForge(),
                 prompt: UI.menuOpen || UI.boardOpen || openChest || openShop || talking ? '' : actionPrompt(),
                 slots: placeableSlots, active: activeSlot,
                 bag: inventory, cap: inventoryCap, sell: shopSell, recipes, friends, npcs, crops, prices: shopBuy,

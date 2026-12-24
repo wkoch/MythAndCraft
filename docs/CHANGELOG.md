@@ -730,3 +730,24 @@ polish UI (craft bar wrap, durability bar), produção: TLS/WSS + rate-limit log
 - Tiles 100 a 187: 8 por planta (`tilemap.CropTile`). Itens 61 a 90, receitas 29 a
   36. Migração v14: `crops.kind`. `Welcome.crops`.
 - Testes: `plants_test.go` (equilíbrio, estações, horta, pratos).
+
+## M35 — Interior das lojas ✅
+- Prefeitura, mercado, hospital, carpintaria e forja têm **uma sala por dentro**
+  (`game/rooms.go`). Quem pisa na porta entra; quem pisa na saída volta à rua. E
+  na porta também serve. Veículo fica do lado de fora.
+- As salas são desenhadas com letras em `roomPlans` e moram em níveis próprios
+  depois dos andares da mina, cada uma num chunk só. São zona segura, secas e nada
+  nelas é salvo: quem sai do jogo lá dentro volta em frente à porta.
+- **Balcões**: comprar e vender, tratar-se e pagar a dívida, e fundir, agora só lá
+  dentro. As portas não fecham à noite. Encostar no balcão e apertar E basta, sem
+  apontar. Quem fica sem energia acorda ao lado de uma cama do hospital, e o
+  pacote da encomenda é retirado no balcão do mercado.
+- **Moradores** trabalham dentro, andam pela sala, fazem compras e passam pelas
+  portas (`doors` em `walkway`). À noite ficam atrás da porta particular da sala:
+  bata para falar.
+- Cliente: 5 interiores e 16 móveis em vetor, luz de noite e fogo na forja; a seta
+  aponta a porta certa; o mapa mostra quem está dentro no lugar do prédio.
+  Fachada nova do mercado, placas com o nome dos prédios.
+- Tiles 46 a 64 (`TileRoomWall` a `TileBench`); prédios 8 (mercado) e 9 (hospital);
+  `Building.door_tx/door_ty/room`. Sem migração.
+- Testes: `rooms_test.go`; a cidade inteira e a rotina passam pelas portas.
