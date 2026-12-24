@@ -5,46 +5,54 @@
 package proto
 
 const (
-	TypeWelcome     = "welcome"
-	TypeInput       = "input"
-	TypeTick        = "tick"
-	TypeChunk       = "chunk"
-	TypeChunkDelta  = "chunk_delta"
-	TypeInventory   = "inv"
-	TypePlace       = "place"
-	TypeCraft       = "craft"
-	TypeUse         = "use"
-	TypeInteract    = "interact"
-	TypeChestState  = "chest"
-	TypeChestXfer   = "chest_xfer"
-	TypeSell        = "sell"
-	TypeShopOpen    = "shop"
-	TypeShopTx      = "shop_tx"
-	TypeBuyFarm     = "buy_farm"
-	TypeMount       = "mount"
-	TypeNPCDialogue = "npc_dialogue"
-	TypeSysMsg      = "sys_msg"
-	TypeChat        = "chat"     // client → server: send a chat line
-	TypeChatMsg     = "chat_msg" // server → clients: a broadcast chat line
-	TypeZoneUpdate  = "zone_update"
-	TypeSleep       = "sleep"    // client → server: lie down or get up
-	TypeSky         = "sky"      // server → client: date and weather
-	TypeBolt        = "bolt"     // server → client: lightning about to land
-	TypeFainted     = "fainted"  // server → client: woke up in the hospital
-	TypeBoard       = "board"    // server → client: the job board
-	TypeTakeJob     = "take_job" // client → server: accept a job, 0 gives up
-	TypeProgress    = "progress" // server → client: story goal and current job
-	TypeSetLook     = "set_look" // client → server: choose the character look
-	TypeFish        = "fish"     // server → client: the player's fishing line
-	TypeReel        = "reel"     // client → server: fishing button down or up
-	TypeMine        = "mine"     // server → client: choose a mine floor
-	TypeMineGo      = "mine_go"  // client → server: go to a mine floor
-	TypeTalk        = "talk"     // client → server: talk to a resident
-	TypeGift        = "gift"     // client → server: give a resident a present
-	TypeFriends     = "friends"  // server → client: friendship with the residents
-	TypeSpirit      = "spirit"   // server → client: faith, amulets and rules
-	TypeOmen        = "omen"     // server → client: something in the mist
-	TypeShrine      = "shrine"   // client → server: something at the shrine
+	TypeWelcome    = "welcome"
+	TypeInput      = "input"
+	TypeTick       = "tick"
+	TypeChunk      = "chunk"
+	TypeChunkDelta = "chunk_delta"
+	TypeInventory  = "inv"
+	TypePlace      = "place"
+	TypeCraft      = "craft"
+	TypeUse        = "use"
+	TypeInteract   = "interact"
+	TypeChestState = "chest"
+	TypeChestXfer  = "chest_xfer"
+	TypeMount      = "mount"
+	TypeSysMsg     = "sys_msg"
+	TypeChat       = "chat"     // client → server: send a chat line
+	TypeChatMsg    = "chat_msg" // server → clients: a broadcast chat line
+	TypeSleep      = "sleep"    // client → server: lie down or get up
+	TypeSky        = "sky"      // server → client: date and weather
+	TypeBolt       = "bolt"     // server → client: lightning about to land
+	TypeFainted    = "fainted"  // server → client: woke up after running out of energy
+	TypeSetLook    = "set_look" // client → server: choose the character look
+	TypeFish       = "fish"     // server → client: the player's fishing line
+	TypeReel       = "reel"     // client → server: fishing button down or up
+
+	// server → client
+	TypeKnow    = "know"    // what the player knows and has practiced
+	TypeLearned = "learned" // something new
+	TypeGave    = "gave"    // another player handed something over
+	TypeBuild   = "build"   // a home went up, changed or is gone
+	TypeStall   = "stall"   // opens a stall
+	TypeHome    = "home"    // opens the player's home window
+
+	// Asked by the client with an Ask; Meet and Talk are also the answers,
+	// which open a window.
+	TypeBegin     = "begin" // N is the side
+	TypeMeet      = "meet"
+	TypeTeach     = "teach"
+	TypeGive      = "give"
+	TypeWrite     = "write"
+	TypeTalk      = "talk"
+	TypeSwap      = "swap" // N is the index of the trade
+	TypeSellBook  = "sell_book"
+	TypeLesson    = "lesson" // the clan teaches the player
+	TypeTell      = "tell"   // the player teaches the clan
+	TypeGrowHome  = "grow_home"
+	TypeLeaveHome = "leave_home"
+	TypeStallSet  = "stall_set"
+	TypeStallBuy  = "stall_buy" // N is the index of the offer
 )
 
 // Envelope is used to peek the message type before full decoding.
@@ -58,7 +66,8 @@ type MineableTile struct {
 	ID uint16 `json:"id"`
 	HP int    `json:"hp"`
 
-	Need int `json:"need,omitempty"` // least pickaxe power that breaks it
+	Need     int   `json:"need,omitempty"`      // least power that breaks it
+	NeedKind uint8 `json:"need_kind,omitempty"` // of which kind of tool
 }
 
 // Tool is what an item does as a tool. Kind: 1 pickaxe, 2 axe, 3 sword.
@@ -76,95 +85,6 @@ type PlaceableItem struct {
 	Tile uint16 `json:"tile"`
 }
 
-// RecipeItem is a (item, count) pair in a recipe.
-type RecipeItem struct {
-	Item  uint16 `json:"item"`
-	Count int    `json:"count"`
-}
-
-// Recipe describes a crafting conversion. IDs are stable across
-// versions; new recipes append.
-type Recipe struct {
-	ID      uint8        `json:"id"`
-	Inputs  []RecipeItem `json:"inputs"`
-	Outputs []RecipeItem `json:"outputs"`
-	Forge   bool         `json:"forge,omitempty"` // only next to the forge
-}
-
-// Welcome is sent once on connect with all the sim parameters the
-// client needs for local prediction.
-type Welcome struct {
-	T       string  `json:"t"`
-	ID      string  `json:"id"`
-	Name    string  `json:"name"`
-	Look    string  `json:"look"`     // character look code (game.ValidLook)
-	NewLook bool    `json:"new_look"` // no look chosen yet: open the creator
-	X       float64 `json:"x"`
-	Y       float64 `json:"y"`
-	Speed   float64 `json:"speed"`
-	TickMS  int     `json:"tick_ms"`
-	WorldW  float64 `json:"world_w"`
-	WorldH  float64 `json:"world_h"`
-
-	ChunkSize int `json:"chunk_size"`
-	TileSize  int `json:"tile_size"`
-	MapCW     int `json:"map_cw"`
-	MapCH     int `json:"map_ch"`
-	DeepCH    int `json:"deep_ch"`    // chunk rows of the mine, below the surface
-	FloorSide int `json:"floor_side"` // tiles per side of a mine floor
-
-	PlayerW float64 `json:"player_w"`
-	PlayerH float64 `json:"player_h"`
-
-	SolidTiles     []uint16        `json:"solid_tiles"`
-	MineableTiles  []MineableTile  `json:"mineable_tiles"`
-	PlaceableItems []PlaceableItem `json:"placeable_items"`
-	Recipes        []Recipe        `json:"recipes"`
-	MineRange      float64         `json:"mine_range"`
-	Tools          []Tool          `json:"tools"`
-
-	// Combat parameters.
-	MobTypes    []MobTypeInfo `json:"mob_types"`
-	PlayerMaxHP int16         `json:"player_max_hp"`
-	AttackRange float64       `json:"attack_range"`
-
-	// Livestock (M19): stats so the client can render animals + readiness.
-	AnimalTypes []AnimalTypeInfo `json:"animal_types"`
-
-	// Progression + inventory management. PlayerXP/Level/MaxHP/AttackDamage
-	// reflect the current player's state; they replace the static values
-	// above for this session.
-	InventoryCap    int   `json:"inventory_cap"`
-	PlayerXP        int   `json:"player_xp"`
-	PlayerLevel     int   `json:"player_level"`
-	PlayerAttackDmg int16 `json:"player_attack_dmg"`
-	XPPerLevel      int   `json:"xp_per_level"`
-	PlayerMoney     int   `json:"player_money"`
-
-	// Authored zones overlaid on the map (M15): safe town, farm plots.
-	Zones     []Zone     `json:"zones"`
-	Buildings []Building `json:"buildings"`
-	FarmPrice int        `json:"farm_price"`
-
-	// Overview is the land for the map window: one letter per square of
-	// MapCell tiles, row by row (game.World.Overview).
-	Overview string `json:"overview"`
-	MapCell  int    `json:"map_cell"`
-
-	// The residents of the city: who they are. Where they are is in Tick.
-	NPCs []NPCInfo `json:"npcs"`
-
-	// Market price tables (M16). Static; the client renders the shop from
-	// these + the player's live inventory/money.
-	ShopBuy  []PriceItem `json:"shop_buy"`
-	ShopSell []PriceItem `json:"shop_sell"`
-
-	// Food lists the usable items; Price is the energy each one gives.
-	Food []PriceItem `json:"food"`
-
-	Crops []Crop `json:"crops"` // by kind
-}
-
 // Crop is what the client needs to know about a plant. Kind k > 0 uses the
 // tile IDs from tilemap.TileCrops + 8*(k-1).
 type Crop struct {
@@ -174,95 +94,6 @@ type Crop struct {
 	Grow    int    `json:"grow"`            // minutes on wet soil
 	Again   int    `json:"again,omitempty"` // minutes between harvests
 	Yield   int    `json:"yield"`
-}
-
-// PriceItem is an (item, price) pair for a shop catalog.
-type PriceItem struct {
-	Item  uint16 `json:"item"`
-	Price int    `json:"price"`
-}
-
-// ShopOpen (server → client) tells the client to open the market panel,
-// triggered by interacting with a market tile.
-type ShopOpen struct {
-	T  string `json:"t"`
-	TX int    `json:"tx"`
-	TY int    `json:"ty"`
-}
-
-// ShopTx (client → server) is a market transaction: buy=true purchases,
-// false sells. The server re-checks proximity, money, and stock.
-type ShopTx struct {
-	T     string `json:"t"`
-	Item  uint16 `json:"item"`
-	Count int    `json:"count"`
-	Buy   bool   `json:"buy"`
-}
-
-// NPCInfo is what never changes about a resident of the city. Where they are
-// comes in Tick.
-type NPCInfo struct {
-	ID     int     `json:"id"`
-	Name   string  `json:"name"`
-	HomeX  float64 `json:"home_x"` // ground in front of their door
-	HomeY  float64 `json:"home_y"`
-	Season int     `json:"season"` // birthday
-	Day    int     `json:"day"`
-}
-
-// NPCState is where a resident is and what they are doing. Face: 0 down,
-// 1 up, 2 left, 3 right. Doing: game.Doing. Inside: at home, out of sight.
-type NPCState struct {
-	ID     int     `json:"id"`
-	X      float64 `json:"x"`
-	Y      float64 `json:"y"`
-	Face   uint8   `json:"d,omitempty"`
-	Doing  uint8   `json:"w,omitempty"`
-	Inside bool    `json:"in,omitempty"`
-}
-
-// NPCDialogue (server → client) carries an NPC's lines in reply to talking
-// to it (interact on its tile). The client shows a dialogue panel.
-type NPCDialogue struct {
-	T       string   `json:"t"`
-	NPC     int      `json:"npc"`
-	Name    string   `json:"name"`
-	Lines   []string `json:"lines"`
-	Points  int      `json:"points"`             // friendship, 100 per heart
-	Up      int      `json:"up,omitempty"`       // how much of that is new
-	CanGift bool     `json:"can_gift,omitempty"` // no gift from the player yet today
-	Item    uint16   `json:"item,omitempty"`     // something they gave the player
-}
-
-// Talk (client → server) starts a conversation with a resident close by.
-type Talk struct {
-	T   string `json:"t"`
-	NPC int    `json:"npc"`
-}
-
-// Gift (client → server) hands a resident one of an item.
-type Gift struct {
-	T    string `json:"t"`
-	NPC  int    `json:"npc"`
-	Item uint16 `json:"item"`
-}
-
-// Friend is how a player stands with one resident.
-type Friend struct {
-	NPC    int      `json:"npc"`
-	Points int      `json:"points"`
-	Met    bool     `json:"met,omitempty"`
-	Talked bool     `json:"talked,omitempty"` // today
-	Gave   bool     `json:"gave,omitempty"`   // today
-	Likes  []uint16 `json:"likes,omitempty"`  // gifts found out so far
-	At     string   `json:"at"`               // where they are, in words
-}
-
-// Friends (server → client) lists every resident. Sent when anything in it
-// changes.
-type Friends struct {
-	T    string   `json:"t"`
-	List []Friend `json:"list"`
 }
 
 // SysMsg (server → client) is a one-line system notice the client logs,
@@ -287,67 +118,6 @@ type ChatMsg struct {
 	Text string `json:"text"`
 }
 
-// Zone is an authored region the client renders + uses to gate edit
-// prediction. Type: 0 wild, 1 safe, 2 farm, 3 house. Bounds inclusive tiles.
-type Zone struct {
-	ID    int    `json:"id"`
-	Type  uint8  `json:"type"`
-	MinTX int    `json:"min_tx"`
-	MinTY int    `json:"min_ty"`
-	MaxTX int    `json:"max_tx"`
-	MaxTY int    `json:"max_ty"`
-	Owner string `json:"owner,omitempty"`
-
-	// Farms: middle of the entrance.
-	GateTX int `json:"gate_tx,omitempty"`
-	GateTY int `json:"gate_ty,omitempty"`
-}
-
-// Building is an authored construction for the client to draw. Zone is the
-// house or farm it belongs to, 0 for public ones.
-type Building struct {
-	Kind uint8 `json:"kind"`
-	Zone int   `json:"zone"`
-	TX   int   `json:"tx"`
-	TY   int   `json:"ty"`
-	W    int   `json:"w"`
-	H    int   `json:"h"`
-
-	// Public ones people can go into: the door's tile and the room inside.
-	DoorTX int   `json:"door_tx,omitempty"`
-	DoorTY int   `json:"door_ty,omitempty"`
-	Room   *Room `json:"room,omitempty"`
-}
-
-// Room is the inside of a building, elsewhere on the map; walls included.
-type Room struct {
-	TX     int `json:"tx"`
-	TY     int `json:"ty"`
-	W      int `json:"w"`
-	H      int `json:"h"`
-	DoorTX int `json:"door_tx"`
-}
-
-// JobOffer is one line of the job board. Done: already finished today.
-type JobOffer struct {
-	Kind uint8 `json:"kind"`
-	Need int   `json:"need"`
-	Pay  int   `json:"pay"`
-	Done bool  `json:"done"`
-}
-
-// Board opens the job board window.
-type Board struct {
-	T      string     `json:"t"`
-	Offers []JobOffer `json:"offers"`
-}
-
-// TakeJob accepts a job from the board; kind 0 gives up the current one.
-type TakeJob struct {
-	T    string `json:"t"`
-	Kind uint8  `json:"kind"`
-}
-
 // Fish is the player's own fishing line. State: 0 out of the water, 1 waiting,
 // 2 biting, 3 fighting. The other numbers go from 0 to 1 and only matter in a
 // fight. When it ends, Item is the catch and Lost says it got away.
@@ -368,54 +138,6 @@ type Fish struct {
 type Reel struct {
 	T    string `json:"t"`
 	Hold bool   `json:"hold"`
-}
-
-// Mine opens the window to pick a mine floor; 0 is the city.
-type Mine struct {
-	T       string `json:"t"`
-	Here    int    `json:"here"`
-	Deepest int    `json:"deepest"`
-	Floors  []int  `json:"floors"`
-}
-
-// MineGo takes the ladder to a floor.
-type MineGo struct {
-	T     string `json:"t"`
-	Floor int    `json:"floor"`
-}
-
-// Job is the work in progress. Spots are the tiles still to visit.
-type Job struct {
-	Kind  uint8    `json:"kind"`
-	Have  int      `json:"have"`
-	Need  int      `json:"need"`
-	Pay   int      `json:"pay"`
-	Spots [][2]int `json:"spots,omitempty"`
-}
-
-// Progress says where the player is in the story. Sent when it changes. Goal
-// indexes the client's list of texts.
-type Progress struct {
-	T    string `json:"t"`
-	Goal int    `json:"goal"`
-	Have int    `json:"have"`
-	Need int    `json:"need"`
-	Job  *Job   `json:"job,omitempty"`
-}
-
-// ZoneUpdate (server → client) announces a zone's owner changed (e.g. a
-// farm was bought), so clients refresh their overlay + edit prediction.
-type ZoneUpdate struct {
-	T     string `json:"t"`
-	ID    int    `json:"id"`
-	Owner string `json:"owner"`
-}
-
-// BuyFarm (client → server) requests purchasing the farm plot the player
-// stands in. The server re-checks the plot is unowned and that the player
-// can afford it.
-type BuyFarm struct {
-	T string `json:"t"`
 }
 
 // GroundItemState is a loot drop visible to the client.
@@ -469,14 +191,15 @@ type AnimalState struct {
 	Ready bool    `json:"ready"`
 }
 
-// ProjectileState is a live in-flight projectile. Position only — the
-// client interpolates locally between tick snapshots. Type identifies
-// the visual style (e.g. arrow vs bolt) via mob-type lookup.
+// ProjectileState is something in flight. Type is the kind of creature that
+// shot it, 0 for a player's arrow.
 type ProjectileState struct {
 	ID   uint32  `json:"id"`
 	Type uint8   `json:"type"`
 	X    float64 `json:"x"`
 	Y    float64 `json:"y"`
+	VX   float64 `json:"vx"`
+	VY   float64 `json:"vy"`
 }
 
 // Place is a one-shot client → server action: "build item at (tx, ty)".
@@ -537,14 +260,6 @@ type ChestTransfer struct {
 	ToChest bool   `json:"to_chest"`
 }
 
-// Sell (client → server) sells `count` of `item` for money at the
-// server's price table. The server clamps to the player's stock.
-type Sell struct {
-	T     string `json:"t"`
-	Item  uint16 `json:"item"`
-	Count int    `json:"count"`
-}
-
 // Input is the client's per-tick held-key + mining state.
 // MineX, MineY are in world-tile coordinates and only used when Mine is true.
 type Input struct {
@@ -567,93 +282,22 @@ type Tick struct {
 	Y           float64           `json:"y"`
 	HP          int16             `json:"hp"` // energy
 	MaxHP       int16             `json:"max_hp"`
-	XP          int               `json:"xp"`
-	Level       int               `json:"level"`
-	Money       int               `json:"money"`
-	Debt        int               `json:"debt,omitempty"`  // owed to the hospital
 	Sleep       uint8             `json:"sleep,omitempty"` // 1 in bed, 2 on the ground
 	AttackDmg   int16             `json:"attack_dmg"`
-	Cold        bool              `json:"cold,omitempty"`    // in snow without a coat (M20)
+	Chill       float64           `json:"chill,omitempty"`   // energy the cold takes per second
+	Wear        uint8             `json:"wear,omitempty"`    // 0 hides, 1 furs, 2 cloth
+	Torch       bool              `json:"torch,omitempty"`   // in hand and lit
+	Bag         int               `json:"bag"`               // how much fits
 	Speed       float64           `json:"speed,omitempty"`   // effective speed incl. mount (M21)
 	Vehicle     uint8             `json:"vehicle,omitempty"` // own mount type (M21)
 	TimeOfDay   float64           `json:"tod"`               // 0..1 day cycle, 0=midnight (M25)
 	Others      []OtherState      `json:"others"`
 	Mobs        []MobState        `json:"mobs"`
 	Animals     []AnimalState     `json:"animals,omitempty"`
-	NPCs        []NPCState        `json:"npcs,omitempty"` // only what changed; those left out stay as they were
+	NPCs        []NPCState        `json:"npcs,omitempty"` // those around
 	GroundItems []GroundItemState `json:"ground_items"`
 	Projectiles []ProjectileState `json:"projectiles,omitempty"`
-	Calm        int               `json:"calm"` // 0 is panic, 100 is calm
-	Shades      []ShadeState      `json:"shades,omitempty"`
 }
-
-// ShadeState is a spirit in the mist. Kind is one of the Shade constants.
-type ShadeState struct {
-	ID   uint32  `json:"id"`
-	Kind uint8   `json:"k"`
-	X    float64 `json:"x"`
-	Y    float64 `json:"y"`
-	Hunt bool    `json:"h,omitempty"`
-}
-
-const (
-	ShadeWalker   = 1
-	ShadeStranger = 2
-)
-
-// Spirit (server → client) is how a player stands with the shrine. Broke has
-// a bit for each rule of the village ever broken.
-type Spirit struct {
-	T        string `json:"t"`
-	Faith    int    `json:"faith"`
-	Owned    []int  `json:"owned"`
-	Worn     []int  `json:"worn"`
-	Broke    uint8  `json:"broke"`
-	Quiet    bool   `json:"quiet"`
-	Prayed   bool   `json:"prayed"` // today
-	Took     bool   `json:"took"`   // today
-	Festival bool   `json:"festival"`
-}
-
-// Omen (server → client) is something that just happened in the mist.
-type Omen struct {
-	T     string `json:"t"`
-	Kind  uint8  `json:"k"`
-	Wait  int    `json:"wait,omitempty"` // ms until it starts
-	Last  int    `json:"last,omitempty"` // ms it lasts
-	Rule  uint8  `json:"rule,omitempty"`
-	Item  uint16 `json:"item,omitempty"`
-	Count int    `json:"count,omitempty"`
-}
-
-const (
-	OmenBell     = 1 // the bell tolls: stand still
-	OmenHeard    = 2 // walked anyway
-	OmenTouch    = 3 // a shade got them
-	OmenStranger = 4 // whoever has no face offers something
-	OmenGift     = 5 // what it was
-	OmenRule     = 6 // broke a rule for the first time
-	OmenSalt     = 7 // threw salt
-)
-
-// Shrine (client → server). N is an item for ShrineOffer, an amulet for
-// ShrineBuy and ShrineWear, and 0 or 1 for ShrineQuiet.
-type Shrine struct {
-	T  string `json:"t"`
-	Do string `json:"do"`
-	N  int    `json:"n"`
-}
-
-const (
-	ShrineOffer   = "offer"
-	ShrinePray    = "pray"
-	ShrineTake    = "take"
-	ShrineBuy     = "buy"
-	ShrineWear    = "wear" // or take off
-	ShrineQuiet   = "quiet"
-	StrangerTake  = "accept"
-	StrangerLeave = "refuse"
-)
 
 // Sky (server → client) carries the date and the weather. Sent on join and
 // whenever either changes. Day counts from 1 within the season.
@@ -672,15 +316,6 @@ type Bolt struct {
 	Y  float64 `json:"y"`
 	R  float64 `json:"r"`
 	MS int     `json:"ms"`
-}
-
-// Fainted (server → client) says the player ran out of energy and was taken
-// to the hospital. Debt is the total owed now.
-type Fainted struct {
-	T    string `json:"t"`
-	Bill int    `json:"bill"`
-	Paid int    `json:"paid"`
-	Debt int    `json:"debt"`
 }
 
 // SetLook (client → server) changes the player's character look.
@@ -705,6 +340,9 @@ type OtherState struct {
 	Fish    uint8   `json:"f,omitempty"`       // fishing state, and where the line is
 	FishX   int     `json:"fx,omitempty"`
 	FishY   int     `json:"fy,omitempty"`
+	Side    uint8   `json:"side,omitempty"`
+	Wear    uint8   `json:"wear,omitempty"`
+	Torch   bool    `json:"torch,omitempty"`
 }
 
 // Chunk ships a full chunk of tiles, row-major.
@@ -735,4 +373,274 @@ type InvItem struct {
 type Inventory struct {
 	T     string    `json:"t"`
 	Items []InvItem `json:"items"`
+}
+
+// ItemCount is some of an item.
+type ItemCount struct {
+	Item  uint16 `json:"item"`
+	Count int    `json:"count"`
+}
+
+// Recipe turns In into Out. IDs are stable. Know is what must be known and At
+// the station that must be close (game.Station).
+type Recipe struct {
+	ID   uint8       `json:"id"`
+	Know uint8       `json:"know"`
+	At   uint8       `json:"at,omitempty"`
+	In   []ItemCount `json:"in"`
+	Out  ItemCount   `json:"out"`
+}
+
+// Knowledge is one node of the tree of what can be learned.
+type Knowledge struct {
+	ID       uint8      `json:"id"`
+	Era      int        `json:"era"`
+	Name     string     `json:"name"`
+	Book     bool       `json:"book,omitempty"` // only a book can teach it
+	Text     string     `json:"text"`
+	Needs    []int      `json:"needs"`
+	Practice []Practice `json:"practice"`
+}
+
+// Practice is something to do N times.
+type Practice struct {
+	Key  string `json:"key"`
+	N    int    `json:"n"`
+	Text string `json:"text"`
+}
+
+// Vehicle: Goes is 0 on land, 1 on shallow water, 2 on any water.
+type Vehicle struct {
+	Type uint8   `json:"type"`
+	Item uint16  `json:"item"`
+	Mult float64 `json:"mult"`
+	Goes uint8   `json:"goes,omitempty"`
+}
+
+// Welcome is sent once on connect with everything that doesn't change while
+// playing, and what the client needs for local prediction.
+type Welcome struct {
+	T       string  `json:"t"`
+	ID      string  `json:"id"`
+	Name    string  `json:"name"`
+	Look    string  `json:"look"`     // character look code (game.ValidLook)
+	NewLook bool    `json:"new_look"` // no look chosen yet: open the creator
+	Began   bool    `json:"began"`    // false: still has to choose a side
+	Side    uint8   `json:"side"`
+	X       float64 `json:"x"`
+	Y       float64 `json:"y"`
+	Speed   float64 `json:"speed"`
+	TickMS  int     `json:"tick_ms"`
+	WorldW  float64 `json:"world_w"`
+	WorldH  float64 `json:"world_h"`
+
+	ChunkSize int     `json:"chunk_size"`
+	TileSize  int     `json:"tile_size"`
+	MapCW     int     `json:"map_cw"`
+	MapCH     int     `json:"map_ch"`
+	PlayerW   float64 `json:"player_w"`
+	PlayerH   float64 `json:"player_h"`
+
+	SolidTiles     []uint16        `json:"solid_tiles"`
+	MineableTiles  []MineableTile  `json:"mineable_tiles"`
+	PlaceableItems []PlaceableItem `json:"placeable_items"`
+	Recipes        []Recipe        `json:"recipes"`
+	Tools          []Tool          `json:"tools"`
+	Vehicles       []Vehicle       `json:"vehicles"`
+	Knowledge      []Knowledge     `json:"knowledge"`
+	Eras           []string        `json:"eras"`  // 0 is empty
+	Books          uint16          `json:"books"` // a book's item is this plus what it teaches
+	BookCost       []ItemCount     `json:"book_cost"`
+	Food           []ItemCount     `json:"food"` // Count is the energy it gives
+	Crops          []Crop          `json:"crops"`
+
+	MobTypes    []MobTypeInfo    `json:"mob_types"`
+	AnimalTypes []AnimalTypeInfo `json:"animal_types"`
+	MineRange   float64          `json:"mine_range"`
+	FireRadius  float64          `json:"fire_radius"`
+
+	Camps  [][2]int  `json:"camps"`  // each clan's bonfire, by side
+	Builds []Build   `json:"builds"` // homes standing now
+	NPCs   []NPCInfo `json:"npcs"`
+
+	// Overview is the land for the map window: one letter per square of
+	// MapCell tiles, row by row. Seen has a bit per chunk already visited.
+	Overview string `json:"overview"`
+	MapCell  int    `json:"map_cell"`
+	Seen     []byte `json:"seen"` // base64
+}
+
+// Zone is land with rules. Type: 1 a camp, 3 someone's. Bounds inclusive.
+type Zone struct {
+	Type  uint8  `json:"type"`
+	MinTX int    `json:"min_tx"`
+	MinTY int    `json:"min_ty"`
+	MaxTX int    `json:"max_tx"`
+	MaxTY int    `json:"max_ty"`
+	Owner string `json:"owner,omitempty"`
+}
+
+const (
+	BuildHome = 1 // a player's; Level is its size
+	BuildClan = 2 // of the clan; Level is the clan's era
+)
+
+// Build is a home on the map. Zone is the land around a player's.
+type Build struct {
+	T     string `json:"t"`
+	ID    int    `json:"id"`
+	Kind  uint8  `json:"kind"`
+	Level int    `json:"level"`
+	Owner string `json:"owner,omitempty"`
+	TX    int    `json:"tx"`
+	TY    int    `json:"ty"`
+	W     int    `json:"w"`
+	H     int    `json:"h"`
+	Zone  *Zone  `json:"zone,omitempty"`
+	Gone  bool   `json:"gone,omitempty"`
+}
+
+// Know is all that a player knows and has practiced.
+type Know struct {
+	T     string         `json:"t"`
+	Era   int            `json:"era"`
+	Known []int          `json:"known"`
+	Did   map[string]int `json:"did"`
+}
+
+// How something was learned.
+const (
+	LearnedAlone         = 0
+	LearnedFromSomeone   = 1
+	LearnedFromBook      = 2
+	LearnedFromLightning = 3
+)
+
+// Learned is news: the player knows one more thing.
+type Learned struct {
+	T    string `json:"t"`
+	Know uint8  `json:"know"`
+	How  uint8  `json:"how"`
+	From string `json:"from,omitempty"`
+}
+
+// Meet opens the window about another player.
+type Meet struct {
+	T     string       `json:"t"`
+	ID    string       `json:"id"`
+	Name  string       `json:"name"`
+	Era   int          `json:"era"`
+	Teach []TeachOffer `json:"teach"`
+}
+
+// TeachOffer is something the other person doesn't know. Ready: they can
+// understand it already.
+type TeachOffer struct {
+	Know  uint8 `json:"know"`
+	Book  bool  `json:"book,omitempty"`
+	Ready bool  `json:"ready,omitempty"`
+}
+
+// Gave tells who handed what to the player.
+type Gave struct {
+	T     string `json:"t"`
+	From  string `json:"from"`
+	Item  uint16 `json:"item"`
+	Count int    `json:"count"`
+}
+
+// NPCInfo is what never changes about someone of a clan.
+type NPCInfo struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+	Role uint8  `json:"role"`
+	Side uint8  `json:"side"`
+}
+
+// NPCState is where someone of a clan is. Face: 0 down, 1 up, 2 left, 3 right.
+type NPCState struct {
+	ID     int     `json:"id"`
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	Face   uint8   `json:"d,omitempty"`
+	Walks  bool    `json:"w,omitempty"`
+	Inside bool    `json:"in,omitempty"`
+}
+
+// Talk opens a conversation with someone of a clan.
+type Talk struct {
+	T     string   `json:"t"`
+	NPC   int      `json:"npc"`
+	Name  string   `json:"name"`
+	Role  string   `json:"role"`
+	Says  string   `json:"says"`
+	Era   int      `json:"era"` // of the clan
+	Swaps []Swap   `json:"swaps,omitempty"`
+	Learn []Lesson `json:"learn,omitempty"` // what they can teach
+	Tell  []Lesson `json:"tell,omitempty"`  // what the player can teach them
+}
+
+// Swap: they give Give for Want.
+type Swap struct {
+	Give ItemCount `json:"give"`
+	Want ItemCount `json:"want"`
+}
+
+// Lesson is something one side knows and the other doesn't.
+type Lesson struct {
+	Know  uint8     `json:"know"`
+	Price ItemCount `json:"price"`
+	Ready bool      `json:"ready,omitempty"`
+	Book  bool      `json:"book,omitempty"`
+}
+
+// Home opens the window of the player's own home. Next is empty at the last
+// level.
+type Home struct {
+	T     string      `json:"t"`
+	Level int         `json:"level"`
+	Name  string      `json:"name"`
+	Next  string      `json:"next,omitempty"`
+	Know  uint8       `json:"know,omitempty"`
+	Cost  []ItemCount `json:"cost,omitempty"`
+}
+
+// Stall opens a stall. The owner also gets its ChestState.
+type Stall struct {
+	T      string       `json:"t"`
+	TX     int          `json:"tx"`
+	TY     int          `json:"ty"`
+	Owner  string       `json:"owner"`
+	Mine   bool         `json:"mine,omitempty"`
+	Offers []StallOffer `json:"offers"`
+}
+
+// StallOffer: the stall gives Give for Want. Left is how many times there is
+// stock for.
+type StallOffer struct {
+	Give ItemCount `json:"give"`
+	Want ItemCount `json:"want"`
+	Left int       `json:"left"`
+}
+
+// Fainted says the player ran out of energy and where they woke up. Lost:
+// part of what they carried stayed behind.
+type Fainted struct {
+	T     string `json:"t"`
+	Where string `json:"where"`
+	Lost  bool   `json:"lost,omitempty"`
+}
+
+// Ask is any of the client's requests that open or use a window. Only the
+// fields that matter to the type are set.
+type Ask struct {
+	T      string       `json:"t"`
+	NPC    int          `json:"npc"`
+	To     string       `json:"to"` // ID of another player
+	Know   uint8        `json:"know"`
+	Item   uint16       `json:"item"`
+	N      int          `json:"n"`
+	TX     int          `json:"tx"`
+	TY     int          `json:"ty"`
+	Offers []StallOffer `json:"offers"`
 }

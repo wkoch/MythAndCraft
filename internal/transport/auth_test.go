@@ -22,7 +22,7 @@ func newTestServer(t *testing.T) *Server {
 	}
 	t.Cleanup(func() { st.Close() })
 	world := game.NewWorld(game.Config{
-		TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 4, MapCH: 4,
+		TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 96, MapCH: 48,
 	})
 	return NewServer(world, st, auth.NewSessions())
 }

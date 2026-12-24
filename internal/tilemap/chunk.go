@@ -21,8 +21,8 @@ type Chunk struct {
 	Tiles  [ChunkTiles]Tile
 }
 
-func (c *Chunk) Get(lx, ly int) Tile     { return c.Tiles[ly*ChunkSize+lx] }
-func (c *Chunk) Set(lx, ly int, t Tile)  { c.Tiles[ly*ChunkSize+lx] = t }
+func (c *Chunk) Get(lx, ly int) Tile    { return c.Tiles[ly*ChunkSize+lx] }
+func (c *Chunk) Set(lx, ly int, t Tile) { c.Tiles[ly*ChunkSize+lx] = t }
 
 // TilesAsUint16 returns a fresh slice copy of Tiles as []uint16, suitable
 // for JSON serialization. Allocates one slice per call — callers that

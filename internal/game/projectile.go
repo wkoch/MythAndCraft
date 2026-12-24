@@ -2,17 +2,17 @@ package game
 
 import "time"
 
-// Projectile is a fired shot owned by a mob (player projectiles would
-// reuse the same struct with OwnerMob=0). Short-lived: despawns on hit,
+// Projectile is a fired shot owned by a mob or a player. Short-lived: despawns on hit,
 // on a solid tile, past ExpiresAt, or out of world bounds.
 type Projectile struct {
-	ID        uint32
-	OwnerMob  uint32 // mob that fired it, for attribution/debug
-	Type      MobType
-	X, Y      float64
-	VX, VY    float64
-	Damage    int16
-	ExpiresAt time.Time
+	ID          uint32
+	OwnerMob    uint32  // mob that fired it, for attribution/debug
+	OwnerPlayer string  // ID of the player who shot it, "" for mobs
+	Type        MobType // 0 is an arrow from a player
+	X, Y        float64
+	VX, VY      float64
+	Damage      int16
+	ExpiresAt   time.Time
 }
 
 // ProjectileHitbox is the half-side of the projectile AABB used for

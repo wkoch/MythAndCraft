@@ -11,6 +11,7 @@ type GroundItem struct {
 	Count     int
 	X, Y      float64
 	SpawnedAt time.Time
+	Stored    bool // it came out of a chest: picking it up isn't practice
 }
 
 // GroundItemTTL — how long a drop stays on the ground before despawning.

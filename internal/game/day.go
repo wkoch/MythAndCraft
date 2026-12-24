@@ -9,10 +9,10 @@ import (
 	"github.com/wkoch/MythAndCraft/internal/tilemap"
 )
 
-// The day cycle: calendar, sleep and the hospital. Time never waits for
-// anyone. A player has a single bar, energy (Player.HP): work, cold and
-// attacks spend it, food and sleep give it back, and running out of it means
-// waking up in the hospital with a bill. Nobody dies.
+// The day cycle: calendar and sleep. Time never waits for anyone. A player has
+// a single bar, energy (Player.HP): work, hunger, cold and attacks spend it,
+// food and sleep give it back. Nobody dies: whoever runs out wakes up weak by
+// their fire or at home, and part of what they carried stays behind.
 
 const (
 	// HourTicks is one in-game hour: 50 s at 20 Hz, so a day takes 20 min.
@@ -37,6 +37,13 @@ const (
 	Winter
 )
 
+var seasonNews = [...]string{
+	"Chegou a primavera! É tempo de cenoura, batata e morango.",
+	"Chegou o verão! É tempo de tomate, milho, melancia e girassol.",
+	"Chegou o outono! É tempo de cenoura, milho, abóbora, berinjela e girassol.",
+	"Chegou o inverno! O frio pede fogo e roupa quente. É tempo de couve e alho.",
+}
+
 var seasonNames = [...]string{"primavera", "verão", "outono", "inverno"}
 
 // Energy tuning.
@@ -46,15 +53,15 @@ const (
 
 	AwakePenaltyPct = 20 // share of the bar lost by staying up all night
 	GroundRestPct   = 25 // most that a night in the open gives back
+	FireRestPct     = 55 // the same, by a fire
+
+	EnergyPerKnow int16 = 4  // added to the bar by each thing known
+	WakePct             = 40 // share of the bar after passing out
 
 	bedSecondsToFull    = 25.0
 	groundSecondsToFull = 100.0
 	minSleepSeconds     = 10.0 // shorter naps don't count as a night's sleep
 )
-
-// HospitalBill is charged each time a player runs out of energy. What they
-// can't pay becomes debt.
-const HospitalBill = 40
 
 // SleepState says how a player is sleeping. Stable on the wire.
 type SleepState uint8
@@ -95,15 +102,7 @@ func (w *World) tickClock() {
 	w.clock++
 	switch w.clock % DayLengthTicks {
 	case DuskHour * HourTicks:
-		if w.isFestival() {
-			w.broadcastSys("Hoje é a Noite das Lanternas: a névoa não desce, e os moradores ficam na praça até as 21h.")
-			break
-		}
-		w.broadcastSys("Está anoitecendo. As feras saem à noite: procure uma cama ou volte para a cidade.")
-	case (MistHour - 1) * HourTicks:
-		if !w.isFestival() {
-			w.broadcastSys("Às 23h a névoa desce sobre a vila. É hora de voltar para casa.")
-		}
+		w.broadcastSys("Está anoitecendo. As feras saem à noite e têm medo do fogo: fique perto de uma fogueira ou em casa.")
 	case DawnHour * HourTicks:
 		w.newDay()
 	}
@@ -123,19 +122,19 @@ func (w *World) newDay() {
 			w.drain(p, p.MaxHP()*AwakePenaltyPct/100)
 			w.sendSysMsg(p, today+" Você passou a noite sem dormir e perdeu energia.")
 		}
+		if p.SleptDay == night && w.atHome(p) {
+			w.did(p, didSleep, 1)
+		}
 		p.Sleep, p.SleepTime, p.RestAccum, p.GroundRest = Awake, 0, 0, 0
 	}
 	if (w.Day()-1)%SeasonDays == 0 {
-		w.broadcastSys(w.seasonNews())
-		w.dressGarden()
-	} else if (w.Day()-1)%SeasonDays == SeasonDays-1 {
-		w.broadcastSys("Último dia da estação: amanhã, as plantas que são só dela param de crescer.")
+		w.broadcastSys(seasonNews[w.SeasonNow()])
 	}
 	w.dryCrops()
 	w.broadcastSky()
 }
 
-// drain spends energy. Reaching zero is settled by sendFaintedToHospital.
+// drain spends energy. Reaching zero is settled by wakeFainted.
 func (w *World) drain(p *Player, n int16) {
 	low := p.MaxHP() / 5
 	before := p.HP
@@ -196,51 +195,125 @@ func (w *World) tickSleep(dt float64) {
 		add := int16(p.RestAccum)
 		p.RestAccum -= float64(add)
 		if p.Sleep == SleepGround {
-			add = min(add, full*GroundRestPct/100-p.GroundRest)
+			most := full * GroundRestPct / 100
+			if w.byFire(p.X, p.Y) {
+				most = full * FireRestPct / 100
+			}
+			add = max(0, min(add, most-p.GroundRest))
 			p.GroundRest += add
 		}
 		p.HP = min(full, p.HP+add)
 	}
 }
 
-// sendFaintedToHospital moves everyone who ran out of energy to the hospital
-// door, rested and billed. They keep their items and XP.
-func (w *World) sendFaintedToHospital() {
+// wakeFainted settles what happens to everyone who ran out of energy: they
+// wake up later at home, by their last fire or with the clan.
+func (w *World) wakeFainted() {
 	for _, p := range w.players {
 		if p.HP > 0 {
 			continue
 		}
-		bed := w.publicBuilding(BuildingHospital).Room.Bedside
-		p.X, p.Y = tileCenter(bed[0], bed[1])
-		p.HP = p.MaxHP()
+		lost := w.leaveBundle(p)
+		msg := proto.Fainted{T: proto.TypeFainted, Lost: lost}
+		if h := w.homeOf(p.Name); h != nil {
+			msg.Where = "em casa"
+			p.X, p.Y = tileCenter(h.bed())
+		} else if f := p.Life.Fire; f != nil && isFire(w.tmap.GetTile(f[0], f[1])) {
+			msg.Where = "ao lado da sua última fogueira"
+			x, y := tileCenter(f[0], f[1]+1)
+			p.X, p.Y = w.freeSpotNear(x, y)
+		} else {
+			msg.Where = "no acampamento do clã"
+			p.X, p.Y = w.campSpot(p.Life.Side)
+		}
+		p.HP = p.MaxHP() * WakePct / 100
 		p.Sleep, p.Vehicle = Awake, VehicleNone
 		p.MineActive, p.MineDamage = false, 0
-		p.ColdAccum = 0
-		p.Life.Spirit.Worry = min(p.Life.Spirit.Worry, worryAwaking)
+		p.Drain = 0
 		w.stopFishing(p)
-		p.SleptDay = w.Day() // the hospital stay counts as rest
-		bill := p.hospitalBill()
-		paid := min(p.Money, bill)
-		p.Money -= paid
-		p.Debt += bill - paid
-		w.send(p, proto.Fainted{T: proto.TypeFainted, Bill: bill, Paid: paid, Debt: p.Debt})
+		p.SleptDay = w.Day()
+		w.send(p, msg)
+		w.sendInventory(p)
 		w.savePlayer(p)
 	}
 }
 
-// payDebt takes up to `amount` from the player's debt and returns how much
-// was used.
-func (p *Player) payDebt(amount int) int {
-	n := min(amount, p.Debt)
-	p.Debt -= n
-	return n
+func isFire(t tilemap.Tile) bool { return t == tilemap.TileCampfire || t == tilemap.TileCampfireOut }
+
+// Bundle is what someone dropped when they passed out. Only they can take it.
+type Bundle struct {
+	Owner string
+	Items map[ItemID]int
 }
 
-// inSafeZone reports whether a pixel position is in the city or in one of its
-// houses.
+// leaveBundle drops half of what a player carries, keeping tools and clothes,
+// where they fell. It reports whether anything was left.
+func (w *World) leaveBundle(p *Player) bool {
+	left := map[ItemID]int{}
+	for id, n := range p.Inventory {
+		if _, tool := toolSpecs[id]; !tool && !keepsake[id] && n > 1 {
+			left[id] = n / 2
+		}
+	}
+	tx, ty := p.tile()
+	at, ok := w.bundleSpot(tx, ty)
+	if len(left) == 0 || !ok || p.Name == "" {
+		return false
+	}
+	for id, n := range left {
+		p.take(id, n)
+	}
+	b := &Bundle{Owner: p.Name, Items: left}
+	w.bundles[at] = b
+	w.save("bundle", spotKey(at[0], at[1]), b)
+	w.put(at[0], at[1], tilemap.TileBundle)
+	return true
+}
+
+// keepsake items never stay behind.
+var keepsake = map[ItemID]bool{ItemFurs: true, ItemClothes: true, ItemBasket: true, ItemCart: true, ItemRod: true,
+	ItemHoe: true, ItemWateringCan: true, ItemBow: true, ItemHorse: true, ItemRaft: true, ItemBoat: true}
+
+// bundleSpot finds bare ground around a tile.
+func (w *World) bundleSpot(tx, ty int) ([2]int, bool) {
+	for r := 0; r <= 12; r++ {
+		for y := ty - r; y <= ty+r; y++ {
+			for x := tx - r; x <= tx+r; x++ {
+				if max(x-tx, tx-x, y-ty, ty-y) == r && w.zoneAt(x, y) == nil && w.tmap.InBounds(x, y) {
+					if t := w.tmap.GetTile(x, y); t == w.tmap.GroundAt(x, y) && !t.IsSolid() {
+						return [2]int{x, y}, true
+					}
+				}
+			}
+		}
+	}
+	return [2]int{}, false
+}
+
+func (w *World) takeBundle(p *Player, tx, ty int) {
+	at := [2]int{tx, ty}
+	b := w.bundles[at]
+	if b != nil && b.Owner != p.Name {
+		w.sendSysMsg(p, "Esta trouxa é de "+b.Owner+".")
+		return
+	}
+	if b != nil {
+		for id, n := range b.Items {
+			_, over := w.grantItemsCapped(p, id, n)
+			w.dropStored(id, over, p.X, p.Y)
+		}
+		delete(w.bundles, at)
+		w.save("bundle", spotKey(tx, ty), nil)
+		w.sendInventory(p)
+	}
+	w.put(tx, ty, w.tmap.GroundAt(tx, ty))
+}
+
+// inSafeZone reports whether a pixel position is in a clan's camp or inside
+// someone's home.
 func (w *World) inSafeZone(x, y float64) bool {
 	z := w.zoneAt(int(x)/tilemap.TileSize, int(y)/tilemap.TileSize)
-	return z != nil && (z.Type == ZoneSafe || z.Type == ZoneHouse)
+	return z != nil && z.Type == ZoneSafe || w.indoors(x, y)
 }
 
 // send queues one message for a player, dropping it if their queue is full.
@@ -265,6 +338,10 @@ type sleepCmd struct{ id string }
 
 func (c sleepCmd) apply(w *World) {
 	if p, ok := w.players[c.id]; ok {
+		if p.aboard() {
+			w.sendSysMsg(p, "Aqui balança demais para dormir.")
+			return
+		}
 		w.trySleep(p, SleepGround, 0, 0)
 	}
 }

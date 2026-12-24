@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 )
 
@@ -119,12 +120,37 @@ var migrations = []string{
 
 	// v14: what each crop is (game.CropKind). Everything so far is wheat, 0.
 	`ALTER TABLE crops ADD COLUMN kind INTEGER NOT NULL DEFAULT 0;`,
+
+	// v15: the world of the eras. It has another map and other rules, so older
+	// saves aren't converted (see migrate); this only runs on new files.
+	`DROP TABLE houses;
+	DROP TABLE farms;
+	ALTER TABLE players DROP COLUMN xp;
+	ALTER TABLE players DROP COLUMN money;
+	ALTER TABLE players DROP COLUMN debt;
+	ALTER TABLE players DROP COLUMN has_spawn;
+	ALTER TABLE players DROP COLUMN spawn_x;
+	ALTER TABLE players DROP COLUMN spawn_y;
+	CREATE TABLE things (
+		kind TEXT NOT NULL,
+		id   TEXT NOT NULL,
+		data TEXT NOT NULL,
+		PRIMARY KEY (kind, id)
+	);`,
 }
+
+const firstEras = 15 // schema of the first save with this world
+
+// ErrOldSave means the file belongs to the game before the eras.
+var ErrOldSave = errors.New("este arquivo é de um mundo de antes das eras; use outro com -db")
 
 func migrate(db *sql.DB) error {
 	var version int
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return fmt.Errorf("read user_version: %w", err)
+	}
+	if version > 0 && version < firstEras {
+		return ErrOldSave // and leave it untouched
 	}
 	for i := version; i < len(migrations); i++ {
 		tx, err := db.Begin()

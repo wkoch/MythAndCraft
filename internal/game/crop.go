@@ -122,7 +122,7 @@ func (w *World) tryWater(p *Player, key CropKey, c *Crop) {
 	case c.Wet:
 		w.sendSysMsg(p, "Já está regada.")
 	case p.Inventory[ItemWateringCan] <= 0:
-		w.sendSysMsg(p, "Você precisa de um regador.")
+		w.sendSysMsg(p, "Você precisa de uma moringa com água. Ela é feita de barro.")
 	default:
 		c.Wet = true
 		w.showCrop(key, c)
@@ -134,7 +134,7 @@ func (w *World) tryWater(p *Player, key CropKey, c *Crop) {
 // back, to be used in the next year.
 func (w *World) uproot(p *Player, key CropKey, c *Crop) {
 	w.clearCrop(key)
-	w.grantOrDrop(p, c.kind().Seed, 1, time.Now())
+	w.give(p, c.kind().Seed, 1)
 	w.sendInventory(p)
 	w.sendSysMsg(p, fmt.Sprintf("%s só cresce %s. Você arrancou a planta e guardou a semente.", c.kind().Name, c.kind().seasonsText()))
 }
@@ -155,20 +155,18 @@ func (w *World) clearCrop(key CropKey) {
 func (w *World) harvest(p *Player, key CropKey, c *Crop) {
 	t := c.kind()
 	n := t.Yield
-	// The gardener's advice: one more, or now and then a second big one.
-	if p.hasPerk(npcGardener) && (n > 1 || mobRNG.Intn(4) == 0) {
-		n++
-	}
-	if p.wears(CharmHarvest) && mobRNG.Intn(4) == 0 {
-		n++
-	}
 	if t.Again > 0 {
 		c.Grown = t.Grow - t.Again
 		w.showCrop(key, c)
 	} else {
 		w.clearCrop(key)
 	}
-	w.grantOrDrop(p, t.Item, n, time.Now())
-	p.Life.Wheat += n
+	w.give(p, t.Item, n)
+	if t.Item == ItemWheat { // some of the grain is for sowing again
+		w.give(p, ItemWheatSeed, 1+mobRNG.Intn(2))
+	} else if mobRNG.Intn(2) == 0 {
+		w.give(p, t.Seed, 1)
+	}
+	w.did(p, didHarvest, 1)
 	w.sendInventory(p)
 }

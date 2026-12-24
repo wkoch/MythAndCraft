@@ -1,77 +1,46 @@
 package store
 
-import (
-	"database/sql"
-	"errors"
-	"fmt"
-	"os"
-)
+import "fmt"
 
-// Layout returns the version of the authored map this save was made for.
-// Saves from before versions existed return 1.
-func (s *Store) Layout() (int, error) {
-	var v int
-	err := s.db.QueryRow(`SELECT value FROM world WHERE key = 'layout'`).Scan(&v)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 1, nil
+// Thing is a small part of the world kept as JSON owned by the game package:
+// a home, a campfire, what a clan knows, something that will grow back.
+type Thing struct{ Kind, ID, Data string }
+
+// LoadThings returns all of them. Called once at boot.
+func (s *Store) LoadThings() ([]Thing, error) {
+	rows, err := s.db.Query(`SELECT kind, id, data FROM things`)
+	if err != nil {
+		return nil, err
 	}
-	return v, err
-}
-
-// Backup writes a copy of the whole database to path. An existing file is
-// left alone: it is an earlier copy.
-func (s *Store) Backup(path string) error {
-	if _, err := os.Stat(path); err == nil {
-		return nil
+	defer rows.Close()
+	var out []Thing
+	for rows.Next() {
+		var t Thing
+		if err := rows.Scan(&t.Kind, &t.ID, &t.Data); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
 	}
-	_, err := s.db.Exec(`VACUUM INTO ?`, path)
-	return err
+	return out, rows.Err()
 }
 
-// LayoutMove is what changes in a save when the authored map moves.
-type LayoutMove struct {
-	Version  int
-	Tiles    []TileOverride    // edits to forget
-	Chests   []ContainerRecord // chests to forget
-	Crops    []CropRecord      // crops to forget
-	Animals  []AnimalRecord    // animals to forget
-	NewChest []ContainerRecord
-	Houses   map[int]string
-}
-
-// ApplyLayout runs a LayoutMove, all or nothing.
-func (s *Store) ApplyLayout(m LayoutMove) error {
+// SaveThings writes a batch keyed by kind and ID. Empty data deletes.
+func (s *Store) SaveThings(batch map[[2]string]string) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	run := func(query string, args ...any) {
-		if err == nil {
-			_, err = tx.Exec(query, args...)
+	for k, data := range batch {
+		if data == "" {
+			_, err = tx.Exec(`DELETE FROM things WHERE kind = ? AND id = ?`, k[0], k[1])
+		} else {
+			_, err = tx.Exec(`INSERT INTO things(kind, id, data) VALUES(?, ?, ?)
+				ON CONFLICT(kind, id) DO UPDATE SET data = excluded.data`, k[0], k[1], data)
 		}
-	}
-	for _, t := range m.Tiles {
-		run(`DELETE FROM tile_overrides WHERE cx = ? AND cy = ? AND lx = ? AND ly = ?`, t.CX, t.CY, t.LX, t.LY)
-	}
-	for _, c := range m.Chests {
-		run(`DELETE FROM containers WHERE tx = ? AND ty = ?`, c.TX, c.TY)
-	}
-	for _, c := range m.Crops {
-		run(`DELETE FROM crops WHERE tx = ? AND ty = ?`, c.TX, c.TY)
-	}
-	for _, a := range m.Animals {
-		run(`DELETE FROM animals WHERE id = ?`, a.ID)
-	}
-	for _, c := range m.NewChest {
-		run(`INSERT OR REPLACE INTO containers(tx, ty, inventory) VALUES(?, ?, ?)`, c.TX, c.TY, c.Inventory)
-	}
-	for id, owner := range m.Houses {
-		run(`INSERT OR REPLACE INTO houses(id, owner) VALUES(?, ?)`, id, owner)
-	}
-	run(`INSERT OR REPLACE INTO world(key, value) VALUES('layout', ?)`, fmt.Sprint(m.Version))
-	if err != nil {
-		return err
+		if err != nil {
+			return fmt.Errorf("%s %s: %w", k[0], k[1], err)
+		}
 	}
 	return tx.Commit()
 }

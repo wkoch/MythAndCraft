@@ -2,7 +2,6 @@ package game
 
 import (
 	"testing"
-	"time"
 )
 
 func TestLookValidation(t *testing.T) {
@@ -31,9 +30,9 @@ func TestLookValidation(t *testing.T) {
 
 // Everyone nearby must see a player's name, look and work.
 func TestLookReachesOthers(t *testing.T) {
-	w := NewWorld(Config{TickRate: 50 * time.Millisecond, Speed: 200, Seed: 1, MapCW: 16, MapCH: 16})
-	a := joinAndGet(t, w, "alice")
-	b := joinAndGet(t, w, "bob")
+	w := testWorld()
+	a := newcomer(w, "alice")
+	b := newcomer(w, "bob")
 	setLookCmd{id: a.ID, look: "15893b75b"}.apply(w)
 	setLookCmd{id: a.ID, look: "zzzzzzzzz"}.apply(w) // ignored
 	a.Input = Input{Mine: true, MineX: 3, MineY: 4}

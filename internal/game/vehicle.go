@@ -1,63 +1,125 @@
 package game
 
-// Vehicles (M21). A player buys a vehicle item at the market and toggles
-// "mounted" on it (key M). While mounted, the player's movement speed is
-// multiplied by the vehicle's factor. Mount state is session-only — the
-// item persists in the inventory, but you start each session on foot.
+import "github.com/wkoch/MythAndCraft/internal/tilemap"
 
-// VehicleType is a stable wire identifier for a mount. 0 = on foot.
+// VehicleType is what a player rides. Stable on the wire; 0 is on foot.
 type VehicleType uint8
 
 const (
 	VehicleNone  VehicleType = 0
 	VehicleHorse VehicleType = 1
-	VehicleMoto  VehicleType = 2
-	VehicleCar   VehicleType = 3
+	VehicleRaft  VehicleType = 4 // lakes and the edge of the sea
+	VehicleBoat  VehicleType = 5 // the open sea too
 )
 
-// VehicleSpec ties a vehicle type to its inventory item and speed factor.
+// Where a vehicle goes. Stable on the wire.
+const (
+	OnLand    = 0
+	OnShallow = 1
+	OnSea     = 2
+)
+
+// VehicleSpec ties a vehicle to its item. Later ones are better.
 type VehicleSpec struct {
 	Type      VehicleType
 	Item      ItemID
 	SpeedMult float64
+	Goes      uint8
 }
 
-// vehicleTypes is the canonical registry, ordered slowest → fastest. The
-// order matters: bestOwnedVehicle picks the fastest the player owns.
 var vehicleTypes = []VehicleSpec{
-	{VehicleHorse, ItemHorse, 1.6},
-	{VehicleMoto, ItemMoto, 2.2},
-	{VehicleCar, ItemCar, 2.8},
+	{VehicleHorse, ItemHorse, 1.7, OnLand},
+	{VehicleRaft, ItemRaft, 0.8, OnShallow},
+	{VehicleBoat, ItemBoat, 2.1, OnSea},
 }
 
-// VehicleForItem maps a vehicle item to its type, if the item is a vehicle.
-func VehicleForItem(item ItemID) (VehicleType, bool) {
-	for _, v := range vehicleTypes {
-		if v.Item == item {
-			return v.Type, true
-		}
-	}
-	return VehicleNone, false
-}
-
-// vehicleSpecByType looks up a vehicle's spec.
-func vehicleSpecByType(t VehicleType) (VehicleSpec, bool) {
-	for _, v := range vehicleTypes {
-		if v.Type == t {
-			return v, true
-		}
-	}
-	return VehicleSpec{}, false
-}
-
-// VehicleSpecs returns the registry in stable (slow→fast) order, for
-// shipping to the client in Welcome.
+// VehicleSpecs returns every vehicle. Read-only.
 func VehicleSpecs() []VehicleSpec { return vehicleTypes }
 
-// speedMultFor returns the speed multiplier of a vehicle type (1.0 on foot).
-func speedMultFor(t VehicleType) float64 {
-	if s, ok := vehicleSpecByType(t); ok {
-		return s.SpeedMult
+func vehicleSpec(t VehicleType) VehicleSpec {
+	for _, v := range vehicleTypes {
+		if v.Type == t {
+			return v
+		}
 	}
-	return 1.0
+	return VehicleSpec{SpeedMult: 1}
+}
+
+func speedMultFor(t VehicleType) float64 { return vehicleSpec(t).SpeedMult }
+
+// solidFor says what stops a player: land stops a boat.
+func (w *World) solidFor(p *Player) tilemap.Blocks {
+	switch vehicleSpec(p.Vehicle).Goes {
+	case OnShallow:
+		return w.tmap.Floats(false)
+	case OnSea:
+		return w.tmap.Floats(true)
+	}
+	return w.tmap.IsSolid
+}
+
+// aboard reports whether a player is on the water.
+func (p *Player) aboard() bool { return vehicleSpec(p.Vehicle).Goes != OnLand }
+
+// spotFor returns the closest tile where a player fits under a rule.
+func (w *World) spotFor(p *Player, solid tilemap.Blocks, reach int) (x, y float64, ok bool) {
+	tx, ty := p.tile()
+	best := 1e18
+	for dy := -reach; dy <= reach; dy++ {
+		for dx := -reach; dx <= reach; dx++ {
+			if solid(tx+dx, ty+dy) {
+				continue
+			}
+			cx, cy := tileCenter(tx+dx, ty+dy)
+			if d := (cx-p.X)*(cx-p.X) + (cy-p.Y)*(cy-p.Y); d < best {
+				best, x, y, ok = d, cx, cy, true
+			}
+		}
+	}
+	return
+}
+
+// tryToggleMount gets on the best boat by the water, or on the horse, or off
+// whatever the player is riding.
+func (w *World) tryToggleMount(p *Player) {
+	if p.Fishing != nil || p.Sleep != Awake {
+		return
+	}
+	if p.aboard() {
+		x, y, ok := w.spotFor(p, w.tmap.IsSolid, 2)
+		if !ok {
+			w.sendSysMsg(p, "Chegue mais perto da terra para desembarcar.")
+			return
+		}
+		p.X, p.Y, p.Vehicle = x, y, VehicleNone
+		return
+	}
+	if p.Vehicle != VehicleNone {
+		p.Vehicle = VehicleNone
+		return
+	}
+	var boat, mount VehicleSpec
+	for _, v := range vehicleTypes {
+		if p.Inventory[v.Item] > 0 {
+			if v.Goes == OnLand {
+				mount = v
+			} else {
+				boat = v
+			}
+		}
+	}
+	if boat.Type != VehicleNone {
+		if x, y, ok := w.spotFor(p, w.tmap.Floats(boat.Goes == OnSea), 2); ok {
+			p.X, p.Y, p.Vehicle = x, y, boat.Type
+			return
+		}
+	}
+	switch {
+	case mount.Type != VehicleNone && !w.indoors(p.X, p.Y):
+		p.Vehicle = mount.Type
+	case boat.Type != VehicleNone:
+		w.sendSysMsg(p, "Chegue perto da água para embarcar.")
+	default:
+		w.sendSysMsg(p, "Você ainda não tem cavalo nem barco.")
+	}
 }

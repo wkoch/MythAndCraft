@@ -2,10 +2,9 @@ package store
 
 import (
 	"database/sql"
-	"fmt"
+	"errors"
 	"path/filepath"
 	"testing"
-	"time"
 )
 
 func TestClockAndPlayerDayFields(t *testing.T) {
@@ -18,7 +17,7 @@ func TestClockAndPlayerDayFields(t *testing.T) {
 		t.Fatalf("a new world has no clock: %v %v", ok, err)
 	}
 	want := Clock{Ticks: 123456789, Weather: 3, WeatherUntil: 123460000}
-	p := PlayerRecord{Name: "ana", Inventory: "{}", Money: 3, Energy: 42, Debt: 80, Day: 9, SleptDay: 8}
+	p := PlayerRecord{Name: "ana", Inventory: "{}", Life: "{}", Energy: 42, Day: 9, SleptDay: 8}
 	if err := s.SetClock(want); err != nil {
 		t.Fatal(err)
 	}
@@ -44,30 +43,46 @@ func TestClockAndPlayerDayFields(t *testing.T) {
 	}
 }
 
-// A save from before v12 keeps its crops, with their progress rescaled.
-func TestMigrateOldCrops(t *testing.T) {
+// A save from before the eras is refused and stays as it was.
+func TestOldSaveIsRefused(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "old.db")
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, m := range migrations[:11] {
+	for i, m := range migrations[:14] {
 		if _, err := db.Exec(m); err != nil {
 			t.Fatalf("v%d: %v", i+1, err)
 		}
 	}
-	planted := time.Now().Unix() - 120 // one old stage
-	if _, err := db.Exec(fmt.Sprintf(`PRAGMA user_version = 11; INSERT INTO crops(tx, ty, planted) VALUES(4, 5, %d)`, planted)); err != nil {
+	if _, err := db.Exec(`PRAGMA user_version = 14`); err != nil {
 		t.Fatal(err)
 	}
+	if s, err := Open(path); !errors.Is(err, ErrOldSave) {
+		t.Fatalf("got %v %v", s, err)
+	}
+	var v int
+	if err := db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil || v != 14 {
+		t.Fatalf("version %d %v", v, err)
+	}
 	db.Close()
-	s, err := Open(path)
+}
+
+func TestThings(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "t.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	c, err := s.LoadCrops()
-	if err != nil || len(c) != 1 || c[0].Grown < 299 || c[0].Grown > 310 {
-		t.Fatalf("120 s of old growth should become about 300, got %+v %v", c, err)
+	for _, batch := range []map[[2]string]string{
+		{{"fire", "1,2"}: "a", {"home", "100"}: "b"},
+		{{"fire", "1,2"}: "", {"home", "100"}: "c"},
+	} {
+		if err := s.SaveThings(batch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := s.LoadThings(); err != nil || len(got) != 1 || got[0] != (Thing{"home", "100", "c"}) {
+		t.Fatalf("%v %v", got, err)
 	}
 }

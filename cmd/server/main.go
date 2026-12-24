@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"flag"
-	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -24,9 +23,9 @@ func main() {
 	webDir := flag.String("web", "./web", "directory of static web assets")
 	tickMS := flag.Int("tick", 50, "world tick interval in milliseconds")
 	seed := flag.Int64("seed", 1, "world generation seed (only applied on first run)")
-	mapW := flag.Int("map-w", 16, "map width in chunks (only applied on first run)")
-	mapH := flag.Int("map-h", 16, "map height in chunks (only applied on first run)")
-	dbPath := flag.String("db", "mythandcraft.db", "SQLite database path")
+	mapW := flag.Int("map-w", 96, "map width in chunks (only applied on first run)")
+	mapH := flag.Int("map-h", 48, "map height in chunks (only applied on first run)")
+	dbPath := flag.String("db", "eras.db", "SQLite database path")
 	flag.Parse()
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -34,7 +33,7 @@ func main() {
 
 	st, err := store.Open(*dbPath)
 	if err != nil {
-		log.Fatalf("store: %v", err)
+		log.Fatalf("store: %s: %v", *dbPath, err)
 	}
 	defer st.Close()
 
@@ -64,22 +63,6 @@ func main() {
 		MapCH:    wcfg.MapCH,
 	})
 
-	// Saves from before the city existed are moved to the new map once.
-	if v, err := st.Layout(); err != nil {
-		log.Fatalf("store: load layout: %v", err)
-	} else if v < game.LayoutVersion {
-		if ok {
-			backup := fmt.Sprintf("%s.antes-do-mapa-%d", *dbPath, game.LayoutVersion)
-			if err := st.Backup(backup); err != nil {
-				log.Fatalf("store: backup: %v", err)
-			}
-			log.Printf("server: moving the save to the new map; the old one is kept in %s", backup)
-		}
-		if err := world.UpgradeLayout(st); err != nil {
-			log.Fatalf("store: new map: %v", err)
-		}
-	}
-
 	// Apply persisted tile edits BEFORE any chunk is generated. AddOverride
 	// only takes effect on chunks not yet materialized.
 	overrides, err := st.LoadTileOverrides()
@@ -105,25 +88,17 @@ func main() {
 		log.Printf("server: loaded %d containers", len(containers))
 	}
 
-	// Restore house ownership onto the authored house zones.
-	houses, err := st.LoadHouses()
+	// Homes, campfires, what the clans know, what will grow back.
+	things, err := st.LoadThings()
 	if err != nil {
-		log.Fatalf("store: load houses: %v", err)
+		log.Fatalf("store: load things: %v", err)
 	}
-	world.ApplyHouseOwners(houses)
-	if len(houses) > 0 {
-		log.Printf("server: loaded %d house claims", len(houses))
+	for _, t := range things {
+		if err := world.Restore(t.Kind, t.ID, t.Data); err != nil {
+			log.Printf("server: skipping %s %s: %v", t.Kind, t.ID, err)
+		}
 	}
-
-	// Restore farm ownership onto the authored farm zones.
-	farms, err := st.LoadFarms()
-	if err != nil {
-		log.Fatalf("store: load farms: %v", err)
-	}
-	world.ApplyFarmOwners(farms)
-	if len(farms) > 0 {
-		log.Printf("server: loaded %d farm purchases", len(farms))
-	}
+	world.Open()
 
 	// The date and weather continue where they stopped.
 	if clock, ok, err := st.GetClock(); err != nil {

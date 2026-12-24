@@ -15,6 +15,19 @@ type Input struct {
 	MineX, MineY int
 }
 
+// Life is a player's story so far, saved as JSON.
+type Life struct {
+	Began bool         // chose a side and started
+	Side  tilemap.Side // where they were born
+	Known []KnowID     // in the order learned
+	Did   map[string]int
+
+	Seen []byte // a bit for each chunk already visited, row by row
+
+	// Fire is the last campfire used: where they wake up without a home.
+	Fire *[2]int `json:",omitempty"`
+}
+
 // Player is a connected, in-world entity.
 //
 // All fields here are only mutated by the world goroutine. Outbound is
@@ -39,15 +52,14 @@ type Player struct {
 
 	Inventory map[ItemID]int
 
-	// ToolWear (M23) tracks accumulated uses on the active tool of each
-	// type. When wear reaches the tool's Durability, one is consumed from
-	// the stack and wear resets. Session-only — tools "repair" on relog.
+	// ToolWear is the accumulated use of each kind of tool. When it reaches
+	// the tool's Durability, one is used up. Session-only.
 	ToolWear map[ItemID]int16
 
 	// HP is the player's energy, the only bar there is (see day.go). It tops
-	// out at MaxHP, which grows with the level. Persisted.
+	// out at MaxHP. Persisted.
 	HP           int16
-	NextAttackAt time.Time // cooldown on the player's own melee swing
+	NextAttackAt time.Time // cooldown on the player's own attacks
 
 	// Sleep. SleepTime is how long this nap has lasted and GroundRest how
 	// much energy sleeping in the open gave this night. SleptDay is the last
@@ -58,93 +70,69 @@ type Player struct {
 	GroundRest int16
 	SleptDay   int
 
-	// Life is the story so far: jobs, goals and firsts (job.go). Persisted.
-	Life         Life
-	progressSent string // last Progress message sent
-	friendsSent  string // last Friends message sent
-	spiritSent   string // last Spirit message sent
-	metNPCs      bool   // the client knows where the residents are
+	Life      Life
+	knowDirty bool // practice changed since the last Know message
+	metNPCs   bool // the client knows where the clans' people are
 
-	// The mist (mist.go). Session-only.
-	OutTicks   int     // how long they have been out in it
-	PanicAccum float64 // energy still to lose to panic
-	Heard      bool    // walked while the bell tolled
-	SaltUntil  uint64  // no shade comes close until this tick
-	Spared     uint64  // nor notices them until this one, right after a touch
+	// Drain is energy lost bit by bit, to hunger and cold; Chill is what the
+	// cold takes per second right now.
+	Drain, Chill float64
+	TorchTicks   int  // left in the torch in hand
+	lit          bool // it has been burning
 
-	// Fishing is the line in the water, or nil (fish.go).
-	Fishing *Fishing
+	Fishing *Fishing // the line in the water, or nil (fish.go)
 
-	// Debt is what the player owes the hospital. Persisted.
-	Debt int
-
-	// Environmental cold (M20). ColdAccum is a fractional damage
-	// accumulator for standing on snow without a coat; Cold mirrors the
-	// last tick's state so the client can show a frost overlay. Session-only.
-	ColdAccum float64
-	Cold      bool
-
-	// Vehicle (M21). The mount the player is currently riding (VehicleNone
-	// = on foot). Session-only; the vehicle item persists in Inventory.
+	// Vehicle is what the player is riding. A boat's place is saved with the
+	// player: they come back aboard.
 	Vehicle VehicleType
-
-	// Progression — persisted. XP is the monotonic total; Level is
-	// always derivable via levelFromXP.
-	XP int
-
-	// Money — persisted in-game currency (M14). Earned by selling loot;
-	// spent at the town market (M16+).
-	Money int
-
-	// Home: the last bed slept in (M12). Persisted.
-	HasSpawn       bool
-	SpawnX, SpawnY float64
+	Sailed  float64 // pixels, up to a tile
 
 	// Sent tracks chunks already shipped so we don't re-send them.
 	Sent map[tilemap.ChunkKey]struct{}
 }
 
-// XPPerLevel is the linear XP threshold for each level-up.
-const XPPerLevel = 20
+// MaxHP grows with what a person knows: experience makes everything lighter.
+func (p *Player) MaxHP() int16 { return PlayerMaxHP + EnergyPerKnow*int16(len(p.Life.Known)) }
 
-// HPPerLevel is the bonus MaxHP (and in-combat heal) granted on level-up.
-const HPPerLevel int16 = 10
+// AttackDamage is the damage of a blow with the best weapon at hand.
+func (p *Player) AttackDamage() int16 { return AttackDamage + bestTool(p, ToolSword).DamageBonus }
 
-// DamagePerLevel is the bonus melee damage granted on level-up.
-const DamagePerLevel int16 = 1
+// EffectiveSpeed returns the player's movement speed including any mount.
+func (p *Player) EffectiveSpeed() float64 { return p.Speed * speedMultFor(p.Vehicle) }
 
-// levelFromXP is the canonical XP→level mapping. Level 1 is the
-// starting level (0-19 XP); every additional XPPerLevel grants one level.
-func levelFromXP(xp int) int {
-	if xp < 0 {
-		return 1
+// take removes n of an item from the bag.
+func (p *Player) take(item ItemID, n int) {
+	if p.Inventory[item] -= n; p.Inventory[item] <= 0 {
+		delete(p.Inventory, item)
 	}
-	return 1 + xp/XPPerLevel
 }
 
-// Level returns the player's current level derived from XP.
-func (p *Player) Level() int { return levelFromXP(p.XP) }
-
-// MaxHP returns the player's effective cap, scaled by level.
-func (p *Player) MaxHP() int16 {
-	hp := int16(PlayerMaxHP) + HPPerLevel*int16(p.Level()-1)
-	if p.wears(CharmVigor) {
-		hp += vigorBonus
+func (p *Player) has(list []ItemCount) bool {
+	for _, c := range list {
+		if p.Inventory[c.Item] < c.Count {
+			return false
+		}
 	}
-	return hp
+	return true
 }
 
-// AttackDamage returns the player's effective melee damage, scaled by level.
-func (p *Player) AttackDamage() int16 {
-	return AttackDamage + DamagePerLevel*int16(p.Level()-1)
-}
+func (p *Player) tile() (int, int) { return int(p.X) / tilemap.TileSize, int(p.Y) / tilemap.TileSize }
 
-// EffectiveSpeed returns the player's movement speed including any vehicle
-// multiplier (M21). On foot this is just the base Speed.
-func (p *Player) EffectiveSpeed() float64 {
-	s := p.Speed * speedMultFor(p.Vehicle)
-	if p.Vehicle == VehicleNone && p.wears(CharmWind) {
-		s *= windSpeed
+// Clothes are drawn from what is in the bag. Stable on the wire.
+const (
+	WearHides = 0 // what everyone starts with
+	WearFurs  = 1
+	WearCloth = 2
+)
+
+func (p *Player) wear() uint8 {
+	switch {
+	case p.Inventory[ItemClothes] > 0:
+		return WearCloth
+	case p.Inventory[ItemFurs] > 0:
+		return WearFurs
 	}
-	return s
+	return WearHides
 }
+
+func (p *Player) warm() bool { return p.wear() != WearHides }

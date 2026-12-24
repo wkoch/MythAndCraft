@@ -35,13 +35,11 @@ var weatherNews = [weatherKinds]string{
 	Cloudy:   "O céu ficou nublado.",
 	Rain:     "Começou a chover. A chuva rega as plantações.",
 	Storm:    "Tempestade! Afaste-se de onde o chão brilhar: vai cair um raio.",
-	Snowfall: "Está nevando. Sem um casaco de frio, você perde energia aos poucos.",
+	Snowfall: "Está nevando. Sem roupa quente, o frio tira sua energia aos poucos.",
 	Fog:      "A neblina baixou. Fica difícil ver longe.",
 }
 
 const (
-	SnowfallColdPerSecond = 0.1 // energy lost in falling snow without a coat
-
 	boltWarningTicks = 26  // 1.3 s to step away
 	boltTicks        = 140 // average time between strikes near a player: 7 s
 	boltRadius       = 52.0
@@ -103,7 +101,7 @@ func (w *World) tickStorm() {
 			}
 			x := p.X + (mobRNG.Float64()*2-1)*boltSpread
 			y := p.Y + (mobRNG.Float64()*2-1)*boltSpread
-			if w.inSafeZone(x, y) || w.indoors(x, y) || w.boltNear(x, y) {
+			if w.inSafeZone(x, y) || w.boltNear(x, y) {
 				continue
 			}
 			w.bolts = append(w.bolts, bolt{X: x, Y: y, At: w.clock + boltWarningTicks})
@@ -126,6 +124,10 @@ func (w *World) tickStorm() {
 			if p.Sleep != SleepBed && near(p.X, p.Y, b.X, b.Y, boltRadius) {
 				w.applyMobHit(p, boltDamage)
 			}
+			// That is how many first saw fire.
+			if near(p.X, p.Y, b.X, b.Y, 420) && p.canLearn(KnowFire) {
+				w.learn(p, KnowFire, proto.LearnedFromLightning, "")
+			}
 		}
 	}
 	w.bolts = left
@@ -146,29 +148,11 @@ func near(ax, ay, bx, by, r float64) bool {
 	return dx*dx+dy*dy <= r*r
 }
 
-// coldRate is the energy per second a player loses to the cold right now.
-func (w *World) coldRate(p *Player) float64 {
-	if p.Inventory[ItemColdCoat] > 0 || p.Sleep == SleepBed || w.indoors(p.X, p.Y) {
-		return 0
-	}
-	// Gate on the actual snow tile, not the biome region: clearings and town
-	// tiles inside a snow biome must not freeze the player.
-	if w.tmap.GetTile(int(p.X)/tilemap.TileSize, int(p.Y)/tilemap.TileSize) == tilemap.TileSnow {
-		return ColdDamagePerSecond
-	}
-	if w.weather == Snowfall {
-		return SnowfallColdPerSecond
-	}
-	return 0
-}
-
-// indoors reports whether a pixel position is inside a house or underground.
+// indoors reports whether a pixel position is inside someone's home.
 func (w *World) indoors(x, y float64) bool {
-	if w.levelOf(x, y) > 0 {
-		return true
-	}
-	for _, b := range w.buildings {
-		if b.contains(int(x)/tilemap.TileSize, int(y)/tilemap.TileSize) {
+	tx, ty := int(x)/tilemap.TileSize, int(y)/tilemap.TileSize
+	for _, h := range w.homes {
+		if h.contains(tx, ty) {
 			return true
 		}
 	}
@@ -194,6 +178,4 @@ func (w *World) RestoreClock(c store.Clock) {
 	if c.Weather < uint8(weatherKinds) {
 		w.weather = Weather(c.Weather)
 	}
-	w.placeNPCs()
-	w.dressGarden()
 }

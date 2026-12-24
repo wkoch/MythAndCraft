@@ -25,8 +25,7 @@ type Persister struct {
 	tiles      chan store.TileOverride
 	players    chan playerSnapshot
 	containers chan containerSnapshot
-	houses     chan houseSnapshot
-	farms      chan houseSnapshot
+	things     chan thing
 	crops      chan cropSnapshot
 	animals    chan animalSnapshot
 	clock      chan store.Clock
@@ -52,13 +51,9 @@ type cropSnapshot struct {
 	Deleted bool
 }
 
-// houseSnapshot is a zone-ownership change queued for persistence. Reused
-// for both house claims (M16.7) and farm purchases (M17) — both are an
-// (id, owner) pair routed to their own table.
-type houseSnapshot struct {
-	ID    int
-	Owner string
-}
+// thing is a small part of the world saved as JSON (World.save). Empty data
+// forgets it.
+type thing struct{ Kind, ID, Data string }
 
 // containerSnapshot is a chest's contents (or a delete marker) queued for
 // persistence. Deleted=true means "remove this chest's row".
@@ -81,8 +76,7 @@ func NewPersister(st *store.Store) *Persister {
 		tiles:      make(chan store.TileOverride, 1024),
 		players:    make(chan playerSnapshot, 256),
 		containers: make(chan containerSnapshot, 256),
-		houses:     make(chan houseSnapshot, 64),
-		farms:      make(chan houseSnapshot, 64),
+		things:     make(chan thing, 1024),
 		crops:      make(chan cropSnapshot, 256),
 		animals:    make(chan animalSnapshot, 256),
 		clock:      make(chan store.Clock, 4),
@@ -116,27 +110,15 @@ func (p *Persister) RecordCrop(tx, ty int, c Crop, deleted bool) {
 	}
 }
 
-// RecordHouse enqueues a house-ownership change. Non-blocking.
-func (p *Persister) RecordHouse(id int, owner string) {
+// RecordThing enqueues a small part of the world. Non-blocking.
+func (p *Persister) RecordThing(kind, id, data string) {
 	if p == nil {
 		return
 	}
 	select {
-	case p.houses <- houseSnapshot{ID: id, Owner: owner}:
+	case p.things <- thing{kind, id, data}:
 	default:
-		log.Printf("persister: house queue full, dropping id=%d", id)
-	}
-}
-
-// RecordFarm enqueues a farm-ownership change. Non-blocking.
-func (p *Persister) RecordFarm(id int, owner string) {
-	if p == nil {
-		return
-	}
-	select {
-	case p.farms <- houseSnapshot{ID: id, Owner: owner}:
-	default:
-		log.Printf("persister: farm queue full, dropping id=%d", id)
+		log.Printf("persister: queue full, dropping %s %s", kind, id)
 	}
 }
 
@@ -205,9 +187,7 @@ func (p *Persister) RecordPlayer(pl *Player, day int) {
 	}
 	rec := store.PlayerRecord{
 		Life: string(life),
-		Name: pl.Name, X: pl.X, Y: pl.Y, XP: pl.XP, Money: pl.Money,
-		HasSpawn: pl.HasSpawn, SpawnX: pl.SpawnX, SpawnY: pl.SpawnY,
-		Energy: int(pl.HP), Debt: pl.Debt, Day: day, SleptDay: pl.SleptDay,
+		Name: pl.Name, X: pl.X, Y: pl.Y, Energy: int(pl.HP), Day: day, SleptDay: pl.SleptDay,
 	}
 	select {
 	case p.players <- playerSnapshot{PlayerRecord: rec, Items: cp}:
@@ -229,8 +209,7 @@ func (p *Persister) Run(ctx context.Context) {
 	tileBuf := make(map[[4]int]store.TileOverride)
 	playerBuf := make(map[string]playerSnapshot)
 	containerBuf := make(map[[2]int]containerSnapshot)
-	houseBuf := make(map[int]string)
-	farmBuf := make(map[int]string)
+	thingBuf := make(map[[2]string]string)
 	cropBuf := make(map[[2]int]cropSnapshot)
 	animalBuf := make(map[uint32]animalSnapshot)
 	var clock *store.Clock
@@ -301,32 +280,11 @@ func (p *Persister) Run(ctx context.Context) {
 				containerBuf = make(map[[2]int]containerSnapshot)
 			}
 		}
-		if len(houseBuf) > 0 {
-			var ferr error
-			for id, owner := range houseBuf {
-				if err := p.store.SetHouseOwner(id, owner); err != nil {
-					ferr = err
-					break
-				}
-			}
-			if ferr != nil {
-				log.Printf("persister: house flush failed: %v", ferr)
+		if len(thingBuf) > 0 {
+			if err := p.store.SaveThings(thingBuf); err != nil {
+				log.Printf("persister: things flush failed: %v", err)
 			} else {
-				houseBuf = make(map[int]string)
-			}
-		}
-		if len(farmBuf) > 0 {
-			var ferr error
-			for id, owner := range farmBuf {
-				if err := p.store.SetFarmOwner(id, owner); err != nil {
-					ferr = err
-					break
-				}
-			}
-			if ferr != nil {
-				log.Printf("persister: farm flush failed: %v", ferr)
-			} else {
-				farmBuf = make(map[int]string)
+				thingBuf = make(map[[2]string]string)
 			}
 		}
 		if len(cropBuf) > 0 {
@@ -393,10 +351,8 @@ func (p *Persister) Run(ctx context.Context) {
 				playerBuf[pl.Name] = pl
 			case c := <-p.containers:
 				containerBuf[[2]int{c.TX, c.TY}] = c
-			case h := <-p.houses:
-				houseBuf[h.ID] = h.Owner
-			case f := <-p.farms:
-				farmBuf[f.ID] = f.Owner
+			case t := <-p.things:
+				thingBuf[[2]string{t.Kind, t.ID}] = t.Data
 			case cr := <-p.crops:
 				cropBuf[[2]int{cr.TX, cr.TY}] = cr
 			case an := <-p.animals:
@@ -421,10 +377,8 @@ func (p *Persister) Run(ctx context.Context) {
 			playerBuf[pl.Name] = pl
 		case c := <-p.containers:
 			containerBuf[[2]int{c.TX, c.TY}] = c
-		case h := <-p.houses:
-			houseBuf[h.ID] = h.Owner
-		case f := <-p.farms:
-			farmBuf[f.ID] = f.Owner
+		case t := <-p.things:
+			thingBuf[[2]string{t.Kind, t.ID}] = t.Data
 		case cr := <-p.crops:
 			cropBuf[[2]int{cr.TX, cr.TY}] = cr
 		case an := <-p.animals:

@@ -95,6 +95,32 @@ const (
 	TileRules  Tile = 67 // board with the village's rules
 	TileTorii  Tile = 68 // post of a gate
 
+	// Wild things, picked by hand (game/gather.go).
+	TilePebbles   Tile = 70
+	TileTwigs     Tile = 71
+	TileTallGrass Tile = 72
+	TileBush      Tile = 73 // with berries
+	TileBushBare  Tile = 74
+	TileFlint     Tile = 75
+	TileClay      Tile = 76
+	TileHerb      Tile = 77
+	TileMushroom  Tile = 78
+	TileWildGrain Tile = 79
+
+	// Made by people.
+	TileCampfire    Tile = 80
+	TileCampfireOut Tile = 81
+	TileBonfire     Tile = 82 // in the middle of a camp; never goes out
+	TileKiln        Tile = 83
+	TileFurnace     Tile = 84
+	TileScribeDesk  Tile = 85
+	TileStall       Tile = 86
+	TileBundle      Tile = 87 // what someone dropped when they passed out
+
+	TileTinOre Tile = 88
+	TileDeep   Tile = 89 // open sea
+	TileIce    Tile = 92 // frozen sea
+
 	// Every crop but wheat (game/plants.go) takes 8 IDs from here on: four
 	// stages dry, then the first three watered. 90 and 91 are taken by the
 	// client's animal ghosts.
@@ -186,7 +212,7 @@ var table = map[Tile]props{
 	TilePath:     {},
 	TileFloor:    {},
 	TileBuilding: {Solid: true},
-	TileFence:    {Solid: true},
+	TileFence:    {Solid: true, HP: 40},
 	TileBoard:    {Solid: true},
 	TileLamp:     {Solid: true},
 
@@ -223,6 +249,30 @@ var table = map[Tile]props{
 	TileDesk:       {Solid: true},
 	TileBench:      {Solid: true},
 
+	TilePebbles:   {},
+	TileTwigs:     {},
+	TileTallGrass: {},
+	TileBush:      {Solid: true},
+	TileBushBare:  {Solid: true},
+	TileFlint:     {},
+	TileClay:      {},
+	TileHerb:      {},
+	TileMushroom:  {},
+	TileWildGrain: {},
+
+	TileCampfire:    {Solid: true, HP: 20},
+	TileCampfireOut: {Solid: true, HP: 20},
+	TileBonfire:     {Solid: true},
+	TileKiln:        {Solid: true, HP: 60},
+	TileFurnace:     {Solid: true, HP: 90},
+	TileScribeDesk:  {Solid: true, HP: 40},
+	TileStall:       {Solid: true, HP: 40},
+	TileBundle:      {},
+
+	TileTinOre: {Solid: true, HP: 90},
+	TileDeep:   {Solid: true},
+	TileIce:    {},
+
 	TileLily:   {},
 	TileShrine: {Solid: true},
 	TileRules:  {Solid: true},
@@ -232,8 +282,11 @@ var table = map[Tile]props{
 func (t Tile) IsSolid() bool { return table[t].Solid }
 func (t Tile) HP() int16     { return table[t].HP }
 
-// IsOre reports whether the tile is an ore or gem of the mine.
-func (t Tile) IsOre() bool { return t >= TileCoal && t <= TileDiamond }
+// IsOre reports whether the tile is an ore or a gem.
+func (t Tile) IsOre() bool { return (t >= TileCoal && t <= TileDiamond) || t == TileTinOre }
+
+// IsWater reports whether only boats go there.
+func (t Tile) IsWater() bool { return t == TileWater || t == TileDeep }
 
 // SolidTileIDs returns the list of tile IDs flagged as solid.
 func SolidTileIDs() []uint16 {

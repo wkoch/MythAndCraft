@@ -131,56 +131,12 @@ func (s *Server) HandleWS(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			s.World.ChestTransfer(player.ID, ct.TX, ct.TY, game.ItemID(ct.Item), ct.Count, ct.ToChest)
-		case proto.TypeSell:
-			var sl proto.Sell
-			if err := json.Unmarshal(data, &sl); err != nil {
-				continue
-			}
-			s.World.Sell(player.ID, game.ItemID(sl.Item), sl.Count)
-		case proto.TypeShopTx:
-			var st proto.ShopTx
-			if err := json.Unmarshal(data, &st); err != nil {
-				continue
-			}
-			s.World.ShopTx(player.ID, game.ItemID(st.Item), st.Count, st.Buy)
-		case proto.TypeBuyFarm:
-			s.World.BuyFarm(player.ID)
-		case proto.TypeTakeJob:
-			var tj proto.TakeJob
-			if err := json.Unmarshal(data, &tj); err != nil {
-				continue
-			}
-			s.World.TakeJob(player.ID, tj.Kind)
 		case proto.TypeReel:
 			var r proto.Reel
 			if err := json.Unmarshal(data, &r); err != nil {
 				continue
 			}
 			s.World.Reel(player.ID, r.Hold)
-		case proto.TypeMineGo:
-			var mg proto.MineGo
-			if err := json.Unmarshal(data, &mg); err != nil {
-				continue
-			}
-			s.World.MineGo(player.ID, mg.Floor)
-		case proto.TypeTalk:
-			var tk proto.Talk
-			if err := json.Unmarshal(data, &tk); err != nil {
-				continue
-			}
-			s.World.Talk(player.ID, tk.NPC)
-		case proto.TypeGift:
-			var gf proto.Gift
-			if err := json.Unmarshal(data, &gf); err != nil {
-				continue
-			}
-			s.World.Gift(player.ID, gf.NPC, gf.Item)
-		case proto.TypeShrine:
-			var sh proto.Shrine
-			if err := json.Unmarshal(data, &sh); err != nil {
-				continue
-			}
-			s.World.Shrine(player.ID, sh)
 		case proto.TypeSleep:
 			s.World.Sleep(player.ID)
 		case proto.TypeMount:
@@ -203,6 +159,8 @@ func (s *Server) HandleWS(w http.ResponseWriter, r *http.Request) {
 					log.Printf("ws: save look of %q: %v", name, err)
 				}
 			}
+		default:
+			s.World.Handle(player.ID, env.T, data)
 		}
 	}
 }
@@ -337,13 +295,7 @@ func (s *Server) resolveJoinParams(name string) game.JoinParams {
 		X:         rec.X,
 		Y:         rec.Y,
 		Inventory: game.UnmarshalInventory(rec.Inventory),
-		XP:        rec.XP,
-		Money:     rec.Money,
-		HasSpawn:  rec.HasSpawn,
-		SpawnX:    rec.SpawnX,
-		SpawnY:    rec.SpawnY,
 		Energy:    rec.Energy,
-		Debt:      rec.Debt,
 		Day:       rec.Day,
 		SleptDay:  rec.SleptDay,
 		Life:      rec.Life,
@@ -351,159 +303,76 @@ func (s *Server) resolveJoinParams(name string) game.JoinParams {
 }
 
 func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
-	cfg := s.World.Config()
 	m := s.World.Map()
-
-	mineables := tilemap.MineableTileInfos()
-	pmines := make([]proto.MineableTile, len(mineables))
-	for i, mi := range mineables {
-		pmines[i] = proto.MineableTile{ID: mi.ID, HP: int(mi.HP), Need: int(game.OreNeeds(tilemap.Tile(mi.ID)))}
+	scene := s.World.SceneFor(p.ID)
+	msg := proto.Welcome{
+		T: proto.TypeWelcome, ID: p.ID, Name: p.Name, Look: p.Look,
+		Began: scene.Life.Began, Side: uint8(scene.Life.Side), Seen: scene.Life.Seen,
+		X: scene.X, Y: scene.Y, Speed: p.Speed,
+		TickMS: int(s.World.Config().TickRate / time.Millisecond),
+		WorldW: m.WidthPx(), WorldH: m.HeightPx(),
+		ChunkSize: tilemap.ChunkSize, TileSize: tilemap.TileSize,
+		MapCW: m.WidthChunks, MapCH: m.HeightChunks,
+		PlayerW: p.W, PlayerH: p.H,
+		SolidTiles: tilemap.SolidTileIDs(),
+		Eras:       game.EraNames(), Books: uint16(game.ItemBooks), BookCost: wireItems(game.BookCost()), Food: wireItems(game.Consumables()),
+		MineRange: game.MineRange, FireRadius: game.FireRadius,
+		Builds: scene.Builds, NPCs: scene.NPCs,
+		Overview: s.World.Overview(), MapCell: game.MapCellTiles,
 	}
-
-	var ptools []proto.Tool
+	for side := tilemap.West; side < tilemap.Sides; side++ {
+		tx, ty := m.Camp(side)
+		msg.Camps = append(msg.Camps, [2]int{tx, ty})
+	}
+	for _, t := range tilemap.MineableTileInfos() {
+		kind, power := game.NeedOf(tilemap.Tile(t.ID))
+		msg.MineableTiles = append(msg.MineableTiles, proto.MineableTile{ID: t.ID, HP: int(t.HP), Need: int(power), NeedKind: uint8(kind)})
+	}
 	for _, t := range game.ToolInfos() {
-		ptools = append(ptools, proto.Tool{Item: uint16(t.Item), Kind: uint8(t.Category), Power: int(t.Power)})
+		msg.Tools = append(msg.Tools, proto.Tool{Item: uint16(t.Item), Kind: uint8(t.Category), Power: int(t.Power)})
 	}
-
-	var pcrops []proto.Crop
+	for _, v := range game.VehicleSpecs() {
+		msg.Vehicles = append(msg.Vehicles, proto.Vehicle{Type: uint8(v.Type), Item: uint16(v.Item), Mult: v.SpeedMult, Goes: v.Goes})
+	}
 	for _, t := range game.CropTypes() {
 		c := proto.Crop{Seed: uint16(t.Seed), Item: uint16(t.Item), Grow: int(t.Grow.Minutes()), Again: int(t.Again.Minutes()), Yield: t.Yield}
 		for _, s := range t.Seasons {
 			c.Seasons = append(c.Seasons, int(s))
 		}
-		pcrops = append(pcrops, c)
+		msg.Crops = append(msg.Crops, c)
 	}
-
-	placeables := game.PlaceableItemInfos()
-	pplace := make([]proto.PlaceableItem, len(placeables))
-	for i, pi := range placeables {
-		pplace[i] = proto.PlaceableItem{Item: uint16(pi.Item), Tile: uint16(pi.Tile)}
+	for _, pi := range game.PlaceableItems() {
+		msg.PlaceableItems = append(msg.PlaceableItems, proto.PlaceableItem{Item: uint16(pi.Item), Tile: uint16(pi.Tile)})
 	}
-
-	recipes := game.AllRecipes()
-	precipes := make([]proto.Recipe, len(recipes))
-	for i, r := range recipes {
-		inputs := make([]proto.RecipeItem, len(r.Inputs))
-		for j, in := range r.Inputs {
-			inputs[j] = proto.RecipeItem{Item: uint16(in.Item), Count: in.Count}
+	for _, r := range game.AllRecipes() {
+		msg.Recipes = append(msg.Recipes, proto.Recipe{ID: r.ID, Know: uint8(r.Know), At: uint8(r.At), In: wireItems(r.In), Out: wireItems([]game.ItemCount{r.Out})[0]})
+	}
+	for _, k := range game.AllKnowledge() {
+		w := proto.Knowledge{ID: uint8(k.ID), Era: k.Era, Name: k.Name, Book: k.Book, Text: k.Text}
+		for _, n := range k.Needs {
+			w.Needs = append(w.Needs, int(n))
 		}
-		outputs := make([]proto.RecipeItem, len(r.Outputs))
-		for j, out := range r.Outputs {
-			outputs[j] = proto.RecipeItem{Item: uint16(out.Item), Count: out.Count}
+		for _, t := range k.Practice {
+			w.Practice = append(w.Practice, proto.Practice{Key: t.Key, N: t.N, Text: t.Text})
 		}
-		precipes[i] = proto.Recipe{ID: r.ID, Inputs: inputs, Outputs: outputs, Forge: r.Forge}
+		msg.Knowledge = append(msg.Knowledge, w)
 	}
+	for _, t := range game.MobTypeSpecs() {
+		msg.MobTypes = append(msg.MobTypes, proto.MobTypeInfo{ID: uint8(t.Type), MaxHP: t.MaxHP, Speed: t.Speed, Damage: t.Damage,
+			MeleeRange: t.MeleeRange, AggroRange: t.AggroRange, Size: t.Size})
+	}
+	for _, t := range game.AnimalTypeSpecs() {
+		msg.AnimalTypes = append(msg.AnimalTypes, proto.AnimalTypeInfo{ID: uint8(t.Type), Size: t.Size, ProduceSeconds: t.ProduceInterval.Seconds()})
+	}
+	return msg
+}
 
-	mobSpecs := game.MobTypeSpecs()
-	pmobs := make([]proto.MobTypeInfo, len(mobSpecs))
-	for i, s := range mobSpecs {
-		pmobs[i] = proto.MobTypeInfo{
-			ID:         uint8(s.Type),
-			MaxHP:      s.MaxHP,
-			Speed:      s.Speed,
-			Damage:     s.Damage,
-			MeleeRange: s.MeleeRange,
-			AggroRange: s.AggroRange,
-			Size:       s.Size,
-		}
+func wireItems(list []game.ItemCount) []proto.ItemCount {
+	out := make([]proto.ItemCount, len(list))
+	for i, c := range list {
+		out[i] = proto.ItemCount{Item: uint16(c.Item), Count: c.Count}
 	}
-
-	animalSpecs := game.AnimalTypeSpecs()
-	panimals := make([]proto.AnimalTypeInfo, len(animalSpecs))
-	for i, s := range animalSpecs {
-		panimals[i] = proto.AnimalTypeInfo{
-			ID:             uint8(s.Type),
-			Size:           s.Size,
-			ProduceSeconds: s.ProduceInterval.Seconds(),
-		}
-	}
-
-	npcs := s.World.NPCs()
-	pnpcs := make([]proto.NPCInfo, len(npcs))
-	for i, n := range npcs {
-		x, y := s.World.HomeOf(n.ID)
-		season, day := game.Birthday(n.ID)
-		pnpcs[i] = proto.NPCInfo{ID: n.ID, Name: n.Name, HomeX: x, HomeY: y, Season: season, Day: day}
-	}
-
-	zones := s.World.Zones()
-	pzones := make([]proto.Zone, len(zones))
-	for i, z := range zones {
-		pzones[i] = proto.Zone{
-			ID:    z.ID,
-			Type:  uint8(z.Type),
-			MinTX: z.MinTX, MinTY: z.MinTY,
-			MaxTX: z.MaxTX, MaxTY: z.MaxTY,
-			Owner:  z.Owner,
-			GateTX: z.GateTX, GateTY: z.GateTY,
-		}
-	}
-
-	buildings := s.World.Buildings()
-	pbuildings := make([]proto.Building, len(buildings))
-	for i, b := range buildings {
-		pbuildings[i] = proto.Building{Kind: uint8(b.Kind), Zone: b.ZoneID, TX: b.TX, TY: b.TY, W: b.W, H: b.H}
-		if r := b.Room; r != nil {
-			pbuildings[i].DoorTX, pbuildings[i].DoorTY = b.Door()
-			pbuildings[i].Room = &proto.Room{TX: r.TX, TY: r.TY, W: r.W, H: r.H, DoorTX: r.Door[0]}
-		}
-	}
-
-	mkPrices := func(entries []game.PriceEntry) []proto.PriceItem {
-		out := make([]proto.PriceItem, len(entries))
-		for i, e := range entries {
-			out[i] = proto.PriceItem{Item: uint16(e.Item), Price: e.Price}
-		}
-		return out
-	}
-
-	return proto.Welcome{
-		T:              proto.TypeWelcome,
-		ID:             p.ID,
-		Name:           p.Name,
-		Look:           p.Look,
-		X:              p.X,
-		Y:              p.Y,
-		Speed:          p.Speed,
-		TickMS:         int(cfg.TickRate / time.Millisecond),
-		WorldW:         m.WidthPx(),
-		WorldH:         m.HeightPx(),
-		ChunkSize:      tilemap.ChunkSize,
-		TileSize:       tilemap.TileSize,
-		MapCW:          m.WidthChunks,
-		MapCH:          m.HeightChunks,
-		DeepCH:         m.DeepChunks,
-		FloorSide:      2 * tilemap.ChunkSize,
-		PlayerW:        p.W,
-		PlayerH:        p.H,
-		SolidTiles:     tilemap.SolidTileIDs(),
-		MineableTiles:  pmines,
-		PlaceableItems: pplace,
-		Recipes:        precipes,
-		MineRange:      game.MineRange,
-		Tools:          ptools,
-		MobTypes:       pmobs,
-		AnimalTypes:    panimals,
-		PlayerMaxHP:    p.MaxHP(),
-		AttackRange:    game.AttackRange,
-		// Progression + inventory management.
-		InventoryCap:    game.InventoryCap,
-		PlayerXP:        p.XP,
-		PlayerLevel:     p.Level(),
-		PlayerAttackDmg: p.AttackDamage(),
-		XPPerLevel:      game.XPPerLevel,
-		PlayerMoney:     p.Money,
-		Zones:           pzones,
-		Buildings:       pbuildings,
-		FarmPrice:       game.FarmPrice,
-		Overview:        s.World.Overview(),
-		MapCell:         game.MapCellTiles,
-		NPCs:            pnpcs,
-		ShopBuy:         mkPrices(game.BuyCatalog()),
-		ShopSell:        mkPrices(game.SellCatalog()),
-		Food:            mkPrices(game.ConsumableList()),
-		Crops:           pcrops,
-	}
+	return out
 }
 
 func (s *Server) writeLoop(ctx context.Context, cancel context.CancelFunc, conn *websocket.Conn, p *game.Player) {

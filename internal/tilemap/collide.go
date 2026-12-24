@@ -7,9 +7,23 @@ import "math"
 // exactly on a tile boundary does not over-report into the next tile.
 const epsilon = 0.001
 
+// Blocks says whether a tile stops something that moves.
+type Blocks func(tx, ty int) bool
+
+// Floats blocks everything but water; without deep, the open sea too.
+func (m *Map) Floats(deep bool) Blocks {
+	return func(tx, ty int) bool {
+		t := m.GetTile(tx, ty)
+		return t != TileWater && !(deep && t == TileDeep)
+	}
+}
+
 // SolidAt reports whether an AABB centered at (x, y) with size (w, h)
 // overlaps any solid tile in m.
-func SolidAt(m *Map, x, y, w, h float64) bool {
+func SolidAt(m *Map, x, y, w, h float64) bool { return Hits(m.IsSolid, x, y, w, h) }
+
+// Hits reports whether an AABB overlaps any tile that blocks it.
+func Hits(solid Blocks, x, y, w, h float64) bool {
 	x0 := x - w/2
 	y0 := y - h/2
 	x1 := x + w/2 - epsilon
@@ -20,7 +34,7 @@ func SolidAt(m *Map, x, y, w, h float64) bool {
 	ty1 := int(math.Floor(y1 / TileSize))
 	for ty := ty0; ty <= ty1; ty++ {
 		for tx := tx0; tx <= tx1; tx++ {
-			if m.IsSolid(tx, ty) {
+			if solid(tx, ty) {
 				return true
 			}
 		}
@@ -37,17 +51,22 @@ func SolidAt(m *Map, x, y, w, h float64) bool {
 //
 // Returns the resolved (x, y).
 func Move(m *Map, x, y, w, h, dx, dy float64) (float64, float64) {
-	if dx == 0 && dy != 0 && SolidAt(m, x, y+dy, w, h) {
-		if mid := tileMiddle(x); !SolidAt(m, mid, y+dy, w, h) && !SolidAt(m, mid, y, w, h) {
+	return MoveIn(m.IsSolid, x, y, w, h, dx, dy)
+}
+
+// MoveIn is Move with its own idea of what is solid.
+func MoveIn(m Blocks, x, y, w, h, dx, dy float64) (float64, float64) {
+	if dx == 0 && dy != 0 && Hits(m, x, y+dy, w, h) {
+		if mid := tileMiddle(x); !Hits(m, mid, y+dy, w, h) && !Hits(m, mid, y, w, h) {
 			dx = towards(mid-x, math.Abs(dy))
 		}
-	} else if dy == 0 && dx != 0 && SolidAt(m, x+dx, y, w, h) {
-		if mid := tileMiddle(y); !SolidAt(m, x+dx, mid, w, h) && !SolidAt(m, x, mid, w, h) {
+	} else if dy == 0 && dx != 0 && Hits(m, x+dx, y, w, h) {
+		if mid := tileMiddle(y); !Hits(m, x+dx, mid, w, h) && !Hits(m, x, mid, w, h) {
 			y += towards(mid-y, math.Abs(dx)) // sideways first: x is resolved before y
 		}
 	}
 	nx := x + dx
-	if SolidAt(m, nx, y, w, h) {
+	if Hits(m, nx, y, w, h) {
 		if dx > 0 {
 			edge := math.Floor((nx+w/2)/TileSize) * TileSize
 			nx = edge - w/2 - epsilon
@@ -57,7 +76,7 @@ func Move(m *Map, x, y, w, h, dx, dy float64) (float64, float64) {
 		}
 	}
 	ny := y + dy
-	if SolidAt(m, nx, ny, w, h) {
+	if Hits(m, nx, ny, w, h) {
 		if dy > 0 {
 			edge := math.Floor((ny+h/2)/TileSize) * TileSize
 			ny = edge - h/2 - epsilon

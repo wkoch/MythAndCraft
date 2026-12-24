@@ -1,8 +1,6 @@
 package game
 
 import (
-	"time"
-
 	"github.com/wkoch/MythAndCraft/internal/proto"
 	"github.com/wkoch/MythAndCraft/internal/tilemap"
 )
@@ -25,9 +23,8 @@ const (
 const (
 	EnergyFish = 5 // spent on every fight, won or lost
 
-	biteTicks    = 30 // 1.5 s to react
-	fishGrace    = 24 // ticks before the fight can be lost ground on
-	fishXP       = 2
+	biteTicks    = 30  // 1.5 s to react
+	fishGrace    = 24  // ticks before the fight can be lost ground on
 	fishLift     = 3.4 // bar acceleration, in track lengths per second²
 	fishFall     = 2.6
 	fishGain     = 0.22 // progress per second with the bar over the fish
@@ -100,13 +97,11 @@ type Fishing struct {
 }
 
 func (w *World) waterAt(tx, ty int) uint8 {
-	if !w.plan.Covers(tx, ty) {
-		switch w.tmap.BiomeAt(tx, ty) {
-		case tilemap.BiomeSnow:
-			return waterCold
-		case tilemap.BiomeSwamp:
-			return waterSwamp
-		}
+	switch w.tmap.BiomeAt(tx, ty) {
+	case tilemap.BiomeSnow, tilemap.BiomeIce:
+		return waterCold
+	case tilemap.BiomeSwamp:
+		return waterSwamp
 	}
 	return waterFresh
 }
@@ -135,22 +130,21 @@ func (w *World) pickFish(tx, ty int) fishSpec {
 // tryFish casts the line at a water tile.
 func (w *World) tryFish(p *Player, tx, ty int) {
 	if p.Inventory[ItemRod] <= 0 {
-		w.sendSysMsg(p, "Para pescar você precisa de uma vara. O Seu Nico, no lago da cidade, tem uma para você.")
+		w.sendSysMsg(p, "Para pescar você precisa de uma vara.")
 		return
 	}
-	p.Vehicle = VehicleNone
+	if p.Vehicle == VehicleHorse {
+		p.Vehicle = VehicleNone
+	}
 	p.MineActive, p.MineDamage = false, 0
 	p.Fishing = &Fishing{State: FishWaiting, TX: tx, TY: ty, Ticks: w.biteWait(p)}
 	w.sendFish(p)
 }
 
-// biteWait is 3 to 9 seconds, less in the rain or for a friend of Seu Nico.
+// biteWait is 3 to 9 seconds, less in the rain.
 func (w *World) biteWait(p *Player) int {
 	n := 60 + mobRNG.Intn(120)
 	if w.weather.wet() {
-		n = n * 2 / 3
-	}
-	if p.hasPerk(npcFisher) {
 		n = n * 2 / 3
 	}
 	return n
@@ -257,10 +251,10 @@ func (f *Fishing) fight(dt float64) {
 
 func (w *World) landFish(p *Player, fish fishSpec) {
 	p.Fishing = nil
-	p.Life.Fish++
 	w.send(p, proto.Fish{T: proto.TypeFish, Item: uint16(fish.Item)})
-	w.awardXP(p, fishXP+int(fish.Hard*10))
-	w.grantOrDrop(p, fish.Item, 1, time.Now())
+	w.give(p, fish.Item, 1)
+	w.did(p, didFish, 1)
+	w.sendInventory(p)
 	w.savePlayer(p)
 }
 

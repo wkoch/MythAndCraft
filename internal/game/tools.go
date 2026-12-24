@@ -26,32 +26,25 @@ type ToolSpec struct {
 	Durability  int16
 }
 
-// toolSpecs registers every craftable tool. New tiers append items and
-// reuse the same Category with higher numbers — bestTool always picks
-// the strongest owned tool of that category. Stone (M23) beats wood on
-// both power and durability.
+// toolSpecs registers every tool. The best one in the bag is used.
 //
-// Mining tools wear one point per tick of use, so Durability / ticks-per-tile
-// is how many tiles a tool lasts: wood ≈ 20 trees or rocks, stone ≈ 60. A
-// wooden tool costs 7 wood, so it must clear well over 7 trees to pay off.
+// Mining tools wear one point per tick of use: a stone axe fells about 30
+// trees and a stone pickaxe breaks about 20 rocks.
 var toolSpecs = map[ItemID]ToolSpec{
-	ItemWoodPickaxe: {Category: ToolPickaxe, MineMul: 3, Durability: 400},
-	ItemWoodAxe:     {Category: ToolAxe, MineMul: 3, Durability: 280},
-	ItemWoodSword:   {Category: ToolSword, DamageBonus: 5, Durability: 50},
+	ItemKnife: {Category: ToolSword, DamageBonus: 4, Durability: 60},
+	ItemSpear: {Category: ToolSword, DamageBonus: 10, Durability: 80},
 
-	ItemStonePickaxe: {Category: ToolPickaxe, MineMul: 6, Durability: 600},
-	ItemStoneAxe:     {Category: ToolAxe, MineMul: 6, Durability: 420},
-	ItemStoneSword:   {Category: ToolSword, DamageBonus: 10, Durability: 120},
-
-	ItemCopperPickaxe: {Category: ToolPickaxe, MineMul: 9, Durability: 900},
-	ItemCopperAxe:     {Category: ToolAxe, MineMul: 9, Durability: 700},
-	ItemCopperSword:   {Category: ToolSword, DamageBonus: 16, Durability: 220},
-	ItemIronPickaxe:   {Category: ToolPickaxe, MineMul: 13, Durability: 1500},
-	ItemIronAxe:       {Category: ToolAxe, MineMul: 13, Durability: 1200},
-	ItemIronSword:     {Category: ToolSword, DamageBonus: 23, Durability: 380},
-	ItemGoldPickaxe:   {Category: ToolPickaxe, MineMul: 20, Durability: 2600},
-	ItemGoldAxe:       {Category: ToolAxe, MineMul: 20, Durability: 2000},
-	ItemGoldSword:     {Category: ToolSword, DamageBonus: 32, Durability: 650},
+	ItemStonePickaxe:  {Category: ToolPickaxe, MineMul: 3, Durability: 420},
+	ItemStoneAxe:      {Category: ToolAxe, MineMul: 3, Durability: 420},
+	ItemCopperPickaxe: {Category: ToolPickaxe, MineMul: 6, Durability: 800},
+	ItemCopperAxe:     {Category: ToolAxe, MineMul: 6, Durability: 700},
+	ItemCopperSword:   {Category: ToolSword, DamageBonus: 16, Durability: 200},
+	ItemBronzePickaxe: {Category: ToolPickaxe, MineMul: 9, Durability: 1300},
+	ItemBronzeAxe:     {Category: ToolAxe, MineMul: 9, Durability: 1100},
+	ItemBronzeSword:   {Category: ToolSword, DamageBonus: 22, Durability: 320},
+	ItemIronPickaxe:   {Category: ToolPickaxe, MineMul: 14, Durability: 2200},
+	ItemIronAxe:       {Category: ToolAxe, MineMul: 14, Durability: 1800},
+	ItemIronSword:     {Category: ToolSword, DamageBonus: 30, Durability: 500},
 }
 
 // ToolInfo ships a tool to the client: what it does and how well.
@@ -64,7 +57,7 @@ type ToolInfo struct {
 // ToolInfos lists every tool by item ID.
 func ToolInfos() []ToolInfo {
 	var out []ToolInfo
-	for id := ItemID(0); id < 256; id++ {
+	for id := ItemID(0); id < ItemBooks; id++ {
 		if s, ok := toolSpecs[id]; ok {
 			out = append(out, ToolInfo{Item: id, Category: s.Category, Power: max(s.MineMul, s.DamageBonus)})
 		}
@@ -72,30 +65,26 @@ func ToolInfos() []ToolInfo {
 	return out
 }
 
-// oreNeeds is the pickaxe power without which an ore doesn't even chip.
-var oreNeeds = map[tilemap.Tile]struct {
-	Power int16
-	Tool  string
-}{
-	tilemap.TileIronOre:  {9, "de cobre"},
-	tilemap.TileGoldOre:  {13, "de ferro"},
-	tilemap.TileAmethyst: {6, "de pedra"},
-	tilemap.TileDiamond:  {13, "de ferro"},
+// tileNeed is the tool without which something doesn't even chip.
+type tileNeed struct {
+	Category ToolCategory
+	Power    int16
+	Says     string
 }
 
-func pickaxePower(p *Player) int16 {
-	_, spec := bestToolItem(p, ToolPickaxe)
-	return spec.MineMul
+var tileNeeds = map[tilemap.Tile]tileNeed{
+	tilemap.TileTree:      {ToolAxe, 1, "Sem um machado você só arranha a casca."},
+	tilemap.TileRock:      {ToolPickaxe, 1, "Para quebrar uma rocha destas você precisa de uma picareta."},
+	tilemap.TileCoal:      {ToolPickaxe, 1, "Para quebrar isto você precisa de uma picareta."},
+	tilemap.TileCopperOre: {ToolPickaxe, 1, "Para quebrar isto você precisa de uma picareta."},
+	tilemap.TileTinOre:    {ToolPickaxe, 6, "Duro demais! Precisa de uma picareta de cobre."},
+	tilemap.TileIronOre:   {ToolPickaxe, 9, "Duro demais! Precisa de uma picareta de bronze."},
+	tilemap.TileGoldOre:   {ToolPickaxe, 9, "Duro demais! Precisa de uma picareta de bronze."},
+	tilemap.TileAmethyst:  {ToolPickaxe, 6, "Duro demais! Precisa de uma picareta de cobre."},
 }
 
-// OreNeeds returns the pickaxe power needed to break a tile; 0 = any.
-func OreNeeds(t tilemap.Tile) int16 { return oreNeeds[t].Power }
-
-// ToolFor returns the spec of a tool item, if any.
-func ToolFor(item ItemID) (ToolSpec, bool) {
-	s, ok := toolSpecs[item]
-	return s, ok
-}
+// NeedOf returns the kind of tool and the power a tile asks for; 0 = none.
+func NeedOf(t tilemap.Tile) (ToolCategory, int16) { n := tileNeeds[t]; return n.Category, n.Power }
 
 // toolMatchesTile reports whether the tool category is the "right"
 // category for speeding up this tile. Mismatched categories fall
@@ -103,9 +92,9 @@ func ToolFor(item ItemID) (ToolSpec, bool) {
 func toolMatchesTile(cat ToolCategory, t tilemap.Tile) bool {
 	switch cat {
 	case ToolPickaxe:
-		return t == tilemap.TileRock || t == tilemap.TileWall || t.IsOre()
+		return t == tilemap.TileRock || t == tilemap.TileWall || t == tilemap.TileFurnace || t == tilemap.TileKiln || t.IsOre()
 	case ToolAxe:
-		return t == tilemap.TileTree || t == tilemap.TilePlankWall
+		return t == tilemap.TileTree || t == tilemap.TilePlankWall || t == tilemap.TileFence
 	}
 	return false
 }
@@ -162,13 +151,4 @@ func mineDamageFor(p *Player, tile tilemap.Tile) int16 {
 		}
 	}
 	return 1
-}
-
-// swordBonusFor returns the extra melee damage the player deals this
-// swing given their inventory. Zero if they hold no sword.
-func swordBonusFor(p *Player) int16 {
-	if t := bestTool(p, ToolSword); t.DamageBonus > 0 {
-		return t.DamageBonus
-	}
-	return 0
 }

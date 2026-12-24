@@ -1,0 +1,323 @@
+package game
+
+import (
+	"fmt"
+
+	"github.com/wkoch/MythAndCraft/internal/proto"
+	"github.com/wkoch/MythAndCraft/internal/tilemap"
+)
+
+// Homes. Each person can have one: a tent that grows into a hut, a house and a
+// big house in the same place. It is anchored at the door, in the middle of
+// the bottom row, and the land around it belongs to the owner.
+
+// Home is saved as JSON.
+type Home struct {
+	ID     int
+	Owner  string
+	TX, TY int // the door
+	Level  int // from 1
+
+	zone *Zone
+}
+
+type homeSpec struct {
+	Name   string
+	W, H   int
+	Margin int // tiles of land around it
+	Know   KnowID
+	Cost   []ItemCount // to grow into it
+}
+
+var homeSpecs = [...]homeSpec{
+	{},
+	{"tenda", 3, 3, 4, KnowTent, nil},
+	{"cabana", 5, 5, 7, KnowHut, []ItemCount{{ItemWood, 20}, {ItemFiber, 20}, {ItemRope, 6}}},
+	{"casa", 7, 6, 10, KnowHouse, []ItemCount{{ItemPlank, 24}, {ItemStone, 20}, {ItemClay, 12}}},
+	{"casa grande", 9, 7, 14, KnowBigHouse, []ItemCount{{ItemPlank, 40}, {ItemBrick, 20}, {ItemIronBar, 4}}},
+}
+
+func (h *Home) spec() *homeSpec { return &homeSpecs[h.Level] }
+
+// corner is the top-left tile.
+func (h *Home) corner() (int, int) { return h.TX - h.spec().W/2, h.TY - h.spec().H + 1 }
+
+func (h *Home) contains(tx, ty int) bool {
+	x, y := h.corner()
+	return tx >= x && ty >= y && tx < x+h.spec().W && ty < y+h.spec().H
+}
+
+func (h *Home) bed() (int, int) {
+	x, y := h.corner()
+	if h.Level == 1 {
+		return h.TX, y + 1
+	}
+	return x + 1, y + 1
+}
+
+// chest is where the home's own chest is; a tent has none.
+func (h *Home) chest() (int, int, bool) {
+	x, y := h.corner()
+	return x + h.spec().W - 2, y + 1, h.Level > 1
+}
+
+func (h *Home) land() *Zone {
+	x, y := h.corner()
+	m := h.spec().Margin
+	return &Zone{ID: h.ID, Type: ZoneHome, Owner: h.Owner, MinTX: x - m, MinTY: y - m, MaxTX: x + h.spec().W - 1 + m, MaxTY: h.TY + m}
+}
+
+func (w *World) homeOf(owner string) *Home {
+	if owner == "" {
+		return nil
+	}
+	for _, h := range w.homes {
+		if h.Owner == owner {
+			return h
+		}
+	}
+	return nil
+}
+
+// atHome reports whether a player is inside their own home.
+func (w *World) atHome(p *Player) bool {
+	h := w.homeOf(p.Name)
+	return h != nil && h.contains(p.tile())
+}
+
+// homeFits reports whether h can stand where it is; old is what it replaces.
+func (w *World) homeFits(h, old *Home) (string, bool) {
+	land := h.land()
+	if land.MinTX < 0 || land.MinTY < 0 || land.MaxTX >= w.tmap.WidthTiles() || land.MaxTY >= w.tmap.HeightTiles() {
+		return "Não dá para construir na beira do mundo.", false
+	}
+	for _, z := range w.zones {
+		if (old == nil || z != old.zone) && z.touches(land) {
+			if z.Type == ZoneSafe {
+				return "Aqui é perto demais do acampamento do clã.", false
+			}
+			return "Aqui é perto demais do terreno de " + z.Owner + ".", false
+		}
+	}
+	x, y := h.corner()
+	for ty := y; ty <= h.TY+1; ty++ { // and the tile in front of the door
+		for tx := x; tx < x+h.spec().W; tx++ {
+			if old != nil && old.contains(tx, ty) {
+				continue
+			}
+			t := w.tmap.GetTile(tx, ty)
+			if w.tmap.GroundAt(tx, ty).IsWater() {
+				return "Não dá para construir em cima da água.", false
+			}
+			if ty <= h.TY && (t.IsCrop() || placed(t)) {
+				return "Tem algo construído ou plantado no espaço da casa. É preciso tirar antes.", false
+			}
+		}
+	}
+	return "", true
+}
+
+// placed reports whether a tile is something people put there.
+func placed(t tilemap.Tile) bool {
+	for _, v := range placeTable {
+		if v == t {
+			return true
+		}
+	}
+	return t == tilemap.TileDoorOpen || t == tilemap.TileCampfireOut || t == tilemap.TileBundle
+}
+
+// tryPitch puts up a tent with its door at a tile.
+func (w *World) tryPitch(p *Player, tx, ty int) {
+	switch {
+	case p.Name == "":
+		w.sendSysMsg(p, "Entre com uma conta para ter uma casa.")
+		return
+	case w.homeOf(p.Name) != nil:
+		w.sendSysMsg(p, "Você já tem uma casa. Para mudar de lugar, desmonte a outra pela porta dela.")
+		return
+	}
+	h := &Home{ID: w.nextHome, Owner: p.Name, TX: tx, TY: ty, Level: 1}
+	if why, ok := w.homeFits(h, nil); !ok {
+		w.sendSysMsg(p, why)
+		return
+	}
+	w.nextHome++
+	p.take(ItemTent, 1)
+	w.sendInventory(p)
+	w.raise(h)
+	w.sendSysMsg(p, "Sua tenda está de pé. O terreno em volta agora é seu.")
+}
+
+// raise builds a home on the map and tells everyone.
+func (w *World) raise(h *Home) {
+	w.homes[h.ID] = h
+	h.zone = h.land()
+	w.zones = append(w.zones, h.zone)
+	x, y := h.corner()
+	s := h.spec()
+	for ty := y; ty <= h.TY; ty++ {
+		for tx := x; tx < x+s.W; tx++ {
+			t := tilemap.TileFloor
+			if edge := tx == x || tx == x+s.W-1 || ty == y || ty == h.TY; edge && !(ty == h.TY && tx == h.TX) {
+				t = tilemap.TileBuilding
+			}
+			delete(w.regrow, [2]int{tx, ty})
+			w.put(tx, ty, t)
+		}
+	}
+	if w.tmap.GetTile(h.TX, h.TY+1).IsSolid() {
+		w.put(h.TX, h.TY+1, w.tmap.GroundAt(h.TX, h.TY+1))
+	}
+	bx, by := h.bed()
+	w.put(bx, by, tilemap.TileBed)
+	if cx, cy, ok := h.chest(); ok {
+		w.put(cx, cy, tilemap.TileChest)
+		key := ContainerKey{cx, cy}
+		if w.containers[key] == nil {
+			w.containers[key] = newContainer(nil)
+		}
+		w.recordContainer(key)
+	}
+	w.save("home", fmt.Sprint(h.ID), h)
+	w.broadcastBuild(w.homeBuild(h))
+	for _, q := range w.players {
+		if h.contains(q.tile()) {
+			q.X, q.Y = tileCenter(h.TX, h.TY)
+		}
+	}
+}
+
+// raze takes a home off the map. Its chest comes back to be put elsewhere.
+func (w *World) raze(h *Home) map[ItemID]int {
+	var kept map[ItemID]int
+	if cx, cy, ok := h.chest(); ok {
+		key := ContainerKey{cx, cy}
+		if c := w.containers[key]; c != nil {
+			kept = c.Inventory
+		}
+		delete(w.containers, key)
+		if w.persister != nil {
+			w.persister.RecordContainer(cx, cy, nil, true)
+		}
+	}
+	x, y := h.corner()
+	for ty := y; ty <= h.TY; ty++ {
+		for tx := x; tx < x+h.spec().W; tx++ {
+			w.put(tx, ty, w.tmap.GroundAt(tx, ty))
+		}
+	}
+	for i, z := range w.zones {
+		if z == h.zone {
+			w.zones = append(w.zones[:i], w.zones[i+1:]...)
+			break
+		}
+	}
+	delete(w.homes, h.ID)
+	return kept
+}
+
+// sendHome opens the window of a home, from its door.
+func (w *World) sendHome(p *Player, h *Home) {
+	if h.Owner != p.Name {
+		w.sendSysMsg(p, "Esta casa é de "+h.Owner+".")
+		return
+	}
+	msg := proto.Home{T: proto.TypeHome, Level: h.Level, Name: h.spec().Name}
+	if h.Level+1 < len(homeSpecs) {
+		next := homeSpecs[h.Level+1]
+		msg.Next, msg.Know, msg.Cost = next.Name, uint8(next.Know), wireItems(next.Cost)
+	}
+	w.send(p, msg)
+}
+
+// tryGrowHome builds the next level.
+func (w *World) tryGrowHome(p *Player) {
+	h := w.homeOf(p.Name)
+	if h == nil || h.Level+1 >= len(homeSpecs) || !w.byDoor(p, h) {
+		return
+	}
+	next := *h
+	next.Level++
+	s := next.spec()
+	if !p.knows(s.Know) {
+		w.sendSysMsg(p, "Antes você precisa aprender: "+knowByID[s.Know].Name+".")
+		return
+	}
+	if !p.has(s.Cost) {
+		w.sendSysMsg(p, "Ainda falta material.")
+		return
+	}
+	if why, ok := w.homeFits(&next, h); !ok {
+		w.sendSysMsg(p, why)
+		return
+	}
+	for _, c := range s.Cost {
+		p.take(c.Item, c.Count)
+	}
+	kept := w.raze(h)
+	w.raise(&next)
+	if cx, cy, ok := next.chest(); ok && kept != nil {
+		key := ContainerKey{cx, cy}
+		w.containers[key] = newContainer(kept)
+		w.recordContainer(key)
+	}
+	w.sendInventory(p)
+	w.sendSysMsg(p, "Agora você mora em uma "+s.Name+"!")
+	w.sendHome(p, &next)
+	w.savePlayer(p)
+}
+
+// tryLeaveHome takes the home down, giving back the tent and half of the
+// material.
+func (w *World) tryLeaveHome(p *Player) {
+	h := w.homeOf(p.Name)
+	if h == nil || !w.byDoor(p, h) {
+		return
+	}
+	x, y := tileCenter(h.TX, h.TY)
+	for id, n := range w.raze(h) {
+		w.dropStored(id, n, x, y)
+	}
+	if _, over := w.grantItemsCapped(p, ItemTent, 1); over > 0 {
+		w.dropStored(ItemTent, 1, x, y)
+	}
+	for l := 2; l <= h.Level; l++ {
+		for _, c := range homeSpecs[l].Cost {
+			if n := c.Count / 2; n > 0 {
+				w.dropStored(c.Item, n, x, y)
+			}
+		}
+	}
+	w.save("home", fmt.Sprint(h.ID), nil)
+	w.broadcastBuild(proto.Build{T: proto.TypeBuild, ID: h.ID, Gone: true})
+	w.sendInventory(p)
+	w.sendSysMsg(p, "Você desmontou a casa. A tenda voltou para a bolsa e o resto está no chão.")
+	w.savePlayer(p)
+}
+
+func (w *World) byDoor(p *Player, h *Home) bool {
+	x, y := tileCenter(h.TX, h.TY)
+	return near(p.X, p.Y, x, y, MineRange+32)
+}
+
+func (w *World) homeBuild(h *Home) proto.Build {
+	x, y := h.corner()
+	z := h.zone
+	return proto.Build{T: proto.TypeBuild, ID: h.ID, Kind: proto.BuildHome, Level: h.Level, Owner: h.Owner,
+		TX: x, TY: y, W: h.spec().W, H: h.spec().H, Zone: &proto.Zone{Type: uint8(z.Type), MinTX: z.MinTX, MinTY: z.MinTY, MaxTX: z.MaxTX, MaxTY: z.MaxTY, Owner: z.Owner}}
+}
+
+func (w *World) broadcastBuild(b proto.Build) {
+	for _, p := range w.players {
+		w.send(p, b)
+	}
+}
+
+func wireItems(list []ItemCount) []proto.ItemCount {
+	out := make([]proto.ItemCount, len(list))
+	for i, c := range list {
+		out[i] = proto.ItemCount{Item: uint16(c.Item), Count: c.Count}
+	}
+	return out
+}

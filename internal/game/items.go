@@ -3,73 +3,36 @@ package game
 import "github.com/wkoch/MythAndCraft/internal/tilemap"
 
 // ItemID identifies a distinct item kind. uint16 matches the wire format.
+// Numbers are saved and drawn by the client: only append.
 type ItemID uint16
 
 const (
-	ItemNone      ItemID = 0
-	ItemWood      ItemID = 1 // from Tree
-	ItemStone     ItemID = 2 // from Rock
-	ItemBrick     ItemID = 3 // from Wall (which only exists via crafting)
-	ItemPlank     ItemID = 4 // crafted from Wood
-	ItemSlimeGel  ItemID = 5 // dropped by slimes
-	ItemBandage   ItemID = 6 // crafted from SlimeGel; consumable, heals
-	ItemWolfPelt  ItemID = 7 // dropped by wolves
-	ItemBone      ItemID = 8 // dropped by skeletons
-	ItemOgreHeart ItemID = 9 // dropped by ogre (rare boss)
+	ItemNone    ItemID = 0
+	ItemWood    ItemID = 1
+	ItemStone   ItemID = 2
+	ItemBrick   ItemID = 3
+	ItemPlank   ItemID = 4
+	ItemBandage ItemID = 6 // herb plaster
+	ItemHide    ItemID = 7
+	ItemBone    ItemID = 8
 
-	// Wooden-tier tools. Auto-equip: having any in the inventory grants
-	// the bonus (mining speed for pickaxe/axe, damage for sword). Future
-	// tiers append new ItemIDs; stacking multiple tools in the bag uses
-	// the strongest.
-	ItemWoodPickaxe ItemID = 10
-	ItemWoodAxe     ItemID = 11
-	ItemWoodSword   ItemID = 12
-
-	// Functional structures (M12). Placeable + craftable.
-	ItemDoor ItemID = 13 // places a closed door; interact toggles
-	ItemBed  ItemID = 14 // places a bed; interact sets personal spawn
-
-	// Storage (M12.5). Placing creates an empty container; interacting
-	// opens it; mining it drops its contents + recovers the item.
+	ItemDoor  ItemID = 13
+	ItemBed   ItemID = 14
 	ItemChest ItemID = 15
 
-	// Farming (M18). Seeds are bought at the market and planted on tilled
-	// soil; the grown crop is harvested into the produce item, sold back at
-	// the market — closing the economic loop.
-	ItemWheatSeed ItemID = 16 // plant on TileSoil → wheat crop
-	ItemWheat     ItemID = 17 // harvested from a ripe crop; sellable produce
+	ItemWheatSeed ItemID = 16
+	ItemWheat     ItemID = 17
+	ItemChicken   ItemID = 18
+	ItemCow       ItemID = 19
+	ItemEgg       ItemID = 20
+	ItemMilk      ItemID = 21
+	ItemHorse     ItemID = 24
 
-	// Livestock (M19). Animal items are bought at the market and released
-	// (placed) on an owned farm, where they spawn a passive entity that
-	// produces sellable goods over time. The produce items close another
-	// economic loop alongside crops.
-	ItemChicken ItemID = 18 // release on an owned farm → chicken entity
-	ItemCow     ItemID = 19 // release on an owned farm → cow entity
-	ItemEgg     ItemID = 20 // produced by chickens; sellable
-	ItemMilk    ItemID = 21 // produced by cows; sellable
-
-	// Adventure gear + loot (M20). The cold coat negates the snow biome's
-	// damage-over-time while it's in the inventory; frost hide is yeti loot
-	// (sellable + the coat's craft input).
-	ItemColdCoat  ItemID = 22 // negates snow cold DoT while carried
-	ItemFrostHide ItemID = 23 // yeti drop; sells, crafts into a cold coat
-
-	// Vehicles (M21). Bought at the market; mounting (key M) multiplies
-	// movement speed. Not consumed — the item stays in the bag.
-	ItemHorse ItemID = 24 // ×1.6 speed
-	ItemMoto  ItemID = 25 // ×2.2 speed
-	ItemCar   ItemID = 26 // ×2.8 speed
-
-	// Stone-tier tools (M23). Same categories as the wood tier, stronger
-	// (higher MineMul / DamageBonus) + tougher (more durability). Crafted
-	// from stone + planks — a clear upgrade once you've mined some rock.
 	ItemStonePickaxe ItemID = 27
 	ItemStoneAxe     ItemID = 28
-	ItemStoneSword   ItemID = 29
-
-	ItemWateringCan ItemID = 30 // waters crops while carried
-	ItemMeat        ItemID = 31 // boar and bear drop; food
-	ItemBread       ItemID = 32 // baked from wheat; food
+	ItemWateringCan  ItemID = 30
+	ItemMeat         ItemID = 31 // raw
+	ItemBread        ItemID = 32
 
 	// Fishing (fish.go).
 	ItemRod       ItemID = 33
@@ -83,25 +46,19 @@ const (
 	ItemDourado   ItemID = 41
 	ItemFriedFish ItemID = 42
 
-	// Mining (mine.go). Ores become bars at the forge, and bars become tools.
 	ItemCoal          ItemID = 43
 	ItemCopperOre     ItemID = 44
 	ItemIronOre       ItemID = 45
 	ItemGoldOre       ItemID = 46
 	ItemCopperBar     ItemID = 47
 	ItemIronBar       ItemID = 48
-	ItemGoldBar       ItemID = 49
 	ItemAmethyst      ItemID = 50
-	ItemDiamond       ItemID = 51
 	ItemCopperPickaxe ItemID = 52
 	ItemCopperAxe     ItemID = 53
 	ItemCopperSword   ItemID = 54
 	ItemIronPickaxe   ItemID = 55
 	ItemIronAxe       ItemID = 56
 	ItemIronSword     ItemID = 57
-	ItemGoldPickaxe   ItemID = 58
-	ItemGoldAxe       ItemID = 59
-	ItemGoldSword     ItemID = 60
 
 	// Seeds and what they grow into (plants.go).
 	ItemCarrotSeed     ItemID = 61
@@ -127,144 +84,135 @@ const (
 	ItemKale           ItemID = 81
 	ItemGarlic         ItemID = 82
 
-	// Dishes made from the harvest.
 	ItemSoup            ItemID = 83
 	ItemJam             ItemID = 84
-	ItemPizza           ItemID = 85
 	ItemCornCake        ItemID = 86
 	ItemPumpkinPie      ItemID = 87
 	ItemStuffedEggplant ItemID = 88
 	ItemStew            ItemID = 89
-	ItemGarlicBread     ItemID = 90
 
-	// The mist (mist.go).
-	ItemRedLily ItemID = 91
-	ItemSalt    ItemID = 92
+	// The ages.
+	ItemTwig          ItemID = 93
+	ItemFiber         ItemID = 94
+	ItemFlint         ItemID = 95
+	ItemBerries       ItemID = 96
+	ItemRoast         ItemID = 97
+	ItemTorch         ItemID = 98
+	ItemSpear         ItemID = 99
+	ItemRope          ItemID = 100
+	ItemKnife         ItemID = 101
+	ItemFurs          ItemID = 102 // warm clothes
+	ItemClay          ItemID = 103
+	ItemPot           ItemID = 104
+	ItemBow           ItemID = 105
+	ItemArrow         ItemID = 106
+	ItemBasket        ItemID = 107
+	ItemHerb          ItemID = 108
+	ItemHoe           ItemID = 109
+	ItemRaft          ItemID = 110
+	ItemBoat          ItemID = 111
+	ItemCampfire      ItemID = 112
+	ItemTent          ItemID = 113
+	ItemKiln          ItemID = 114
+	ItemFurnace       ItemID = 115
+	ItemStall         ItemID = 116
+	ItemMushroom      ItemID = 117
+	ItemTinOre        ItemID = 118
+	ItemBronzeBar     ItemID = 119
+	ItemBronzePickaxe ItemID = 120
+	ItemBronzeAxe     ItemID = 121
+	ItemBronzeSword   ItemID = 122
+	ItemSheet         ItemID = 123
+	ItemInk           ItemID = 124
+	ItemScribeDesk    ItemID = 125
+	ItemCloth         ItemID = 126
+	ItemClothes       ItemID = 127
+	ItemTea           ItemID = 128
+	ItemMedicine      ItemID = 129
+	ItemFeather       ItemID = 130
+	ItemCart          ItemID = 131
+	ItemFence         ItemID = 132
+	ItemSkewer        ItemID = 133 // mushrooms on a stick
+
+	// A book teaches one thing: its ID is this plus the KnowID.
+	ItemBooks ItemID = 500
 )
 
-// InventoryCap limits the total number of items a player can carry
-// (summed across all stacks). Hitting the cap causes overflow to drop on
-// the ground — players must manage space, not hoard infinitely.
-const InventoryCap = 100
+// How much a player carries, counting every item. Baskets and carts add to it.
+const (
+	BagBase   = 60
+	BagBasket = 40
+	BagCart   = 100
+)
 
-// ConsumableEffect describes what happens when a player uses an item.
-// HealHP > 0 restores the player's energy (up to MaxHP).
-type ConsumableEffect struct {
-	HealHP int16
-}
-
-// consumables is the registry of usable items. Items absent from this
-// map cannot be used — the server silently rejects the Use command.
-var consumables = map[ItemID]ConsumableEffect{
-	ItemBandage: {HealHP: 30},
-	ItemEgg:     {HealHP: 10},
-	ItemMilk:    {HealHP: 20},
-	ItemMeat:    {HealHP: 20},
-	ItemBread:   {HealHP: 30},
-
-	ItemFriedFish: {HealHP: 35},
-
-	ItemCarrot:     {HealHP: 8},
-	ItemStrawberry: {HealHP: 8},
-	ItemTomato:     {HealHP: 8},
-	ItemCorn:       {HealHP: 10},
-	ItemKale:       {HealHP: 8},
-	ItemMelon:      {HealHP: 50},
-
-	ItemSoup:            {HealHP: 55},
-	ItemJam:             {HealHP: 30},
-	ItemPizza:           {HealHP: 75},
-	ItemCornCake:        {HealHP: 65},
-	ItemPumpkinPie:      {HealHP: 100},
-	ItemStuffedEggplant: {HealHP: 60},
-	ItemStew:            {HealHP: 70},
-	ItemGarlicBread:     {HealHP: 50},
-}
-
-// ConsumableList returns every usable item and the energy it gives, by ID.
-func ConsumableList() []PriceEntry {
-	m := make(map[ItemID]int, len(consumables))
-	for id, e := range consumables {
-		m[id] = int(e.HealHP)
+// bagCap is how many items a player can carry.
+func (p *Player) bagCap() int {
+	n := BagBase
+	if p.Inventory[ItemBasket] > 0 {
+		n += BagBasket
 	}
-	return priceList(m)
-}
-
-// ConsumableFor returns the effect of using an item, if any.
-func ConsumableFor(id ItemID) (ConsumableEffect, bool) {
-	e, ok := consumables[id]
-	return e, ok
-}
-
-// dropTable maps broken tiles to the item granted to the miner.
-// Tiles absent from the table break silently (no drop).
-var dropTable = map[tilemap.Tile]ItemID{
-	tilemap.TileTree:      ItemWood,
-	tilemap.TileRock:      ItemStone,
-	tilemap.TilePlankWall: ItemPlank,
-	tilemap.TileWall:      ItemBrick,
-	// Structures recover their item when mined, in either door state.
-	tilemap.TileDoorClosed: ItemDoor,
-	tilemap.TileDoorOpen:   ItemDoor,
-	tilemap.TileBed:        ItemBed,
-	tilemap.TileChest:      ItemChest,
-
-	tilemap.TileCoal:      ItemCoal,
-	tilemap.TileCopperOre: ItemCopperOre,
-	tilemap.TileIronOre:   ItemIronOre,
-	tilemap.TileGoldOre:   ItemGoldOre,
-	tilemap.TileAmethyst:  ItemAmethyst,
-	tilemap.TileDiamond:   ItemDiamond,
-}
-
-// DropFor returns the item dropped when tile t is broken, if any.
-func DropFor(t tilemap.Tile) (ItemID, bool) {
-	id, ok := dropTable[t]
-	return id, ok
-}
-
-// placeTable is the symmetric inverse of dropTable: each item can be
-// placed as the same tile it came from. This keeps the "break-then-build"
-// loop intuitive — no magic transformations, no asymmetric recipes.
-var placeTable = map[ItemID]tilemap.Tile{
-	ItemWood:  tilemap.TileTree,
-	ItemStone: tilemap.TileRock,
-	ItemPlank: tilemap.TilePlankWall,
-	ItemBrick: tilemap.TileWall,
-	// Structures. Doors always place closed; beds place walkable.
-	ItemDoor:  tilemap.TileDoorClosed,
-	ItemBed:   tilemap.TileBed,
-	ItemChest: tilemap.TileChest,
-}
-
-// PlaceFor returns the tile produced by placing item, if any.
-func PlaceFor(item ItemID) (tilemap.Tile, bool) {
-	t, ok := placeTable[item]
-	return t, ok
-}
-
-// PlaceableItemInfos returns the placement table in a stable order.
-// Used by the transport layer to build Welcome.PlaceableItems.
-func PlaceableItemInfos() []PlaceableItem {
-	out := []PlaceableItem{
-		{ItemWood, tilemap.TileTree},
-		{ItemStone, tilemap.TileRock},
-		{ItemPlank, tilemap.TilePlankWall},
-		{ItemBrick, tilemap.TileWall},
-		{ItemDoor, tilemap.TileDoorClosed},
-		{ItemBed, tilemap.TileBed},
-		{ItemChest, tilemap.TileChest},
-		// Livestock items (M19) aren't tiles — they spawn entities. The
-		// ghost tile IDs below are render-only hints the client maps to an
-		// animal icon; they're never written to the map.
-		{ItemChicken, GhostChickenTile},
-		{ItemCow, GhostCowTile},
+	if p.Inventory[ItemCart] > 0 {
+		n += BagCart
 	}
-	// Seeds show their sprout; they only go on tilled soil.
-	for k, t := range cropTypes {
-		out = append(out, PlaceableItem{t.Seed, tilemap.CropTile(uint8(k), 0, false)})
+	return n
+}
+
+// consumables is the energy each food or medicine gives.
+var consumables = map[ItemID]int16{
+	ItemBerries: 4, ItemMushroom: 2, ItemSkewer: 14, ItemMeat: 5, ItemRoast: 30, ItemFriedFish: 35,
+	ItemBandage: 20, ItemTea: 45, ItemMedicine: 100,
+	ItemEgg: 10, ItemMilk: 20, ItemBread: 35,
+	ItemCarrot: 8, ItemStrawberry: 8, ItemTomato: 8, ItemCorn: 10, ItemKale: 8, ItemMelon: 50,
+	ItemSoup: 55, ItemJam: 30, ItemCornCake: 65, ItemPumpkinPie: 100, ItemStuffedEggplant: 60, ItemStew: 70,
+}
+
+// ItemCount is some of an item.
+type ItemCount struct {
+	Item  ItemID
+	Count int
+}
+
+// Consumables returns every usable item and the energy it gives, by ID.
+func Consumables() []ItemCount {
+	var out []ItemCount
+	for id := ItemID(0); id < ItemBooks; id++ {
+		if n := consumables[id]; n > 0 {
+			out = append(out, ItemCount{id, int(n)})
+		}
 	}
 	return out
+}
+
+// dropTable maps broken tiles to the item they give.
+var dropTable = map[tilemap.Tile]ItemID{
+	tilemap.TileTree: ItemWood, tilemap.TileRock: ItemStone,
+	tilemap.TilePlankWall: ItemPlank, tilemap.TileWall: ItemBrick,
+	tilemap.TileDoorClosed: ItemDoor, tilemap.TileDoorOpen: ItemDoor,
+	tilemap.TileBed: ItemBed, tilemap.TileChest: ItemChest, tilemap.TileFence: ItemFence,
+	tilemap.TileCampfire: ItemStone, tilemap.TileCampfireOut: ItemStone,
+	tilemap.TileKiln: ItemKiln, tilemap.TileFurnace: ItemFurnace,
+	tilemap.TileScribeDesk: ItemScribeDesk, tilemap.TileStall: ItemStall,
+	tilemap.TileCoal: ItemCoal, tilemap.TileCopperOre: ItemCopperOre, tilemap.TileIronOre: ItemIronOre,
+	tilemap.TileGoldOre: ItemGoldOre, tilemap.TileTinOre: ItemTinOre, tilemap.TileAmethyst: ItemAmethyst,
+}
+
+// yieldOf is how many of them come out.
+func yieldOf(t tilemap.Tile) int {
+	switch {
+	case t == tilemap.TileTree, t == tilemap.TileRock:
+		return 3
+	case t.IsOre():
+		return 2
+	}
+	return 1
+}
+
+// placeTable is what each item becomes on the map.
+var placeTable = map[ItemID]tilemap.Tile{
+	ItemPlank: tilemap.TilePlankWall, ItemBrick: tilemap.TileWall, ItemFence: tilemap.TileFence,
+	ItemDoor: tilemap.TileDoorClosed, ItemBed: tilemap.TileBed, ItemChest: tilemap.TileChest,
+	ItemCampfire: tilemap.TileCampfire, ItemKiln: tilemap.TileKiln, ItemFurnace: tilemap.TileFurnace,
+	ItemScribeDesk: tilemap.TileScribeDesk, ItemStall: tilemap.TileStall,
 }
 
 // PlaceableItem is an item and the tile it becomes.
@@ -273,162 +221,136 @@ type PlaceableItem struct {
 	Tile tilemap.Tile
 }
 
-// Render-only ghost tile IDs for placeable animal items (M19). These are
-// never set on the map — animals are entities — they only tell the client
-// what icon to draw in the hotbar + placement ghost.
+// Render-only tiles for things that aren't tiles: animals and the tent. They
+// are never on the map.
 const (
 	GhostChickenTile tilemap.Tile = 90
 	GhostCowTile     tilemap.Tile = 91
+	GhostTentTile    tilemap.Tile = 93
 )
 
-// RecipeItem is a (item, count) pair in a recipe's input or output list.
-type RecipeItem struct {
-	Item  ItemID
-	Count int
-}
-
-// Recipe converts a set of input items into a set of output items. The
-// ID is the stable wire identifier — it must never be renumbered since
-// clients reference recipes by ID in craft messages.
-type Recipe struct {
-	ID      uint8
-	Inputs  []RecipeItem
-	Outputs []RecipeItem
-	Forge   bool // only next to the blacksmith's forge
-}
-
-// recipes is the canonical crafting table. Append-only; never change
-// an existing ID.
-var recipes = []Recipe{
-	{
-		ID:      0,
-		Inputs:  []RecipeItem{{ItemWood, 3}},
-		Outputs: []RecipeItem{{ItemPlank, 1}},
-	},
-	{
-		ID:      1,
-		Inputs:  []RecipeItem{{ItemStone, 4}},
-		Outputs: []RecipeItem{{ItemBrick, 1}},
-	},
-	{
-		ID:      2,
-		Inputs:  []RecipeItem{{ItemSlimeGel, 3}},
-		Outputs: []RecipeItem{{ItemBandage, 1}},
-	},
-	{
-		ID:      3,
-		Inputs:  []RecipeItem{{ItemPlank, 2}, {ItemWood, 1}},
-		Outputs: []RecipeItem{{ItemWoodPickaxe, 1}},
-	},
-	{
-		ID:      4,
-		Inputs:  []RecipeItem{{ItemPlank, 2}, {ItemWood, 1}},
-		Outputs: []RecipeItem{{ItemWoodAxe, 1}},
-	},
-	{
-		ID:      5,
-		Inputs:  []RecipeItem{{ItemPlank, 2}, {ItemWood, 1}},
-		Outputs: []RecipeItem{{ItemWoodSword, 1}},
-	},
-	{
-		ID:      6,
-		Inputs:  []RecipeItem{{ItemPlank, 4}},
-		Outputs: []RecipeItem{{ItemDoor, 1}},
-	},
-	{
-		ID:      7,
-		Inputs:  []RecipeItem{{ItemPlank, 2}, {ItemWolfPelt, 2}},
-		Outputs: []RecipeItem{{ItemBed, 1}},
-	},
-	{
-		ID:      8,
-		Inputs:  []RecipeItem{{ItemPlank, 8}},
-		Outputs: []RecipeItem{{ItemChest, 1}},
-	},
-	{
-		// Cold coat (M20): craft from yeti frost hide, an alternative to
-		// buying one at the market.
-		ID:      9,
-		Inputs:  []RecipeItem{{ItemFrostHide, 3}},
-		Outputs: []RecipeItem{{ItemColdCoat, 1}},
-	},
-	// Stone-tier tools (M23): stone + planks. Stronger + more durable than
-	// the wood tier crafted at M11.
-	{
-		ID:      10,
-		Inputs:  []RecipeItem{{ItemStone, 3}, {ItemPlank, 1}},
-		Outputs: []RecipeItem{{ItemStonePickaxe, 1}},
-	},
-	{
-		ID:      11,
-		Inputs:  []RecipeItem{{ItemStone, 3}, {ItemPlank, 1}},
-		Outputs: []RecipeItem{{ItemStoneAxe, 1}},
-	},
-	{
-		ID:      12,
-		Inputs:  []RecipeItem{{ItemStone, 2}, {ItemPlank, 2}},
-		Outputs: []RecipeItem{{ItemStoneSword, 1}},
-	},
-	{
-		ID:      13,
-		Inputs:  []RecipeItem{{ItemStone, 3}, {ItemPlank, 1}},
-		Outputs: []RecipeItem{{ItemWateringCan, 1}},
-	},
-	{
-		ID:      14,
-		Inputs:  []RecipeItem{{ItemWheat, 3}},
-		Outputs: []RecipeItem{{ItemBread, 1}},
-	},
-	forged(15, ItemCopperBar, RecipeItem{ItemCopperOre, 3}, RecipeItem{ItemCoal, 1}),
-	forged(16, ItemIronBar, RecipeItem{ItemIronOre, 3}, RecipeItem{ItemCoal, 1}),
-	forged(17, ItemGoldBar, RecipeItem{ItemGoldOre, 3}, RecipeItem{ItemCoal, 1}),
-	forged(18, ItemCopperPickaxe, RecipeItem{ItemCopperBar, 3}, RecipeItem{ItemPlank, 1}),
-	forged(19, ItemCopperAxe, RecipeItem{ItemCopperBar, 3}, RecipeItem{ItemPlank, 1}),
-	forged(20, ItemCopperSword, RecipeItem{ItemCopperBar, 2}, RecipeItem{ItemPlank, 1}),
-	forged(21, ItemIronPickaxe, RecipeItem{ItemIronBar, 3}, RecipeItem{ItemPlank, 1}),
-	forged(22, ItemIronAxe, RecipeItem{ItemIronBar, 3}, RecipeItem{ItemPlank, 1}),
-	forged(23, ItemIronSword, RecipeItem{ItemIronBar, 2}, RecipeItem{ItemPlank, 1}),
-	forged(24, ItemGoldPickaxe, RecipeItem{ItemGoldBar, 3}, RecipeItem{ItemPlank, 1}),
-	forged(25, ItemGoldAxe, RecipeItem{ItemGoldBar, 3}, RecipeItem{ItemPlank, 1}),
-	forged(26, ItemGoldSword, RecipeItem{ItemGoldBar, 2}, RecipeItem{ItemPlank, 1}),
-	{
-		ID:      27,
-		Inputs:  []RecipeItem{{ItemLambari, 3}, {ItemWood, 1}},
-		Outputs: []RecipeItem{{ItemFriedFish, 1}},
-	},
-	{
-		ID:      28,
-		Inputs:  []RecipeItem{{ItemPlank, 3}, {ItemSlimeGel, 1}},
-		Outputs: []RecipeItem{{ItemRod, 1}},
-	},
-	dish(29, ItemSoup, RecipeItem{ItemCarrot, 1}, RecipeItem{ItemPotato, 1}, RecipeItem{ItemKale, 1}),
-	dish(30, ItemJam, RecipeItem{ItemStrawberry, 3}),
-	dish(31, ItemPizza, RecipeItem{ItemWheat, 3}, RecipeItem{ItemTomato, 2}, RecipeItem{ItemMilk, 1}),
-	dish(32, ItemCornCake, RecipeItem{ItemCorn, 2}, RecipeItem{ItemEgg, 1}, RecipeItem{ItemMilk, 1}),
-	dish(33, ItemPumpkinPie, RecipeItem{ItemPumpkin, 1}, RecipeItem{ItemWheat, 2}, RecipeItem{ItemEgg, 1}),
-	dish(34, ItemStuffedEggplant, RecipeItem{ItemEggplant, 1}, RecipeItem{ItemTomato, 1}, RecipeItem{ItemMeat, 1}),
-	dish(35, ItemStew, RecipeItem{ItemPotato, 2}, RecipeItem{ItemCarrot, 1}, RecipeItem{ItemMeat, 1}),
-	dish(36, ItemGarlicBread, RecipeItem{ItemBread, 1}, RecipeItem{ItemGarlic, 1}),
-}
-
-func dish(id uint8, out ItemID, in ...RecipeItem) Recipe {
-	return Recipe{ID: id, Inputs: in, Outputs: []RecipeItem{{out, 1}}}
-}
-
-func forged(id uint8, out ItemID, in ...RecipeItem) Recipe {
-	return Recipe{ID: id, Inputs: in, Outputs: []RecipeItem{{out, 1}}, Forge: true}
-}
-
-// AllRecipes returns the full recipe table. Shared reference — callers
-// must treat as read-only.
-func AllRecipes() []Recipe { return recipes }
-
-// FindRecipe returns (recipe, true) if id is known, else (_, false).
-func FindRecipe(id uint8) (Recipe, bool) {
-	for _, r := range recipes {
-		if r.ID == id {
-			return r, true
+// PlaceableItems returns what can be put on the map, by item.
+func PlaceableItems() []PlaceableItem {
+	out := []PlaceableItem{{ItemChicken, GhostChickenTile}, {ItemCow, GhostCowTile}, {ItemTent, GhostTentTile}}
+	for id := ItemID(0); id < ItemBooks; id++ {
+		if t, ok := placeTable[id]; ok {
+			out = append(out, PlaceableItem{id, t})
 		}
 	}
-	return Recipe{}, false
+	for k, t := range cropTypes { // only on tilled soil
+		out = append(out, PlaceableItem{t.Seed, tilemap.CropTile(uint8(k), 0, false)})
+	}
+	return out
+}
+
+// Station is what a recipe needs close by. Stable on the wire.
+type Station uint8
+
+const (
+	ByHand Station = iota
+	AtFire
+	AtKiln
+	AtFurnace
+	AtDesk
+)
+
+var stationTiles = map[Station][]tilemap.Tile{
+	AtFire:    {tilemap.TileCampfire, tilemap.TileBonfire},
+	AtKiln:    {tilemap.TileKiln},
+	AtFurnace: {tilemap.TileFurnace},
+	AtDesk:    {tilemap.TileScribeDesk},
+}
+
+var stationNames = [...]string{"", "de uma fogueira acesa", "de um forno de barro", "de uma fornalha", "de uma mesa de escrita"}
+
+// Recipe turns items into others, for whoever knows how.
+type Recipe struct {
+	ID   uint8 // stable on the wire
+	Know KnowID
+	At   Station
+	Out  ItemCount
+	In   []ItemCount
+}
+
+func mk(id uint8, k KnowID, at Station, out ItemID, n int, in ...ItemCount) Recipe {
+	return Recipe{id, k, at, ItemCount{out, n}, in}
+}
+
+// recipes is in the order the client shows.
+var recipes = []Recipe{
+	mk(1, KnowKnapping, ByHand, ItemKnife, 1, ItemCount{ItemFlint, 1}, ItemCount{ItemStone, 1}),
+	mk(2, KnowRope, ByHand, ItemRope, 1, ItemCount{ItemFiber, 3}),
+	mk(3, KnowFire, ByHand, ItemCampfire, 1, ItemCount{ItemTwig, 6}, ItemCount{ItemStone, 4}),
+	mk(4, KnowAxe, ByHand, ItemStoneAxe, 1, ItemCount{ItemTwig, 2}, ItemCount{ItemStone, 2}, ItemCount{ItemRope, 1}),
+	mk(5, KnowSpear, ByHand, ItemSpear, 1, ItemCount{ItemTwig, 3}, ItemCount{ItemFlint, 1}, ItemCount{ItemRope, 1}),
+	mk(6, KnowCooking, AtFire, ItemRoast, 1, ItemCount{ItemMeat, 1}),
+	mk(7, KnowCooking, AtFire, ItemSkewer, 1, ItemCount{ItemMushroom, 2}, ItemCount{ItemTwig, 1}),
+	mk(8, KnowCooking, AtFire, ItemFriedFish, 1, ItemCount{ItemLambari, 2}),
+	mk(9, KnowCooking, AtFire, ItemFriedFish, 1, ItemCount{ItemTilapia, 1}),
+	mk(10, KnowCooking, AtFire, ItemFriedFish, 1, ItemCount{ItemTrout, 1}),
+	mk(11, KnowCooking, AtFire, ItemFriedFish, 2, ItemCount{ItemTraira, 1}),
+	mk(12, KnowPickaxe, ByHand, ItemStonePickaxe, 1, ItemCount{ItemTwig, 2}, ItemCount{ItemStone, 3}, ItemCount{ItemRope, 1}),
+	mk(13, KnowLeather, ByHand, ItemFurs, 1, ItemCount{ItemHide, 4}, ItemCount{ItemRope, 2}),
+	mk(14, KnowLeather, ByHand, ItemBed, 1, ItemCount{ItemHide, 3}, ItemCount{ItemTwig, 6}),
+	mk(15, KnowBasket, ByHand, ItemBasket, 1, ItemCount{ItemFiber, 10}, ItemCount{ItemRope, 2}),
+	mk(16, KnowHerbs, ByHand, ItemBandage, 1, ItemCount{ItemHerb, 2}, ItemCount{ItemFiber, 1}),
+	mk(17, KnowTorch, ByHand, ItemTorch, 2, ItemCount{ItemTwig, 2}, ItemCount{ItemFiber, 3}),
+	mk(18, KnowTent, ByHand, ItemTent, 1, ItemCount{ItemWood, 6}, ItemCount{ItemTwig, 6}, ItemCount{ItemRope, 4}),
+	mk(19, KnowBow, ByHand, ItemBow, 1, ItemCount{ItemTwig, 4}, ItemCount{ItemRope, 2}),
+	mk(20, KnowBow, ByHand, ItemArrow, 6, ItemCount{ItemTwig, 2}, ItemCount{ItemFlint, 1}, ItemCount{ItemFeather, 1}),
+
+	mk(30, KnowFarming, ByHand, ItemHoe, 1, ItemCount{ItemWood, 2}, ItemCount{ItemStone, 2}, ItemCount{ItemRope, 1}),
+	mk(31, KnowPottery, ByHand, ItemKiln, 1, ItemCount{ItemClay, 8}, ItemCount{ItemStone, 6}),
+	mk(32, KnowPottery, AtKiln, ItemPot, 1, ItemCount{ItemClay, 3}, ItemCount{ItemTwig, 1}),
+	mk(33, KnowPottery, AtKiln, ItemWateringCan, 1, ItemCount{ItemClay, 4}, ItemCount{ItemTwig, 1}),
+	mk(34, KnowFishing, ByHand, ItemRod, 1, ItemCount{ItemTwig, 3}, ItemCount{ItemRope, 2}, ItemCount{ItemBone, 1}),
+	mk(35, KnowCarpentry, ByHand, ItemPlank, 1, ItemCount{ItemWood, 2}),
+	mk(36, KnowCarpentry, ByHand, ItemDoor, 1, ItemCount{ItemPlank, 4}),
+	mk(37, KnowCarpentry, ByHand, ItemChest, 1, ItemCount{ItemPlank, 8}),
+	mk(38, KnowCarpentry, ByHand, ItemFence, 4, ItemCount{ItemWood, 2}),
+	mk(39, KnowBaking, AtFire, ItemBread, 1, ItemCount{ItemWheat, 3}),
+	mk(40, KnowBaking, AtFire, ItemSoup, 1, ItemCount{ItemCarrot, 1}, ItemCount{ItemPotato, 1}, ItemCount{ItemKale, 1}),
+	mk(41, KnowBaking, AtFire, ItemStew, 1, ItemCount{ItemPotato, 2}, ItemCount{ItemMeat, 1}),
+	mk(42, KnowBaking, AtFire, ItemJam, 1, ItemCount{ItemBerries, 8}),
+	mk(43, KnowBaking, AtFire, ItemCornCake, 1, ItemCount{ItemCorn, 2}, ItemCount{ItemEgg, 1}, ItemCount{ItemMilk, 1}),
+	mk(44, KnowBaking, AtFire, ItemPumpkinPie, 1, ItemCount{ItemPumpkin, 1}, ItemCount{ItemWheat, 2}, ItemCount{ItemEgg, 1}),
+	mk(45, KnowBaking, AtFire, ItemStuffedEggplant, 1, ItemCount{ItemEggplant, 1}, ItemCount{ItemTomato, 1}, ItemCount{ItemMeat, 1}),
+	mk(46, KnowWeaving, ByHand, ItemCloth, 1, ItemCount{ItemFiber, 8}),
+	mk(47, KnowWeaving, ByHand, ItemClothes, 1, ItemCount{ItemCloth, 4}),
+	mk(48, KnowRemedies, AtFire, ItemTea, 1, ItemCount{ItemHerb, 3}, ItemCount{ItemPot, 1}),
+	mk(49, KnowTrade, ByHand, ItemStall, 1, ItemCount{ItemPlank, 8}, ItemCount{ItemRope, 2}),
+	mk(50, KnowRaft, ByHand, ItemRaft, 1, ItemCount{ItemWood, 12}, ItemCount{ItemRope, 6}),
+	mk(51, KnowHouse, AtKiln, ItemBrick, 1, ItemCount{ItemClay, 3}),
+
+	mk(60, KnowCopper, ByHand, ItemFurnace, 1, ItemCount{ItemStone, 12}, ItemCount{ItemClay, 8}),
+	mk(61, KnowCopper, AtFurnace, ItemCopperBar, 1, ItemCount{ItemCopperOre, 3}, ItemCount{ItemCoal, 1}),
+	mk(62, KnowCopper, AtFurnace, ItemCopperPickaxe, 1, ItemCount{ItemCopperBar, 3}, ItemCount{ItemWood, 1}),
+	mk(63, KnowCopper, AtFurnace, ItemCopperAxe, 1, ItemCount{ItemCopperBar, 3}, ItemCount{ItemWood, 1}),
+	mk(64, KnowCopper, AtFurnace, ItemCopperSword, 1, ItemCount{ItemCopperBar, 2}, ItemCount{ItemHide, 1}),
+	mk(65, KnowBronze, AtFurnace, ItemBronzeBar, 2, ItemCount{ItemCopperBar, 2}, ItemCount{ItemTinOre, 1}, ItemCount{ItemCoal, 1}),
+	mk(66, KnowBronze, AtFurnace, ItemBronzePickaxe, 1, ItemCount{ItemBronzeBar, 3}, ItemCount{ItemWood, 1}),
+	mk(67, KnowBronze, AtFurnace, ItemBronzeAxe, 1, ItemCount{ItemBronzeBar, 3}, ItemCount{ItemWood, 1}),
+	mk(68, KnowBronze, AtFurnace, ItemBronzeSword, 1, ItemCount{ItemBronzeBar, 2}, ItemCount{ItemHide, 1}),
+	mk(69, KnowIron, AtFurnace, ItemIronBar, 1, ItemCount{ItemIronOre, 3}, ItemCount{ItemCoal, 2}),
+	mk(70, KnowIron, AtFurnace, ItemIronPickaxe, 1, ItemCount{ItemIronBar, 3}, ItemCount{ItemWood, 1}),
+	mk(71, KnowIron, AtFurnace, ItemIronAxe, 1, ItemCount{ItemIronBar, 3}, ItemCount{ItemWood, 1}),
+	mk(72, KnowIron, AtFurnace, ItemIronSword, 1, ItemCount{ItemIronBar, 2}, ItemCount{ItemHide, 1}),
+	mk(73, KnowWriting, ByHand, ItemSheet, 2, ItemCount{ItemFiber, 6}),
+	mk(74, KnowWriting, ByHand, ItemInk, 1, ItemCount{ItemCoal, 1}, ItemCount{ItemBerries, 2}, ItemCount{ItemPot, 1}),
+	mk(75, KnowWriting, ByHand, ItemScribeDesk, 1, ItemCount{ItemPlank, 6}),
+	mk(76, KnowCart, ByHand, ItemCart, 1, ItemCount{ItemPlank, 12}, ItemCount{ItemCopperBar, 4}, ItemCount{ItemRope, 4}),
+	mk(77, KnowSailing, ByHand, ItemBoat, 1, ItemCount{ItemPlank, 20}, ItemCount{ItemCloth, 8}, ItemCount{ItemBronzeBar, 2}, ItemCount{ItemRope, 8}),
+	mk(78, KnowMedicine, AtFire, ItemMedicine, 1, ItemCount{ItemHerb, 4}, ItemCount{ItemMushroom, 2}, ItemCount{ItemPot, 1}),
+}
+
+// AllRecipes returns the full recipe table. Read-only.
+func AllRecipes() []Recipe { return recipes }
+
+func findRecipe(id uint8) *Recipe {
+	for i := range recipes {
+		if recipes[i].ID == id {
+			return &recipes[i]
+		}
+	}
+	return nil
 }

@@ -8,239 +8,84 @@ import (
 	"github.com/wkoch/MythAndCraft/internal/tilemap"
 )
 
-// MobType is a stable wire identifier for a mob kind. Append-only.
+// MobType is a stable wire identifier for a wild creature. Append-only.
 type MobType uint8
 
 const (
 	MobNone     MobType = 0
-	MobSlime    MobType = 1
 	MobWolf     MobType = 2
 	MobSkeleton MobType = 3
 	MobOgre     MobType = 4
+	MobYeti     MobType = 5
+	MobVampire  MobType = 6
+	MobGhost    MobType = 7
+	MobBoar     MobType = 8
+	MobBear     MobType = 9
+	MobJaguar   MobType = 10
 
-	// Adventure-biome mobs (M20).
-	MobYeti    MobType = 5 // snow: slow melee tank
-	MobVampire MobType = 6 // swamp: fast melee bruiser
-	MobGhost   MobType = 7 // swamp: ranged drifter
-
-	// Night animals: out from NightHour to dawn.
-	MobBoar   MobType = 8  // quick charger
-	MobBear   MobType = 9  // slow, very strong
-	MobJaguar MobType = 10 // fastest hunter
-
-	// The mine.
-	MobBat   MobType = 11 // quick and weak
-	MobGolem MobType = 12 // slow and hard as rock
+	MobRabbit     MobType = 13
+	MobDeer       MobType = 14
+	MobMammoth    MobType = 15
+	MobSabertooth MobType = 16 // West
+	MobTiger      MobType = 17 // East
+	MobAurochs    MobType = 18 // becomes a cow
+	MobWildHorse  MobType = 19
+	MobFowl       MobType = 20 // becomes a chicken
 )
 
-// MobKind distinguishes melee attackers (close to MeleeRange and swing)
-// from ranged attackers (hold distance and shoot projectiles). A single
-// flag is enough today; richer behaviors can subclass later.
-type MobKind uint8
+// Mood is how a creature takes people.
+type Mood uint8
 
 const (
-	MobKindMelee  MobKind = 0
-	MobKindRanged MobKind = 1
+	Hunter Mood = iota // attacks on sight
+	Prey               // runs away
+	Calm               // minds its own business until it is hurt
 )
 
-// MobTypeSpec holds the tunable stats for a mob kind. All authoritative
-// values live here — the wire format mirrors these so the client can
-// draw HUD bars and run range checks without hardcoded constants.
-//
-// Ranged-only fields are zero for melee mobs: ShootRange sets the
-// projectile's max travel distance, IdealRange the distance the mob
-// tries to keep from its target, and ProjectileSpeed its velocity.
+// MobTypeSpec holds the stats of a kind. Those that shoot have a ShootRange,
+// the IdealRange they keep from the target and a ProjectileSpeed.
 type MobTypeSpec struct {
 	Type       MobType
-	Kind       MobKind
+	Mood       Mood
 	MaxHP      int16
-	Speed      float64 // px/s while chasing; idle wander uses half this
+	Speed      float64 // px/s while running; wandering uses half
 	Damage     int16
 	AttackCD   time.Duration
-	MeleeRange float64 // center-to-center distance for a hit to land
-	AggroRange float64 // max center-to-center distance to acquire a target
+	MeleeRange float64 // center to center
+	AggroRange float64 // notices people from here, to attack or to run
 	Size       float64 // AABB side
+	Night      bool    // sleeps by day
 
-	ShootRange      float64
-	IdealRange      float64
-	ProjectileSpeed float64
+	ShootRange, IdealRange, ProjectileSpeed float64
 }
 
-// mobTypes is the canonical registry. Keep MobNone excluded. Tuned so
-// each kind has a distinct combat feel:
-//
-//   - Slime: the tutorial mob — slow, squishy, low damage.
-//   - Wolf:  fast melee — outpaces walking players, punishes bad
-//     positioning, rewards kiting to terrain.
-//   - Skeleton: ranged — holds IdealRange and shoots; dangerous in the
-//     open, trivial if the player closes the gap.
-//   - Ogre:  rare boss — slow, huge HP + damage. Tanky encounter that
-//     favors hit-and-run with consumables.
+const ms = time.Millisecond
+
 var mobTypes = map[MobType]MobTypeSpec{
-	MobSlime: {
-		Type:       MobSlime,
-		Kind:       MobKindMelee,
-		MaxHP:      20,
-		Speed:      40,
-		Damage:     5,
-		AttackCD:   800 * time.Millisecond,
-		MeleeRange: 32,
-		AggroRange: 160,
-		Size:       20,
-	},
-	MobWolf: {
-		Type:       MobWolf,
-		Kind:       MobKindMelee,
-		MaxHP:      30,
-		Speed:      120,
-		Damage:     8,
-		AttackCD:   600 * time.Millisecond,
-		MeleeRange: 30,
-		AggroRange: 220,
-		Size:       22,
-	},
-	MobSkeleton: {
-		Type:            MobSkeleton,
-		Kind:            MobKindRanged,
-		MaxHP:           25,
-		Speed:           60,
-		Damage:          7,
-		AttackCD:        1500 * time.Millisecond,
-		MeleeRange:      28, // still bites at point-blank
-		AggroRange:      300,
-		Size:            22,
-		ShootRange:      320,
-		IdealRange:      200,
-		ProjectileSpeed: 260,
-	},
-	MobOgre: {
-		Type:       MobOgre,
-		Kind:       MobKindMelee,
-		MaxHP:      200,
-		Speed:      50,
-		Damage:     25,
-		AttackCD:   1500 * time.Millisecond,
-		MeleeRange: 42,
-		AggroRange: 240,
-		Size:       40,
-	},
-	MobYeti: {
-		Type:       MobYeti,
-		Kind:       MobKindMelee,
-		MaxHP:      140,
-		Speed:      55,
-		Damage:     20,
-		AttackCD:   1200 * time.Millisecond,
-		MeleeRange: 40,
-		AggroRange: 260,
-		Size:       38,
-	},
-	MobVampire: {
-		Type:       MobVampire,
-		Kind:       MobKindMelee,
-		MaxHP:      70,
-		Speed:      135,
-		Damage:     14,
-		AttackCD:   700 * time.Millisecond,
-		MeleeRange: 30,
-		AggroRange: 280,
-		Size:       24,
-	},
-	MobGhost: {
-		Type:            MobGhost,
-		Kind:            MobKindRanged,
-		MaxHP:           40,
-		Speed:           80,
-		Damage:          9,
-		AttackCD:        1300 * time.Millisecond,
-		MeleeRange:      28,
-		AggroRange:      320,
-		Size:            24,
-		ShootRange:      300,
-		IdealRange:      180,
-		ProjectileSpeed: 220,
-	},
-	MobBoar: {
-		Type:       MobBoar,
-		Kind:       MobKindMelee,
-		MaxHP:      45,
-		Speed:      130,
-		Damage:     7,
-		AttackCD:   1000 * time.Millisecond,
-		MeleeRange: 32,
-		AggroRange: 200,
-		Size:       26,
-	},
-	MobBear: {
-		Type:       MobBear,
-		Kind:       MobKindMelee,
-		MaxHP:      130,
-		Speed:      105,
-		Damage:     16,
-		AttackCD:   1500 * time.Millisecond,
-		MeleeRange: 40,
-		AggroRange: 240,
-		Size:       36,
-	},
-	MobJaguar: {
-		Type:       MobJaguar,
-		Kind:       MobKindMelee,
-		MaxHP:      60,
-		Speed:      165,
-		Damage:     9,
-		AttackCD:   1000 * time.Millisecond,
-		MeleeRange: 32,
-		AggroRange: 280,
-		Size:       26,
-	},
-	MobBat: {
-		Type:       MobBat,
-		Kind:       MobKindMelee,
-		MaxHP:      16,
-		Speed:      125,
-		Damage:     4,
-		AttackCD:   900 * time.Millisecond,
-		MeleeRange: 28,
-		AggroRange: 230,
-		Size:       18,
-	},
-	MobGolem: {
-		Type:       MobGolem,
-		Kind:       MobKindMelee,
-		MaxHP:      110,
-		Speed:      48,
-		Damage:     15,
-		AttackCD:   1500 * time.Millisecond,
-		MeleeRange: 38,
-		AggroRange: 200,
-		Size:       30,
-	},
+	MobRabbit:     {Type: MobRabbit, Mood: Prey, MaxHP: 8, Speed: 150, AggroRange: 120, Size: 14},
+	MobFowl:       {Type: MobFowl, Mood: Prey, MaxHP: 8, Speed: 120, AggroRange: 90, Size: 16},
+	MobDeer:       {Type: MobDeer, Mood: Prey, MaxHP: 24, Speed: 185, AggroRange: 170, Size: 24},
+	MobWildHorse:  {Type: MobWildHorse, Mood: Prey, MaxHP: 60, Speed: 175, AggroRange: 90, Size: 28},
+	MobAurochs:    {Type: MobAurochs, Mood: Calm, MaxHP: 70, Speed: 110, Damage: 11, AttackCD: 1200 * ms, MeleeRange: 36, AggroRange: 260, Size: 30},
+	MobMammoth:    {Type: MobMammoth, Mood: Calm, MaxHP: 260, Speed: 95, Damage: 28, AttackCD: 1700 * ms, MeleeRange: 56, AggroRange: 320, Size: 52},
+	MobBoar:       {Type: MobBoar, Mood: Calm, MaxHP: 40, Speed: 130, Damage: 7, AttackCD: 1000 * ms, MeleeRange: 32, AggroRange: 240, Size: 26},
+	MobWolf:       {Type: MobWolf, MaxHP: 28, Speed: 125, Damage: 7, AttackCD: 900 * ms, MeleeRange: 30, AggroRange: 210, Size: 22},
+	MobBear:       {Type: MobBear, MaxHP: 120, Speed: 105, Damage: 16, AttackCD: 1500 * ms, MeleeRange: 40, AggroRange: 200, Size: 36},
+	MobJaguar:     {Type: MobJaguar, MaxHP: 55, Speed: 165, Damage: 9, AttackCD: 1000 * ms, MeleeRange: 32, AggroRange: 260, Size: 26, Night: true},
+	MobSabertooth: {Type: MobSabertooth, MaxHP: 95, Speed: 150, Damage: 15, AttackCD: 1200 * ms, MeleeRange: 36, AggroRange: 280, Size: 30, Night: true},
+	MobTiger:      {Type: MobTiger, MaxHP: 85, Speed: 162, Damage: 14, AttackCD: 1100 * ms, MeleeRange: 36, AggroRange: 280, Size: 30, Night: true},
+	MobYeti:       {Type: MobYeti, MaxHP: 140, Speed: 85, Damage: 18, AttackCD: 1200 * ms, MeleeRange: 40, AggroRange: 260, Size: 38, Night: true},
+	MobOgre:       {Type: MobOgre, MaxHP: 200, Speed: 80, Damage: 22, AttackCD: 1500 * ms, MeleeRange: 42, AggroRange: 240, Size: 40, Night: true},
+	MobVampire:    {Type: MobVampire, MaxHP: 70, Speed: 135, Damage: 12, AttackCD: 900 * ms, MeleeRange: 30, AggroRange: 260, Size: 24, Night: true},
+	MobSkeleton: {Type: MobSkeleton, MaxHP: 25, Speed: 60, Damage: 7, AttackCD: 1500 * ms, MeleeRange: 28, AggroRange: 300, Size: 22, Night: true,
+		ShootRange: 320, IdealRange: 200, ProjectileSpeed: 260},
+	MobGhost: {Type: MobGhost, MaxHP: 40, Speed: 80, Damage: 8, AttackCD: 1400 * ms, MeleeRange: 28, AggroRange: 300, Size: 24, Night: true,
+		ShootRange: 300, IdealRange: 180, ProjectileSpeed: 220},
 }
 
-// nightBeast marks the animals that go back to their dens at dawn.
-var nightBeast = map[MobType]bool{MobBoar: true, MobBear: true, MobJaguar: true}
-
-// mobSpecNow returns a mob's stats at this hour: at night they notice players
-// from farther away and hit harder. By day the night animals leave people
-// alone, so nobody wakes up to an attack.
-func (w *World) mobSpecNow(t MobType) MobTypeSpec {
-	s := mobTypes[t]
-	if w.isNight() {
-		s.AggroRange *= 1.4
-		s.Damage += s.Damage * 3 / 10
-	} else if nightBeast[t] {
-		s.AggroRange = 0
-	}
-	return s
-}
-
-// MobTypeSpecs returns every registered mob type in stable ID order.
-// The transport layer uses this to populate Welcome.MobTypes so clients
-// can render mobs without hardcoding stats.
+// MobTypeSpecs returns every kind, by ID.
 func MobTypeSpecs() []MobTypeSpec {
-	out := make([]MobTypeSpec, 0, len(mobTypes))
-	// Stable order by numeric ID. 255 is a conservative upper bound that
-	// will never be exceeded since MobType is uint8 and we stay append-only.
+	var out []MobTypeSpec
 	for id := 1; id <= 255; id++ {
 		if s, ok := mobTypes[MobType(id)]; ok {
 			out = append(out, s)
@@ -249,22 +94,7 @@ func MobTypeSpecs() []MobTypeSpec {
 	return out
 }
 
-// MobSpec looks up a mob's spec. Returns zero value + false if unknown.
-func MobSpec(t MobType) (MobTypeSpec, bool) {
-	s, ok := mobTypes[t]
-	return s, ok
-}
-
-// AggroState is the mob's current high-level AI phase.
-type AggroState uint8
-
-const (
-	MobIdle  AggroState = 0
-	MobChase AggroState = 1
-)
-
-// Mob is a hostile entity tracked by the world. Like players, only the
-// world goroutine mutates these.
+// Mob is a wild creature. Only the world goroutine changes it.
 type Mob struct {
 	ID           uint32
 	Type         MobType
@@ -272,139 +102,93 @@ type Mob struct {
 	OriginX      float64
 	OriginY      float64
 	HP           int16
-	State        AggroState
 	WanderTX     float64
 	WanderTY     float64
 	WanderUntil  time.Time
 	NextAttackAt time.Time
+
+	Angry  time.Time // until then, it fights back
+	Scared time.Time // until then, it keeps running
+	Calmed time.Time // until then, it isn't afraid
+	Fed    int       // times someone fed it
 }
 
-// Player combat tuning lives on the game package because it gates both
-// attack processing and the wire format advertised in Welcome.
 const (
-	PlayerMaxHP    int16         = 100
-	AttackRange    float64       = MineRange // reuse mine reach for UX parity
-	attackRangeSq  float64       = MineRange * MineRange
-	AttackDamage   int16         = 10
-	AttackCooldown time.Duration = 400 * time.Millisecond
+	PlayerMaxHP    int16   = 100
+	AttackRange    float64 = MineRange
+	attackRangeSq  float64 = MineRange * MineRange
+	AttackDamage   int16   = 5
+	AttackCooldown         = 400 * ms
 
-	// ColdDamagePerSecond is the snow-biome damage-over-time applied to a
-	// coatless player (M20). At 3/s, a full-HP player has ~30s in the snow
-	// before dying — enough to dash through, not to settle in.
-	ColdDamagePerSecond float64 = 3.0
+	MobSpawnInterval         = 40   // ticks: 2 s
+	MobSpawnChance   float64 = 0.22 // per chunk in view and below its limit
+	MobPlayerKeepout float64 = 420  // out of sight
+	mobForgetRange   float64 = 2600
 )
 
-// Mob spawning knobs. The spawn tick runs every MobSpawnInterval world
-// ticks. For each chunk currently visible to at least one player that
-// has fewer than MobChunkCap mobs in it, a mob is spawned with
-// MobSpawnChance probability on a random non-solid tile at least
-// MobPlayerKeepout pixels from every connected player.
-const (
-	MobSpawnInterval int     = 40   // 40 × 50ms = 2s
-	MobSpawnChance   float64 = 0.30 // per active, under-cap chunk per interval
-	MobChunkCap      int     = 2
-	MobNightChunkCap int     = 3
-	MobPlayerKeepout float64 = 128.0
-)
-
-// Loot + XP tuning.
-const (
-	LootXPSlime    = 5
-	LootXPWolf     = 10
-	LootXPSkeleton = 12
-	LootXPOgre     = 75
-	LootXPYeti     = 60
-	LootXPVampire  = 40
-	LootXPGhost    = 25
-	LootXPBoar     = 15
-	LootXPBear     = 45
-	LootXPJaguar   = 35
-	LootXPBat      = 6
-	LootXPGolem    = 35
-)
-
-// mobXPTable maps mob type → XP awarded on kill. Mobs absent yield 0.
-var mobXPTable = map[MobType]int{
-	MobSlime:    LootXPSlime,
-	MobWolf:     LootXPWolf,
-	MobSkeleton: LootXPSkeleton,
-	MobOgre:     LootXPOgre,
-	MobYeti:     LootXPYeti,
-	MobVampire:  LootXPVampire,
-	MobGhost:    LootXPGhost,
-	MobBoar:     LootXPBoar,
-	MobBear:     LootXPBear,
-	MobJaguar:   LootXPJaguar,
-	MobBat:      LootXPBat,
-	MobGolem:    LootXPGolem,
+// mobLoot is what each kind leaves.
+var mobLoot = map[MobType][]ItemCount{
+	MobRabbit:     {{ItemMeat, 1}, {ItemHide, 1}},
+	MobFowl:       {{ItemMeat, 1}, {ItemFeather, 3}},
+	MobDeer:       {{ItemMeat, 3}, {ItemHide, 2}, {ItemBone, 1}},
+	MobWildHorse:  {{ItemMeat, 3}, {ItemHide, 2}},
+	MobAurochs:    {{ItemMeat, 5}, {ItemHide, 3}, {ItemBone, 2}},
+	MobMammoth:    {{ItemMeat, 12}, {ItemHide, 6}, {ItemBone, 5}},
+	MobBoar:       {{ItemMeat, 3}, {ItemHide, 1}, {ItemBone, 1}},
+	MobWolf:       {{ItemHide, 2}, {ItemBone, 1}},
+	MobBear:       {{ItemMeat, 5}, {ItemHide, 4}, {ItemBone, 2}},
+	MobJaguar:     {{ItemHide, 3}, {ItemBone, 1}},
+	MobSabertooth: {{ItemHide, 4}, {ItemBone, 4}},
+	MobTiger:      {{ItemHide, 4}, {ItemBone, 4}},
+	MobYeti:       {{ItemHide, 5}, {ItemBone, 2}},
+	MobOgre:       {{ItemBone, 5}, {ItemAmethyst, 1}},
+	MobSkeleton:   {{ItemBone, 3}},
+	MobVampire:    {{ItemBone, 2}, {ItemCloth, 1}},
+	MobGhost:      {{ItemCloth, 1}},
 }
 
-// MobDrop is the (item, count) a mob yields when killed.
-type MobDrop struct {
-	Item  ItemID
-	Count int
-}
-
-// mobLootTable maps a mob type to its drop. Mobs absent from the table
-// yield no loot. 100% drop rate is a deliberate choice — keeps the
-// kill→loot feedback loop tight without RNG variance frustrating players.
-var mobLootTable = map[MobType]MobDrop{
-	MobSlime:    {Item: ItemSlimeGel, Count: 1},
-	MobWolf:     {Item: ItemWolfPelt, Count: 1},
-	MobSkeleton: {Item: ItemBone, Count: 2},
-	MobOgre:     {Item: ItemOgreHeart, Count: 1},
-	// Yeti drops frost hide (sellable + the cold-coat craft input);
-	// vampire + ghost reuse existing loot for now.
-	MobYeti:    {Item: ItemFrostHide, Count: 2},
-	MobVampire: {Item: ItemBone, Count: 3},
-	MobGhost:   {Item: ItemSlimeGel, Count: 2},
-	MobBoar:    {Item: ItemMeat, Count: 1},
-	MobBear:    {Item: ItemMeat, Count: 3},
-	MobJaguar:  {Item: ItemWolfPelt, Count: 2},
-	MobBat:     {Item: ItemCoal, Count: 1},
-	MobGolem:   {Item: ItemStone, Count: 5},
-}
-
-// mobWeight is one entry in a biome's spawn distribution: a mob kind and
-// its relative weight. Weights need not sum to 1 — pickMobType
-// normalizes by the total.
 type mobWeight struct {
 	mob    MobType
 	weight float64
 }
 
-// biomeSpawnTable maps each biome to its weighted spawn list. Original
-// biomes keep their slime/wolf/skeleton/ogre mix; the M20 adventure
-// biomes spawn their own themed mobs (yeti in snow, vampire + ghost in
-// swamp), with a few slimes mixed in as filler.
-var biomeSpawnTable = map[tilemap.Biome][]mobWeight{
-	tilemap.BiomePlains: {{MobSlime, 0.70}, {MobWolf, 0.22}, {MobSkeleton, 0.07}, {MobOgre, 0.01}},
-	tilemap.BiomeForest: {{MobSlime, 0.18}, {MobWolf, 0.70}, {MobSkeleton, 0.10}, {MobOgre, 0.02}},
-	tilemap.BiomeQuarry: {{MobSlime, 0.25}, {MobWolf, 0.05}, {MobSkeleton, 0.65}, {MobOgre, 0.05}},
-	tilemap.BiomeCave:   {{MobSlime, 0.20}, {MobWolf, 0.10}, {MobSkeleton, 0.60}, {MobOgre, 0.10}},
-	tilemap.BiomeSnow:   {{MobSlime, 0.15}, {MobYeti, 0.85}},
-	tilemap.BiomeSwamp:  {{MobSlime, 0.15}, {MobVampire, 0.50}, {MobGhost, 0.35}},
+// daySpawns and nightSpawns say what lives in each biome. MobSabertooth stands
+// for the big cat of the side (see mobFor).
+var daySpawns = map[tilemap.Biome][]mobWeight{
+	tilemap.BiomePlains:      {{MobRabbit, 34}, {MobFowl, 22}, {MobDeer, 14}, {MobAurochs, 14}, {MobWildHorse, 9}, {MobMammoth, 3}, {MobBoar, 4}},
+	tilemap.BiomeForest:      {{MobRabbit, 24}, {MobDeer, 30}, {MobFowl, 16}, {MobBoar, 20}, {MobWolf, 6}, {MobBear, 4}},
+	tilemap.BiomeGreatForest: {{MobDeer, 34}, {MobFowl, 18}, {MobBoar, 22}, {MobWolf, 14}, {MobBear, 12}},
+	tilemap.BiomeQuarry:      {{MobRabbit, 50}, {MobBoar, 25}, {MobWolf, 25}},
+	tilemap.BiomeMountain:    {{MobWolf, 45}, {MobBear, 35}, {MobRabbit, 20}},
+	tilemap.BiomeSnow:        {{MobRabbit, 26}, {MobDeer, 22}, {MobMammoth, 24}, {MobWolf, 28}},
+	tilemap.BiomeIce:         {{MobWolf, 80}, {MobMammoth, 20}},
+	tilemap.BiomeSwamp:       {{MobBoar, 50}, {MobFowl, 40}, {MobBear, 10}},
+	tilemap.BiomeBeach:       {{MobFowl, 100}},
 }
 
-// nightSpawnTable replaces biomeSpawnTable from NightHour to dawn.
-var nightSpawnTable = map[tilemap.Biome][]mobWeight{
-	tilemap.BiomePlains: {{MobWolf, 0.40}, {MobBoar, 0.30}, {MobJaguar, 0.12}, {MobSkeleton, 0.10}, {MobBear, 0.08}},
-	tilemap.BiomeForest: {{MobWolf, 0.35}, {MobJaguar, 0.25}, {MobBear, 0.22}, {MobBoar, 0.13}, {MobOgre, 0.05}},
-	tilemap.BiomeQuarry: {{MobSkeleton, 0.50}, {MobJaguar, 0.20}, {MobBear, 0.15}, {MobOgre, 0.15}},
-	tilemap.BiomeCave:   {{MobSkeleton, 0.50}, {MobOgre, 0.25}, {MobBear, 0.25}},
-	tilemap.BiomeSnow:   {{MobYeti, 0.60}, {MobWolf, 0.40}},
-	tilemap.BiomeSwamp:  {{MobVampire, 0.45}, {MobJaguar, 0.30}, {MobGhost, 0.25}},
+var nightSpawns = map[tilemap.Biome][]mobWeight{
+	tilemap.BiomePlains:      {{MobWolf, 48}, {MobSabertooth, 16}, {MobJaguar, 14}, {MobBoar, 12}, {MobRabbit, 10}},
+	tilemap.BiomeForest:      {{MobWolf, 40}, {MobSabertooth, 18}, {MobBear, 20}, {MobJaguar, 18}, {MobOgre, 4}},
+	tilemap.BiomeGreatForest: {{MobWolf, 34}, {MobBear, 24}, {MobSabertooth, 20}, {MobOgre, 14}, {MobGhost, 8}},
+	tilemap.BiomeQuarry:      {{MobWolf, 40}, {MobSkeleton, 32}, {MobSabertooth, 18}, {MobOgre, 10}},
+	tilemap.BiomeMountain:    {{MobSkeleton, 45}, {MobBear, 30}, {MobOgre, 25}},
+	tilemap.BiomeSnow:        {{MobWolf, 60}, {MobYeti, 40}},
+	tilemap.BiomeIce:         {{MobWolf, 55}, {MobYeti, 45}},
+	tilemap.BiomeSwamp:       {{MobVampire, 34}, {MobGhost, 36}, {MobJaguar, 30}},
+	tilemap.BiomeBeach:       {{MobWolf, 100}},
 }
 
-// pickMobType rolls a mob type from a weighted list. An empty list (unknown
-// biome) falls back to Slime for safety.
+func (w *World) mobFor(t MobType, tx int) MobType {
+	if t == MobSabertooth && w.tmap.SideOf(tx) == tilemap.East {
+		return MobTiger
+	}
+	return t
+}
+
 func pickMobType(list []mobWeight, rng *rand.Rand) MobType {
 	total := 0.0
 	for _, e := range list {
 		total += e.weight
-	}
-	if total <= 0 {
-		return MobSlime
 	}
 	r := rng.Float64() * total
 	for _, e := range list {
@@ -413,35 +197,270 @@ func pickMobType(list []mobWeight, rng *rand.Rand) MobType {
 		}
 		r -= e.weight
 	}
-	return list[len(list)-1].mob
+	return MobNone
 }
 
-// mobRNG is only read by the world goroutine, so it does not need to be
-// concurrent-safe. Keeping it at package scope lets tests swap its seed.
+// mobRNG is only used by the world goroutine.
 var mobRNG = rand.New(rand.NewSource(time.Now().UnixNano()))
 
-// newMob constructs a freshly spawned mob of the given kind at (x, y).
 func newMob(id uint32, t MobType, x, y float64) *Mob {
-	spec := mobTypes[t]
-	return &Mob{
-		ID:      id,
-		Type:    t,
-		X:       x,
-		Y:       y,
-		OriginX: x,
-		OriginY: y,
-		HP:      spec.MaxHP,
-		State:   MobIdle,
+	return &Mob{ID: id, Type: t, X: x, Y: y, OriginX: x, OriginY: y, HP: mobTypes[t].MaxHP}
+}
+
+func (w *World) addMob(t MobType, x, y float64) *Mob {
+	w.nextMobID++
+	m := newMob(w.nextMobID, t, x, y)
+	w.mobs[m.ID] = m
+	return m
+}
+
+func (m *Mob) pickWanderTarget(now time.Time) {
+	angle := mobRNG.Float64() * 2 * math.Pi
+	dist := 32 + mobRNG.Float64()*96
+	m.WanderTX = m.OriginX + math.Cos(angle)*dist
+	m.WanderTY = m.OriginY + math.Sin(angle)*dist
+	m.WanderUntil = now.Add(time.Duration(1200+mobRNG.Intn(3000)) * ms)
+}
+
+// trySpawnMobs fills the chunks around the players, out of their sight.
+func (w *World) trySpawnMobs() {
+	const chunkPx = tilemap.ChunkSize * tilemap.TileSize
+	active := map[tilemap.ChunkKey]bool{}
+	for _, p := range w.players {
+		pcx, pcy := int(p.X)/chunkPx, int(p.Y)/chunkPx
+		for cy := pcy - VisRadius; cy <= pcy+VisRadius; cy++ {
+			for cx := pcx - VisRadius; cx <= pcx+VisRadius; cx++ {
+				if w.tmap.HasChunk(cx, cy) {
+					active[tilemap.ChunkKey{CX: cx, CY: cy}] = true
+				}
+			}
+		}
+	}
+	night := w.isNight()
+	per := map[tilemap.ChunkKey]int{}
+	for id, m := range w.mobs {
+		// Those far from everyone are forgotten, and by day the beasts of the
+		// night go home when nobody is looking.
+		gone, seen := true, false
+		for _, p := range w.players {
+			gone = gone && !near(p.X, p.Y, m.X, m.Y, mobForgetRange)
+			seen = seen || near(p.X, p.Y, m.X, m.Y, 700)
+		}
+		if gone || !night && mobTypes[m.Type].Night && !seen {
+			delete(w.mobs, id)
+			continue
+		}
+		per[tilemap.ChunkKey{CX: int(m.X) / chunkPx, CY: int(m.Y) / chunkPx}]++
+	}
+	table, limit, chance := daySpawns, 2, MobSpawnChance
+	if night {
+		table, limit, chance = nightSpawns, 3, MobSpawnChance*(1+1.4*w.nightFactor())
+	}
+	for key := range active {
+		if per[key] >= limit || mobRNG.Float64() >= chance {
+			continue
+		}
+		for tries := 0; tries < 8; tries++ {
+			tx, ty := key.CX*tilemap.ChunkSize+mobRNG.Intn(tilemap.ChunkSize), key.CY*tilemap.ChunkSize+mobRNG.Intn(tilemap.ChunkSize)
+			x, y := tileCenter(tx, ty)
+			if tilemap.SolidAt(w.tmap, x, y, 40, 40) || w.zoneAt(tx, ty) != nil || w.byFire(x, y) {
+				continue
+			}
+			close := false
+			for _, p := range w.players {
+				close = close || near(p.X, p.Y, x, y, MobPlayerKeepout)
+			}
+			if t := pickMobType(table[w.tmap.BiomeAt(tx, ty)], mobRNG); !close && t != MobNone {
+				w.addMob(w.mobFor(t, tx), x, y)
+				break
+			}
+		}
 	}
 }
 
-// pickWanderTarget chooses a new idle destination within 32-96 px of the
-// mob's spawn point. Staying anchored to OriginX/Y keeps wandering
-// reasonable even after getting pushed around by collisions.
-func (m *Mob) pickWanderTarget(now time.Time) {
-	angle := mobRNG.Float64() * 2 * math.Pi
-	dist := 32 + mobRNG.Float64()*64
-	m.WanderTX = m.OriginX + math.Cos(angle)*dist
-	m.WanderTY = m.OriginY + math.Sin(angle)*dist
-	m.WanderUntil = now.Add(time.Duration(800+mobRNG.Intn(1200)) * time.Millisecond)
+// targetOf returns the closest player a creature cares about: one to hunt or
+// to run from, depending on its mood.
+func (w *World) targetOf(m *Mob, spec *MobTypeSpec, now time.Time) *Player {
+	reach := spec.AggroRange
+	night := w.isNight()
+	switch {
+	case now.Before(m.Angry), now.Before(m.Scared):
+		reach = 480
+	case spec.Mood == Calm, spec.Night && !night, now.Before(m.Calmed):
+		return nil
+	case spec.Mood == Hunter && night:
+		reach *= 1.4
+	case spec.Mood == Hunter:
+		reach *= 0.75
+	}
+	var found *Player
+	for _, p := range w.players {
+		if p.HP <= 0 || p.Sleep == SleepBed || p.aboard() {
+			continue
+		}
+		r := reach
+		if spec.Mood == Hunter {
+			if w.inSafeZone(p.X, p.Y) || w.byFire(p.X, p.Y) {
+				continue
+			}
+			if w.torch(p) {
+				r *= 0.6
+			}
+		}
+		if best := dist(p.X, p.Y, m.X, m.Y); best < r {
+			reach, found = best, p
+			if spec.Mood == Hunter && w.torch(p) {
+				reach = best / 0.6
+			}
+		}
+	}
+	return found
+}
+
+func dist(ax, ay, bx, by float64) float64 { return math.Hypot(ax-bx, ay-by) }
+
+// tickMobs runs every creature for one tick.
+func (w *World) tickMobs(dt float64, now time.Time) {
+	night := w.isNight()
+	for _, m := range w.mobs {
+		spec := mobTypes[m.Type]
+		if night && spec.Mood == Hunter {
+			spec.Damage += spec.Damage / 5
+		}
+		if p := w.targetOf(m, &spec, now); p != nil {
+			dx, dy := p.X-m.X, p.Y-m.Y
+			d := math.Max(1, math.Hypot(dx, dy))
+			switch {
+			case spec.Mood == Prey:
+				w.flee(m, spec, -dx/d, -dy/d, dt)
+				m.OriginX, m.OriginY = m.X, m.Y
+			case spec.ShootRange > 0:
+				w.tickRangedMob(m, spec, p, dx, dy, d, dt, now)
+			default:
+				w.tickMeleeMob(m, spec, p, dx, dy, d, dt, now)
+			}
+			continue
+		}
+		if m.WanderUntil.IsZero() || now.After(m.WanderUntil) {
+			m.pickWanderTarget(now)
+		}
+		dx, dy := m.WanderTX-m.X, m.WanderTY-m.Y
+		if d := math.Hypot(dx, dy); d > 4 {
+			step := math.Min(d, spec.Speed*dt*0.4)
+			w.moveMob(m, spec, dx/d*step, dy/d*step)
+		}
+	}
+}
+
+// flee runs in a direction, turning if something is in the way.
+func (w *World) flee(m *Mob, spec MobTypeSpec, ux, uy, dt float64) {
+	step := spec.Speed * dt
+	x, y := m.X, m.Y
+	for _, a := range [...]float64{0, 0.9, -0.9, 1.7, -1.7} {
+		c, s := math.Cos(a), math.Sin(a)
+		w.moveMob(m, spec, (ux*c-uy*s)*step, (ux*s+uy*c)*step)
+		if dist(m.X, m.Y, x, y) > step*0.6 {
+			return
+		}
+	}
+}
+
+// moveMob moves a creature, keeping it out of camps, homes and firelight.
+func (w *World) moveMob(m *Mob, spec MobTypeSpec, dx, dy float64) {
+	x, y := tilemap.Move(w.tmap, m.X, m.Y, spec.Size, spec.Size, dx, dy)
+	if w.inSafeZone(x, y) && !w.inSafeZone(m.X, m.Y) {
+		return
+	}
+	if spec.Mood == Hunter && w.byFire(x, y) {
+		if !w.byFire(m.X, m.Y) {
+			return
+		}
+		// Someone lit a fire next to it: away from the players.
+		for _, p := range w.players {
+			if near(p.X, p.Y, m.X, m.Y, 2*FireRadius) {
+				d := math.Max(1, dist(p.X, p.Y, m.X, m.Y))
+				step := spec.Speed * dt50
+				x, y = tilemap.Move(w.tmap, m.X, m.Y, spec.Size, spec.Size, (m.X-p.X)/d*step, (m.Y-p.Y)/d*step)
+				break
+			}
+		}
+	}
+	m.X, m.Y = x, y
+}
+
+const dt50 = 0.05
+
+// hurtMob applies a player's blow or arrow.
+func (w *World) hurtMob(p *Player, m *Mob, damage int16, now time.Time) {
+	m.HP -= damage
+	if mobTypes[m.Type].Mood == Prey {
+		m.Scared = now.Add(5 * time.Second)
+	} else {
+		m.Angry = now.Add(12 * time.Second)
+	}
+	if m.HP > 0 {
+		return
+	}
+	delete(w.mobs, m.ID)
+	for i, l := range mobLoot[m.Type] {
+		w.dropOnGround(l.Item, l.Count, m.X+float64(i*14-10), m.Y+float64(i%2*8))
+	}
+	if mobTypes[m.Type].Mood != Hunter {
+		w.did(p, didPrey, 1)
+	}
+}
+
+// --- Taming ---
+
+// tamed is what a creature becomes, what it eats and how often it must be fed.
+var tamed = map[MobType]struct {
+	Becomes, Eats ItemID
+	Times         int
+	Know          KnowID
+}{
+	MobFowl:      {ItemChicken, ItemWheatSeed, 3, KnowTaming},
+	MobAurochs:   {ItemCow, ItemWheat, 5, KnowTaming},
+	MobWildHorse: {ItemHorse, ItemWheat, 6, KnowRiding},
+}
+
+// tryFeed offers food to a wild animal on a tile. Reports whether there was
+// one.
+func (w *World) tryFeed(p *Player, tx, ty int, now time.Time) bool {
+	cx, cy := tileCenter(tx, ty)
+	for id, m := range w.mobs {
+		t, ok := tamed[m.Type]
+		if !ok || !near(m.X, m.Y, cx, cy, 34) {
+			continue
+		}
+		if !p.knows(t.Know) {
+			w.sendSysMsg(p, "Ele olha desconfiado para você. Falta aprender: "+knowByID[t.Know].Name+".")
+			return true
+		}
+		if p.Inventory[t.Eats] < 1 {
+			w.sendSysMsg(p, "Para ganhar a confiança dele, ofereça "+tameFood[t.Eats]+".")
+			return true
+		}
+		p.take(t.Eats, 1)
+		m.Fed++
+		m.Scared, m.Angry = time.Time{}, time.Time{}
+		m.Calmed = now.Add(20 * time.Second)
+		if m.Fed >= t.Times {
+			delete(w.mobs, id)
+			w.give(p, t.Becomes, 1)
+			w.did(p, didTame, 1)
+			w.sendSysMsg(p, tameNews[t.Becomes])
+		} else {
+			w.sendSysMsg(p, "Ele come da sua mão e chega mais perto.")
+		}
+		w.sendInventory(p)
+		return true
+	}
+	return false
+}
+
+var tameFood = map[ItemID]string{ItemWheatSeed: "grãos", ItemWheat: "trigo"}
+var tameNews = map[ItemID]string{
+	ItemChicken: "A galinha agora confia em você. Solte no seu terreno para ter ovos.",
+	ItemCow:     "O auroque agora confia em você. Solte no seu terreno para ter leite.",
+	ItemHorse:   "O cavalo deixou você montar! Aperte M para subir e descer.",
 }

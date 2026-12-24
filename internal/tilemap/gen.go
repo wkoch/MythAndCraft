@@ -1,199 +1,238 @@
 package tilemap
 
-// Generator produces chunk contents deterministically from a seed.
-// Biome-driven generation:
-//   - A coarse fBm noise field picks one of four biomes per tile:
-//     planície (plains), floresta (forest), pedreira (quarry), caverna (cave).
-//   - Each biome carries its own base tile + resource-spawn rates, so
-//     crossing a biome border visibly changes what you mine and walk on.
-//   - A small spawn clearing is still forced to grass so the player
-//     never lands inside a rock field regardless of local biome.
+import "math"
+
+// Generator draws the world from a seed: two continents, West and East, with
+// sea between them and a frozen pass joining them in the far north. The north
+// is cold and the south is warm. Every function here is pure, so any tile can
+// be asked for in any order.
 type Generator struct {
-	seed       int64
-	clearingTX int
-	clearingTY int
-	clearingR2 int
+	seed int64
+	w, h int // tiles
 }
 
-// NewGenerator builds a generator. The clearing is a radius (in tiles)
-// around (clearingTX, clearingTY) that is forced to be grass so the
-// player never spawns inside an obstacle.
-func NewGenerator(seed int64, clearingTX, clearingTY, clearingRadius int) *Generator {
-	return &Generator{
-		seed:       seed,
-		clearingTX: clearingTX,
-		clearingTY: clearingTY,
-		clearingR2: clearingRadius * clearingRadius,
+func NewGenerator(seed int64, w, h int) *Generator { return &Generator{seed: seed, w: w, h: h} }
+
+// Side is one of the two halves of the world. Stable on the wire.
+type Side uint8
+
+const (
+	West Side = iota
+	East
+	Sides
+)
+
+// SideOf returns the half of the world a column belongs to.
+func (g *Generator) SideOf(tx int) Side {
+	if tx < g.w/2 {
+		return West
 	}
+	return East
 }
 
-// hash mixes the seed with global tile coordinates. Same shape as
-// cellHash in noise.go, kept as a separate uint32 hot path for the
-// per-tile scatter probabilities (no float conversion needed).
-func (g *Generator) hash(x, y int) uint32 {
-	h := uint32(g.seed)
+// Camp returns the middle of the clan's camp of a side.
+func (g *Generator) Camp(s Side) (tx, ty int) { return g.w/4 + int(s)*g.w/2, g.h * 11 / 20 }
+
+// Biome identifies a region with its own ground and resources.
+type Biome uint8
+
+const (
+	BiomePlains Biome = iota
+	BiomeForest
+	BiomeQuarry   // rocky hills: flint, copper, tin
+	BiomeMountain // iron, coal
+	BiomeSnow
+	BiomeSwamp
+	BiomeGreatForest // home of the forest people
+	BiomeBeach
+	BiomeIce // the pass
+	BiomeSea
+)
+
+// scatter is something that stands on one in every N tiles of a biome.
+type scatter struct {
+	tile Tile
+	n    uint32
+}
+
+type biomeSpec struct {
+	base Tile
+	on   []scatter // tried in order
+}
+
+var biomeSpecs = [...]biomeSpec{
+	BiomePlains: {TileGrass, []scatter{{TileTree, 60}, {TileTallGrass, 15}, {TilePebbles, 75}, {TileTwigs, 60}, {TileBush, 110},
+		{TileWildGrain, 100}, {TileHerb, 170}, {TileFlint, 220}, {TileRock, 220}, {TileDirt, 45}}},
+	BiomeForest: {TileGrass, []scatter{{TileTree, 8}, {TileTwigs, 28}, {TileTallGrass, 40}, {TileBush, 60}, {TileMushroom, 90},
+		{TileHerb, 80}, {TilePebbles, 110}, {TileRock, 120}, {TileDirt, 30}}},
+	BiomeQuarry: {TileStone, []scatter{{TileRock, 11}, {TileCopperOre, 70}, {TileTinOre, 140}, {TileCoal, 120}, {TilePebbles, 20},
+		{TileFlint, 40}, {TileTree, 200}, {TileTallGrass, 60}, {TileDirt, 60}}},
+	BiomeMountain: {TileCave, []scatter{{TileRock, 7}, {TileIronOre, 60}, {TileCoal, 60}, {TileTinOre, 90}, {TileCopperOre, 140},
+		{TileGoldOre, 420}, {TileAmethyst, 700}, {TilePebbles, 25}, {TileFlint, 60}}},
+	BiomeSnow:        {TileSnow, []scatter{{TileTree, 18}, {TileTwigs, 60}, {TileRock, 80}, {TilePebbles, 110}, {TileBush, 260}}},
+	BiomeSwamp:       {TileSwamp, []scatter{{TileTree, 16}, {TileClay, 40}, {TileTallGrass, 24}, {TileHerb, 55}, {TileMushroom, 80}, {TileTwigs, 70}, {TileRock, 160}}},
+	BiomeGreatForest: {TileGrass, []scatter{{TileTree, 5}, {TileMushroom, 45}, {TileHerb, 45}, {TileTwigs, 24}, {TileBush, 70}, {TileTallGrass, 40}}},
+	BiomeBeach:       {TileSand, []scatter{{TileClay, 16}, {TilePebbles, 45}, {TileTwigs, 70}, {TileRock, 200}}},
+	BiomeIce:         {TileIce, []scatter{{TileRock, 45}, {TileSnow, 5}}},
+	BiomeSea:         {TileWater, nil},
+}
+
+// hash mixes the seed with tile coordinates and a salt.
+func (g *Generator) hash(x, y int, salt uint32) uint32 {
+	h := uint32(g.seed) ^ salt*0x9e3779b9
 	h ^= uint32(x) * 2654435761
-	h ^= uint32(y) * 40503
+	h ^= h >> 15
+	h += uint32(y) * 0x85ebca6b
 	h ^= h >> 13
 	h *= 0x5bd1e995
 	h ^= h >> 15
 	return h
 }
 
-// Biome identifies a region with distinct base tile + resource rates.
-type Biome uint8
+func (g *Generator) noise(salt int64, tx, ty int, size float64, octaves int) float64 {
+	return fbm(g.seed+salt, float64(tx)/size, float64(ty)/size, octaves) - 0.5
+}
 
+// Shape of the land, as fractions of the map.
 const (
-	BiomePlains Biome = iota
-	BiomeForest
-	BiomeQuarry
-	BiomeCave
-	// Adventure biomes (M20). Snow sits at the cold (high-noise) end and
-	// applies a cold DoT to coatless players; swamp at the low end.
-	BiomeSnow
-	BiomeSwamp
+	landY, landRX, landRY = 0.53, 0.205, 0.43
+	passY, passH          = 0.082, 0.036
+	passFrom, passTo      = 0.19, 0.81
+	shallowDepth          = 0.05
+	beachWidth            = 0.012
 )
 
-// biomeSpec defines how a biome populates a tile. trees/rocks/dirt are
-// 1-in-N rates — 0 disables that feature entirely. The generator tests
-// rates in order (trees > rocks > dirt), so the first match wins and
-// everything else becomes base.
-type biomeSpec struct {
-	base  Tile
-	trees uint32
-	rocks uint32
-	dirt  uint32
+// height says how far inside the land a tile is: above 0 is land, below is
+// sea. pass is true where the only land is the frozen pass.
+func (g *Generator) height(tx, ty int) (v float64, pass bool) {
+	u, w := float64(tx)/float64(g.w), float64(ty)/float64(g.h)
+	coast := g.noise(1, tx, ty, 90, 5)
+	cx := 0.25 + 0.5*float64(g.SideOf(tx))
+	land := 1 - math.Hypot((u-cx)/landRX, (w-landY)/landRY) + coast*0.75
+	land -= math.Max(0, 1-math.Abs(u-0.5)/0.05) * 0.6 // always sea in the middle
+	bend := g.noise(7, tx, 0, 260, 3) * 0.16
+	ice := 1 - math.Abs(w-passY-bend)/passH + coast*1.6
+	ice = math.Min(ice, math.Min(u-passFrom, passTo-u)*14) + coast*0.5
+	if ice > land && land < 0.03 {
+		return ice * 0.3, ice > 0
+	}
+	return land, false
 }
 
-// Tuned so plains and forests feel open-to-lush, quarries feel rocky
-// without being impassable, and caves feel dense but still crossable
-// (solid density well under the 2-D percolation threshold).
-var biomeSpecs = [...]biomeSpec{
-	BiomePlains: {base: TileGrass, trees: 100, rocks: 200, dirt: 40},
-	BiomeForest: {base: TileGrass, trees: 6, rocks: 90, dirt: 25},
-	BiomeQuarry: {base: TileStone, trees: 250, rocks: 7, dirt: 60},
-	BiomeCave:   {base: TileDirt, trees: 0, rocks: 5, dirt: 0},
-	// Snow: scattered pines (trees) + ice boulders (rocks) on snow floor.
-	BiomeSnow: {base: TileSnow, trees: 40, rocks: 80, dirt: 0},
-	// Swamp: dense dead trees + occasional rocks on murky floor.
-	BiomeSwamp: {base: TileSwamp, trees: 18, rocks: 140, dirt: 0},
+// campGap returns how far a tile is from its side's camp.
+func (g *Generator) campGap(tx, ty int) (dx, dy int, d float64) {
+	cx, cy := g.Camp(g.SideOf(tx))
+	dx, dy = tx-cx, ty-cy
+	return dx, dy, math.Hypot(float64(dx), float64(dy))
 }
 
-// biomeNoiseFreq sets how large biome blobs are, in tiles per noise
-// cell. 1/96 ≈ one biome cell per 3 chunks — big enough to feel like
-// a region, small enough that a short walk crosses a boundary.
-const biomeNoiseFreq = 1.0 / 96.0
+// Near every camp there are always a pond, a rocky field and a wood, whatever
+// the seed: nobody starts without what they need.
+func near(dx, dy, x, y, r int) bool { dx, dy = dx-x, dy-y; return dx*dx+dy*dy <= r*r }
 
-// biomeOctaves controls how much small-scale wobble the biome borders
-// have. 3 is enough to avoid perfectly circular blobs without making
-// the transitions noisy.
-const biomeOctaves = 3
+const campClear = 15 // tiles around a camp with nothing on them
 
-// BiomeAt returns the biome that would be generated at world-tile
-// coordinates (tx, ty). Exposed for future UI/debug uses (minimap
-// colouring, biome labels). Pure function of seed + coords.
+// BiomeAt returns the biome of a tile.
 func (g *Generator) BiomeAt(tx, ty int) Biome {
-	// fBm here lands in ~[0.33, 0.83] (empirically), so thresholds are
-	// tuned to that band rather than a full [0,1]: swamp at the low end,
-	// snow at the high end, the four original biomes in between.
-	n := fbm(g.seed, float64(tx)*biomeNoiseFreq, float64(ty)*biomeNoiseFreq, biomeOctaves)
+	v, pass := g.height(tx, ty)
 	switch {
-	case n < 0.43:
-		return BiomeSwamp
-	case n < 0.49:
-		return BiomeCave
-	case n < 0.55:
-		return BiomeQuarry
-	case n < 0.62:
-		return BiomePlains
-	case n < 0.70:
-		return BiomeForest
-	default:
-		return BiomeSnow
+	case pass:
+		return BiomeIce
+	case v <= 0:
+		return BiomeSea
 	}
+	dx, dy, d := g.campGap(tx, ty)
+	if d < 80 {
+		switch {
+		case near(dx, dy, -36, -8, 9+int(g.hash(tx, ty, 9)%2)):
+			return BiomeQuarry
+		case near(dx, dy, 6, -38, 15+int(g.hash(tx, ty, 9)%2)):
+			return BiomeForest
+		case d < 45:
+			return BiomePlains
+		}
+	}
+	lat := float64(ty)/float64(g.h) + g.noise(2, tx, ty, 80, 3)*0.22
+	if v < beachWidth && lat > 0.2 {
+		return BiomeBeach
+	}
+	rise := g.noise(3, tx, ty, 100, 4)
+	wet := g.noise(4, tx, ty, 120, 4)
+	switch {
+	case rise > 0.16 && d > 110:
+		return BiomeMountain
+	case lat < 0.23:
+		return BiomeSnow
+	case rise > 0.09:
+		return BiomeQuarry
+	case lat > 0.72 && wet > 0.06:
+		return BiomeSwamp
+	case wet > 0.15 && d > 110:
+		return BiomeGreatForest
+	case wet > 0.01:
+		return BiomeForest
+	}
+	return BiomePlains
 }
 
-// Lake tuning. Lakes come from their own noise field, so they cut across
-// biome borders instead of following them. Tiles above lakeWaterLevel are
-// water; the band just below it is a sandy shore.
-const (
-	lakeNoiseFreq   = 1.0 / 28.0
-	lakeOctaves     = 2
-	lakeSeedOffset  = 77003
-	lakeWaterLevel  = 0.74
-	lakeShoreLevel  = 0.70
-	lakeTownKeepout = 60 // tiles around spawn kept dry (town, houses, farms)
-)
-
-// lakeAt returns TileWater or TileSand when (tx, ty) belongs to a lake or
-// its shore, else (0, false). Rocky biomes stay dry, and in the snow the shore
-// is snow too.
-func (g *Generator) lakeAt(tx, ty int, b Biome) (Tile, bool) {
-	if b != BiomePlains && b != BiomeForest && b != BiomeSwamp && b != BiomeSnow {
+// lake returns the water or shore of a lake.
+func (g *Generator) lake(tx, ty int, b Biome) (Tile, bool) {
+	dx, dy, d := g.campGap(tx, ty)
+	if d < 45 {
+		wob := g.noise(6, tx, ty, 7, 2) * 5
+		switch r := math.Hypot(float64(dx-31), float64(dy-9)*1.25) + wob; {
+		case r < 8:
+			return TileWater, true
+		case r < 10.5:
+			return TileSand, true
+		}
 		return 0, false
 	}
-	dx, dy := tx-g.clearingTX, ty-g.clearingTY
-	if dx*dx+dy*dy <= lakeTownKeepout*lakeTownKeepout {
+	if b == BiomeQuarry || b == BiomeMountain || b == BiomeIce || b == BiomeBeach {
 		return 0, false
 	}
-	n := fbm(g.seed+lakeSeedOffset, float64(tx)*lakeNoiseFreq, float64(ty)*lakeNoiseFreq, lakeOctaves)
-	switch {
-	case n >= lakeWaterLevel:
+	switch n := g.noise(5, tx, ty, 30, 2); {
+	case n > 0.25:
 		return TileWater, true
-	case n >= lakeShoreLevel && b != BiomeSnow:
+	case n > 0.215 && b != BiomeSnow:
 		return TileSand, true
 	}
 	return 0, false
 }
 
-func (g *Generator) inClearing(tx, ty int) bool {
-	dx, dy := tx-g.clearingTX, ty-g.clearingTY
-	return dx*dx+dy*dy <= g.clearingR2
-}
-
-// GroundAt returns the bare walkable floor at (tx, ty): what is left once a
-// tree, rock or structure on that tile is removed. Never solid.
+// GroundAt returns the bare floor of a tile: what is left once whatever stands
+// on it is taken. It is water only in the sea and in lakes.
 func (g *Generator) GroundAt(tx, ty int) Tile {
-	if g.inClearing(tx, ty) {
-		return TileGrass
-	}
 	b := g.BiomeAt(tx, ty)
-	if _, ok := g.lakeAt(tx, ty, b); ok {
-		return TileSand
+	if b == BiomeSea {
+		if v, _ := g.height(tx, ty); v < -shallowDepth || tx < 3 || ty < 3 || tx >= g.w-3 || ty >= g.h-3 {
+			return TileDeep
+		}
+		return TileWater
+	}
+	if t, ok := g.lake(tx, ty, b); ok {
+		return t
 	}
 	return biomeSpecs[b].base
 }
 
-// TileAt returns the generated tile at world-tile (tx, ty). Pure function
-// of seed + coords.
+// TileAt returns the original tile at (tx, ty).
 func (g *Generator) TileAt(tx, ty int) Tile {
-	if g.inClearing(tx, ty) {
+	ground := g.GroundAt(tx, ty)
+	if ground == TileWater || ground == TileDeep {
+		return ground
+	}
+	if _, _, d := g.campGap(tx, ty); d <= campClear {
 		return TileGrass
 	}
-	b := g.BiomeAt(tx, ty)
-	if t, ok := g.lakeAt(tx, ty, b); ok {
-		return t
+	on := biomeSpecs[g.BiomeAt(tx, ty)].on
+	if ground == TileSand {
+		on = biomeSpecs[BiomeBeach].on
 	}
-	spec := biomeSpecs[b]
-	// One 32-bit hash shared across three scatter channels via disjoint
-	// bit-shifts. Cheap and keeps the rolls independent enough for scatter
-	// purposes.
-	h := g.hash(tx, ty)
-	switch {
-	case spec.trees > 0 && h%spec.trees == 0:
-		return TileTree
-	case spec.rocks > 0 && (h>>11)%spec.rocks == 0:
-		return TileRock
-	case spec.dirt > 0 && (h>>21)%spec.dirt == 0:
-		return TileDirt
-	}
-	return spec.base
-}
-
-func (g *Generator) Generate(c *Chunk) {
-	for ly := 0; ly < ChunkSize; ly++ {
-		for lx := 0; lx < ChunkSize; lx++ {
-			c.Set(lx, ly, g.TileAt(c.CX*ChunkSize+lx, c.CY*ChunkSize+ly))
+	for i, s := range on {
+		if g.hash(tx, ty, uint32(i+1))%s.n == 0 {
+			return s.tile
 		}
 	}
+	return ground
 }

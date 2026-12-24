@@ -1,0 +1,844 @@
+package game
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"math"
+	"sync"
+	"time"
+
+	"github.com/wkoch/MythAndCraft/internal/proto"
+	"github.com/wkoch/MythAndCraft/internal/store"
+	"github.com/wkoch/MythAndCraft/internal/tilemap"
+)
+
+// World is the authoritative simulation. Only its own goroutine touches it.
+type World struct {
+	cfg       Config
+	tmap      *tilemap.Map
+	commands  chan command
+	players   map[string]*Player
+	nextID    int
+	tickCount uint64
+
+	// Calendar and weather (day.go, weather.go). clock counts ticks from the
+	// midnight before day 1 and is saved, so the date survives restarts.
+	clock        uint64
+	weather      Weather
+	weatherUntil uint64
+	bolts        []bolt
+
+	persister *Persister
+
+	mobs      map[uint32]*Mob
+	nextMobID uint32
+
+	ground       map[uint32]*GroundItem
+	nextGroundID uint32
+
+	projectiles      map[uint32]*Projectile
+	nextProjectileID uint32
+
+	containers map[ContainerKey]*Container
+	crops      map[CropKey]*Crop
+
+	animals      map[uint32]*Animal
+	nextAnimalID uint32
+
+	zones    []*Zone
+	homes    map[int]*Home
+	nextHome int
+	clans    [tilemap.Sides]Clan
+	npcs     []*NPC
+
+	fires   map[[2]int]*Campfire
+	regrow  map[[2]int]growth
+	bundles map[[2]int]*Bundle
+	stalls  map[[2]int]*Stall
+
+	overview func() string
+}
+
+func NewWorld(cfg Config) *World {
+	w := &World{
+		cfg:          cfg,
+		clock:        (DawnHour + 1) * HourTicks,
+		weatherUntil: 14 * HourTicks,
+		tmap:         tilemap.NewMap(cfg.MapCW, cfg.MapCH, cfg.Seed),
+		commands:     make(chan command, 256),
+		players:      make(map[string]*Player),
+		mobs:         make(map[uint32]*Mob),
+		ground:       make(map[uint32]*GroundItem),
+		projectiles:  make(map[uint32]*Projectile),
+		containers:   make(map[ContainerKey]*Container),
+		crops:        make(map[CropKey]*Crop),
+		animals:      make(map[uint32]*Animal),
+		homes:        make(map[int]*Home),
+		nextHome:     100, // the first ones are the clans'
+		fires:        make(map[[2]int]*Campfire),
+		regrow:       make(map[[2]int]growth),
+		bundles:      make(map[[2]int]*Bundle),
+		stalls:       make(map[[2]int]*Stall),
+	}
+	w.overview = sync.OnceValue(w.drawOverview)
+	w.setupClans()
+	return w
+}
+
+// Restore puts back one of the small things saved by World.save. Call before
+// Open, after the map's overrides.
+func (w *World) Restore(kind, id, data string) error {
+	var at [2]int
+	if _, err := fmt.Sscanf(id, "%d,%d", &at[0], &at[1]); err != nil && kind != "home" && kind != "clan" {
+		return fmt.Errorf("bad place %q", id)
+	}
+	read := func(v any) error { return json.Unmarshal([]byte(data), v) }
+	switch kind {
+	case "fire":
+		f := &Campfire{}
+		w.fires[at] = f
+		return read(f)
+	case "grow":
+		var g growth
+		err := read(&g)
+		w.regrow[at] = g
+		return err
+	case "bundle":
+		b := &Bundle{}
+		w.bundles[at] = b
+		return read(b)
+	case "stall":
+		s := &Stall{}
+		w.stalls[at] = s
+		return read(s)
+	case "home":
+		h := &Home{}
+		if err := read(h); err != nil {
+			return err
+		}
+		if h.Level < 1 || h.Level >= len(homeSpecs) {
+			return fmt.Errorf("level %d", h.Level)
+		}
+		h.zone = h.land()
+		w.homes[h.ID] = h
+		w.zones = append(w.zones, h.zone)
+		w.nextHome = max(w.nextHome, h.ID+1)
+	case "clan":
+		var saved Clan
+		var s int
+		if err := read(&saved); err != nil {
+			return err
+		}
+		if _, err := fmt.Sscan(id, &s); err != nil || s < 0 || s >= len(w.clans) {
+			return fmt.Errorf("bad clan %q", id)
+		}
+		w.clans[s].Known = saved.Known
+		if saved.Shelf != nil {
+			w.clans[s].Shelf = saved.Shelf
+		}
+	}
+	return nil
+}
+
+// Open finishes the setup, once everything saved is back. Call before Run.
+func (w *World) Open() { w.settleClans() }
+
+// JoinParams describes the identity and restored state for a new player.
+type JoinParams struct {
+	Name      string
+	Look      string // "" = not chosen yet
+	HasSaved  bool
+	X, Y      float64
+	Inventory map[ItemID]int
+	Life      string // JSON of Life
+	Energy    int
+	Day       int // calendar day of the save
+	SleptDay  int // last day whose night was slept
+}
+
+type joinCmd struct {
+	params JoinParams
+	resp   chan *Player
+}
+
+func (c joinCmd) apply(w *World) {
+	w.nextID++
+	id := fmt.Sprintf("p%d", w.nextID)
+	p := &Player{
+		ID: id, Name: c.params.Name, Look: c.params.Look,
+		W: PlayerSize, H: PlayerSize, Speed: w.cfg.Speed,
+		Outbound:  make(chan []byte, 64),
+		Inventory: make(map[ItemID]int),
+		ToolWear:  make(map[ItemID]int16),
+		Sent:      make(map[tilemap.ChunkKey]struct{}),
+	}
+	if !ValidLook(p.Look) {
+		seed := p.Name
+		if seed == "" {
+			seed = fmt.Sprint(id, time.Now().UnixNano())
+		}
+		p.Look = DefaultLook(seed)
+	}
+	if c.params.Life != "" {
+		if err := json.Unmarshal([]byte(c.params.Life), &p.Life); err != nil {
+			log.Printf("world: life of %q: %v", p.Name, err)
+		}
+	}
+	p.Life.Side = min(p.Life.Side, tilemap.East)
+	p.X, p.Y = w.campSpot(p.Life.Side)
+	p.HP = p.MaxHP()
+	p.SleptDay = c.params.SleptDay
+	if c.params.HasSaved && p.Life.Began {
+		p.X, p.Y = c.params.X, c.params.Y
+		for k, v := range c.params.Inventory {
+			if v > 0 {
+				p.Inventory[k] = v
+			}
+		}
+		tx, ty := p.tile()
+		if t := w.tmap.GetTile(tx, ty); t.IsWater() && w.tmap.InBounds(tx, ty) { // left aboard
+			for _, v := range vehicleTypes {
+				if v.Goes == OnShallow && t == tilemap.TileWater || v.Goes == OnSea {
+					if p.Inventory[v.Item] > 0 {
+						p.Vehicle = v.Type
+					}
+				}
+			}
+		}
+		if !p.aboard() {
+			p.X, p.Y = w.freeSpotNear(p.X, p.Y)
+		}
+		// Energy continues from the save, plus some rest for each night away.
+		away := max(0, w.Day()-c.params.Day)
+		p.HP = int16(min(int(p.HP), max(1, c.params.Energy)+away*int(p.HP)*GroundRestPct/100))
+		if away > 0 && w.isNight() {
+			p.SleptDay = w.Day() // arriving late doesn't count as staying up
+		}
+	}
+	w.players[id] = p
+	log.Printf("world: join %s saved=%v pos=(%.0f,%.0f) (total=%d)", id, c.params.HasSaved, p.X, p.Y, len(w.players))
+	w.sendInventory(p)
+	w.send(p, w.skyMsg())
+	w.sendKnow(p)
+	c.resp <- p
+}
+
+// tryBegin starts the life of a newcomer on the side they chose.
+func (w *World) tryBegin(p *Player, side tilemap.Side) {
+	if p.Life.Began || side >= tilemap.Sides {
+		return
+	}
+	p.Life.Began, p.Life.Side = true, side
+	p.X, p.Y = w.campSpot(side)
+	p.HP = p.MaxHP()
+	p.SleptDay = w.Day()
+	w.savePlayer(p)
+}
+
+// tick drives one simulation step.
+func (w *World) tick() {
+	w.tickCount++
+	dt := w.cfg.TickRate.Seconds()
+	now := time.Now()
+	w.tickClock()
+	w.tickSleep(dt)
+	for _, p := range w.players {
+		w.movePlayer(p, dt)
+	}
+	for _, p := range w.players {
+		if !w.processCombat(p, now) {
+			w.processMining(p)
+		}
+	}
+	w.tickMobs(dt, now)
+	w.tickProjectiles(dt, now)
+	if w.tickCount%CropTickInterval == 0 {
+		w.tickCrops(CropTickInterval * w.cfg.TickRate)
+	}
+	w.tickAnimals(dt, now)
+	w.tickNPCs(dt)
+	if w.tickCount%20 == 0 {
+		w.tickFires()
+	}
+	w.tickNeeds(dt)
+	w.tickStorm()
+	w.tickFishing(dt)
+	w.wakeFainted()
+	w.processPickups()
+	w.expireGroundItems(now)
+	if w.tickCount%100 == 0 {
+		w.tickRegrow()
+	}
+	for _, p := range w.players {
+		if p.knowDirty && w.tickCount%10 == 0 {
+			w.sendKnow(p)
+		}
+		w.sendTick(p)
+		w.shipChunks(p)
+	}
+	if w.tickCount%MobSpawnInterval == 0 {
+		w.trySpawnMobs()
+	}
+	if w.persister != nil && w.tickCount%PlayerPersistInterval == 0 {
+		w.snapshotNamedPlayers()
+		w.saveCrops()
+		w.persister.RecordClock(store.Clock{Ticks: w.clock, Weather: uint8(w.weather), WeatherUntil: w.weatherUntil})
+	}
+}
+
+func (w *World) movePlayer(p *Player, dt float64) {
+	if p.Sleep != Awake || (p.Fishing != nil && p.Fishing.State == FishFight) {
+		return
+	}
+	var dx, dy float64
+	if p.Input.Left {
+		dx--
+	}
+	if p.Input.Right {
+		dx++
+	}
+	if p.Input.Up {
+		dy--
+	}
+	if p.Input.Down {
+		dy++
+	}
+	if dx == 0 && dy == 0 {
+		return
+	}
+	if dx != 0 && dy != 0 {
+		dx /= math.Sqrt2
+		dy /= math.Sqrt2
+	}
+	step := p.EffectiveSpeed() * dt
+	x, y := tilemap.MoveIn(w.solidFor(p), p.X, p.Y, p.W, p.H, dx*step, dy*step)
+	if p.aboard() {
+		if p.Sailed += dist(x, y, p.X, p.Y); p.Sailed > tilemap.TileSize*10 {
+			p.Sailed = 0
+			w.did(p, didSail, 10)
+		}
+	}
+	p.X, p.Y = x, y
+}
+
+// grantItemsCapped puts what fits of (item, count) in the bag and returns how
+// many went in and how many were left over.
+func (w *World) grantItemsCapped(p *Player, item ItemID, count int) (granted, overflow int) {
+	granted = max(0, min(count, p.bagCap()-inventoryTotal(p.Inventory)))
+	if granted > 0 {
+		p.Inventory[item] += granted
+	}
+	return granted, max(0, count) - granted
+}
+
+func (w *World) dropOnGround(item ItemID, count int, x, y float64) *GroundItem {
+	if count <= 0 {
+		return nil
+	}
+	w.nextGroundID++
+	g := &GroundItem{ID: w.nextGroundID, Item: item, Count: count, X: x, Y: y, SpawnedAt: time.Now()}
+	w.ground[g.ID] = g
+	return g
+}
+
+// dropStored drops something that had already been gathered once.
+func (w *World) dropStored(item ItemID, count int, x, y float64) {
+	if g := w.dropOnGround(item, count, x, y); g != nil {
+		g.Stored = true
+	}
+}
+
+// --- Digging and fighting ---
+
+// processMining advances or resets a player's attempt to break a tile.
+func (w *World) processMining(p *Player) {
+	tx, ty := p.Input.MineX, p.Input.MineY
+	if !p.Input.Mine || p.Fishing != nil || !w.canMine(p, tx, ty) {
+		p.MineActive, p.MineDamage = false, 0
+		return
+	}
+	tile := w.tmap.GetTile(tx, ty)
+	need := tileNeeds[tile]
+	weak := need.Power > 0 && bestTool(p, need.Category).MineMul < need.Power
+	if !p.MineActive || p.MineTX != tx || p.MineTY != ty {
+		p.MineActive, p.MineTX, p.MineTY, p.MineDamage = true, tx, ty, 0
+		if weak {
+			w.sendSysMsg(p, need.Says)
+		}
+	}
+	if weak {
+		return
+	}
+	p.MineDamage += mineDamageFor(p, tile)
+	for _, cat := range [...]ToolCategory{ToolPickaxe, ToolAxe} {
+		if item, spec := bestToolItem(p, cat); toolMatchesTile(cat, tile) && spec.MineMul > 0 {
+			w.wearTool(p, item)
+		}
+	}
+	if p.MineDamage >= tile.HP() {
+		w.breakTile(p, tx, ty, tile)
+		w.drain(p, EnergyBreak)
+		p.MineActive, p.MineDamage = false, 0
+	}
+}
+
+func (w *World) breakTile(p *Player, tx, ty int, tile tilemap.Tile) {
+	at := [2]int{tx, ty}
+	switch tile {
+	case tilemap.TileChest:
+		w.spillContainer(tx, ty)
+	case tilemap.TileStall:
+		w.spillContainer(tx, ty)
+		delete(w.stalls, at)
+		w.save("stall", spotKey(tx, ty), nil)
+	case tilemap.TileCampfire, tilemap.TileCampfireOut:
+		w.forgetFire(tx, ty)
+	}
+	if days := regrowDays(tile); days > 0 && w.tmap.GeneratedAt(tx, ty) == tile {
+		w.growBack(tx, ty, tile, days)
+	}
+	w.put(tx, ty, w.tmap.GroundAt(tx, ty))
+	if item, ok := dropTable[tile]; ok {
+		if placed(tile) || tile == tilemap.TileCampfireOut { // it was theirs already
+			_, over := w.grantItemsCapped(p, item, 1)
+			w.dropStored(item, over, p.X, p.Y)
+		} else {
+			w.give(p, item, yieldOf(tile))
+		}
+		w.sendInventory(p)
+	}
+}
+
+const (
+	arrowSpeed  = 440.0
+	arrowFlight = 980 * ms
+	arrowDamage = 14
+)
+
+// processCombat hits what is on the tile the player points at, or shoots at
+// it from afar with a bow. Reports whether the click was a blow, so it doesn't
+// dig too.
+func (w *World) processCombat(p *Player, now time.Time) bool {
+	if p.HP <= 0 || !p.Input.Mine || p.Fishing != nil || p.Sleep != Awake {
+		return false
+	}
+	tx, ty := p.Input.MineX, p.Input.MineY
+	cx, cy := tileCenter(tx, ty)
+	const half = tilemap.TileSize / 2
+	var target *Mob
+	for _, m := range w.mobs {
+		r := mobTypes[m.Type].Size/2 + half
+		if math.Abs(m.X-cx) < r && math.Abs(m.Y-cy) < r {
+			target = m
+			break
+		}
+	}
+	d := dist(cx, cy, p.X, p.Y)
+	if d > AttackRange {
+		if p.Inventory[ItemBow] > 0 && p.Inventory[ItemArrow] > 0 && now.After(p.NextAttackAt) {
+			p.NextAttackAt = now.Add(750 * ms)
+			p.take(ItemArrow, 1)
+			w.sendInventory(p)
+			w.nextProjectileID++
+			w.projectiles[w.nextProjectileID] = &Projectile{ID: w.nextProjectileID, OwnerPlayer: p.ID, X: p.X, Y: p.Y - 8,
+				VX: (cx - p.X) / d * arrowSpeed, VY: (cy - p.Y) / d * arrowSpeed, Damage: arrowDamage,
+				ExpiresAt: now.Add(arrowFlight)}
+		}
+		return target != nil || p.Inventory[ItemBow] > 0
+	}
+	if target == nil {
+		return false
+	}
+	if now.Before(p.NextAttackAt) {
+		return true
+	}
+	p.NextAttackAt = now.Add(AttackCooldown)
+	w.hurtMob(p, target, p.AttackDamage(), now)
+	if item, spec := bestToolItem(p, ToolSword); spec.DamageBonus > 0 {
+		w.wearTool(p, item)
+	}
+	p.MineActive, p.MineDamage = false, 0
+	return true
+}
+
+// arrowHits checks a player's arrow against the wild animals.
+func (w *World) arrowHits(pr *Projectile, now time.Time) {
+	for _, m := range w.mobs {
+		if r := mobTypes[m.Type].Size/2 + 6; math.Abs(m.X-pr.X) < r && math.Abs(m.Y-pr.Y) < r {
+			delete(w.projectiles, pr.ID)
+			if p := w.players[pr.OwnerPlayer]; p != nil {
+				w.hurtMob(p, m, pr.Damage, now)
+			}
+			return
+		}
+	}
+}
+
+// --- Building, crafting, using ---
+
+func (w *World) recordContainer(key ContainerKey) {
+	if c := w.containers[key]; w.persister != nil && c != nil {
+		w.persister.RecordContainer(key.TX, key.TY, c.Inventory, false)
+	}
+}
+
+// tryPlace puts an item on the map.
+func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
+	cx, cy := tileCenter(tx, ty)
+	if !w.tmap.InBounds(tx, ty) || !near(p.X, p.Y, cx, cy, MineRange) || p.Inventory[item] <= 0 || p.aboard() {
+		return
+	}
+	if item == ItemTent {
+		w.tryPitch(p, tx, ty)
+		return
+	}
+	if z := w.zoneAt(tx, ty); !w.canEditTile(p, tx, ty) {
+		if z.Type == ZoneSafe {
+			w.sendSysMsg(p, "O chão do acampamento é de todos. Construa fora dele.")
+		} else {
+			w.sendSysMsg(p, "Este terreno é de "+z.Owner+".")
+		}
+		return
+	}
+	for _, h := range w.homes { // the way in stays free
+		if tx == h.TX && (ty == h.TY || ty == h.TY+1) {
+			return
+		}
+	}
+	if kind, ok := CropForSeed(item); ok {
+		if !p.knows(KnowFarming) {
+			w.sendSysMsg(p, "Você ainda não sabe plantar.")
+			return
+		}
+		w.tryPlant(p, tx, ty, item, kind)
+		return
+	}
+	if at, ok := AnimalForItem(item); ok {
+		w.tryDeployAnimal(p, tx, ty, item, at)
+		return
+	}
+	t, ok := placeTable[item]
+	now := w.tmap.GetTile(tx, ty)
+	if !ok || now.IsSolid() || now.IsCrop() || now == tilemap.TileBundle || t.IsSolid() && w.tileOccupied(tx, ty) {
+		return
+	}
+	if t == tilemap.TileStall && p.Name == "" {
+		w.sendSysMsg(p, "Entre com uma conta para ter uma barraca.")
+		return
+	}
+	p.take(item, 1)
+	w.sendInventory(p)
+	w.put(tx, ty, t)
+	switch t {
+	case tilemap.TileChest, tilemap.TileStall:
+		key := ContainerKey{tx, ty}
+		w.containers[key] = newContainer(nil)
+		w.recordContainer(key)
+		if t == tilemap.TileStall {
+			s := &Stall{Owner: p.Name}
+			w.stalls[[2]int{tx, ty}] = s
+			w.save("stall", spotKey(tx, ty), s)
+		}
+	case tilemap.TileCampfire:
+		w.lightFire(tx, ty, fireStart)
+		p.Life.Fire = &[2]int{tx, ty}
+	}
+}
+
+// tryCraft makes a recipe once.
+func (w *World) tryCraft(p *Player, id uint8) {
+	r := findRecipe(id)
+	switch {
+	case r == nil || !p.knows(r.Know) || !p.has(r.In):
+		return
+	case !w.nearStation(p, r.At):
+		w.sendSysMsg(p, "Para isto você precisa estar perto "+stationNames[r.At]+".")
+		return
+	}
+	for _, in := range r.In {
+		p.take(in.Item, in.Count)
+	}
+	_, over := w.grantItemsCapped(p, r.Out.Item, r.Out.Count)
+	w.dropStored(r.Out.Item, over, p.X, p.Y)
+	w.sendInventory(p)
+	w.did(p, made(r.Out.Item), r.Out.Count)
+}
+
+// tryUse eats, heals or reads.
+func (w *World) tryUse(p *Player, item ItemID) {
+	if p.Inventory[item] <= 0 {
+		return
+	}
+	if k := bookAbout(item); k != nil {
+		w.tryStudy(p, k)
+		return
+	}
+	n := consumables[item]
+	if n <= 0 || p.HP >= p.MaxHP() {
+		return
+	}
+	p.HP = min(p.MaxHP(), p.HP+n)
+	p.take(item, 1)
+	w.sendInventory(p)
+}
+
+// tryInteract uses what is on a tile.
+func (w *World) tryInteract(p *Player, tx, ty int) {
+	cx, cy := tileCenter(tx, ty)
+	if !w.tmap.InBounds(tx, ty) || !near(p.X, p.Y, cx, cy, MineRange+8) {
+		return
+	}
+	if p.Sleep != Awake {
+		p.Sleep = Awake
+		return
+	}
+	if p.Fishing != nil {
+		return
+	}
+	if w.tryCollectAnimal(p, tx, ty) || w.tryFeed(p, tx, ty, time.Now()) {
+		return
+	}
+	for _, h := range w.homes {
+		if h.TX == tx && h.TY == ty {
+			w.sendHome(p, h)
+			return
+		}
+	}
+	t := w.tmap.GetTile(tx, ty)
+	if w.tryGather(p, tx, ty, t) {
+		return
+	}
+	switch t {
+	case tilemap.TileWater, tilemap.TileDeep:
+		w.tryFish(p, tx, ty)
+	case tilemap.TileCampfire:
+		w.tendFire(p, tx, ty, true)
+	case tilemap.TileCampfireOut:
+		w.tendFire(p, tx, ty, false)
+	case tilemap.TileBundle:
+		w.takeBundle(p, tx, ty)
+	case tilemap.TileStall:
+		w.sendStall(p, tx, ty)
+	case tilemap.TileBushBare:
+		w.sendSysMsg(p, "Já colheram tudo. Amanhã tem mais.")
+	case tilemap.TileDoorClosed:
+		w.put(tx, ty, tilemap.TileDoorOpen)
+	case tilemap.TileDoorOpen:
+		if !w.tileOccupied(tx, ty) {
+			w.put(tx, ty, tilemap.TileDoorClosed)
+		}
+	case tilemap.TileBed:
+		if !w.canEditTile(p, tx, ty) {
+			w.sendSysMsg(p, "Esta cama é de outra pessoa.")
+			return
+		}
+		w.trySleep(p, SleepBed, cx, cy)
+	case tilemap.TileChest:
+		if !w.canEditTile(p, tx, ty) {
+			w.sendSysMsg(p, "Este baú não é seu.")
+			return
+		}
+		w.sendChestState(p, tx, ty)
+	case tilemap.TileGrass, tilemap.TileDirt:
+		switch {
+		case p.Inventory[ItemHoe] == 0 || !p.knows(KnowFarming):
+		case !w.canEditTile(p, tx, ty):
+			w.sendSysMsg(p, "Aqui não dá para plantar.")
+		default:
+			w.drain(p, EnergyFarm)
+			w.put(tx, ty, tilemap.TileSoil)
+		}
+	default:
+		if t.IsCrop() {
+			w.tryHarvest(p, tx, ty)
+		}
+	}
+}
+
+// --- What each client sees ---
+
+func (w *World) sendTick(p *Player) {
+	msg := proto.Tick{
+		T: proto.TypeTick, Seq: p.LastSeq, X: p.X, Y: p.Y,
+		HP: p.HP, MaxHP: p.MaxHP(), Sleep: uint8(p.Sleep), AttackDmg: p.AttackDamage(),
+		Chill: p.Chill, Speed: p.EffectiveSpeed(), Vehicle: uint8(p.Vehicle),
+		Wear: p.wear(), Torch: w.torch(p), Bag: p.bagCap(), TimeOfDay: w.TimeOfDay(),
+		Others: w.visibleOthers(p), Mobs: w.visibleMobs(p), Animals: w.visibleAnimals(p),
+		NPCs: w.npcsFor(p), GroundItems: w.visibleGroundItems(p), Projectiles: w.visibleProjectiles(p),
+	}
+	w.send(p, msg)
+}
+
+func (w *World) visibleOthers(p *Player) []proto.OtherState {
+	out := make([]proto.OtherState, 0, len(w.players))
+	for _, q := range w.players {
+		if q == p || !near(p.X, p.Y, q.X, q.Y, (VisRadius+1)*tilemap.ChunkSize*tilemap.TileSize) {
+			continue
+		}
+		o := proto.OtherState{ID: q.ID, Name: q.Name, Look: q.Look, X: q.X, Y: q.Y, Vehicle: uint8(q.Vehicle), Sleep: uint8(q.Sleep),
+			Side: uint8(q.Life.Side), Wear: q.wear(), Torch: w.torch(q)}
+		if q.Input.Mine {
+			o.Mine, o.MineX, o.MineY = true, q.Input.MineX, q.Input.MineY
+		}
+		if f := q.Fishing; f != nil {
+			o.Fish, o.FishX, o.FishY = uint8(f.State), f.TX, f.TY
+		}
+		out = append(out, o)
+	}
+	return out
+}
+
+func (w *World) shipChunks(p *Player) {
+	const chunkPx = tilemap.ChunkSize * tilemap.TileSize
+	pcx, pcy := int(p.X)/chunkPx, int(p.Y)/chunkPx
+	if p.Life.Seen == nil {
+		p.Life.Seen = make([]byte, (w.tmap.WidthChunks*w.tmap.HeightChunks+7)/8)
+	}
+	for cy := pcy - VisRadius; cy <= pcy+VisRadius; cy++ {
+		for cx := pcx - VisRadius; cx <= pcx+VisRadius; cx++ {
+			if !w.tmap.HasChunk(cx, cy) {
+				continue
+			}
+			key := tilemap.ChunkKey{CX: cx, CY: cy}
+			if _, ok := p.Sent[key]; ok {
+				continue
+			}
+			data, err := json.Marshal(proto.Chunk{T: proto.TypeChunk, CX: cx, CY: cy, Tiles: w.tmap.EnsureChunk(cx, cy).TilesAsUint16()})
+			if err != nil {
+				continue
+			}
+			select {
+			case p.Outbound <- data:
+				p.Sent[key] = struct{}{}
+			default:
+				return
+			}
+			if i := cy*w.tmap.WidthChunks + cx; i/8 < len(p.Life.Seen) && p.Life.Began {
+				p.Life.Seen[i/8] |= 1 << (i % 8)
+			}
+		}
+	}
+}
+
+func (w *World) sendSysMsg(p *Player, text string) {
+	w.send(p, proto.SysMsg{T: proto.TypeSysMsg, Text: text})
+}
+
+// MapCellTiles is the side of one square of the map window.
+const MapCellTiles = 8
+
+// Overview draws the whole land, one letter per square, row by row.
+func (w *World) Overview() string { return w.overview() }
+
+func (w *World) drawOverview() string {
+	letters := map[tilemap.Biome]byte{tilemap.BiomePlains: 'p', tilemap.BiomeForest: 'f', tilemap.BiomeQuarry: 'q', tilemap.BiomeMountain: 'm',
+		tilemap.BiomeSnow: 's', tilemap.BiomeSwamp: 'w', tilemap.BiomeGreatForest: 'g', tilemap.BiomeBeach: 'b', tilemap.BiomeIce: 'i', tilemap.BiomeSea: 'a'}
+	out := make([]byte, 0, w.tmap.WidthTiles()*w.tmap.HeightTiles()/MapCellTiles/MapCellTiles)
+	for ty := MapCellTiles / 2; ty < w.tmap.HeightTiles(); ty += MapCellTiles {
+		for tx := MapCellTiles / 2; tx < w.tmap.WidthTiles(); tx += MapCellTiles {
+			c := letters[w.tmap.BiomeAt(tx, ty)]
+			switch w.tmap.GroundAt(tx, ty) {
+			case tilemap.TileWater:
+				c = 'a'
+			case tilemap.TileDeep:
+				c = 'd'
+			}
+			out = append(out, c)
+		}
+	}
+	return string(out)
+}
+
+// Scene is what a client needs to know about the world when it arrives.
+type Scene struct {
+	Builds []proto.Build
+	NPCs   []proto.NPCInfo
+	Life   Life
+	X, Y   float64
+}
+
+// SceneFor is safe to call from any goroutine while the world runs.
+func (w *World) SceneFor(id string) Scene {
+	resp := make(chan Scene, 1)
+	w.commands <- sceneCmd{id, resp}
+	return <-resp
+}
+
+type sceneCmd struct {
+	id   string
+	resp chan Scene
+}
+
+func (c sceneCmd) apply(w *World) {
+	s := Scene{Builds: w.clanBuilds()}
+	for _, h := range w.homes {
+		s.Builds = append(s.Builds, w.homeBuild(h))
+	}
+	for _, n := range w.npcs {
+		s.NPCs = append(s.NPCs, proto.NPCInfo{ID: n.ID, Name: n.name(), Role: uint8(n.Role), Side: uint8(n.Side)})
+	}
+	if p := w.players[c.id]; p != nil {
+		s.Life, s.X, s.Y = p.Life, p.X, p.Y
+		s.Life.Seen = append([]byte(nil), p.Life.Seen...)
+	}
+	c.resp <- s
+}
+
+// Handle runs one of the messages that only concern the game. data is the
+// whole JSON message.
+func (w *World) Handle(id, kind string, data []byte) { w.commands <- askCmd{id, kind, data} }
+
+type askCmd struct {
+	id, kind string
+	data     []byte
+}
+
+func (c askCmd) apply(w *World) {
+	p := w.players[c.id]
+	var a proto.Ask
+	if p == nil || json.Unmarshal(c.data, &a) != nil {
+		return
+	}
+	switch c.kind {
+	case proto.TypeBegin:
+		if a.N == 0 || a.N == 1 {
+			w.tryBegin(p, tilemap.Side(a.N))
+		}
+	case proto.TypeTalk:
+		if n := w.npcNear(p, a.NPC); n != nil {
+			w.sendTalk(p, n, "")
+		}
+	case proto.TypeSwap:
+		w.trySwap(p, a.NPC, a.N)
+	case proto.TypeSellBook:
+		w.trySellBook(p, a.NPC, ItemID(a.Item))
+	case proto.TypeLesson:
+		w.tryLesson(p, a.NPC, KnowID(a.Know))
+	case proto.TypeTell:
+		w.tryTell(p, a.NPC, KnowID(a.Know))
+	case proto.TypeWrite:
+		w.tryWrite(p, KnowID(a.Know))
+	case proto.TypeMeet, proto.TypeTeach, proto.TypeGive:
+		q := w.players[a.To]
+		if q == nil || q == p || !near(p.X, p.Y, q.X, q.Y, teachRange) {
+			return
+		}
+		switch c.kind {
+		case proto.TypeMeet:
+			w.sendMeet(p, q)
+		case proto.TypeTeach:
+			w.tryTeach(p, q, KnowID(a.Know))
+		default:
+			w.tryGive(p, q, ItemID(a.Item), a.N)
+		}
+	case proto.TypeGrowHome:
+		w.tryGrowHome(p)
+	case proto.TypeLeaveHome:
+		w.tryLeaveHome(p)
+	case proto.TypeStallSet:
+		w.trySetStall(p, a.TX, a.TY, a.Offers)
+	case proto.TypeStallBuy:
+		w.tryStallBuy(p, a.TX, a.TY, a.N)
+	}
+}
