@@ -62,6 +62,9 @@ type World struct {
 	shelves map[[2]int]*Shelf
 	fuses   map[[2]int]fuse // kegs about to go off
 
+	factories map[[2]int]*Factory
+	posts     map[[2]int]tilemap.Tile // gas lamps and pumps (industry.go)
+
 	overview func() string
 }
 
@@ -88,6 +91,8 @@ func NewWorld(cfg Config) *World {
 		lairs:        make(map[int]uint64),
 		shelves:      make(map[[2]int]*Shelf),
 		fuses:        make(map[[2]int]fuse),
+		factories:    make(map[[2]int]*Factory),
+		posts:        make(map[[2]int]tilemap.Tile),
 	}
 	w.overview = sync.OnceValue(w.drawOverview)
 	w.setupClans()
@@ -129,6 +134,15 @@ func (w *World) Restore(kind, id, data string) error {
 			s.Books = map[KnowID]int{}
 		}
 		w.shelves[at] = s
+		return err
+	case "factory":
+		f := &Factory{}
+		w.factories[at] = f
+		return read(f)
+	case "post":
+		var t tilemap.Tile
+		err := read(&t)
+		w.posts[at] = t
 		return err
 	case "lair":
 		var back uint64
@@ -209,6 +223,7 @@ func (c joinCmd) apply(w *World) {
 		}
 	}
 	p.Life.Side = min(p.Life.Side, tilemap.East)
+	p.vaccinated = p.Life.Vaccine >= w.Day()
 	p.X, p.Y = w.campSpot(p.Life.Side)
 	p.HP = p.MaxHP()
 	p.SleptDay = c.params.SleptDay
@@ -293,6 +308,10 @@ func (w *World) tick() {
 		w.tickFires()
 	}
 	w.tickNeeds(dt)
+	if w.tickCount%factoryTicks == 0 {
+		w.tickFactories()
+		w.tickVaccines()
+	}
 	w.tickStorm()
 	w.tickFishing(dt)
 	w.wakeFainted()
@@ -322,6 +341,10 @@ func (w *World) tick() {
 
 func (w *World) movePlayer(p *Player, dt float64) {
 	if p.Sleep != Awake || (p.Fishing != nil && p.Fishing.State == FishFight) {
+		return
+	}
+	if p.Vehicle == VehicleTrain {
+		w.driveTrain(p, dt)
 		return
 	}
 	var dx, dy float64
@@ -446,6 +469,13 @@ func (w *World) breakTile(p *Player, tx, ty int, tile tilemap.Tile) {
 		w.save("stall", spotKey(tx, ty), nil)
 	case tilemap.TileCampfire, tilemap.TileCampfireOut:
 		w.forgetFire(tx, ty)
+	case tilemap.TileFactory, tilemap.TileFactoryOn:
+		w.spillContainer(tx, ty)
+		delete(w.factories, at)
+		w.save("factory", spotKey(tx, ty), nil)
+	case tilemap.TileGasLamp, tilemap.TilePump:
+		delete(w.posts, at)
+		w.save("post", spotKey(tx, ty), nil)
 	case tilemap.TileBookcase:
 		if s := w.shelves[at]; s != nil {
 			x, y := tileCenter(tx, ty)
@@ -460,6 +490,13 @@ func (w *World) breakTile(p *Player, tx, ty int, tile tilemap.Tile) {
 		w.growBack(tx, ty, tile, days)
 	}
 	w.put(tx, ty, w.tmap.GroundAt(tx, ty))
+	if tile == tilemap.TileRailBridge { // nobody is left standing in the water
+		for _, q := range w.players {
+			if !q.aboard() {
+				q.X, q.Y = w.freeSpotNear(q.X, q.Y)
+			}
+		}
+	}
 	if item, ok := dropTable[tile]; ok {
 		if placed(tile) || tile == tilemap.TileCampfireOut { // it was theirs already
 			_, over := w.grantItemsCapped(p, item, 1)
@@ -584,13 +621,25 @@ func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
 		w.tryPlant(p, tx, ty, item, kind)
 		return
 	}
+	if item == ItemFertilizer {
+		w.tryFertilize(p, tx, ty)
+		return
+	}
 	if at, ok := AnimalForItem(item); ok {
 		w.tryDeployAnimal(p, tx, ty, item, at)
 		return
 	}
 	t, ok := placeTable[item]
 	now := w.tmap.GetTile(tx, ty)
-	if !ok || now.IsSolid() || now.IsCrop() || now == tilemap.TileBundle || t.IsSolid() && w.tileOccupied(tx, ty) {
+	if t == tilemap.TileRail {
+		if now.IsRail() || w.indoors(cx, cy) {
+			return
+		}
+		if now == tilemap.TileWater {
+			t, now = tilemap.TileRailBridge, tilemap.TileGrass
+		}
+	}
+	if !ok || now.IsSolid() || now.IsCrop() || placed(now) || t.IsSolid() && w.tileOccupied(tx, ty) {
 		return
 	}
 	if t == tilemap.TileStall && p.Name == "" {
@@ -601,10 +650,24 @@ func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
 		w.sendSysMsg(p, "Entre com uma conta para ter uma estante.")
 		return
 	}
+	if t == tilemap.TileFactory && p.Name == "" {
+		w.sendSysMsg(p, "Entre com uma conta para ter uma fábrica.")
+		return
+	}
 	p.take(item, 1)
 	w.sendInventory(p)
 	w.put(tx, ty, t)
 	switch t {
+	case tilemap.TileFactory:
+		key := ContainerKey{tx, ty}
+		w.containers[key] = newContainer(nil)
+		w.recordContainer(key)
+		f := &Factory{Owner: p.Name}
+		w.factories[[2]int{tx, ty}] = f
+		w.save("factory", spotKey(tx, ty), f)
+	case tilemap.TileGasLamp, tilemap.TilePump:
+		w.posts[[2]int{tx, ty}] = t
+		w.save("post", spotKey(tx, ty), t)
 	case tilemap.TileChest, tilemap.TileStall:
 		key := ContainerKey{tx, ty}
 		w.containers[key] = newContainer(nil)
@@ -707,6 +770,10 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 		w.sendStall(p, tx, ty)
 	case tilemap.TileBookcase:
 		w.sendShelf(p, tx, ty)
+	case tilemap.TileFactory, tilemap.TileFactoryOn:
+		w.sendFactory(p, tx, ty)
+	case tilemap.TileTelegraph:
+		w.sendWire(p, tx, ty)
 	case tilemap.TileKeg:
 		w.lightKeg(p, tx, ty)
 	case tilemap.TileBushBare:
@@ -917,6 +984,8 @@ func (c askCmd) apply(w *World) {
 		w.tryWrite(p, KnowID(a.Know), a.N == 1)
 	case proto.TypeShelfPut, proto.TypeShelfTake, proto.TypeShelfStudy:
 		w.shelfAsk(p, c.kind, a.TX, a.TY, KnowID(a.Know))
+	case proto.TypeFactorySet:
+		w.trySetFactory(p, a.TX, a.TY, a.N)
 	case proto.TypeMount:
 		w.tryToggleMount(p, a.N == 1)
 	case proto.TypeDrop:

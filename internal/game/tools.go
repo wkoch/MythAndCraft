@@ -100,9 +100,10 @@ func NeedOf(t tilemap.Tile) (ToolCategory, int16) { n := tileNeeds[t]; return n.
 func toolMatchesTile(cat ToolCategory, t tilemap.Tile) bool {
 	switch cat {
 	case ToolPickaxe:
-		return t == tilemap.TileRock || t == tilemap.TileWall || t == tilemap.TileRampart || t == tilemap.TileLamp || t == tilemap.TileFurnace || t == tilemap.TileKiln || t.IsOre()
+		return t == tilemap.TileRock || t == tilemap.TileWall || t == tilemap.TileRampart || t == tilemap.TileLamp || t == tilemap.TileFurnace || t == tilemap.TileKiln ||
+			t == tilemap.TileFactory || t == tilemap.TileFactoryOn || t.IsRail() || t == tilemap.TileGasLamp || t == tilemap.TilePump || t.IsOre()
 	case ToolAxe:
-		return t == tilemap.TileTree || t == tilemap.TilePlankWall || t == tilemap.TileFence || t == tilemap.TileMill || t == tilemap.TilePress || t == tilemap.TileKeg || t == tilemap.TileBookcase
+		return t == tilemap.TileTree || t == tilemap.TilePlankWall || t == tilemap.TileFence || t == tilemap.TileMill || t == tilemap.TilePress || t == tilemap.TileKeg || t == tilemap.TileBookcase || t == tilemap.TileTelegraph
 	}
 	return false
 }

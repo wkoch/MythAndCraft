@@ -16,6 +16,10 @@ const (
 
 	VehicleCarriage VehicleType = 9  // takes friends too
 	VehicleBalloon  VehicleType = 10 // over everything
+
+	VehicleBicycle VehicleType = 11
+	VehicleTrain   VehicleType = 12 // only on rails
+	VehicleSteamer VehicleType = 13
 )
 
 // Where a vehicle goes. Stable on the wire.
@@ -24,6 +28,7 @@ const (
 	OnShallow = 1
 	OnSea     = 2
 	OnAir     = 3
+	OnRails   = 4
 )
 
 // VehicleSpec ties a vehicle to its item. Later ones are better.
@@ -39,9 +44,12 @@ var vehicleTypes = []VehicleSpec{
 	{VehicleHorse, ItemHorse, 1.7, OnLand, 0},
 	{VehicleSteed, ItemSaddled, 2.3, OnLand, 0},
 	{VehicleCarriage, ItemCarriage, 2.5, OnLand, 3},
+	{VehicleBicycle, ItemBicycle, 2.7, OnLand, 0},
+	{VehicleTrain, ItemLocomotive, 3.8, OnRails, 6},
 	{VehicleRaft, ItemRaft, 0.8, OnShallow, 0},
 	{VehicleBoat, ItemBoat, 2.1, OnSea, 0},
 	{VehicleShip, ItemShip, 2.8, OnSea, 5},
+	{VehicleSteamer, ItemSteamer, 3.7, OnSea, 8},
 	{VehicleBalloon, ItemBalloon, 1.6, OnAir, 2},
 	{VehicleGuest, ItemNone, 0, OnSea, 0},
 }
@@ -67,13 +75,15 @@ func (w *World) solidFor(p *Player) tilemap.Blocks {
 		return w.tmap.Floats(false)
 	case OnSea:
 		return w.tmap.Floats(true)
+	case OnRails:
+		return w.offRails
 	case OnAir:
 		return func(tx, ty int) bool { return !w.tmap.InBounds(tx, ty) }
 	}
 	return w.tmap.IsSolid
 }
 
-// aboard reports whether a player is on a boat or in the air, or is carried by
+// aboard reports whether a player is on a boat, a train or in the air, or is carried by
 // someone: out of reach of the beasts, and of the ground.
 func (p *Player) aboard() bool { return vehicleSpec(p.Vehicle).Goes != OnLand }
 
@@ -105,12 +115,17 @@ func (w *World) flying(p *Player) bool {
 	return vehicleSpec(p.Vehicle).Goes == OnAir
 }
 
-// tilesPerCoal is how far a balloon goes on one piece of coal. Without any, it
-// only drifts.
-const (
-	tilesPerCoal = 40
-	driftSpeed   = 0.3
-)
+// tilesPerCoal is how far a vehicle goes on one piece of coal. Without any, it
+// hardly moves.
+var tilesPerCoal = map[VehicleType]float64{VehicleBalloon: 40, VehicleTrain: 140, VehicleSteamer: 90}
+
+const driftSpeed = 0.3
+
+var outOfCoal = map[VehicleType]string{
+	VehicleBalloon: "O carvão acabou! O balão só anda com o vento. Procure onde pousar.",
+	VehicleTrain:   "O carvão acabou! O trem quase não sai do lugar.",
+	VehicleSteamer: "O carvão acabou! O navio só anda com a correnteza.",
+}
 
 // travel counts the way someone made on a vehicle.
 func (w *World) travel(p *Player, d float64) {
@@ -118,23 +133,24 @@ func (w *World) travel(p *Player, d float64) {
 	if v.Type == VehicleNone {
 		return
 	}
-	p.Sailed += d
-	if v.Goes == OnAir {
-		if p.Sailed > tilemap.TileSize*tilesPerCoal {
-			p.Sailed = 0
+	if far := tilesPerCoal[v.Type]; far > 0 {
+		if p.Burned += d; p.Burned > tilemap.TileSize*far {
+			p.Burned = 0
 			if p.Inventory[ItemCoal] > 0 {
 				p.take(ItemCoal, 1)
 				w.sendInventory(p)
 				if p.Inventory[ItemCoal] == 0 {
-					w.sendSysMsg(p, "O carvão acabou! O balão só anda com o vento. Procure onde pousar.")
+					w.sendSysMsg(p, outOfCoal[v.Type])
 				}
 			}
 		}
+	}
+	if v.Goes == OnAir {
 		return
 	}
-	if p.Sailed > tilemap.TileSize*10 {
+	if p.Sailed += d; p.Sailed > tilemap.TileSize*10 {
 		p.Sailed = 0
-		if v.Goes == OnLand {
+		if v.Goes == OnLand || v.Goes == OnRails {
 			w.did(p, didRide, 10)
 		} else {
 			w.did(p, didSail, 10)
@@ -188,8 +204,9 @@ func (w *World) landable(tx, ty int) bool {
 	return w.tmap.IsSolid(tx, ty) || w.indoors(tileCenter(tx, ty))
 }
 
-// tryToggleMount gets on the best boat by the water, or on the horse, or off
-// whatever the player is riding. With air, it takes the balloon.
+// tryToggleMount gets on the train by the rails, on the best boat by the water,
+// or on the best mount, or off whatever the player is riding. What was picked
+// from the bag (Ride) comes before the best. With air, it takes the balloon.
 func (w *World) tryToggleMount(p *Player, air bool) {
 	if p.Fishing != nil || p.Sleep != Awake {
 		return
@@ -227,32 +244,107 @@ func (w *World) tryToggleMount(p *Player, air bool) {
 		}
 		return
 	}
+	host := w.hostNear(p)
+	if host != nil && host.Vehicle == VehicleTrain {
+		p.X, p.Y, p.Vehicle, p.Host = host.X, host.Y, VehicleGuest, host.ID
+		return
+	}
+	if p.Inventory[ItemLocomotive] > 0 && w.board(p, vehicleSpec(VehicleTrain)) {
+		return
+	}
 	var boat, mount VehicleSpec
 	for _, v := range vehicleTypes {
-		if p.Inventory[v.Item] > 0 && v.Goes != OnAir {
-			if v.Goes == OnLand {
-				mount = v
-			} else {
-				boat = v
-			}
+		if v.Item == ItemNone || p.Inventory[v.Item] == 0 {
+			continue
+		}
+		best := &boat
+		switch v.Goes {
+		case OnAir, OnRails:
+			continue
+		case OnLand:
+			best = &mount
+		}
+		if best.Item != p.Ride || best.Item == ItemNone {
+			*best = v
 		}
 	}
-	if boat.Type != VehicleNone {
-		if x, y, ok := w.spotFor(p, w.tmap.Floats(boat.Goes == OnSea), 2); ok {
-			p.X, p.Y, p.Vehicle = x, y, boat.Type
-			return
-		}
+	if boat.Type != VehicleNone && w.board(p, boat) {
+		return
 	}
-	if host := w.hostNear(p); host != nil {
+	if host != nil {
 		p.X, p.Y, p.Vehicle, p.Host = host.X, host.Y, VehicleGuest, host.ID
 		return
 	}
 	switch {
-	case mount.Type != VehicleNone && !w.indoors(p.X, p.Y):
-		p.Vehicle = mount.Type
+	case mount.Type != VehicleNone && w.board(p, mount):
 	case boat.Type != VehicleNone:
 		w.sendSysMsg(p, "Chegue perto da água para embarcar.")
+	case p.Inventory[ItemLocomotive] > 0:
+		w.sendSysMsg(p, "Chegue perto dos trilhos para subir no trem.")
 	default:
 		w.sendSysMsg(p, "Você ainda não tem cavalo nem barco.")
+	}
+}
+
+// board puts a player on a vehicle of their own, if this is a place for it.
+func (w *World) board(p *Player, v VehicleSpec) bool {
+	blocked := w.offRails
+	switch v.Goes {
+	case OnLand:
+		if w.indoors(p.X, p.Y) {
+			return false
+		}
+		p.Vehicle = v.Type
+		return true
+	case OnAir:
+		return false // see tryToggleMount
+	case OnShallow, OnSea:
+		blocked = w.tmap.Floats(v.Goes == OnSea)
+	}
+	x, y, ok := w.spotFor(p, blocked, 2)
+	if !ok {
+		return false
+	}
+	p.X, p.Y, p.Vehicle = x, y, v.Type
+	if v.Type == VehicleTrain {
+		tx, ty := p.tile()
+		p.Train = train{TX: tx, TY: ty}
+	}
+	return true
+}
+
+// vehicleOf returns what an item is ridden as.
+func vehicleOf(item ItemID) (VehicleSpec, bool) {
+	for _, v := range vehicleTypes {
+		if v.Item == item && item != ItemNone {
+			return v, true
+		}
+	}
+	return VehicleSpec{}, false
+}
+
+// ride gets on a vehicle picked from the bag, now and from then on.
+func (w *World) ride(p *Player, v VehicleSpec) {
+	p.Ride = v.Item
+	if p.Vehicle != VehicleNone {
+		if p.Vehicle == v.Type {
+			return
+		}
+		if w.tryToggleMount(p, false); p.Vehicle != VehicleNone {
+			return // no place to get off here
+		}
+	}
+	switch {
+	case v.Goes == OnAir:
+		w.tryToggleMount(p, true)
+	case p.Fishing != nil || p.Sleep != Awake:
+	case w.board(p, v):
+		p.PlayUntil, p.Sailed = 0, 0
+	case v.Goes == OnRails:
+		w.sendSysMsg(p, "Chegue perto dos trilhos para subir no trem.")
+	case v.Goes == OnLand:
+		w.sendSysMsg(p, "Aqui dentro não dá. Saia primeiro.")
+	default:
+		w.sendSysMsg(p, "Chegue perto da água para embarcar.")
 	}
 }

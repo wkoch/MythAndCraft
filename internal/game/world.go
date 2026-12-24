@@ -231,6 +231,9 @@ func (w *World) canMine(p *Player, tx, ty int) bool {
 	if s := w.shelves[[2]int{tx, ty}]; s != nil && s.Owner != p.Name {
 		return false
 	}
+	if f := w.factories[[2]int{tx, ty}]; f != nil && f.Owner != p.Name {
+		return false
+	}
 	if _, lit := w.fuses[[2]int{tx, ty}]; lit {
 		return false
 	}
@@ -770,7 +773,7 @@ func (w *World) tryChestTransfer(p *Player, tx, ty int, item ItemID, count int, 
 		return
 	}
 	c, ok := w.containers[ContainerKey{TX: tx, TY: ty}]
-	if st := w.stalls[[2]int{tx, ty}]; !ok || st == nil && !w.canEditTile(p, tx, ty) || st != nil && (st.Owner != p.Name || p.Name == "") {
+	if !ok || !w.mayStore(p, tx, ty) {
 		return
 	}
 	cx := float64(tx)*tilemap.TileSize + tilemap.TileSize/2
@@ -783,7 +786,7 @@ func (w *World) tryChestTransfer(p *Player, tx, ty int, item ItemID, count int, 
 	moved := 0
 	if toChest {
 		have := p.Inventory[item]
-		room := ChestCap - inventoryTotal(c.Inventory)
+		room := w.chestCap(tx, ty) - inventoryTotal(c.Inventory)
 		if item == ItemCoin {
 			room = count
 		}
@@ -816,6 +819,19 @@ func (w *World) tryChestTransfer(p *Player, tx, ty int, item ItemID, count int, 
 	}
 }
 
+// mayStore reports whether a player may use the goods on a tile: a stall's and
+// a factory's are their owner's, a chest is of whoever has the land.
+func (w *World) mayStore(p *Player, tx, ty int) bool {
+	at := [2]int{tx, ty}
+	if st := w.stalls[at]; st != nil {
+		return st.Owner == p.Name && p.Name != ""
+	}
+	if f := w.factories[at]; f != nil {
+		return f.Owner == p.Name && p.Name != ""
+	}
+	return w.canEditTile(p, tx, ty)
+}
+
 // min3 returns the smallest of three ints (used to clamp a transfer by
 // requested amount, source stock, and destination room).
 func min3(a, b, c int) int {
@@ -830,7 +846,9 @@ func min3(a, b, c int) int {
 }
 
 // sendChestState ships the chest's current contents to one player.
-func (w *World) sendChestState(p *Player, tx, ty int) {
+func (w *World) sendChestState(p *Player, tx, ty int) { w.sendChestStateAs(p, tx, ty, false) }
+
+func (w *World) sendChestStateAs(p *Player, tx, ty int, update bool) {
 	c, ok := w.containers[ContainerKey{TX: tx, TY: ty}]
 	if !ok {
 		return
@@ -841,7 +859,7 @@ func (w *World) sendChestState(p *Player, tx, ty int) {
 			items = append(items, proto.InvItem{ID: uint16(id), Count: count})
 		}
 	}
-	msg := proto.ChestState{T: proto.TypeChestState, TX: tx, TY: ty, Cap: ChestCap, Items: items}
+	msg := proto.ChestState{T: proto.TypeChestState, TX: tx, TY: ty, Cap: w.chestCap(tx, ty), Items: items, Update: update}
 	data, err := json.Marshal(msg)
 	if err != nil {
 		return

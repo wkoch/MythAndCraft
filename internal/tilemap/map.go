@@ -73,9 +73,9 @@ func (m *Map) planAt(tx, ty int) *Plan {
 	return nil
 }
 
-// AddOverride records a persisted tile edit. Must be called before the
-// target chunk is first generated (i.e. during startup), otherwise the
-// override has no effect on that already-materialized chunk.
+// AddOverride records a persisted tile edit, also on a chunk that already
+// exists: setting up the world looks at some of the land before the save is
+// read.
 func (m *Map) AddOverride(cx, cy, lx, ly int, t Tile) {
 	if !m.HasChunk(cx, cy) || lx < 0 || ly < 0 || lx >= ChunkSize || ly >= ChunkSize {
 		return
@@ -87,6 +87,9 @@ func (m *Map) AddOverride(cx, cy, lx, ly int, t Tile) {
 		m.overrides[key] = bucket
 	}
 	bucket[ly*ChunkSize+lx] = t
+	if c := m.chunks[key]; c != nil {
+		c.Set(lx, ly, t)
+	}
 }
 
 // EnsureChunk returns the chunk at (cx, cy), generating it on first access.

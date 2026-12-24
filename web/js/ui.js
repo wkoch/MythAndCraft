@@ -24,6 +24,7 @@ window.UI = (() => {
         154: 'Escama de dragão', 155: 'Lanterna', 156: 'Torta de carne',
         157: 'Prensa', 158: 'Areia', 159: 'Vidro', 160: 'Enxofre', 161: 'Salitre', 162: 'Pólvora', 163: 'Mosquete', 164: 'Cartucho', 165: 'Barril de pólvora', 166: 'Fogos de artifício',
         167: 'Luneta', 168: 'Estojo de cirurgia', 169: 'Estante de livros', 170: 'Carruagem', 171: 'Balão', 172: 'Macarrão', 173: 'Bolo de festa', 174: 'Rabeca',
+        175: 'Máquina a vapor', 176: 'Fábrica', 177: 'Trilho', 178: 'Locomotiva', 179: 'Navio a vapor', 180: 'Rifle', 181: 'Comida em lata', 182: 'Vacina', 183: 'Adubo', 184: 'Bicicleta', 185: 'Poste de gás', 186: 'Bomba d\'água', 187: 'Telégrafo',
     };
     const ITEM_INFO = {
         1: 'Vem das árvores, com um machado. Alimenta bem uma fogueira.', 2: 'Há pedrinhas soltas pelo chão. As rochas grandes pedem uma picareta.', 3: 'Barro queimado. Faz paredes firmes.',
@@ -54,9 +55,14 @@ window.UI = (() => {
         163: 'Com cartuchos na bolsa. O tiro mais forte e o que vai mais longe, mas demora a carregar. O barulho espanta a caça e, à noite, chama as feras.', 164: 'Para o mosquete. Some quando atira.', 165: 'Coloque no chão, acenda e corra: quebra rochas, minérios e árvores em volta, sem estragar o que alguém construiu. Um tiro de mosquete também acende.', 166: 'Espanta as feras em volta por alguns segundos. Dragões não ligam.',
         167: 'Clareia o mapa em volta e mostra aldeias e covis. Vê menos à noite e muito mais do alto de um balão.', 168: 'Cuida de você e de todos em volta. Só quem estudou cirurgia sabe usar.', 169: 'Coloque no chão. Qualquer pessoa pode estudar os livros que estiverem nela, sem levar nenhum.', 170: 'Longe da água, aperte M. Leva três amigos e muita carga.', 171: 'Aperte B para subir e para descer. Passa por cima de tudo, com um amigo ou dois. Gasta carvão no caminho.',
         172: 'Com tomate e queijo. Dá bastante energia.', 173: 'Quem come divide: dá energia para todos em volta.', 174: 'Toque para descansar quem está por perto. Anda e a música para.',
+        175: 'O coração de fábricas, trens, navios e bombas.', 176: 'Coloque no chão, escolha o que ela faz e deixe carvão e material dentro. Trabalha sozinha, mesmo sem você, e rende o dobro.', 177: 'Coloque em fila no chão. Faz curvas e cruzamentos sozinho e atravessa água rasa.',
+        178: 'Perto dos trilhos, aperte M. Leva seis amigos e muita carga, e as feras fogem dela. Gasta carvão no caminho.', 179: 'Perto da água, aperte M. O mais rápido do mar, com até oito amigos. Gasta carvão no caminho.', 180: 'Com cartuchos na bolsa. Um pouco mais fraco que o mosquete, mas atira três vezes mais depressa.',
+        181: 'Não estraga nunca. Dá muita energia.', 182: 'Uma dose por pessoa, para todos em volta. Por sete dias, a energia máxima fica 40 pontos maior. Só quem estudou a vacina sabe aplicar.', 183: 'Pegue na barra e use numa planta regada: na hora ela cresce um quarto do caminho até a colheita.',
+        184: 'Monte e desmonte com M. O mais rápido por terra, fora dos trilhos.', 185: 'Coloque no chão. Clareia para sempre e as feras não entram na luz, mas não aquece.', 186: 'Coloque no meio da horta. Rega sozinha tudo o que estiver a até cinco passos.', 187: 'Coloque no chão. Dá para trocar, aprender e ensinar com os dois clãs sem sair do lugar.',
     };
     const COIN = 142; // weighs nothing
-    const GADGETS = { 166: 'Soltar', 167: 'Olhar longe', 168: 'Cuidar de todos', 174: 'Tocar' }; // used, but not eaten
+    const GADGETS = { 166: 'Soltar', 167: 'Olhar longe', 168: 'Cuidar de todos', 174: 'Tocar', 182: 'Vacinar' }; // used, but not eaten
+    const RIDES = new Set([24, 110, 111, 145, 146, 170, 171, 178, 179, 184]); // what M gets on
     const FOLK = { 1: ['anões', 'tengu'], 2: ['elfos', 'kitsune'] };
     const folkName = (p) => FOLK[p.kind][p.side];
     let S = null; // last state from main.js
@@ -98,9 +104,9 @@ window.UI = (() => {
         ]],
         ['Atalhos', [
             ['H', 'comer algo ou usar um emplastro'],
-            ['M', 'montar, embarcar e descer. Perto do navio, da carruagem ou do balão de alguém, sobe junto'],
+            ['M', 'montar, embarcar e descer. Perto do navio, do trem, da carruagem ou do balão de alguém, sobe junto. Para escolher outro, abra a bolsa e clique em Usar este'],
             ['B', 'subir no balão e pousar'],
-            ['F', 'usar de novo o último objeto usado: fogos, luneta, estojo ou rabeca'],
+            ['F', 'usar de novo o último objeto usado: fogos, luneta, estojo, vacina ou rabeca'],
             ['Z', 'dormir onde estiver, à noite'],
             ['Esc', 'fecha a janela aberta ou abre o menu. No menu você fica transparente: nada vê nem machuca você'],
         ]],
@@ -129,7 +135,7 @@ window.UI = (() => {
         ]],
         ['Casa', [
             ['Tenda', 'coloque no chão fora do acampamento: vira sua casa, e o terreno em volta fica seu'],
-            ['Porta', 'E ou clique nela para melhorar a casa: tenda, cabana, casa, casa grande, casa de pedra, castelo e palácio. O material pode estar na bolsa ou no baú da casa'],
+            ['Porta', 'E ou clique nela para melhorar a casa: tenda, cabana, casa, casa grande, casa de pedra, castelo, palácio e mansão. O material pode estar na bolsa ou no baú da casa'],
             ['Mudar de lugar', 'na mesma janela dá para desmontar e levar a tenda'],
             ['Baú', 'a partir da cabana, só você abre o seu'],
         ]],
@@ -153,6 +159,14 @@ window.UI = (() => {
             ['Prensa', 'quatro livros iguais de uma vez. Na aba Criar, perto da prensa'],
             ['Estante', 'deixe livros nela, e quem passar pode estudar. Só o dono tira'],
             ['Balão', 'B sobe e pousa, num lugar aberto. Sem carvão ele quase para; não sobe em tempestade'],
+        ]],
+        ['Vapor, trilhos e fábricas', [
+            ['Fábrica', 'E ou clique abre: escolha o que fazer e guarde carvão e material. Cada carvão dá para quatro vezes'],
+            ['Trilhos', 'pegue na barra e coloque em fila. Eles se ligam sozinhos e fazem ponte sobre água rasa'],
+            ['Trem', 'M sobe perto dos trilhos. Segure uma direção para andar, solte para frear. Nos cruzamentos, segure para onde quer ir. A direção contrária dá ré'],
+            ['Trem com o mouse', 'clique em qualquer ponto: ele vai até o trilho mais perto dali'],
+            ['Tirar trilhos', 'segure espaço em cima deles, ou segure o botão do mouse parado sobre um'],
+            ['Telégrafo', 'fala com os dois clãs de onde você estiver'],
         ]],
         ['Janelas', [
             ['I ou Tab', 'bolsa'], ['C', 'criar'], ['K', 'saberes'], ['N', 'mapa'], ['L', 'plantas'],
@@ -437,6 +451,7 @@ window.UI = (() => {
                 card.append(b);
             }
             if (GADGETS[picked]) card.append(button('main', [GADGETS[picked]], () => { on.use(picked); closeMenu(); }));
+            if (RIDES.has(picked)) card.append(button('main', ['Usar este'], () => { on.use(picked); closeMenu(); }, 'Sobe nele agora. A tecla M passa a preferir este'));
             const slot = s.slots.findIndex((x) => x.item === picked);
             if (slot >= 0) card.append(button('main', ['Segurar'], () => { on.slot(slot, true); closeMenu(); }));
         } else card.append(el('p', '', ['Sua bolsa está vazia. Procure pedras, galhos e frutinhas pelo chão.']));
@@ -736,8 +751,8 @@ window.UI = (() => {
             const pic = el('canvas', 'homepic'); pic.width = 720; pic.height = 420;
             const c = pic.getContext('2d'); c.lineCap = c.lineJoin = 'round';
             c.fillStyle = '#8fa86a'; c.fillRect(0, 0, 720, 420);
-            const SIZE = [[3, 3], [5, 5], [7, 6], [9, 7], [9, 8], [11, 10], [11, 10]], show = (lv, x, k, alpha) => { c.save(); c.globalAlpha = alpha; c.translate(x, 390); c.scale(k, k); Art.home(c, lv, SIZE[lv - 1][0], SIZE[lv - 1][1], 1, side, false); c.restore(); };
-            const k = m.level + (m.next ? 1 : 0) > 5 ? 0.86 : m.next && m.level > 3 ? 1 : 1.2; // the big ones have to fit
+            const SIZE = [[3, 3], [5, 5], [7, 6], [9, 7], [9, 8], [11, 10], [11, 10], [11, 10]], show = (lv, x, k, alpha) => { c.save(); c.globalAlpha = alpha; c.translate(x, 390); c.scale(k, k); Art.home(c, lv, SIZE[lv - 1][0], SIZE[lv - 1][1], 1, side, false); c.restore(); };
+            const k = m.level + (m.next ? 1 : 0) > 7 ? 0.82 : m.level + (m.next ? 1 : 0) > 5 ? 0.86 : m.next && m.level > 3 ? 1 : 1.2; // the big ones have to fit
             if (m.next) { show(m.level, 175, k, 1); show(m.level + 1, 510, k, 0.55); } else show(m.level, 360, k * 1.05, 1);
             const grow = m.next ? [el('h3', '', ['Próximo passo: ' + m.next]), el('div', 'needs wide', m.cost.map((i) => counted(i, own(i)))), ...(m.chest ? [el('p', 'chint', ['Vale o que está na bolsa e no baú da casa.'])] : []),
                 ...(lack ? [el('p', 'lack', ['Antes você precisa aprender: ' + knowName(m.know)])] : [])] : [el('p', '', ['Não há casa maior que esta, por enquanto.'])];
@@ -759,8 +774,9 @@ window.UI = (() => {
     }
     // showChest returns whether it only updated a window that was open.
     function showChest(m) {
-        if (popup && popup.kind === 'stall' && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data.stock = m; popup.render(); return true; }
+        if (popup && (popup.kind === 'stall' || popup.kind === 'factory') && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data.stock = m; popup.render(); return true; }
         if (popup && popup.kind === 'chest' && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data = m; popup.render(); return true; }
+        if (m.update) return false;
         openPopup('chest', 'cpanel', m, (m) => [head('Baú'), ...store(m)]);
         return false;
     }
@@ -788,6 +804,35 @@ window.UI = (() => {
     }
 
     // --- Bookcases ---
+    // showFactory is like showChest.
+    function showFactory(m) {
+        const same = popup && popup.kind === 'factory' && popup.data.tx === m.tx && popup.data.ty === m.ty;
+        if (same) { m.stock = popup.data.stock; popup.data = m; popup.render(); return true; }
+        if (m.update) return false;
+        openPopup('factory', 'cpanel factory', m, (m) => {
+            const list = W.recipes.filter((r) => r.factory && S.know.known.has(r.know)), now = list.find((r) => r.id === m.make);
+            const inside = (id) => ((((m.stock || {}).items || []).find((i) => i.id === id)) || { count: 0 }).count;
+            const lack = now && now.in.find((i) => inside(i.item) < i.count);
+            const says = !now ? 'Escolha o que ela vai fazer.' : m.on ? 'Trabalhando: uma leva a cada ' + m.batch + ' segundos.' : lack ? 'Parada: falta ' + itemName(lack.item).toLowerCase() + '.' : !m.fuel && !inside(43) ? 'Parada: falta carvão.' : m.stock ? 'Começando… se não andar, tire alguma coisa: pode estar cheia.' : '';
+            const pick = (r) => {
+                const b = button('make' + (r.id === m.make ? ' on' : ''), [itemIcon(r.out.item), el('span', '', [itemName(r.out.item) + ' ×' + r.out.count * m.times]), el('small', '', [r.in.map((i) => i.count + ' ' + itemName(i.item).toLowerCase()).join(', ')])], () => on.ask('factory_set', { tx: m.tx, ty: m.ty, n: r.id === m.make ? 0 : r.id }));
+                b.setAttribute('aria-pressed', String(r.id === m.make));
+                return b;
+            };
+            return [head('Sua fábrica'), el('p', 'doing' + (m.on ? ' on' : ''), [says]), el('div', 'makes', list.length ? list.map(pick) : [el('p', 'chint', ['Você ainda não sabe fazer nada que ela possa repetir.'])]), ...(m.stock ? store(m.stock) : [])];
+        });
+        return false;
+    }
+    function showWire(m) {
+        openPopup('wire', 'cpanel', m, (m) => {
+            const rows = [];
+            for (const side of [0, 1]) {
+                rows.push(el('h3', 'group', [side ? 'Clã do Leste' : 'Clã do Oeste']));
+                for (const p of (m.people || []).filter((q) => q.side === side)) rows.push(el('div', 'offer', [el('div', 'grow', [el('b', '', [p.name]), el('p', 'small', [p.role])]), button('main', ['Chamar'], () => on.ask('talk', { npc: p.npc }))]));
+            }
+            return [head('Telégrafo'), el('p', 'chint', ['Com quem você quer falar?']), el('div', 'scroll', rows)];
+        });
+    }
     function showShelf(m) {
         if (popup && popup.kind === 'shelf' && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data = m; popup.render(); return true; }
         openPopup('shelf', 'cpanel', m, (m) => {
@@ -998,7 +1043,7 @@ window.UI = (() => {
 
     return {
         el, button, itemIcon, itemName, folkName, seasonsOf, person, start, update, refresh, begin, titleScene, toast, learned,
-        showTalk, showMeet, showHome, showChest, showStall, showShelf, fainted, GADGETS, showPause, pauseBack, move, closePopup, openMenu, closeMenu, toggleMenu,
+        showTalk, showMeet, showHome, showChest, showStall, showShelf, showFactory, showWire, fainted, GADGETS, showPause, pauseBack, move, closePopup, openMenu, closeMenu, toggleMenu,
         get menuOpen() { return !!tab; },
         get popup() { return popup ? popup.kind : ''; },
         get creating() { return !!first; },

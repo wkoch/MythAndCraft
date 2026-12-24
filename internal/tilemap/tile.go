@@ -133,6 +133,15 @@ const (
 	// 100 to 187 are the crops.
 	TileSaltpeter Tile = 190
 
+	// The age of industry. 188 comes after the crops.
+	TileFactory    Tile = 188 // interact → what it makes
+	TileFactoryOn  Tile = 189 // the same one, at work
+	TileRail       Tile = 191
+	TileRailBridge Tile = 192 // over shallow water
+	TileGasLamp    Tile = 193 // beasts stay out of its light
+	TilePump       Tile = 194 // waters what is planted around it
+	TileTelegraph  Tile = 195
+
 	// Every crop but wheat (game/plants.go) takes 8 IDs from here on: four
 	// stages dry, then the first three watered. 90 and 91 are taken by the
 	// client's animal ghosts.
@@ -236,6 +245,14 @@ var table = map[Tile]props{
 	TileSulfur:    {Solid: true, HP: 150},
 	TileSaltpeter: {Solid: true, HP: 110},
 
+	TileFactory:    {Solid: true, HP: 160},
+	TileFactoryOn:  {Solid: true, HP: 160},
+	TileRail:       {HP: 20},
+	TileRailBridge: {HP: 20},
+	TileGasLamp:    {Solid: true, HP: 60},
+	TilePump:       {Solid: true, HP: 90},
+	TileTelegraph:  {Solid: true, HP: 50},
+
 	TileCave:       {},
 	TileCaveWall:   {Solid: true},
 	TileLadderUp:   {Solid: true},
@@ -306,6 +323,9 @@ func (t Tile) HP() int16     { return table[t].HP }
 func (t Tile) IsOre() bool {
 	return (t >= TileCoal && t <= TileDiamond) || t == TileTinOre || t == TileSulfur || t == TileSaltpeter
 }
+
+// IsRail reports whether a train can go over it.
+func (t Tile) IsRail() bool { return t == TileRail || t == TileRailBridge }
 
 // IsWater reports whether only boats go there.
 func (t Tile) IsWater() bool { return t == TileWater || t == TileDeep }

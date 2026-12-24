@@ -107,6 +107,10 @@ func (w *World) torch(p *Player) bool {
 	return w.isNight() && p.Inventory[ItemTorch] > 0 && p.Sleep == Awake && p.Fishing == nil
 }
 
+// lit reports whether a point is where beasts don't go: by a fire or under a
+// gas lamp.
+func (w *World) lit(x, y float64) bool { return w.byFire(x, y) || w.byGasLamp(x, y) }
+
 // byFire reports whether a point is in the light of a fire.
 func (w *World) byFire(x, y float64) bool {
 	for s := range w.clans {
@@ -133,15 +137,17 @@ func tileCenter(tx, ty int) (x, y float64) {
 
 // nearStation reports whether a player is close to where a recipe is made.
 func (w *World) nearStation(p *Player, s Station) bool {
-	if s == ByHand {
-		return true
-	}
+	return s == ByHand || w.nearTile(p, stationTiles[s]...)
+}
+
+// nearTile reports whether one of some tiles is within a player's reach.
+func (w *World) nearTile(p *Player, tiles ...tilemap.Tile) bool {
 	px, py := p.tile()
 	reach := int(math.Ceil(MineRange / tilemap.TileSize))
 	for ty := py - reach; ty <= py+reach; ty++ {
 		for tx := px - reach; tx <= px+reach; tx++ {
 			t := w.tmap.GetTile(tx, ty)
-			for _, want := range stationTiles[s] {
+			for _, want := range tiles {
 				if x, y := tileCenter(tx, ty); t == want && near(p.X, p.Y, x, y, MineRange+16) {
 					return true
 				}

@@ -347,7 +347,7 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 		msg.PlaceableItems = append(msg.PlaceableItems, proto.PlaceableItem{Item: uint16(pi.Item), Tile: uint16(pi.Tile)})
 	}
 	for _, r := range game.AllRecipes() {
-		msg.Recipes = append(msg.Recipes, proto.Recipe{ID: r.ID, Know: uint8(r.Know), At: uint8(r.At), In: wireItems(r.In), Out: wireItems([]game.ItemCount{r.Out})[0]})
+		msg.Recipes = append(msg.Recipes, proto.Recipe{ID: r.ID, Know: uint8(r.Know), At: uint8(r.At), In: wireItems(r.In), Out: wireItems([]game.ItemCount{r.Out})[0], Factory: game.FactoryMakes(r.ID)})
 	}
 	for _, k := range game.AllKnowledge() {
 		w := proto.Knowledge{ID: uint8(k.ID), Era: k.Era, Name: k.Name, Book: k.Book, From: uint8(game.TeacherOf(k.ID)), Text: k.Text, Practice: []proto.Practice{}}

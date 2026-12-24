@@ -119,7 +119,12 @@ func TestNoFreeCoins(t *testing.T) {
 				ok = ok && has
 				cost += v * float64(in.Count)
 			}
-			if v := cost / float64(r.Out.Count); ok && (sells[r.Out.Item] == 0 || v < sells[r.Out.Item]) {
+			made := r.Out.Count
+			if FactoryMakes(r.ID) {
+				made *= factoryMultiply
+				cost += sells[ItemCoal] / batchesPerCoal
+			}
+			if v := cost / float64(made); ok && (sells[r.Out.Item] == 0 || v < sells[r.Out.Item]) {
 				sells[r.Out.Item] = v
 			}
 		}

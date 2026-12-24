@@ -126,6 +126,8 @@
         shot: () => { noise(0.3, 0.3); tone(150, 0.2, 'sawtooth', 0.14, 50); },
         boom: () => { noise(1, 0.42); tone(90, 0.9, 'triangle', 0.36, 28); },
         fuse: () => { for (let i = 0; i < 12; i++) setTimeout(() => noise(0.06, 0.04), i * 260); },
+        whistle: () => { for (const [f, at] of [[620, 0], [784, 20], [620, 420], [784, 440]]) setTimeout(() => tone(f, at > 400 ? 0.7 : 0.26, 'triangle', 0.08), at); noise(0.9, 0.05); },
+        feed: () => { noise(0.14, 0.09); tone(523, 0.12, 'triangle', 0.07, 784); },
         rocket: () => { tone(420, 0.9, 'sine', 0.05, 1500); [1000, 1500, 2000].forEach((t) => setTimeout(() => { noise(0.45, 0.13); tone(190, 0.3, 'triangle', 0.09, 60); }, t)); },
         heal: () => [523, 659, 880].forEach((f, i) => setTimeout(() => tone(f, 0.3, 'sine', 0.09), i * 90)),
         howl: () => { tone(294, 1.5, 'sine', 0.035, 440); setTimeout(() => tone(440, 1.4, 'sine', 0.03, 247), 900); },
@@ -329,7 +331,7 @@
         press = { button: 0, chore: t.act ? t.chore : 'go', at: performance.now(), last: '' };
         // What can be both used and taken apart waits to see if this is a
         // click or a long press.
-        if ((t.act === 'use' || t.act === 'station') && !t.mob && inReach(t) && describeHit(t.tx, t.ty)) press.wait = t;
+        if ((t.act === 'use' || t.act === 'station' || t.act === 'go' && isRail(getTile(t.tx, t.ty)) && myVehicle !== TRAIN) && !t.mob && inReach(t) && describeHit(t.tx, t.ty)) press.wait = t;
         else startJob(t.act ? t : goTo(mouseWorld()));
     });
     addEventListener('mouseup', (e) => {
@@ -399,6 +401,9 @@
     const ROD = 33, HOE = 109, CAN = 30, BOW = 105, LONGBOW = 148, ARROW = 106, TORCH = 98;
     const MUSKET = 163, CARTRIDGE = 164, BALLOON_ITEM = 171;
     const SHIP = 6, GUEST_ABOARD = 8, CARRIAGE = 9, BALLOON = 10, KEG = 97;
+    const BICYCLE = 11, TRAIN = 12, STEAMER = 13, LOCOMOTIVE_ITEM = 178, RIFLE = 180, FERTILIZER = 183;
+    const FACTORY = 188, FACTORY_ON = 189, RAIL = 191, RAIL_BRIDGE = 192, GAS_LAMP = 193, PUMP = 194, TELEGRAPH = 195, FEED = 196;
+    const isRail = (t) => t === RAIL || t === RAIL_BRIDGE;
     const BUNDLE = 87, CAMPFIRE = 80, FIRE_OUT = 81, BONFIRE = 82;
     const KNOW_FARMING = 20, KNOW_TAMING = 24, KNOW_RIDING = 46;
     const GATHER = new Map([[70, 'as pedras'], [71, 'os galhos'], [72, 'as fibras do capim'], [73, 'as frutinhas'], [75, 'o sílex'], [76, 'o barro'], [77, 'as ervas'], [78, 'os cogumelos'], [79, 'os grãos']]);
@@ -420,7 +425,8 @@
         const t = getTile(tx, ty), v = vehicles.get(myVehicle);
         if (v && v.goes === 3) return tx < 0 || ty < 0 || tx >= mapCW * chunkSize || ty >= mapCH * chunkSize;
         if (t === -1) return true;
-        if (v && v.goes) return t !== 5 && !(v.goes > 1 && t === 89);
+        if (v && v.goes === 4) return !isRail(t);
+        if (v && v.goes) return t !== 5 && t !== RAIL_BRIDGE && !(v.goes > 1 && t === 89);
         return solidSet.has(t);
     }
 
@@ -444,7 +450,11 @@
         return false;
     }
 
+    // carried: the server alone moves whoever is on a train or someone's guest.
+    const carried = () => myVehicle === TRAIN || myVehicle === GUEST_ABOARD;
+
     function stepPhysics(state, input, dt) {
+        if (carried()) return;
         let dx = 0, dy = 0;
         if (input.l) dx -= 1;
         if (input.r) dx += 1;
@@ -637,7 +647,15 @@
         if (slot.item === HOE) return knows(KNOW_FARMING) && [1, 2].includes(getTile(tx, ty)) ? Object.assign(t, { act: 'use', chore: 'till', text: 'abrir um canteiro' }) : null;
         // A tent flattens the wild plants under it; the server says what else is in the way.
         if (slot.tile === 93) return Object.assign(t, { text: 'armar a tenda aqui' });
-        if (stops(tx, ty) || mobAtTile(tx, ty)) return null;
+        if (slot.tile === FEED) {
+            const plant = cropAt(tx, ty);
+            return plant && plant.stage < RIPE && plant.wet && crops[plant.kind] && inSeason(crops[plant.kind]) ? Object.assign(t, { chore: 'feed', text: 'adubar (' + UI.itemName(crops[plant.kind].item) + ')' }) : null;
+        }
+        if (slot.tile === RAIL) { // it goes over shallow water too
+            const now = getTile(tx, ty);
+            return isRail(now) || now !== 5 && stops(tx, ty) || cropAt(tx, ty) || homeAt((tx + 0.5) * tileSize, (ty + 0.5) * tileSize) ? null : Object.assign(t, { chore: 'build', text: now === 5 ? 'fazer uma ponte de trilhos' : 'colocar trilhos' });
+        }
+        if (stops(tx, ty) || mobAtTile(tx, ty) || isRail(getTile(tx, ty))) return null;
         const crop = cropOfSeed(slot.item);
         if (crop) return getTile(tx, ty) === 20 && inSeason(crop) ? Object.assign(t, { chore: 'plant', text: 'plantar ' + UI.itemName(crop.item).toLowerCase() }) : null;
         if (cropAt(tx, ty)) return null; // don't build over a plant by accident
@@ -655,6 +673,8 @@
         const z = zoneAt(tx, ty), crop = cropOfSeed(slot.item), tile = getTile(tx, ty);
         if (editBlocked(tx, ty)) log('sys', z.folk ? 'Aqui é a aldeia dos ' + z.folk + '. Construa mais longe.' : z.type === 1 ? 'O acampamento é de todos. Construa um pouco mais longe da fogueira do clã.' : 'Este terreno é de ' + z.owner + '.');
         else if ((crop || slot.item === HOE) && !knows(KNOW_FARMING)) log('sys', 'Você ainda não sabe plantar.' + (crop ? ' Guarde estes grãos.' : ''));
+        else if (slot.item === FERTILIZER) log('sys', cropAt(tx, ty) ? (cropAt(tx, ty).stage === RIPE ? 'Esta já pode ser colhida.' : cropAt(tx, ty).wet ? 'Ela não cresce nesta estação.' : 'Regue antes: na terra seca o adubo se perde.') : 'O adubo vai em cima de uma planta regada.');
+        else if (slot.tile === RAIL && getTile(tx, ty) === 89) log('sys', 'O mar é fundo demais para uma ponte. Trilhos só atravessam água rasa.');
         else if (slot.item === HOE) log('sys', 'A enxada abre canteiros na terra ou no capim baixo.');
         else if (crop && !inSeason(crop)) log('sys', UI.itemName(crop.item) + ' só cresce ' + UI.seasonsOf(crop) + '.');
         else if (crop && [1, 2].includes(tile)) log('sys', 'Antes de plantar, abra um canteiro: escolha a enxada na barra.');
@@ -689,6 +709,7 @@
     // gun is what we would shoot with, like Player.gun on the server. reach is
     // how far it goes.
     function gun() {
+        if (inventory.get(RIFLE) > 0 && inventory.get(CARTRIDGE) > 0) return { tool: 'rifle', tier: 'steel', reach: 745, name: 'o rifle' };
         if (inventory.get(MUSKET) > 0 && inventory.get(CARTRIDGE) > 0) return { tool: 'musket', tier: 'steel', reach: 670, name: 'o mosquete' };
         if (!(inventory.get(ARROW) > 0)) return null;
         if (inventory.get(LONGBOW) > 0) return { tool: 'longbow', tier: 'wood', reach: 560, name: 'o arco' };
@@ -731,6 +752,10 @@
             case 95: return station('usar o moinho');
             case 96: return station('usar a prensa');
             case 98: return use('ver os livros da estante');
+            case FACTORY: case FACTORY_ON: return use('cuidar da fábrica');
+            case TELEGRAPH: return use('falar com os clãs pelo telégrafo');
+            case PUMP: return say('Bomba d\'água: rega sozinha as plantas em volta');
+            case RAIL: case RAIL_BRIDGE: return null;
             case KEG: return mine ? use('acender o pavio e correr') : null;
             case 86: return use('ver a barraca');
             case BUNDLE: return use('pegar a trouxa');
@@ -786,7 +811,7 @@
     // pointTarget is what a click would do: never null.
     function pointTarget() {
         const w = mouseWorld(), tx = Math.floor(w.x / tileSize), ty = Math.floor(w.y / tileSize);
-        if (flying()) return goTo(w);
+        if (flying() || myVehicle === TRAIN) return goTo(w);
         const n = npcs.find((x) => npcSeen(x) && under(x));
         if (n) return { act: 'talk', npc: n, text: 'falar com ' + n.name, chore: '' };
         for (const [id, o] of others) if (under(o)) return { act: 'meet', id, text: 'ensinar ou dar algo a ' + o.name, chore: '' };
@@ -807,7 +832,7 @@
         // Trees and rocks are drawn taller than the tile they stand on.
         for (let up = 1; up <= 2; up++) {
             const t = getTile(tx, ty + up);
-            if (t === 10 || up === 1 && (NATURAL.has(t) || t === 73 || t === 83 || t === 84 || t === 86 || t > 94 && t < 99)) { const d = describe(tx, ty + up); if (d) return d; }
+            if (t === 10 || up === 1 && (NATURAL.has(t) || t === 73 || t === 83 || t === 84 || t === 86 || t > 94 && t < 99 || TALL.has(t))) { const d = describe(tx, ty + up); if (d) return d; }
         }
         return goTo(w);
     }
@@ -916,7 +941,7 @@
         const d = Math.hypot(s[0] - me.x, s[1] - me.y), arrived = job.path && !job.path.length;
         if (t.act !== 'go') {
             // Come closer before shooting: creatures don't stand still.
-            t.far = !!t.mob && t.act === 'hit' && d > reachOf(t) && d < ((gun() || {}).tool === 'musket' ? (t.far ? 460 : 390) : t.far ? 300 : 230) && canShoot(t.mob.x, t.mob.y);
+            t.far = !!t.mob && t.act === 'hit' && d > reachOf(t) && d < ((gun() || {}).reach > 600 ? (t.far ? 460 : 390) : t.far ? 300 : 230) && canShoot(t.mob.x, t.mob.y);
             // Close enough at first is close enough; once on the way, go right up to it.
             if (t.far || d <= (job.path && !arrived ? 58 : reachOf(t))) {
                 job.path = null;
@@ -927,6 +952,7 @@
             }
         }
         if (walking) { job = null; return {}; }
+        if (myVehicle === TRAIN) return driveTo(s);
         const tile = Math.floor(s[0] / tileSize) + ',' + Math.floor(s[1] / tileSize);
         if (!job.path || (job.tile !== tile && job.ticks % 6 === 0)) {
             job.path = route((Math.floor(s[0] / tileSize) + 0.5) * tileSize, (Math.floor(s[1] / tileSize) + 0.5) * tileSize, t.act === 'go' ? 8 : 58);
@@ -950,6 +976,28 @@
             else { log('sys', 'Não dá para chegar lá.'); endJob(); }
         }
         return {};
+    }
+    // driveTo steers a train to the rails closest to a point. The server follows
+    // the bends; here it's only which way to take at the next crossing, and when
+    // to brake.
+    function driveTo(s) {
+        const tx = Math.floor(me.x / tileSize), ty = Math.floor(me.y / tileSize), at = (p) => [Math.floor(p[0] / tileSize), Math.floor(p[1] / tileSize)];
+        const path = [[tx, ty], ...route(s[0], s[1], 8).map(at)];
+        const pace = me.pace || 0, brake = (path.length - 1.5) * tileSize < pace ** 2 / 2200;
+        if (path.length < 2) { // there, or as close as the rails go
+            if (pace < 5 && (!press || press.chore !== 'go')) endJob();
+            return {};
+        }
+        const way = (i) => [path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]], first = way(0);
+        const hold = (d) => ({ move: { l: d[0] < 0, r: d[0] > 0, u: d[1] < 0, d: d[1] > 0 } });
+        const ahead = DIRS[me.dir || 'right'];
+        for (let i = 1; pace > 60 && i < Math.min(8, path.length - 1); i++) { // standing still, first of all get going
+            const [x, y] = path[i], was = way(i - 1), turn = way(i);
+            if (was[0] !== ahead[0] || was[1] !== ahead[1]) break; // the way bends before that
+            if ([[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => isRail(getTile(x + a, y + b))).length < 3) continue;
+            return brake && (i > 1 || turn[0] === was[0] && turn[1] === was[1]) ? {} : hold(turn);
+        }
+        return brake ? {} : hold(first);
     }
     // follow presses the keys towards the next point of a path. Null at the end.
     function follow(path) {
@@ -995,7 +1043,7 @@
             if (f < bestFar) { best = k; bestFar = f; }
             if (f <= 0) break;
             for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-                if ((!dx && !dy) || stops(x + dx, y + dy) || (dx && dy && (stops(x + dx, y) || stops(x, y + dy)))) continue;
+                if ((!dx && !dy) || stops(x + dx, y + dy) || (dx && dy && (myVehicle === TRAIN || stops(x + dx, y) || stops(x, y + dy)))) continue;
                 const n = (y + dy) * W + x + dx, c = cost.get(k) + (dx && dy ? 1.42 : 1);
                 if (cost.has(n) && cost.get(n) <= c) continue;
                 cost.set(n, c); from.set(n, k);
@@ -1010,7 +1058,16 @@
     // mouseWork gives the next job while the button is held: the same chore on
     // whatever the cursor passes over.
     function mouseWork() {
-        if (press.wait && performance.now() - press.at > 350) { startJob(describeHit(press.wait.tx, press.wait.ty)); press.wait = null; return; }
+        if (press.wait && press.wait.act === 'go') { // rails: moving on means walking, not taking them apart
+            const w = mouseWorld();
+            if (Math.floor(w.x / tileSize) !== press.wait.tx || Math.floor(w.y / tileSize) !== press.wait.ty) { startJob(goTo(w)); press.wait = null; return; }
+        }
+        if (press.wait && performance.now() - press.at > 350) {
+            const t = describeHit(press.wait.tx, press.wait.ty);
+            press.wait = null;
+            if (t && t.act) startJob(t); else if (t) log('sys', t.text + '.');
+            return;
+        }
         if (job || press.wait || !press.chore || press.chore === 'go') return;
         const w = mouseWorld(), t = press.button === 2 ? placeAt(Math.floor(w.x / tileSize), Math.floor(w.y / tileSize)) : pointTarget();
         if (t && t.act && t.chore === press.chore && (t.mob || spotName(t) !== press.last)) startJob(t);
@@ -1210,6 +1267,8 @@
             // A big jump: the server moved us, and old inputs don't count.
             const far = Math.hypot(msg.x - me.x, msg.y - me.y) > tileSize * 8;
             if (far) jump = { x: me.x, y: me.y, at: now };
+            if (carried()) beginGlide(me, now);
+            me.pace = Math.hypot(msg.x - me.x, msg.y - me.y) * 1000 / tickMS;
             me.x = msg.x; me.y = msg.y;
             serverAck = msg.seq;
             while (pending.length && pending[0].seq <= serverAck) pending.shift();
@@ -1267,9 +1326,9 @@
         gave(msg) { sfx('gift'); UI.toast(msg.from + ' deu para você', UI.itemName(msg.item) + (msg.count > 1 ? ' ×' + msg.count : ''), msg.item); },
         meet(msg) { sfx('talk'); openPopup(() => { const o = others.get(msg.id); return o ? [o.x, o.y, MEET_REACH + 20] : null; }); UI.showMeet(msg, (others.get(msg.id) || {})); },
         talk(msg) {
-            const n = npcs.find((x) => x.id === msg.npc);
+            const n = npcs.find((x) => x.id === msg.npc), by = n && npcSeen(n) && Math.hypot(n.x - me.x, n.y - me.y) < TALK_REACH + 20, x = me.x, y = me.y;
             sfx('talk');
-            openPopup(() => (n ? [n.x, n.y, TALK_REACH + 20] : null));
+            openPopup(() => (by ? [n.x, n.y, TALK_REACH + 20] : [x, y, 60])); // or by telegraph
             UI.showTalk(msg, n);
         },
         home(msg) {
@@ -1280,6 +1339,8 @@
         },
         stall(msg) { openPopup(tileSpot(msg.tx, msg.ty)); UI.showStall(msg); },
         shelf(msg) { if (!UI.showShelf(msg)) openPopup(tileSpot(msg.tx, msg.ty)); },
+        factory(msg) { if (!UI.showFactory(msg) && !msg.update) openPopup(tileSpot(msg.tx, msg.ty)); },
+        wire(msg) { sfx('talk'); openPopup(tileSpot(msg.tx, msg.ty)); UI.showWire(msg); },
         effect(msg) {
             const far = me ? Math.hypot(msg.x - me.x, msg.y - me.y) : 0, life = EFFECTS[msg.kind];
             if (!life) return;
@@ -1296,7 +1357,7 @@
             sfx('learn');
         },
         chest(msg) {
-            if (!UI.showChest(msg)) openPopup(tileSpot(msg.tx, msg.ty)); // false: it's a new window
+            if (!UI.showChest(msg) && !msg.update) openPopup(tileSpot(msg.tx, msg.ty)); // false: it's a new window
         },
         build(msg) {
             if (msg.gone) builds.delete(buildKey(msg)); else builds.set(buildKey(msg), msg);
@@ -1332,7 +1393,7 @@
         let msg;
         try { msg = JSON.parse(ev.data); } catch { return; }
         // A window that was asked for just before the pause menu opened.
-        if (paused && ['meet', 'talk', 'home', 'stall', 'shelf', 'chest'].includes(msg.t)) return;
+        if (paused && ['meet', 'talk', 'home', 'stall', 'shelf', 'chest', 'factory', 'wire'].includes(msg.t)) return;
         if (Object.hasOwn(ON, msg.t)) ON[msg.t](msg);
     });
 
@@ -1343,7 +1404,7 @@
     }
 
     // miningPower mirrors mineDamageFor and tileNeeds on the server.
-    const FOR_PICKAXE = new Set([11, 12, 38, 39, 40, 41, 42, 43, 83, 84, 88, 33, 94, 99, 190]), FOR_AXE = new Set([10, 13, 31, 95, 96, 97, 98]);
+    const FOR_PICKAXE = new Set([11, 12, 38, 39, 40, 41, 42, 43, 83, 84, 88, 33, 94, 99, 190, FACTORY, FACTORY_ON, RAIL, RAIL_BRIDGE, GAS_LAMP, PUMP]), FOR_AXE = new Set([10, 13, 31, 95, 96, 97, 98, TELEGRAPH]);
     function miningPower(tile) {
         const tool = FOR_PICKAXE.has(tile) ? bestTool(1) : FOR_AXE.has(tile) ? bestTool(2) : null;
         const need = (mineable.get(tile) || {}).need || 0;
@@ -1385,7 +1446,7 @@
                 my: target ? target.ty : 0,
             };
             pending.push({ seq, u: input.u, d: input.d, l: input.l, r: input.r });
-            beginGlide(me, performance.now());
+            if (!carried()) beginGlide(me, performance.now());
             stepPhysics(me, input, tickMS / 1000);
 
             // Walking away closes what was open.
@@ -1419,17 +1480,19 @@
         1: Art.GRASS, 2: Art.DIRT, 3: Art.SAND, 4: Art.STONE, 5: Art.WATER, 89: Art.DEEP, 92: Art.ICE,
         20: Art.GRASS, 21: Art.GRASS, 22: Art.GRASS, 23: Art.GRASS,
         24: Art.SNOW, 25: Art.SWAMP, 26: Art.GRASS, 27: Art.GRASS,
-        28: Art.PATH, 29: Art.FLOOR, 34: Art.DIRT,
+        28: Art.PATH, 29: Art.FLOOR, 34: Art.DIRT, 192: Art.WATER,
     };
     const GUESS_RADIUS = 4;
 
     function groundKind(tx, ty) {
-        const tile = getTile(tx, ty), kind = GROUND_KIND[tile];
-        if (kind !== undefined) return kind;
+        // A home paints its own floor, and seen from outside its roofs don't
+        // cover all of it: there the land around goes on. The doorway is floor.
+        const tile = getTile(tx, ty), home = (tile === 29 || tile === 16 || tile === 17) && homeAt((tx + 0.5) * tileSize, (ty + 0.5) * tileSize), kind = GROUND_KIND[tile];
+        if (kind !== undefined && !(home && ty < doorOf(home)[1])) return kind;
         if (cropOf(tile)) return Art.GRASS;
         // The map only says "tree here": take the commonest land nearby. Only
         // what is inside a house stands on its floor.
-        const indoors = tile === 16 || tile === 17;
+        const indoors = !home && (tile === 16 || tile === 17);
         for (let r = 1; r <= GUESS_RADIUS; r++) {
             const votes = [];
             let best = -1;
@@ -1576,7 +1639,15 @@
         97: { half: 18, up: 38, z: 27, foot: 28, draw: (c) => Art.keg(c) },
         98: { half: 20, up: 64, z: 28, foot: 30, draw: (c, v, k, s) => Art.bookcase(c, v, s), varied: true },
         87: { half: 18, up: 30, z: 24, foot: 27, draw: (c) => Art.bundle(c) },
+        188: { half: 42, up: 96, z: 29, foot: 31, draw: (c, v, k, s) => Art.factory(c, s, false) },
+        189: { half: 42, up: 96, z: 29, foot: 31, draw: (c, v, k, s) => Art.factory(c, s, true), moving: (c, t) => Art.factoryTurns(c, t) },
+        191: { half: 18, up: 18, down: 18, z: 0, foot: 16, joins: isRail, draw: (c, v) => Art.rail(c, v, false) },
+        192: { half: 18, up: 18, down: 22, z: 0, foot: 16, joins: isRail, draw: (c, v) => Art.rail(c, v, true) },
+        193: { half: 16, up: 84, z: 27, foot: 28, draw: (c, v, k, s) => Art.gasLamp(c, s), moving: (c, t) => Art.gasFlame(c, t) },
+        194: { half: 24, up: 54, z: 28, foot: 30, draw: (c, v, k, s) => Art.pump(c, s), moving: (c, t) => Art.pumpWorks(c, t) },
+        195: { half: 24, up: 84, z: 28, foot: 30, draw: (c, v, k, s) => Art.telegraph(c, s), moving: (c, t) => Art.ticking(c, t) },
     };
+    const TALL = new Set([FACTORY, FACTORY_ON, GAS_LAMP, PUMP, TELEGRAPH]); // drawn higher than their tile
     for (const t of [38, 39, 40, 41, 42, 43, 88, 99, 190]) OBJECTS[t] = { half: 20, up: 36, z: 27, foot: 27, draw: (c, v) => Art.ore(c, t, v), varied: true };
     for (const t of [...Object.keys(WHEAT).map(Number), ...Array.from({ length: 88 }, (_, i) => CROPS + i)]) {
         const p = cropOf(t);
@@ -1586,14 +1657,14 @@
 
     function stampObject(t, tx, ty, skew, now) {
         const o = OBJECTS[t], side = sideOf(tx * tileSize);
-        const joins = (dx, dy, bit) => (getTile(tx + dx, ty + dy) === 31 ? bit : 0);
+        const same = o.joins || ((n) => n === 31), joins = (dx, dy, bit) => (same(getTile(tx + dx, ty + dy)) ? bit : 0);
         const v = o.varied ? Art.hash(tx, ty, 9) * 10 | 0
-            : t === 31 ? joins(-1, 0, 1) + joins(1, 0, 2) + joins(0, -1, 4) + joins(0, 1, 8) : 0;
+            : t === 31 || o.joins ? joins(-1, 0, 1) + joins(1, 0, 2) + joins(0, -1, 4) + joins(0, 1, 8) : 0;
         // A plant that waits for its season looks withered.
         const k = t === 10 || t === 11 ? groundKind(tx, ty)
             : o.crop && o.crop.stage < RIPE && crops[o.crop.kind] && !inSeason(crops[o.crop.kind]) ? 1 : 0;
         const x = tx * tileSize + 16 - camX, y = ty * tileSize + (o.foot || 32) - camY;
-        Art.stamp(ctx, zoom, t + '.' + v + '.' + k + '.' + side, o.half, o.up, 10, (c) => o.draw(c, v, k, side), x, y, skew);
+        Art.stamp(ctx, zoom, t + '.' + v + '.' + k + '.' + side, o.half, o.up, o.down || 10, (c) => o.draw(c, v, k, side), x, y, skew);
         if (o.moving && now) at(x, y, (c) => o.moving(c, now / 1000 + tx, side));
     }
 
@@ -1605,7 +1676,7 @@
         if (predictedMine && predictedMine.tx === tx && predictedMine.ty === ty) skew += Math.sin(now / 28) * 0.045;
         // Let the player be seen behind tall things.
         const base = ty * tileSize + o.z, feet = self.y + playerH / 2;
-        const hides = o.up > 45 && (t < 20 && t !== 16 || t > 93) && t < 99 && feet < base && feet > base - o.up + 6 &&
+        const hides = o.up > 45 && (t < 20 && t !== 16 || t > 93 && t < 99 || TALL.has(t)) && feet < base && feet > base - o.up + 6 &&
             Math.abs(self.x - tx * tileSize - 16) < o.half - 6;
         if (hides) ctx.globalAlpha = 0.5;
         stampObject(t, tx, ty, skew, now);
@@ -1737,14 +1808,53 @@
                 Art.RIDES[vehicle](c, vehicle === BALLOON ? idle : rec.walk || 0, moving, [rec, ...guestsOf(rec)].map(sit));
                 return;
             }
-            if (vehicle === SHIP) for (const [i, g] of guestsOf(rec).entries()) { // friends sit along the deck, facing the way it goes
-                c.save(); c.translate([-22, 20, -40, 38, -56][i] || 0, -10); Art.human(c, Art.dressed(g.look, g.wear || 0, g.side || 0), { dir: 'right', seated: true, idle: idle + i }); c.restore();
+            if (vehicle === SHIP || vehicle === STEAMER) for (const [i, g] of guestsOf(rec).entries()) { // friends sit along the deck, facing the way it goes
+                c.save(); c.translate([-22, 20, -40, 38, -56, 56, -66, 66][i] || 0, vehicle === SHIP ? -10 : -24); Art.human(c, Art.dressed(g.look, g.wear || 0, g.side || 0), { dir: 'right', seated: true, idle: idle + i }); c.restore();
             }
-            Art.MOUNTS[vehicle](c, vehicle > 3 && vehicle < 7 ? idle * 1.6 : rec.walk || 0, moving);
+            Art.MOUNTS[vehicle](c, vehicle > 3 && vehicle < 7 || vehicle === STEAMER ? idle * 1.6 : rec.walk || 0, moving, look);
             c.translate(0, -Art.SEAT[vehicle]);
             Art.human(c, look, vehicle === 4 ? { dir: 'right', idle } : { dir: 'right', seated: true, idle });
             if (rec.torch) Art.heldTorch(c, 'right', idle);
         });
+    }
+
+    // --- Trains ---
+    const WAGON = 62; // from the middle of the locomotive to the middle of the wagon
+    // wagonSpot finds where the wagon is: that far back on the way the
+    // locomotive came. Returns [x, y, dir].
+    function wagonSpot(rec, v) {
+        const way = rec.trail || (rec.trail = []), last = way[way.length - 1];
+        if (last && Math.hypot(v.x - last[0], v.y - last[1]) > 120) way.length = 0;
+        if (!way.length) { // just got on: back along the rails
+            let [x, y] = [Math.floor(v.x / tileSize), Math.floor(v.y / tileSize)], [dx, dy] = DIRS[rec.dir || 'right'].map((d) => -d);
+            const spots = [[v.x, v.y]];
+            for (let i = 0; i < 3; i++) {
+                const on = [[dx, dy], [dy, dx], [-dy, -dx], [-dx, -dy]].slice(0, i ? 3 : 4).find(([a, b]) => isRail(getTile(x + a, y + b)));
+                if (on) [dx, dy] = on;
+                x += dx; y += dy; spots.push([(x + 0.5) * tileSize, (y + 0.5) * tileSize]);
+            }
+            if (spots[1][0] !== v.x || spots[1][1] !== v.y) rec.dir = spots[1][0] > v.x + 1 ? 'left' : spots[1][0] < v.x - 1 ? 'right' : spots[1][1] > v.y ? 'up' : 'down';
+            way.push(...spots.reverse());
+        } else if (Math.hypot(v.x - last[0], v.y - last[1]) > 0.8) way.push([v.x, v.y]);
+        let left = WAGON, [x, y] = [v.x, v.y];
+        for (let i = way.length - 1; i >= 0; i--) {
+            const [a, b] = way[i], d = Math.hypot(a - x, b - y);
+            if (d >= left && d > 0) {
+                if (i > 4) way.splice(0, i - 4);
+                const dx = x - a, dy = y - b;
+                return [x - dx / d * left, y - dy / d * left, Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down'];
+            }
+            left -= d; x = a; y = b;
+        }
+        return [x, y, rec.dir || 'right'];
+    }
+    // drawTrain adds the two parts of a train to what stands on the ground.
+    function drawTrain(rec, v, now, add) {
+        const moving = animate(rec, v, now), [wx, wy, wdir] = wagonSpot(rec, v), dir = rec.dir || 'right', t = now / 1000;
+        const sit = (p, i) => (k, to) => Art.human(k, Art.dressed(p.look, p.wear || 0, p.side || 0), { dir: to, seated: true, idle: t + i });
+        const part = (x, y, way, draw) => add(y + playerH / 2, () => (rec.away ? ghostAt : at)(x - camX, y + playerH / 2 - camY, (c) => { if (way === 'left') c.scale(-1, 1); draw(c); }));
+        part(wx, wy, wdir, (c) => Art.wagon(c, wdir, rec.walk || 0, moving, guestsOf(rec).map(sit)));
+        part(v.x, v.y, dir, (c) => Art.locomotive(c, dir, t, rec.walk || 0, moving, sit(rec, 0)));
     }
 
     function drawMob(m, info, v, now) {
@@ -1792,9 +1902,9 @@
 
     // --- Moments: shots, blasts, fireworks ---
     const BALL = 255; // the type of a musket ball in flight
-    const EFFECTS = { fuse: 3500, boom: 1300, firework: 3600, shot: 700, heal: 1300 }; // how long each lasts, in ms
+    const EFFECTS = { fuse: 3500, boom: 1300, firework: 3600, shot: 700, heal: 1300, whistle: 1100, feed: 900 }; // how long each lasts, in ms
     let effects = [], shake = 0;
-    const EFFECT_ART = { boom: Art.boom, firework: Art.firework, shot: Art.gunSmoke, heal: Art.healing };
+    const EFFECT_ART = { boom: Art.boom, firework: Art.firework, shot: Art.gunSmoke, heal: Art.healing, whistle: Art.whistle, feed: Art.feed };
     function drawEffects(now) {
         effects = effects.filter((e) => now - e.at < e.ms);
         for (const e of effects) {
@@ -1889,7 +1999,7 @@
 
     // --- The clans ---
     const CHATTER = ['Hum…', 'Ha, ha!', 'O fogo está bom.', 'Ouviu isso?', 'Vai esfriar.', 'Boa caça!', 'Olhe as nuvens.', 'Verdade!'];
-    const WORKS = { 3: 'hoe', 5: 'hammer', 10: 'hammer', 11: 'pickaxe' }; // role -> tool, by day
+    const WORKS = { 3: 'hoe', 5: 'hammer', 10: 'hammer', 11: 'pickaxe', 16: 'hammer', 17: 'hammer' }; // role -> tool, by day
     // npcPose works out how someone of a clan stands: walking, working, or
     // looking at whoever comes close. Neighbors at rest talk now and then.
     function npcPose(n, v, self, now) {
@@ -1991,18 +2101,20 @@
             if (!onScreen(v.x, v.y)) continue;
             const aboard = o.vehicle === GUEST_ABOARD && hostOf(o); // drawn with the ship
             const act = o.fish ? fishAction(o.fish, v, now) : o.plays ? playAction(o, now) : workAction(o.work, v, now);
-            if (!aboard) add(v.y + playerH / 2 + (o.vehicle === BALLOON ? 1e6 : 0), () => (o.sleep ? drawSleeper(o, v, o.sleep, now) : drawPerson(o, v, o.vehicle, now, act)));
+            if (o.vehicle === TRAIN) drawTrain(o, v, now, add);
+            else if (!aboard) add(v.y + playerH / 2 + (o.vehicle === BALLOON ? 1e6 : 0), () => (o.sleep ? drawSleeper(o, v, o.sleep, now) : drawPerson(o, v, o.vehicle, now, act)));
             if (o.fish) names.push(() => drawLine(o.fish, v, now));
             const house = homeAt(v.x, v.y);
             if (house && house !== room) continue; // under the roof
             const up = o.vehicle === BALLOON || aboard && (aboard === me ? myVehicle : aboard.vehicle) === BALLOON;
-            const top = v.y - (up ? 186 : 0) - (aboard ? 76 + Math.max(0, guestsOf(aboard).filter((g) => g !== me).indexOf(o)) * 16 : o.vehicle === CARRIAGE ? 78 : o.vehicle ? 60 : 44) - camY;
+            const top = v.y - (up ? 186 : 0) - (aboard ? 76 + Math.max(0, guestsOf(aboard).filter((g) => g !== me).indexOf(o)) * 16 : o.vehicle === CARRIAGE || o.vehicle === TRAIN ? 86 : o.vehicle ? 60 : 44) - camY;
             names.push(() => drawLabel(o.name + (o.away ? ' · no menu' : ''), v.x - camX, top));
             speech.push(() => drawSpeech(o, v.x - camX, top - 12, now));
         }
         const action = fishing ? fishAction(fishing, self, now) : me.plays ? playAction(me, now) : swingAction(target, self, now);
         if (fishing) names.push(() => drawLine(fishing, self, now));
-        add(self.y + playerH / 2 + (myVehicle === BALLOON ? 1e6 : 0), () => {
+        if (myVehicle === TRAIN) drawTrain(me, self, now, add);
+        else add(self.y + playerH / 2 + (myVehicle === BALLOON ? 1e6 : 0), () => {
             if (mySleep) { drawSleeper(me, self, mySleep, now); return; }
             if (myVehicle === GUEST_ABOARD && hostOf(me)) return;
             drawPerson(me, self, myVehicle, now, action);
@@ -2112,14 +2224,18 @@
             let shore = !afloat();
             if (!shore) tilesAround(tileSize * 2, (t) => { if (!isWater(t) && t !== -1 && !solidSet.has(t)) shore = true; });
             if (myVehicle === BALLOON) out.push(['B', shore ? 'Pousar' : 'Procure onde pousar']);
+            else if (myVehicle === TRAIN || myVehicle === GUEST_ABOARD && (hostOf(me) || {}).vehicle === TRAIN) { if (shore) out.push(['M', 'Descer do trem']); }
             else if (shore) out.push(['M', flying() ? 'Descer do balão' : afloat() && !(myVehicle === GUEST_ABOARD && (hostOf(me) || {}).vehicle === CARRIAGE) ? 'Desembarcar' : 'Descer']);
         } else {
             let sea = false;
             const ride = [...others.values()].find((o) => seatsOf(o) > guestsOf(o).length && Math.hypot(o.x - me.x, o.y - me.y) < 130);
-            if (inventory.get(110) || inventory.get(111) || inventory.get(145)) tilesAround(tileSize * 2, (t) => { if (isWater(t)) sea = true; });
-            if (sea) out.push(['M', 'Embarcar']);
-            else if (ride) out.push(['M', 'Subir ' + ({ [SHIP]: 'no navio', [CARRIAGE]: 'na carruagem' }[ride.vehicle] || 'no balão') + ' de ' + ride.name]);
-            else if ((inventory.get(24) || inventory.get(146) || inventory.get(170)) && !homeAt(me.x, me.y)) out.push(['M', inventory.get(170) ? 'Pegar a carruagem' : 'Montar']);
+            if (inventory.get(110) || inventory.get(111) || inventory.get(145) || inventory.get(179)) tilesAround(tileSize * 2, (t) => { if (isWater(t)) sea = true; });
+            let rails = false;
+            if (inventory.get(LOCOMOTIVE_ITEM)) tilesAround(tileSize * 2, (t) => { if (isRail(t)) rails = true; });
+            if (rails && !(ride && ride.vehicle === TRAIN)) out.push(['M', 'Subir no trem']);
+            else if (sea && !(ride && ride.vehicle === TRAIN)) out.push(['M', 'Embarcar']);
+            else if (ride) out.push(['M', 'Subir ' + ({ [SHIP]: 'no navio', [STEAMER]: 'no navio', [CARRIAGE]: 'na carruagem', [TRAIN]: 'no trem' }[ride.vehicle] || 'no balão') + ' de ' + ride.name]);
+            else if ([24, 146, 170, 184].some((id) => inventory.get(id)) && !homeAt(me.x, me.y)) out.push(['M', 'Montar']);
             if (inventory.get(BALLOON_ITEM) && !homeAt(me.x, me.y)) out.push(['B', 'Subir no balão']);
         }
         const g = gadget();
@@ -2139,11 +2255,17 @@
             const flick = (seed) => 1 + Math.sin(now / 130 + seed * 7) * 0.025 + Math.sin(now / 53 + seed) * 0.012;
             light(self.x, self.y - 8, me.torch ? 235 * flick(1) : 105, me.torch ? 0.95 : 0.5);
             if (myVehicle === BALLOON) light(self.x, self.y - 120, 210 * flick(5), 0.95); // its fire
+            const beam = (rec, v) => { const [dx, dy] = DIRS[rec.dir || 'right']; light(v.x + dx * 90, v.y - 20 + dy * 90, 190, 0.95); light(v.x, v.y - 20, 110, 0.8); };
+            if (myVehicle === TRAIN) beam(me, self);
+            for (const o of others.values()) if (o.vehicle === TRAIN) beam(o, viewPos(o, now));
             for (const o of others.values()) { const v = viewPos(o, now); if (o.vehicle === BALLOON) light(v.x, v.y - 120, 210 * flick(v.x + 1), 0.95); light(v.x, v.y - 8, o.torch ? 235 * flick(v.x) : 60, o.torch ? 0.95 : 0.35); }
             const reach = Math.ceil(fireRadius / tileSize) + 2;
             for (let ty = Math.floor(camY / tileSize) - reach; ty <= (camY + VH) / tileSize + reach; ty++) for (let tx = Math.floor(camX / tileSize) - reach; tx <= (camX + VW) / tileSize + reach; tx++) {
                 const t = getTile(tx, ty), big = t === BONFIRE;
                 if (big || t === CAMPFIRE) light(tx * tileSize + 16, ty * tileSize + 10, fireRadius * (big ? 1.7 : 1.25) * flick(tx + ty), 1);
+                else if (t === GAS_LAMP) light(tx * tileSize + 16, ty * tileSize - 14, fireRadius * 1.2, 0.98);
+                else if (t === FACTORY_ON) light(tx * tileSize + 26, ty * tileSize + 14, 120, 0.8);
+                else if (t === TELEGRAPH) light(tx * tileSize + 10, ty * tileSize, 60, 0.5);
                 else if (t === 33) light(tx * tileSize + 16, ty * tileSize - 8, 170 * flick(tx), 0.95);
                 else if (t === 83 || t === 84) light(tx * tileSize + 16, ty * tileSize + 20, 90, 0.8);
             }

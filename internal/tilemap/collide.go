@@ -10,11 +10,12 @@ const epsilon = 0.001
 // Blocks says whether a tile stops something that moves.
 type Blocks func(tx, ty int) bool
 
-// Floats blocks everything but water; without deep, the open sea too.
+// Floats blocks everything but water; without deep, the open sea too. Boats
+// go under the bridges of a railway.
 func (m *Map) Floats(deep bool) Blocks {
 	return func(tx, ty int) bool {
 		t := m.GetTile(tx, ty)
-		return t != TileWater && !(deep && t == TileDeep)
+		return t != TileWater && t != TileRailBridge && !(deep && t == TileDeep)
 	}
 }
 

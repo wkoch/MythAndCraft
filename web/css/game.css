@@ -303,3 +303,13 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
 .sidecard canvas { width: 100%; border-radius: 0.2rem; }
 .sidecard b { font-size: 1.4rem; }
 .sidecard p { line-height: 1.4; color: var(--soft); }
+
+/* --- Factory --- */
+.factory .doing { font-weight: 700; font-size: 1.05rem; color: var(--red); margin: 0.2rem 0 0.6rem; }
+.factory .doing.on { color: var(--green); }
+.makes { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.45rem; max-height: 27vh; overflow-y: auto; padding: 0.2rem; margin-bottom: 0.7rem; }
+.make { display: grid; grid-template-columns: 2.4rem 1fr; column-gap: 0.6rem; align-items: center; text-align: left; padding: 0.4rem 0.6rem; background: var(--paper-2); border-radius: 0.2rem; }
+.make .icon { width: 2.4rem; height: 2.4rem; grid-row: span 2; }
+.make span { font-weight: 700; }
+.make small { grid-column: 2; opacity: 0.75; }
+.make.on { background: #dfe8c8; box-shadow: 0 0 0 0.14rem var(--green); }

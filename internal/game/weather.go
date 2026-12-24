@@ -125,7 +125,7 @@ func (w *World) tickStorm() {
 				w.applyMobHit(p, boltDamage)
 			}
 			// That is how many first saw fire.
-			if near(p.X, p.Y, b.X, b.Y, 420) && p.canLearn(KnowFire) {
+			if !p.Away && near(p.X, p.Y, b.X, b.Y, 420) && p.canLearn(KnowFire) {
 				w.learn(p, KnowFire, proto.LearnedFromLightning, "")
 			}
 		}

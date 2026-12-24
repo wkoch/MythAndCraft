@@ -61,6 +61,9 @@ func (c *Crop) tile() tilemap.Tile { return tilemap.CropTile(uint8(c.Kind), c.st
 // tickCrops grows the wet crops by dt. Out of season they wait for the next
 // year. Wheat grows all year, at half speed in winter.
 func (w *World) tickCrops(dt time.Duration) {
+	if w.tickCount%factoryTicks == 0 {
+		w.pumpWater()
+	}
 	season := w.SeasonNow()
 	for key, c := range w.crops {
 		if !c.Wet || c.ripe() || !c.kind().growsIn(season) {
@@ -114,6 +117,7 @@ func (w *World) dryCrops() {
 		c.Wet = false
 		w.showCrop(key, c)
 	}
+	w.pumpWater()
 }
 
 // tryWater waters one crop. It takes a watering can and a bit of energy.

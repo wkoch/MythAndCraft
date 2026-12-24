@@ -84,6 +84,21 @@ const (
 	KnowPastry    KnowID = 90
 	KnowMusic     KnowID = 91
 	KnowPalace    KnowID = 92
+
+	KnowSteam      KnowID = 100
+	KnowFoundry    KnowID = 101
+	KnowFactory    KnowID = 102
+	KnowRailway    KnowID = 103
+	KnowSteamer    KnowID = 104
+	KnowRifle      KnowID = 105
+	KnowCanning    KnowID = 106
+	KnowVaccine    KnowID = 107
+	KnowFertilizer KnowID = 108
+	KnowBicycle    KnowID = 109
+	KnowGaslight   KnowID = 110
+	KnowTelegraph  KnowID = 111
+	KnowMansion    KnowID = 112
+	KnowIrrigation KnowID = 113
 )
 
 // Eras. Stable on the wire.
@@ -93,9 +108,10 @@ const (
 	EraMetal    = 3
 	EraKingdoms = 4
 	EraPrint    = 5
+	EraIndustry = 6
 )
 
-var eraNames = [...]string{"", "Idade da Pedra", "Idade dos Campos", "Idade dos Metais", "Idade dos Reinos", "Idade da Impressão"}
+var eraNames = [...]string{"", "Idade da Pedra", "Idade dos Campos", "Idade dos Metais", "Idade dos Reinos", "Idade da Impressão", "Idade da Indústria"}
 
 // Things done, for practice. Items use got and made.
 const (
@@ -261,6 +277,35 @@ var knowledge = []Knowledge{
 		[]Practice{{didFeed, 40, "Pôr lenha no fogo e ver a fumaça subir"}, {made(ItemCloth), 30, "Tecer"}}},
 	{KnowPalace, EraPrint, "Palácio", true, "Janelas do chão ao teto, um jardim e música no salão.", []KnowID{KnowCastle, KnowGlass},
 		[]Practice{{made(ItemGlass), 30, "Fazer vidro"}, {made(ItemBlock), 240, "Cortar blocos de pedra"}}},
+
+	{KnowCanning, EraIndustry, "Comida em lata", false, "Fechada na lata, a comida dura anos e alimenta muito.", []KnowID{KnowPreserves, KnowBronze},
+		[]Practice{{made(ItemStew), 10, "Fazer cozidos"}, {got(ItemTinOre), 24, "Quebrar minério de estanho"}}},
+	{KnowFertilizer, EraIndustry, "Adubo", false, "Osso moído e salitre dão força à terra. As plantas crescem bem mais depressa.", []KnowID{KnowGunpowder, KnowFarming},
+		[]Practice{{didHarvest, 120, "Colher o que plantou"}, {got(ItemSaltpeter), 16, "Quebrar salitre"}}},
+	{KnowSteam, EraIndustry, "Vapor", true, "Água fervendo empurra um pistão, e o pistão move o que você quiser. Permite fazer a máquina a vapor.", []KnowID{KnowSteel, KnowMill, KnowGlass},
+		[]Practice{{got(ItemCoal), 140, "Quebrar carvão"}, {made(ItemSteelBar), 14, "Fundir aço"}}},
+	{KnowFoundry, EraIndustry, "Alto-forno", true, "Uma torre de tijolos que funde aço direto do minério, com metade do trabalho.", []KnowID{KnowSteel, KnowMasonry},
+		[]Practice{{made(ItemSteelBar), 20, "Fundir aço"}, {made(ItemBrick), 60, "Queimar tijolos"}}},
+	{KnowBicycle, EraIndustry, "Bicicleta", false, "Duas rodas leves e um par de pedais. Corre mais que um cavalo, e não come.", []KnowID{KnowCart, KnowFoundry},
+		[]Practice{{didRide, 1800, "Cavalgar"}, {made(ItemSteelBar), 30, "Fundir aço"}}},
+	{KnowIrrigation, EraIndustry, "Bomba d'água", false, "O vapor puxa a água do fundo da terra e rega a horta por você, todos os dias.", []KnowID{KnowSteam, KnowFarming},
+		[]Practice{{made(ItemEngine), 1, "Fazer máquinas a vapor"}, {didHarvest, 160, "Colher o que plantou"}}},
+	{KnowFactory, EraIndustry, "Fábrica", true, "Ponha carvão e material: ela trabalha sozinha, mesmo sem você, e rende o dobro.", []KnowID{KnowSteam, KnowFoundry},
+		[]Practice{{made(ItemEngine), 2, "Fazer máquinas a vapor"}, {made(ItemBrick), 90, "Queimar tijolos"}}},
+	{KnowRailway, EraIndustry, "Ferrovia", true, "Trilhos de aço e uma locomotiva. Leva seis amigos e muita carga, mais depressa do que tudo o que anda no chão.", []KnowID{KnowSteam, KnowFoundry, KnowCarriage},
+		[]Practice{{made(ItemEngine), 3, "Fazer máquinas a vapor"}, {didRide, 2400, "Cavalgar"}}},
+	{KnowSteamer, EraIndustry, "Navio a vapor", true, "Não espera o vento: queima carvão e atravessa o mar em pouco tempo.", []KnowID{KnowSteam, KnowShip},
+		[]Practice{{made(ItemEngine), 2, "Fazer máquinas a vapor"}, {didSail, 1800, "Navegar"}}},
+	{KnowGaslight, EraIndustry, "Luz de gás", true, "O carvão aquecido solta um gás que queima claro a noite toda. As feras não entram nessa luz.", []KnowID{KnowGlass, KnowFoundry},
+		[]Practice{{made(ItemGlass), 40, "Fazer vidro"}, {made(ItemLamp), 4, "Fazer lanternas"}}},
+	{KnowTelegraph, EraIndustry, "Telégrafo", true, "Um fio de cobre leva recados num instante. Dá para negociar com os dois clãs sem sair do lugar.", []KnowID{KnowPress, KnowLenses},
+		[]Practice{{made(ItemCopperBar), 40, "Fundir cobre"}, {didTrade, 60, "Trocar com o clã ou com barracas"}}},
+	{KnowRifle, EraIndustry, "Rifle de repetição", true, "Atira de novo antes de a fera entender o que houve. Usa os mesmos cartuchos do mosquete.", []KnowID{KnowMusket, KnowFoundry},
+		[]Practice{{made(ItemCartridge), 60, "Fazer cartuchos"}, {didBeast, 45, "Vencer feras"}}},
+	{KnowVaccine, EraIndustry, "Vacina", true, "Uma dose fraca ensina o corpo a se defender. Por sete dias, a energia máxima fica maior.", []KnowID{KnowSurgery, KnowLenses},
+		[]Practice{{made(ItemMedKit), 4, "Fazer estojos de cirurgia"}, {got(ItemMilk), 16, "Tirar leite"}}},
+	{KnowMansion, EraIndustry, "Mansão", true, "Tijolo, vidro e uma caldeira que aquece todos os quartos.", []KnowID{KnowPalace, KnowSteam},
+		[]Practice{{made(ItemBrick), 160, "Queimar tijolos"}, {made(ItemEngine), 3, "Fazer máquinas a vapor"}}},
 }
 
 var knowByID = func() map[KnowID]*Knowledge {

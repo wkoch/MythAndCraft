@@ -851,3 +851,30 @@ dos Campos e dos Metais.
 - Tecla F repete o último objeto usado (fogos, luneta, estojo ou rabeca).
 - **Corrigido:** quem ficava atrás de uma casa sumia; agora ela fica translúcida.
   A aba Criar não corta mais os botões das receitas longas.
+
+## M40 — A Idade da Indústria ✅
+- **14 saberes novos** (100 a 113): vapor, alto-forno, fábrica, ferrovia, navio a
+  vapor, rifle, comida em lata, vacina, adubo, bicicleta, luz de gás, telégrafo,
+  mansão e bomba d'água. Itens 175 a 187, receitas 130 a 144, regras em
+  `industry.go` e `rails.go`, desenhos em `industry.js`.
+- **Trem:** os trilhos se ligam sozinhos, fazem curvas, cruzamentos e ponte sobre
+  água rasa (barcos passam por baixo). Segurar uma direção anda, soltar freia, a
+  contrária dá ré, e nos cruzamentos vale a direção segurada. Com o mouse, um
+  clique basta: o trem escolhe o caminho. Leva seis amigos no vagão, gasta carvão
+  e espanta as feras.
+- **Fábrica:** repete sozinha uma receita, rende o dobro e continua com o dono
+  fora. Precisa de carvão e material guardados nela (cabem 160).
+- **Navio a vapor** (oito amigos) e **bicicleta**, os mais rápidos do mar e da
+  terra. O botão "Usar este", na bolsa, escolhe a montaria que a tecla M prefere.
+- **Rifle:** mais fraco que o mosquete, mas atira três vezes mais depressa.
+- **Vacina:** por sete dias, 40 pontos a mais de energia máxima para todos em volta.
+- **Horta:** o adubo adianta um quarto do crescimento de uma planta regada, e a
+  bomba rega sozinha até cinco passos em volta.
+- **Poste de gás:** clareia para sempre e as feras não entram na luz; não aquece.
+- **Telégrafo:** trocar, aprender e ensinar com os dois clãs sem sair do lugar.
+- **Mansão**, a oitava casa, com baú de 160 lugares.
+- **Clã** com maquinista e mestre de fábrica, em casas de tijolo dos dois lados.
+- **Corrigido:** ao reiniciar o servidor, parte do que foi construído em alguns
+  pedaços do mapa (como perto do acampamento do Leste) voltava a ser mato. O que
+  estava salvo reaparece. O piso não aparece mais atrás dos andares altos do
+  castelo, e um raio não ensina mais o fogo a quem está no menu.

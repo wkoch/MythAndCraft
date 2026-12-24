@@ -4,6 +4,21 @@ package game
 // stacks), mirroring the player InventoryCap model.
 const ChestCap = 64
 
+// BigCap is the same for a factory and for the chest of a mansion.
+const BigCap = 160
+
+func (w *World) chestCap(tx, ty int) int {
+	if w.factories[[2]int{tx, ty}] != nil {
+		return BigCap
+	}
+	for _, h := range w.homes {
+		if cx, cy, ok := h.chest(); ok && cx == tx && cy == ty && h.Level >= levelMansion {
+			return BigCap
+		}
+	}
+	return ChestCap
+}
+
 // ContainerKey identifies a placed storage container by its world-tile
 // position. One chest tile = one container.
 type ContainerKey struct {

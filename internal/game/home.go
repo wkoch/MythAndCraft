@@ -41,6 +41,7 @@ var homeSpecs = [...]homeSpec{
 	{"casa de pedra", 9, 8, 18, KnowStoneHouse, []ItemCount{{ItemBlock, 60}, {ItemPlank, 40}, {ItemIronBar, 6}}},
 	{"castelo", 11, 10, 24, KnowCastle, []ItemCount{{ItemBlock, 160}, {ItemPlank, 60}, {ItemSteelBar, 10}, {ItemCloth, 20}}},
 	{"palácio", 11, 10, 28, KnowPalace, []ItemCount{{ItemBlock, 120}, {ItemGlass, 40}, {ItemBrick, 40}, {ItemSteelBar, 10}, {ItemCloth, 20}}},
+	{"mansão", 11, 10, 30, KnowMansion, []ItemCount{{ItemBrick, 160}, {ItemGlass, 40}, {ItemPlank, 60}, {ItemSteelBar, 20}, {ItemEngine, 1}}},
 }
 
 func (h *Home) spec() *homeSpec { return &homeSpecs[h.Level] }
@@ -173,7 +174,7 @@ func placed(t tilemap.Tile) bool {
 			return true
 		}
 	}
-	return t == tilemap.TileDoorOpen || t == tilemap.TileCampfireOut || t == tilemap.TileBundle
+	return t == tilemap.TileFactoryOn || t == tilemap.TileRailBridge || t == tilemap.TileDoorOpen || t == tilemap.TileCampfireOut || t == tilemap.TileBundle
 }
 
 // tryPitch puts up a tent with its door at a tile.

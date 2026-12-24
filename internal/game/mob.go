@@ -278,7 +278,7 @@ func (w *World) trySpawnMobs() {
 		for tries := 0; tries < 8; tries++ {
 			tx, ty := key.CX*tilemap.ChunkSize+mobRNG.Intn(tilemap.ChunkSize), key.CY*tilemap.ChunkSize+mobRNG.Intn(tilemap.ChunkSize)
 			x, y := tileCenter(tx, ty)
-			if tilemap.SolidAt(w.tmap, x, y, 40, 40) || w.zoneAt(tx, ty) != nil || w.byFire(x, y) {
+			if tilemap.SolidAt(w.tmap, x, y, 40, 40) || w.zoneAt(tx, ty) != nil || w.lit(x, y) {
 				continue
 			}
 			close := false
@@ -315,7 +315,7 @@ func (w *World) targetOf(m *Mob, spec *MobTypeSpec, now time.Time) *Player {
 		}
 		r := reach
 		if spec.Mood == Hunter {
-			if w.inSafeZone(p.X, p.Y) || !spec.Bold && w.byFire(p.X, p.Y) {
+			if w.inSafeZone(p.X, p.Y) || !spec.Bold && w.lit(p.X, p.Y) {
 				continue
 			}
 			if w.torch(p) {
@@ -395,8 +395,8 @@ func (w *World) moveMob(m *Mob, spec MobTypeSpec, dx, dy float64) {
 	if w.inSafeZone(x, y) && !w.inSafeZone(m.X, m.Y) {
 		return
 	}
-	if spec.Mood == Hunter && !spec.Bold && w.byFire(x, y) {
-		if !w.byFire(m.X, m.Y) {
+	if spec.Mood == Hunter && !spec.Bold && w.lit(x, y) {
+		if !w.lit(m.X, m.Y) {
 			return
 		}
 		// Someone lit a fire next to it: away from the players.

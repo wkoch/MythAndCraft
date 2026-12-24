@@ -1128,7 +1128,7 @@ window.Art = (() => {
         if (side) { if (!swinging) arm(-0.5, -s * 5.5 - 0.5, 0); }
         else if (back && swinging) toolArm(7);
 
-        const extra = look.armor || look.kin || look.cape || look.fur || look.ruff || look.wear === 5;
+        const extra = look.armor || look.kin || look.cape || look.fur || look.ruff || look.modern || look.wear === 5;
         if (extra && !back) WORN.behind(c, look, side, back, pose.idle || 0);
         // Body.
         c.beginPath();
@@ -1192,7 +1192,7 @@ window.Art = (() => {
         // Head.
         c.translate(0, -32.4);
         const hair = look.hair, hat = look.hat, accent = look.accent || '#c65b4e';
-        const helmet = hat === 'helm' || hat === 'kabuto' || hat === 'hood', covers = helmet || hat === 'straw' || hat === 'beanie';
+        const helmet = hat === 'helm' || hat === 'kabuto' || hat === 'hood', special = WORN.hats && WORN.hats[hat], covers = helmet || hat === 'straw' || hat === 'beanie' || special && hat !== 'goggles';
         const st = covers && look.style === 'spiky' || helmet && look.style === 'curly' ? 'short' : look.style || 'short';
         const down = st === 'long' ? 14 : st === 'bob' ? 11 : st === 'buzz' ? 5 : 8; // nape, from behind
         if (!back) {
@@ -1255,7 +1255,8 @@ window.Art = (() => {
         const dome = (y, h, w, color) => {
             c.beginPath(); c.moveTo(-w, y); c.quadraticCurveTo(-w, y - h, 0, y - h); c.quadraticCurveTo(w, y - h, w, y); c.quadraticCurveTo(0, y + 3, -w, y); c.closePath(); paint(c, color, INK, 1.5);
         };
-        if (hat === 'straw') { // kasa, the wide cone of woven straw
+        if (special) special(c, look, side, back);
+        else if (hat === 'straw') { // kasa, the wide cone of woven straw
             c.beginPath(); c.moveTo(-18, -2.6); c.quadraticCurveTo(-7, -9, -1.4, -17.4); c.lineTo(1.4, -17.4); c.quadraticCurveTo(7, -9, 18, -2.6); c.quadraticCurveTo(0, back ? 3.4 : 0.8, -18, -2.6); c.closePath(); paint(c, '#cdb581', INK, 1.5);
             for (const y of [-13, -9, -5.4]) { const w = (y + 18) * 1.18; line(c, [-w, y + 1, 0, y + 3, w, y + 1], 'rgba(112,88,48,0.55)', 1); }
             line(c, [-10, -6.4, -2, -14.6], 'rgba(255,246,214,0.6)', 1.6); line(c, [-9, -1, 0, 1, 9, -1], accent, 1.8);
@@ -1309,6 +1310,11 @@ window.Art = (() => {
             smooth(c, [-12, -1, -11, 5, -4, 4, 2, 2, 2, -2, -5, -1.4], '#8a5638', INK, 1.3); box(c, 0, -1, 20, 3.4, 1, '#8a5638', INK, 1.1);
             line(c, [1, -1.6, 32, -1.6], INK, 4.6); line(c, [1, -1.6, 32, -1.6], a, 2.4); line(c, [3, -2.2, 31, -2.2], '#fff', 0.8); for (const x of [10, 20]) line(c, [x, -3.4, x, 2.4], '#e2b24e', 1.8);
             smooth(c, [2, -3, 1, -8, 5, -7, 6, -3], b, INK, 1); return;
+        }
+        if (kind === 'rifle') {
+            smooth(c, [-13, 0, -12, 6, -5, 4, 0, 2, 0, -2, -6, -1.4], '#6b4031', INK, 1.3); box(c, -1, -3.4, 12, 6, 1.4, '#c9a24a', INK, 1.1); box(c, 10, -1, 11, 3.6, 1, '#6b4031', INK, 1);
+            line(c, [10, -2, 31, -2], INK, 4.4); line(c, [10, -2, 31, -2], a, 2.2); line(c, [10, 1.4, 27, 1.4], INK, 2.6); line(c, [10, 1.4, 27, 1.4], b, 1.1); line(c, [30, -3.6, 30, -5.4], INK, 1.8);
+            line(c, [1, 3, 2, 7, 7, 7, 8, 3], INK, 2.6); line(c, [1, 3, 2, 7, 7, 7, 8, 3], '#c9a24a', 1.1); return;
         }
         if (kind === 'fiddle') {
             limb(c, 6, 0, 21, 0, 2, '#4a3230'); ell(c, 22, 0, 2.4, 2, '#8a4a30', INK, 1);
@@ -1392,7 +1398,7 @@ window.Art = (() => {
     // folkLook is how someone of a clan or of another people looks. role: see
     // game.Role (elder, hunter, gatherer, farmer, trader, smith, scribe, guard,
     // cook, scout; then master of the forge, miner, healer, weaver; then the
-    // clan's doctor and inventor).
+    // clan's doctor, inventor, engine driver and forewoman).
     const FOLK = [
         { skin: '#e8b890', hair: '#ded6cc', style: 'long', beard: '#ded6cc', girl: false, c: '#77659c', hat: 'feather', accent: '#b5493c' },
         { skin: '#c98d63', hair: '#5a3a2a', style: 'ponytail', girl: false, beard: '#5a3a2a', c: '#64865a', hat: 'none' },
@@ -1410,6 +1416,8 @@ window.Art = (() => {
         { skin: '#f3dcc4', hair: '#7a5236', style: 'long', girl: false, c: '#5f7f5a', hat: 'none', kin: 'elf', small: 1.07, cape: '#48644f' },
         { skin: '#c98d63', hair: '#5a3a2a', style: 'bun', girl: true, c: '#3f7f80', hat: 'cap', accent: '#fbf6e6', apron: '#fbf6e6' },
         { skin: '#f3c9a2', hair: '#c9c2bc', style: 'curly', girl: false, beard: '#c9c2bc', c: '#7a4d8a', hat: 'beanie', accent: '#e2b24e' },
+        { skin: '#e8b890', hair: '#6b4a34', style: 'short', girl: false, beard: '#6b4a34', c: '#35466e', hat: 'none' },
+        { skin: '#f9dfc6', hair: '#c8743a', style: 'bob', girl: true, c: '#8a5a3a', hat: 'none' },
     ];
     const FOLK_EAST = [
         { skin: '#e2ab80', hair: '#e6dfd4', style: 'bun', girl: true, c: '#4d3f66', hat: 'flowers', accent: '#a33d33' },
@@ -1428,6 +1436,8 @@ window.Art = (() => {
         { skin: '#f3d3b4', hair: '#dd8a3c', style: 'ponytail', girl: false, c: '#e9dfc8', hat: 'none', accent: '#c8453a', kin: 'fox' },
         { skin: '#e8b890', hair: '#241a1e', style: 'bun', girl: true, c: '#4b8683', hat: 'none', apron: '#fbf6e6' },
         { skin: '#c68f66', hair: '#8f8a90', style: 'spiky', girl: false, beard: '#8f8a90', c: '#a05a2c', hat: 'cap', accent: '#35466e' },
+        { skin: '#e2ab80', hair: '#241a1e', style: 'short', girl: false, c: '#343a4e', hat: 'none' },
+        { skin: '#f0c49c', hair: '#3b2526', style: 'ponytail', girl: true, c: '#6d4f7d', hat: 'cap', accent: '#b8443a' },
     ];
     function folkLook(sd, role, era) {
         const folk = role > 9 && role < 14; // the others don't change with the clan's age

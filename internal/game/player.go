@@ -28,6 +28,8 @@ type Life struct {
 
 	// Fire is the last campfire used: where they wake up without a home.
 	Fire *[2]int `json:",omitempty"`
+
+	Vaccine int `json:",omitempty"` // last day it works
 }
 
 // Player is a connected, in-world entity.
@@ -100,13 +102,24 @@ type Player struct {
 	// player: they come back aboard.
 	Vehicle VehicleType
 	Sailed  float64 // pixels since it last counted
+	Burned  float64 // pixels since the last piece of coal
+	Ride    ItemID  // the vehicle picked from the bag, to be preferred
+	Train   train   // where on the rails (rails.go)
+
+	vaccinated bool // Life.Vaccine still works today
 
 	// Sent tracks chunks already shipped so we don't re-send them.
 	Sent map[tilemap.ChunkKey]struct{}
 }
 
 // MaxHP grows with what a person knows: experience makes everything lighter.
-func (p *Player) MaxHP() int16 { return PlayerMaxHP + EnergyPerKnow*int16(len(p.Life.Known)) }
+func (p *Player) MaxHP() int16 {
+	n := PlayerMaxHP + EnergyPerKnow*int16(len(p.Life.Known))
+	if p.vaccinated {
+		n += vaccineGives
+	}
+	return n
+}
 
 // AttackDamage is the damage of a blow with the best weapon at hand.
 func (p *Player) AttackDamage() int16 { return AttackDamage + bestTool(p, ToolSword).DamageBonus }
@@ -114,7 +127,7 @@ func (p *Player) AttackDamage() int16 { return AttackDamage + bestTool(p, ToolSw
 // EffectiveSpeed returns the player's movement speed including any mount.
 func (p *Player) EffectiveSpeed() float64 {
 	v := p.Speed * speedMultFor(p.Vehicle)
-	if p.Vehicle == VehicleBalloon && p.Inventory[ItemCoal] == 0 {
+	if tilesPerCoal[p.Vehicle] > 0 && p.Inventory[ItemCoal] == 0 {
 		v *= driftSpeed
 	}
 	return v
@@ -201,6 +214,8 @@ const ShotBall MobType = 255
 // or nothing to load it with.
 func (p *Player) gun() *shot {
 	switch arrows := p.Inventory[ItemArrow] > 0; {
+	case p.Inventory[ItemRifle] > 0 && p.Inventory[ItemCartridge] > 0:
+		return &shot{ItemCartridge, ShotBall, 90, 950, 700 * ms, 800 * ms}
 	case p.Inventory[ItemMusket] > 0 && p.Inventory[ItemCartridge] > 0:
 		return &shot{ItemCartridge, ShotBall, 115, 900, 2200 * ms, 760 * ms}
 	case arrows && p.Inventory[ItemLongbow] > 0:

@@ -65,7 +65,7 @@ Não há pontos para distribuir.
 | 3. Metais | cobre, bronze, ferro, escrita, livros, cavalo, barco | casa grande | jogável |
 | 4. Reinos | vikings e samurais, ninjas, castelos, moinhos, moeda, navios | casa de pedra, castelo | jogável |
 | 5. Impressão | imprensa, pólvora, mosquete, lentes, cirurgia, bibliotecas, carruagem, balão | palácio | jogável |
-| 6. Indústria | carvão, vapor, trem, fábricas, vacina | casa de tijolo | planejada |
+| 6. Indústria | vapor, trem, fábricas, telégrafo, rifle, vacina, adubo, luz de gás, bicicleta, navio a vapor | mansão | jogável |
 | 7. Motores | petróleo, eletricidade, carros, aviões, antibióticos | prédio | planejada |
 | 8. Informação | computadores, internet, robôs, satélites | casa moderna | planejada |
 | 9. Espaço | foguetes, estação, outros mundos | base espacial | planejada |

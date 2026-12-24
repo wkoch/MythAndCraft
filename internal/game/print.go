@@ -196,7 +196,15 @@ func (w *World) tryUseTool(p *Player, item ItemID, now time.Time) bool {
 			p.PlayUntil = w.clock + songTicks
 		}
 		return true
+	case ItemVaccine:
+		if !w.vaccinate(p) {
+			return true
+		}
 	default:
+		if v, ok := vehicleOf(item); ok {
+			w.ride(p, v)
+			return true
+		}
 		return false
 	}
 	w.sendInventory(p)

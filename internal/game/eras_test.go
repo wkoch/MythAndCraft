@@ -121,6 +121,9 @@ func TestEverythingCanBeLearnedAlone(t *testing.T) {
 			if ok && station {
 				get(r.Out.Item)
 			}
+			if FactoryMakes(r.ID) && (r.Out.Item == ItemCoin || r.Out.Item == ItemEngine) {
+				t.Errorf("a factory shouldn't make %d", r.Out.Item)
+			}
 		}
 		can := func(key string) bool {
 			switch key {
@@ -442,7 +445,7 @@ func TestHomeGrows(t *testing.T) {
 	if w.homeOf("ana").Level != 1 {
 		t.Fatal("grew without knowing how")
 	}
-	p.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace}
+	p.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace, KnowMansion}
 	for l := 2; l < len(homeSpecs); l++ {
 		for _, c := range homeSpecs[l].Cost {
 			p.Inventory[c.Item] = c.Count
@@ -496,7 +499,7 @@ func TestNeighborsLeaveRoom(t *testing.T) {
 	tx, ty := away(w, p)
 	for i, r := range []*Player{p, q} {
 		r.X, r.Y = tileCenter(tx+11*i, ty+1)
-		r.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace}
+		r.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace, KnowMansion}
 		r.Inventory[ItemTent] = 1
 		w.tryPlace(r, tx+11*i, ty, ItemTent)
 	}
@@ -602,7 +605,7 @@ func TestClanLearnsAndGrows(t *testing.T) {
 		}
 		w.tryTell(p, elder.ID, k.ID)
 	}
-	if w.clans[0].era != EraPrint || here() != int(roles) || w.clans[1].era != EraStone {
+	if w.clans[0].era != EraIndustry || here() != int(roles) || w.clans[1].era != EraStone {
 		t.Fatalf("era %d with %d people", w.clans[0].era, here())
 	}
 	if len(w.clans[0].Shelf) == 0 {
@@ -774,13 +777,16 @@ func TestRestore(t *testing.T) {
 	put(w2, "grow", "9,8", growth{tilemap.TileTree, 5})
 	put(w2, "bundle", "1,8", Bundle{"ana", map[ItemID]int{ItemStone: 2}})
 	put(w2, "stall", "2,8", Stall{Owner: "ana"})
+	put(w2, "factory", "3,8", Factory{Owner: "ana", Make: 51, Fuel: 2, Left: 40})
+	put(w2, "post", "4,8", tilemap.TilePump)
 	w2.Open()
 	h2 := w2.homeOf("ana")
 	if h2 == nil || h2.TX != tx || h2.zone == nil || *h2.zone != *h.zone || w2.nextHome != 101 {
 		t.Fatalf("%+v", h2)
 	}
 	if !slices.Contains(w2.clans[1].Known, KnowAxe) || w2.fires[[2]int{7, 8}].Fuel != 99 || w2.regrow[[2]int{9, 8}].Tile != tilemap.TileTree ||
-		w2.bundles[[2]int{1, 8}].Items[ItemStone] != 2 || w2.stalls[[2]int{2, 8}].Owner != "ana" {
+		w2.bundles[[2]int{1, 8}].Items[ItemStone] != 2 || w2.stalls[[2]int{2, 8}].Owner != "ana" ||
+		*w2.factories[[2]int{3, 8}] != (Factory{"ana", 51, 2, 40}) || w2.posts[[2]int{4, 8}] != tilemap.TilePump {
 		t.Fatal("something is missing")
 	}
 	if err := w2.Restore("home", "1", `{"Level":9}`); err == nil {
@@ -794,6 +800,22 @@ func TestRestore(t *testing.T) {
 	joinCmd{JoinParams{Name: "ana", HasSaved: true, X: p.X, Y: p.Y, Life: string(life), Energy: 50, Day: w2.Day()}, resp}.apply(w2)
 	if q := <-resp; !q.Life.Began || !q.knows(KnowRope) || q.HP != 50 || dist(q.X, q.Y, p.X, p.Y) > 100 {
 		t.Fatalf("%+v", q.Life)
+	}
+}
+
+// What people built comes back after a restart, also on the land that the world
+// already looked at while setting itself up.
+func TestEditsSurviveARestart(t *testing.T) {
+	w := NewWorld(Config{Seed: 1, MapCW: 96, MapCH: 48, TickRate: 50 * time.Millisecond, Speed: 200})
+	for _, side := range []tilemap.Side{0, 1} {
+		cx, cy := w.tmap.Camp(side)
+		for d := -40; d <= 40; d += 5 {
+			tx, ty := cx+d, cy+22
+			w.tmap.AddOverride(tx/tilemap.ChunkSize, ty/tilemap.ChunkSize, tx%tilemap.ChunkSize, ty%tilemap.ChunkSize, tilemap.TileFactory)
+			if got := w.tmap.GetTile(tx, ty); got != tilemap.TileFactory {
+				t.Fatalf("lost what was at %d,%d: %d", tx, ty, got)
+			}
+		}
 	}
 }
 

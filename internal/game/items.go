@@ -179,6 +179,21 @@ const (
 	ItemCake      ItemID = 173 // shared with whoever is close
 	ItemFiddle    ItemID = 174
 
+	// The age of industry.
+	ItemEngine     ItemID = 175
+	ItemFactory    ItemID = 176
+	ItemRail       ItemID = 177
+	ItemLocomotive ItemID = 178
+	ItemSteamer    ItemID = 179
+	ItemRifle      ItemID = 180
+	ItemCanned     ItemID = 181
+	ItemVaccine    ItemID = 182
+	ItemFertilizer ItemID = 183
+	ItemBicycle    ItemID = 184
+	ItemGasLamp    ItemID = 185
+	ItemPump       ItemID = 186
+	ItemTelegraph  ItemID = 187
+
 	// A book teaches one thing: its ID is this plus the KnowID.
 	ItemBooks ItemID = 500
 )
@@ -189,6 +204,7 @@ const (
 	BagBasket = 40
 	BagCart   = 100
 	BagCoach  = 160 // a carriage, instead of a cart
+	BagTrain  = 260 // the wagons, instead of either
 )
 
 // bagCap is how many items a player can carry.
@@ -197,9 +213,12 @@ func (p *Player) bagCap() int {
 	if p.Inventory[ItemBasket] > 0 {
 		n += BagBasket
 	}
-	if p.Inventory[ItemCarriage] > 0 {
+	switch {
+	case p.Inventory[ItemLocomotive] > 0:
+		n += BagTrain
+	case p.Inventory[ItemCarriage] > 0:
 		n += BagCoach
-	} else if p.Inventory[ItemCart] > 0 {
+	case p.Inventory[ItemCart] > 0:
 		n += BagCart
 	}
 	return n
@@ -221,7 +240,7 @@ var consumables = map[ItemID]int16{
 	ItemCarrot: 8, ItemStrawberry: 8, ItemTomato: 8, ItemCorn: 10, ItemKale: 8, ItemMelon: 50,
 	ItemSoup: 55, ItemJam: 30, ItemCornCake: 65, ItemPumpkinPie: 100, ItemStuffedEggplant: 60, ItemStew: 70,
 	ItemCheese: 40, ItemMeatPie: 110, ItemFeast: 160, ItemElixir: 200,
-	ItemPasta: 130, ItemCake: 110,
+	ItemPasta: 130, ItemCake: 110, ItemCanned: 120,
 }
 
 // ItemCount is some of an item.
@@ -254,6 +273,8 @@ var dropTable = map[tilemap.Tile]ItemID{
 	tilemap.TileCoal: ItemCoal, tilemap.TileCopperOre: ItemCopperOre, tilemap.TileIronOre: ItemIronOre,
 	tilemap.TilePress: ItemPress, tilemap.TileKeg: ItemKeg, tilemap.TileBookcase: ItemBookcase,
 	tilemap.TileSulfur: ItemSulfur, tilemap.TileSaltpeter: ItemSaltpeter,
+	tilemap.TileFactory: ItemFactory, tilemap.TileFactoryOn: ItemFactory, tilemap.TileRail: ItemRail, tilemap.TileRailBridge: ItemRail,
+	tilemap.TileGasLamp: ItemGasLamp, tilemap.TilePump: ItemPump, tilemap.TileTelegraph: ItemTelegraph,
 	tilemap.TileGoldOre: ItemGoldOre, tilemap.TileTinOre: ItemTinOre, tilemap.TileAmethyst: ItemAmethyst,
 }
 
@@ -276,6 +297,8 @@ var placeTable = map[ItemID]tilemap.Tile{
 	ItemScribeDesk: tilemap.TileScribeDesk, ItemStall: tilemap.TileStall,
 	ItemBlock: tilemap.TileRampart, ItemMill: tilemap.TileMill, ItemLamp: tilemap.TileLamp,
 	ItemPress: tilemap.TilePress, ItemKeg: tilemap.TileKeg, ItemBookcase: tilemap.TileBookcase,
+	ItemFactory: tilemap.TileFactory, ItemRail: tilemap.TileRail, ItemGasLamp: tilemap.TileGasLamp,
+	ItemPump: tilemap.TilePump, ItemTelegraph: tilemap.TileTelegraph,
 }
 
 // PlaceableItem is an item and the tile it becomes.
@@ -284,17 +307,18 @@ type PlaceableItem struct {
 	Tile tilemap.Tile
 }
 
-// Render-only tiles for things that aren't tiles: animals and the tent. They
-// are never on the map.
+// Render-only tiles for things that aren't tiles: animals, the tent and what
+// is spread on plants. They are never on the map.
 const (
 	GhostChickenTile tilemap.Tile = 90
 	GhostCowTile     tilemap.Tile = 91
 	GhostTentTile    tilemap.Tile = 93
+	GhostFeedTile    tilemap.Tile = 196
 )
 
 // PlaceableItems returns what can be put on the map, by item.
 func PlaceableItems() []PlaceableItem {
-	out := []PlaceableItem{{ItemChicken, GhostChickenTile}, {ItemCow, GhostCowTile}, {ItemTent, GhostTentTile}}
+	out := []PlaceableItem{{ItemChicken, GhostChickenTile}, {ItemCow, GhostCowTile}, {ItemTent, GhostTentTile}, {ItemFertilizer, GhostFeedTile}}
 	for id := ItemID(0); id < ItemBooks; id++ {
 		if t, ok := placeTable[id]; ok {
 			out = append(out, PlaceableItem{id, t})
@@ -449,6 +473,22 @@ var recipes = []Recipe{
 	mk(123, KnowPastry, AtFire, ItemPasta, 2, ItemCount{ItemFlour, 3}, ItemCount{ItemEgg, 1}, ItemCount{ItemTomato, 1}, ItemCount{ItemCheese, 1}),
 	mk(124, KnowPastry, AtFire, ItemCake, 1, ItemCount{ItemFlour, 3}, ItemCount{ItemEgg, 2}, ItemCount{ItemMilk, 1}, ItemCount{ItemBerries, 6}),
 	mk(125, KnowMusic, ByHand, ItemFiddle, 1, ItemCount{ItemPlank, 3}, ItemCount{ItemRope, 2}, ItemCount{ItemHide, 1}),
+
+	mk(130, KnowSteam, AtFurnace, ItemEngine, 1, ItemCount{ItemSteelBar, 4}, ItemCount{ItemCopperBar, 4}, ItemCount{ItemGlass, 1}),
+	mk(131, KnowFoundry, AtFurnace, ItemSteelBar, 4, ItemCount{ItemIronOre, 12}, ItemCount{ItemCoal, 8}),
+	mk(132, KnowFactory, ByHand, ItemFactory, 1, ItemCount{ItemEngine, 2}, ItemCount{ItemBrick, 30}, ItemCount{ItemSteelBar, 6}, ItemCount{ItemPlank, 10}),
+	mk(133, KnowRailway, AtFurnace, ItemRail, 8, ItemCount{ItemSteelBar, 1}, ItemCount{ItemWood, 2}),
+	mk(134, KnowRailway, ByHand, ItemLocomotive, 1, ItemCount{ItemEngine, 2}, ItemCount{ItemSteelBar, 12}, ItemCount{ItemPlank, 16}, ItemCount{ItemGlass, 4}),
+	mk(135, KnowSteamer, ByHand, ItemSteamer, 1, ItemCount{ItemShip, 1}, ItemCount{ItemEngine, 2}, ItemCount{ItemSteelBar, 10}),
+	mk(136, KnowRifle, AtFurnace, ItemRifle, 1, ItemCount{ItemMusket, 1}, ItemCount{ItemSteelBar, 4}, ItemCount{ItemCopperBar, 2}),
+	mk(137, KnowCanning, AtFire, ItemCanned, 3, ItemCount{ItemStew, 2}, ItemCount{ItemTinOre, 2}),
+	mk(138, KnowCanning, AtFire, ItemCanned, 1, ItemCount{ItemFriedFish, 2}, ItemCount{ItemTinOre, 1}),
+	mk(139, KnowVaccine, ByHand, ItemVaccine, 4, ItemCount{ItemMedKit, 1}, ItemCount{ItemMilk, 2}, ItemCount{ItemGlass, 1}),
+	mk(140, KnowFertilizer, ByHand, ItemFertilizer, 6, ItemCount{ItemBone, 2}, ItemCount{ItemSaltpeter, 1}),
+	mk(141, KnowBicycle, AtFurnace, ItemBicycle, 1, ItemCount{ItemSteelBar, 5}, ItemCount{ItemHide, 3}, ItemCount{ItemRope, 1}),
+	mk(142, KnowGaslight, ByHand, ItemGasLamp, 2, ItemCount{ItemSteelBar, 1}, ItemCount{ItemCopperBar, 1}, ItemCount{ItemGlass, 2}, ItemCount{ItemCoal, 6}),
+	mk(143, KnowTelegraph, ByHand, ItemTelegraph, 1, ItemCount{ItemCopperBar, 10}, ItemCount{ItemPlank, 6}, ItemCount{ItemIronBar, 2}),
+	mk(144, KnowIrrigation, ByHand, ItemPump, 1, ItemCount{ItemEngine, 1}, ItemCount{ItemCopperBar, 6}, ItemCount{ItemBlock, 6}),
 }
 
 // AllRecipes returns the full recipe table. Read-only.

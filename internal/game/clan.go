@@ -36,6 +36,8 @@ const (
 	RoleWeaver
 	RoleDoctor // came later, but live with the clans
 	RoleInventor
+	RoleEngineer
+	RoleForeman
 	roles
 )
 
@@ -104,6 +106,12 @@ var roleSpecs = [roles]roleSpec{
 	{"Inventa coisas", EraPrint, [2]int{11, -5}, [2]string{"Nils", "Gen"}, [2][]string{
 		{"Não encoste nisso! Nem nisso. Bom, naquilo pode.", "O ar quente sobe. Só falta um saco grande o bastante.", "Barril aceso é igual a visita chata: afaste-se sem se despedir.", "Do alto a gente vê que o mundo é redondo. Ou que eu preciso dormir."},
 		{"Não encoste nisso! Nem nisso. Bom, naquilo pode.", "O ar quente sobe. Só falta um saco grande o bastante.", "Barril aceso é igual a visita chata: afaste-se sem se despedir.", "Fogos no céu, e todo mundo olha para cima ao mesmo tempo. É por isso que eu faço."}}},
+	{"Cuida dos trens", EraIndustry, [2]int{11, 6}, [2]string{"Magnus", "Isamu"}, [2][]string{
+		{"Trilho torto, viagem curta. Olhe duas vezes antes de apertar o parafuso.", "Um trem só pede três coisas: carvão, trilho e respeito.", "Onde o trilho cruza o rio rasinho, ele mesmo faz a ponte."},
+		{"Trilho torto, viagem curta. Olhe duas vezes antes de apertar o parafuso.", "O trem das seis sai às seis. Nem antes, nem depois.", "Onde o trilho cruza o rio rasinho, ele mesmo faz a ponte."}}},
+	{"Toca a fábrica", EraIndustry, [2]int{-15, 6}, [2]string{"Ingrid", "Tomoe"}, [2][]string{
+		{"Máquina boa é a que você esquece que está ligada. Até faltar carvão.", "Compro o que você tiver de sobra. A fábrica nunca enche a barriga.", "Lata não é bonita, mas espera por você o inverno inteiro."},
+		{"Máquina boa é a que você esquece que está ligada. Até faltar carvão.", "Compro o que você tiver de sobra. A fábrica nunca enche a barriga.", "Fio de seda, fio de algodão, fio de cobre. No fim é tudo fio."}}},
 }
 
 // swap is a trade the clan always accepts.
@@ -209,6 +217,21 @@ var swaps = [roles][]swap{
 		{ItemCount{ItemSpyglass, 1}, coins(40), EraPrint},
 		{coins(7), ItemCount{ItemSaltpeter, 3}, EraPrint},
 		{coins(9), ItemCount{ItemSulfur, 3}, EraPrint},
+	},
+	RoleEngineer: {
+		{ItemCount{ItemRail, 8}, coins(14), EraIndustry},
+		{ItemCount{ItemEngine, 1}, coins(75), EraIndustry},
+		{ItemCount{ItemBicycle, 1}, coins(80), EraIndustry},
+		{coins(4), ItemCount{ItemCoal, 10}, EraIndustry},
+		{coins(6), ItemCount{ItemSteelBar, 1}, EraIndustry},
+	},
+	RoleForeman: {
+		{ItemCount{ItemCanned, 1}, coins(14), EraIndustry},
+		{ItemCount{ItemFertilizer, 3}, coins(9), EraIndustry},
+		{ItemCount{ItemGasLamp, 1}, coins(22), EraIndustry},
+		{coins(5), ItemCount{ItemCanned, 1}, EraIndustry},
+		{coins(9), ItemCount{ItemCloth, 4}, EraIndustry},
+		{coins(4), ItemCount{ItemSheet, 10}, EraIndustry},
 	},
 }
 
@@ -364,7 +387,7 @@ func (w *World) npcGoal(n *NPC) (x, y float64, inside bool) {
 	case h >= 18:
 		seat := float64(n.Role)
 		if n.Role >= RoleDoctor {
-			seat = float64(n.Role-RoleDoctor)*5 + 2.5 // between the others
+			seat = [...]float64{2.5, 7.5, 0.5, 5.5}[n.Role-RoleDoctor] // between the others
 		}
 		a := math.Pi*0.15 + seat*2*math.Pi/float64(clanRoles)
 		return n.Fire[0] + math.Cos(a)*78, n.Fire[1] + math.Sin(a)*62, false
@@ -437,7 +460,7 @@ func (w *World) npcNear(p *Player, id int) *NPC {
 		return nil
 	}
 	n := w.npcs[id-1]
-	if !n.Here || !near(p.X, p.Y, n.X, n.Y, 150) {
+	if !n.Here || !near(p.X, p.Y, n.X, n.Y, 150) && !(n.Role.withClan() && w.byTelegraph(p)) {
 		return nil
 	}
 	return n
@@ -448,6 +471,11 @@ func (w *World) npcNear(p *Player, id int) *NPC {
 // price is what the clan asks to teach something.
 func (c *Clan) price(k *Knowledge) ItemCount {
 	switch k.Era {
+	case EraIndustry:
+		if c.knows(KnowCoin) {
+			return coins(40)
+		}
+		return ItemCount{ItemMeatPie, 6}
 	case EraPrint:
 		if c.knows(KnowCoin) {
 			return coins(25)
@@ -645,7 +673,7 @@ func (w *World) tryTell(p *Player, npc int, id KnowID) {
 	w.savePlayer(p)
 }
 
-var clanGifts = map[int]ItemCount{EraStone: {ItemHide, 2}, EraFields: {ItemCloth, 2}, EraMetal: {ItemBronzeBar, 3}, EraKingdoms: {ItemCoin, 15}, EraPrint: {ItemCoin, 25}}
+var clanGifts = map[int]ItemCount{EraStone: {ItemHide, 2}, EraFields: {ItemCloth, 2}, EraMetal: {ItemBronzeBar, 3}, EraKingdoms: {ItemCoin, 15}, EraPrint: {ItemCoin, 25}, EraIndustry: {ItemCoin, 40}}
 
 var sideNames = [...]string{"Oeste", "Leste"}
 

@@ -40,6 +40,8 @@ const (
 	TypeEffect  = "effect"  // something that lasts a moment
 	TypeSeen    = "seen"    // the map got clearer
 	TypeShelf   = "shelf"   // opens a bookcase
+	TypeFactory = "factory" // opens a factory
+	TypeWire    = "wire"    // opens a telegraph
 
 	// Asked by the client with an Ask; Meet and Talk are also the answers,
 	// which open a window.
@@ -61,7 +63,8 @@ const (
 	TypeShelfPut   = "shelf_put"
 	TypeShelfTake  = "shelf_take"
 	TypeShelfStudy = "shelf_study"
-	TypeAway       = "away" // N is 1 when the pause menu opens and 0 when it closes
+	TypeFactorySet = "factory_set" // N is the recipe to make, 0 to stop
+	TypeAway       = "away"        // N is 1 when the pause menu opens and 0 when it closes
 )
 
 // Envelope is used to peek the message type before full decoding.
@@ -256,6 +259,8 @@ type ChestState struct {
 	TY    int       `json:"ty"`
 	Cap   int       `json:"cap"`
 	Items []InvItem `json:"items"`
+
+	Update bool `json:"update,omitempty"` // only if its window is already open
 }
 
 // ChestTransfer (client → server) moves `count` of `item` between the
@@ -405,6 +410,8 @@ type Recipe struct {
 	At   uint8       `json:"at,omitempty"`
 	In   []ItemCount `json:"in"`
 	Out  ItemCount   `json:"out"`
+
+	Factory bool `json:"factory,omitempty"` // a factory can make it
 }
 
 // Knowledge is one node of the tree of what can be learned.
@@ -697,6 +704,35 @@ type StallOffer struct {
 	Give ItemCount `json:"give"`
 	Want ItemCount `json:"want"`
 	Left int       `json:"left"`
+}
+
+// Factory opens a factory for its owner, who also gets its ChestState. Update:
+// only if its window is already open.
+type Factory struct {
+	T      string `json:"t"`
+	TX     int    `json:"tx"`
+	TY     int    `json:"ty"`
+	Make   uint8  `json:"make"` // recipe
+	Fuel   int    `json:"fuel"` // batches left before the next coal
+	On     bool   `json:"on"`
+	Batch  int    `json:"batch"` // seconds each takes
+	Times  int    `json:"times"` // how many times the recipe's yield it gives
+	Update bool   `json:"update,omitempty"`
+}
+
+// Wire opens a telegraph: who can be reached with it.
+type Wire struct {
+	T      string       `json:"t"`
+	TX     int          `json:"tx"`
+	TY     int          `json:"ty"`
+	People []WirePerson `json:"people"`
+}
+
+type WirePerson struct {
+	NPC  int    `json:"npc"`
+	Name string `json:"name"`
+	Role string `json:"role"`
+	Side uint8  `json:"side"`
 }
 
 // Fainted says the player ran out of energy and where they woke up. Lost:

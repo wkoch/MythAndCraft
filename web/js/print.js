@@ -259,5 +259,6 @@
     Object.assign(Art.KNOW_ICON, { 80: 157, 81: 159, 82: 162, 83: 163, 84: 166, 85: 167, 86: 168, 87: 169, 88: 170, 89: 171, 90: 173, 91: 174, 92: 906 });
     for (let k = 80; k <= 92; k++) ICONS[500 + k] = (c) => Art.book(c, '#2f5f62', Art.KNOW_ICON[k]);
 
+    Object.assign(Art.kit, { pane, snowOn, cloud, garden, BOOKS }); // for industry.js
     Object.assign(Art, { press, keg, bookcase, home, clanHome, inside, RIDES, FLIGHT, spark, boom, firework, gunSmoke, healing, notes, ball });
 })();
