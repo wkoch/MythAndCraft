@@ -95,7 +95,15 @@ func (w *World) tickClock() {
 	w.clock++
 	switch w.clock % DayLengthTicks {
 	case DuskHour * HourTicks:
+		if w.isFestival() {
+			w.broadcastSys("Hoje é a Noite das Lanternas: a névoa não desce, e os moradores ficam na praça até as 21h.")
+			break
+		}
 		w.broadcastSys("Está anoitecendo. As feras saem à noite: procure uma cama ou volte para a cidade.")
+	case (MistHour - 1) * HourTicks:
+		if !w.isFestival() {
+			w.broadcastSys("Às 23h a névoa desce sobre a vila. É hora de voltar para casa.")
+		}
 	case DawnHour * HourTicks:
 		w.newDay()
 	}
@@ -208,6 +216,7 @@ func (w *World) sendFaintedToHospital() {
 		p.Sleep, p.Vehicle = Awake, VehicleNone
 		p.MineActive, p.MineDamage = false, 0
 		p.ColdAccum = 0
+		p.Life.Spirit.Worry = min(p.Life.Spirit.Worry, worryAwaking)
 		w.stopFishing(p)
 		p.SleptDay = w.Day() // the hospital stay counts as rest
 		bill := p.hospitalBill()

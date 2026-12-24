@@ -89,6 +89,12 @@ const (
 	TileDesk       Tile = 63
 	TileBench      Tile = 64
 
+	// The village and its mist (game/mist.go).
+	TileLily   Tile = 65 // red flower, only on nights of mist
+	TileShrine Tile = 66 // offering box of the shrine
+	TileRules  Tile = 67 // board with the village's rules
+	TileTorii  Tile = 68 // post of a gate
+
 	// Every crop but wheat (game/plants.go) takes 8 IDs from here on: four
 	// stages dry, then the first three watered. 90 and 91 are taken by the
 	// client's animal ghosts.
@@ -216,6 +222,11 @@ var table = map[Tile]props{
 	TileToolRack:   {Solid: true},
 	TileDesk:       {Solid: true},
 	TileBench:      {Solid: true},
+
+	TileLily:   {},
+	TileShrine: {Solid: true},
+	TileRules:  {Solid: true},
+	TileTorii:  {Solid: true},
 }
 
 func (t Tile) IsSolid() bool { return table[t].Solid }

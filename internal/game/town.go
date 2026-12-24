@@ -61,6 +61,7 @@ const (
 	BuildingForge     BuildingKind = 7
 	BuildingMarket    BuildingKind = 8
 	BuildingHospital  BuildingKind = 9
+	BuildingShrine    BuildingKind = 10
 )
 
 // Building is an authored construction covering W×H tiles. Houses can be
@@ -217,6 +218,29 @@ func (w *World) setupCity() {
 		}
 	}
 	w.pond(35, -9, 7, 3)
+
+	// The shrine, in its grove between the garden and the square.
+	w.fill(-26, -13, -15, -4, grass)
+	for _, c := range [][2]int{{-26, -12}, {-25, -9}, {-26, -6}, {-15, -12}, {-16, -9}, {-15, -6}, {-23, -13}, {-18, -13}} {
+		w.put(c[0], c[1], tilemap.TileTree)
+	}
+	w.fill(-21, -8, -20, -3, path)
+	w.fill(-22, -8, -19, -7, path)
+	w.addBuilding(BuildingShrine, 0, -22, -10, 4, 2)
+	for _, x := range []int{-21, -20} {
+		w.put(x, -9, tilemap.TileShrine)
+	}
+	w.shrine = [2]int{w.centerX - 21, w.centerY - 9}
+	w.put(-23, -7, tilemap.TileLamp)
+	w.put(-18, -7, tilemap.TileLamp)
+	// Gates: the shrine's, and one at each end of the avenue.
+	for _, g := range [][3]int{{-22, -19, -4}, {-3, 2, -24}, {-3, 2, 32}} {
+		w.put(g[0], g[2], tilemap.TileTorii)
+		w.put(g[1], g[2], tilemap.TileTorii)
+	}
+	for _, x := range []int{-11, -10} {
+		w.put(x, -3, tilemap.TileRules)
+	}
 	w.fill(35, -8, 36, -5, tilemap.TileFloor) // pier
 	w.fill(33, -4, 36, -3, path)
 

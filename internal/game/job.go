@@ -71,6 +71,8 @@ type Life struct {
 	Story   int    `json:"story,omitempty"`    // storyVersion Goal refers to
 
 	Friends map[int]*Friend `json:"friends,omitempty"` // by NPC ID
+
+	Spirit Spirit `json:"spirit"` // calm, faith and amulets (mist.go)
 }
 
 // jobPay varies by up to 20% from day to day, the same for everyone.
@@ -290,6 +292,7 @@ func (w *World) tickLife() {
 			p.Life.Slept = true
 		}
 		w.sendFriends(p)
+		w.sendSpirit(p)
 		have, need := 0, 0
 		for ; p.Life.Goal < len(goals); p.Life.Goal++ {
 			if have, need = goals[p.Life.Goal](w, p); have < need {

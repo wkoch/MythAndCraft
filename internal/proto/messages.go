@@ -42,6 +42,9 @@ const (
 	TypeTalk        = "talk"     // client → server: talk to a resident
 	TypeGift        = "gift"     // client → server: give a resident a present
 	TypeFriends     = "friends"  // server → client: friendship with the residents
+	TypeSpirit      = "spirit"   // server → client: faith, amulets and rules
+	TypeOmen        = "omen"     // server → client: something in the mist
+	TypeShrine      = "shrine"   // client → server: something at the shrine
 )
 
 // Envelope is used to peek the message type before full decoding.
@@ -580,7 +583,77 @@ type Tick struct {
 	NPCs        []NPCState        `json:"npcs,omitempty"` // only what changed; those left out stay as they were
 	GroundItems []GroundItemState `json:"ground_items"`
 	Projectiles []ProjectileState `json:"projectiles,omitempty"`
+	Calm        int               `json:"calm"` // 0 is panic, 100 is calm
+	Shades      []ShadeState      `json:"shades,omitempty"`
 }
+
+// ShadeState is a spirit in the mist. Kind is one of the Shade constants.
+type ShadeState struct {
+	ID   uint32  `json:"id"`
+	Kind uint8   `json:"k"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Hunt bool    `json:"h,omitempty"`
+}
+
+const (
+	ShadeWalker   = 1
+	ShadeStranger = 2
+)
+
+// Spirit (server → client) is how a player stands with the shrine. Broke has
+// a bit for each rule of the village ever broken.
+type Spirit struct {
+	T        string `json:"t"`
+	Faith    int    `json:"faith"`
+	Owned    []int  `json:"owned"`
+	Worn     []int  `json:"worn"`
+	Broke    uint8  `json:"broke"`
+	Quiet    bool   `json:"quiet"`
+	Prayed   bool   `json:"prayed"` // today
+	Took     bool   `json:"took"`   // today
+	Festival bool   `json:"festival"`
+}
+
+// Omen (server → client) is something that just happened in the mist.
+type Omen struct {
+	T     string `json:"t"`
+	Kind  uint8  `json:"k"`
+	Wait  int    `json:"wait,omitempty"` // ms until it starts
+	Last  int    `json:"last,omitempty"` // ms it lasts
+	Rule  uint8  `json:"rule,omitempty"`
+	Item  uint16 `json:"item,omitempty"`
+	Count int    `json:"count,omitempty"`
+}
+
+const (
+	OmenBell     = 1 // the bell tolls: stand still
+	OmenHeard    = 2 // walked anyway
+	OmenTouch    = 3 // a shade got them
+	OmenStranger = 4 // whoever has no face offers something
+	OmenGift     = 5 // what it was
+	OmenRule     = 6 // broke a rule for the first time
+	OmenSalt     = 7 // threw salt
+)
+
+// Shrine (client → server). N is an item for ShrineOffer, an amulet for
+// ShrineBuy and ShrineWear, and 0 or 1 for ShrineQuiet.
+type Shrine struct {
+	T  string `json:"t"`
+	Do string `json:"do"`
+	N  int    `json:"n"`
+}
+
+const (
+	ShrineOffer   = "offer"
+	ShrinePray    = "pray"
+	ShrineTake    = "take"
+	ShrineBuy     = "buy"
+	ShrineWear    = "wear" // or take off
+	ShrineQuiet   = "quiet"
+	StrangerTake  = "accept"
+	StrangerLeave = "refuse"
+)
 
 // Sky (server → client) carries the date and the weather. Sent on join and
 // whenever either changes. Day counts from 1 within the season.

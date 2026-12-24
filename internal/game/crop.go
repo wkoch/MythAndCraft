@@ -159,6 +159,9 @@ func (w *World) harvest(p *Player, key CropKey, c *Crop) {
 	if p.hasPerk(npcGardener) && (n > 1 || mobRNG.Intn(4) == 0) {
 		n++
 	}
+	if p.wears(CharmHarvest) && mobRNG.Intn(4) == 0 {
+		n++
+	}
 	if t.Again > 0 {
 		c.Grown = t.Grow - t.Again
 		w.showCrop(key, c)

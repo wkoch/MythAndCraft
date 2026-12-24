@@ -62,7 +62,14 @@ type Player struct {
 	Life         Life
 	progressSent string // last Progress message sent
 	friendsSent  string // last Friends message sent
+	spiritSent   string // last Spirit message sent
 	metNPCs      bool   // the client knows where the residents are
+
+	// The mist (mist.go). Session-only.
+	OutTicks   int     // how long they have been out in it
+	PanicAccum float64 // energy still to lose to panic
+	Heard      bool    // walked while the bell tolled
+	SaltUntil  uint64  // no shade comes close until this tick
 
 	// Fishing is the line in the water, or nil (fish.go).
 	Fishing *Fishing
@@ -119,7 +126,11 @@ func (p *Player) Level() int { return levelFromXP(p.XP) }
 
 // MaxHP returns the player's effective cap, scaled by level.
 func (p *Player) MaxHP() int16 {
-	return PlayerMaxHP + HPPerLevel*int16(p.Level()-1)
+	hp := int16(PlayerMaxHP) + HPPerLevel*int16(p.Level()-1)
+	if p.wears(CharmVigor) {
+		hp += vigorBonus
+	}
+	return hp
 }
 
 // AttackDamage returns the player's effective melee damage, scaled by level.
@@ -130,5 +141,9 @@ func (p *Player) AttackDamage() int16 {
 // EffectiveSpeed returns the player's movement speed including any vehicle
 // multiplier (M21). On foot this is just the base Speed.
 func (p *Player) EffectiveSpeed() float64 {
-	return p.Speed * speedMultFor(p.Vehicle)
+	s := p.Speed * speedMultFor(p.Vehicle)
+	if p.Vehicle == VehicleNone && p.wears(CharmWind) {
+		s *= windSpeed
+	}
+	return s
 }

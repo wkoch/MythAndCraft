@@ -136,6 +136,10 @@ const (
 	ItemStuffedEggplant ItemID = 88
 	ItemStew            ItemID = 89
 	ItemGarlicBread     ItemID = 90
+
+	// The mist (mist.go).
+	ItemRedLily ItemID = 91
+	ItemSalt    ItemID = 92
 )
 
 // InventoryCap limits the total number of items a player can carry

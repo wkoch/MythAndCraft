@@ -137,7 +137,8 @@ func (w *World) routineOf(n *NPC) string {
 			at = s.Place
 		}
 	}
-	if at != placeHome && w.isSunday() && hour >= 12 && hour < 19 {
+	// On the last day of the season it ends with the night of the lanterns.
+	if w.isSunday() && (at != placeHome && hour >= 12 || hour >= 19) && hour < 21 {
 		at = placeSquare
 	}
 	if w.weather == Storm || places[at].Leisure && (w.weather.wet() || w.weather == Snowfall) {

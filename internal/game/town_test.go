@@ -39,7 +39,7 @@ func TestCityIsWalkable(t *testing.T) {
 			}
 		}
 	}
-	for _, list := range [][][2]int{w.marketTiles, w.hospitalTiles, w.forgeTiles, w.boardTiles, w.gardenTiles} {
+	for _, list := range [][][2]int{w.marketTiles, w.hospitalTiles, w.forgeTiles, w.boardTiles, w.gardenTiles, {w.shrine}} {
 		for _, s := range list {
 			if !beside(s[0], s[1]) {
 				t.Errorf("can't reach %v", s)

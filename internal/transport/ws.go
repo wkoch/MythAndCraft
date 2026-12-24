@@ -175,6 +175,12 @@ func (s *Server) HandleWS(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			s.World.Gift(player.ID, gf.NPC, gf.Item)
+		case proto.TypeShrine:
+			var sh proto.Shrine
+			if err := json.Unmarshal(data, &sh); err != nil {
+				continue
+			}
+			s.World.Shrine(player.ID, sh)
 		case proto.TypeSleep:
 			s.World.Sleep(player.ID)
 		case proto.TypeMount:

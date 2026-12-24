@@ -92,6 +92,9 @@ type World struct {
 	forgeTiles [][2]int
 
 	doors map[[2]int][2]int // the two sides of each doorway (rooms.go)
+
+	mist   mist   // mist.go
+	shrine [2]int // its offering box
 }
 
 func NewWorld(cfg Config) *World {
@@ -335,6 +338,7 @@ func (w *World) tick() {
 	w.tickAnimals(dt, now)
 	w.tickNPCs(dt)
 	w.applyEnvironment(dt)
+	w.tickMist(dt)
 	w.tickStorm()
 	w.tickFishing(dt)
 	if w.tickCount%10 == 0 {
@@ -1027,6 +1031,8 @@ func (w *World) sendTick(p *Player) {
 		NPCs:        w.npcsFor(p),
 		GroundItems: w.visibleGroundItems(p),
 		Projectiles: w.visibleProjectiles(p),
+		Calm:        worryMax - int(math.Ceil(p.Life.Spirit.Worry)),
+		Shades:      w.shadesFor(p),
 	}
 	data, err := json.Marshal(msg)
 	if err != nil {
@@ -1459,6 +1465,10 @@ func (w *World) visibleGroundItems(p *Player) []proto.GroundItemState {
 // isn't consumable, the player lacks one, or the effect is a no-op
 // (e.g. healing at full HP).
 func (w *World) tryUse(p *Player, item ItemID) {
+	if item == ItemSalt {
+		w.useSalt(p)
+		return
+	}
 	effect, ok := ConsumableFor(item)
 	if !ok {
 		return
@@ -1472,6 +1482,7 @@ func (w *World) tryUse(p *Player, item ItemID) {
 			return
 		}
 		p.HP += effect.HealHP
+		p.worry(-calmFood)
 		if p.HP > max {
 			p.HP = max
 		}
@@ -1543,6 +1554,9 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 	if w.tryTalkNPC(p, tx, ty) {
 		return
 	}
+	if w.tryStranger(p, tx, ty) {
+		return
+	}
 	if w.tryGardenJob(p, tx, ty) {
 		return
 	}
@@ -1551,6 +1565,8 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 		w.sendBoard(p)
 	case tilemap.TileWater:
 		w.tryFish(p, tx, ty)
+	case tilemap.TileLily:
+		w.tryLily(p, tx, ty)
 	case tilemap.TileMineDoor, tilemap.TileLadderUp:
 		w.sendMine(p)
 	case tilemap.TileDoorway:

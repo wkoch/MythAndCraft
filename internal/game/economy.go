@@ -55,6 +55,7 @@ var sellPrices = map[ItemID]int{
 	ItemGoldBar:   72,
 	ItemAmethyst:  45,
 	ItemDiamond:   160,
+	ItemRedLily:   40,
 }
 
 // FarmPrice is the one-time money cost to purchase a farm plot (M17).
@@ -84,6 +85,7 @@ var buyPrices = map[ItemID]int{
 	// Seeds are in plants.go.
 	ItemWateringCan: 20,
 	ItemRod:         25,
+	ItemSalt:        8,
 	ItemBread:       25,
 	// Livestock (M19): capital purchases that generate passive produce.
 	ItemChicken: 30,
