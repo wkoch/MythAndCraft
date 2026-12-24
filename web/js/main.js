@@ -351,6 +351,7 @@
     let food = new Map();       // item -> energy it gives
     const mobTypes = new Map(), animalTypes = new Map();
     let camps = [];             // each clan's bonfire, by side
+    let places = [];            // the other peoples' villages and the dragons' lairs, by ID
     const builds = new Map();   // kind:id -> home
     let npcs = [];
     let landMap = null;         // what the map window draws
@@ -373,7 +374,7 @@
     const knows = (id) => know.known.has(id);
 
     // Names for a few of the tiles and items used below.
-    const ROD = 33, HOE = 109, CAN = 30, BOW = 105, ARROW = 106, TORCH = 98;
+    const ROD = 33, HOE = 109, CAN = 30, BOW = 105, LONGBOW = 148, ARROW = 106, TORCH = 98;
     const BUNDLE = 87, CAMPFIRE = 80, FIRE_OUT = 81, BONFIRE = 82;
     const KNOW_FARMING = 20, KNOW_TAMING = 24, KNOW_RIDING = 46;
     const GATHER = new Map([[70, 'as pedras'], [71, 'os galhos'], [72, 'as fibras do capim'], [73, 'as frutinhas'], [75, 'o sílex'], [76, 'o barro'], [77, 'as ervas'], [78, 'os cogumelos'], [79, 'os grãos']]);
@@ -496,6 +497,7 @@
     // zoneAt returns whose land a tile is: type 1 is a camp, 3 someone's.
     function zoneAt(tx, ty) {
         if (camps.some(([cx, cy]) => Math.abs(tx - cx) <= CAMP && Math.abs(ty - cy) <= CAMP)) return { type: 1 };
+        for (const p of places) if (p.kind < 3 && Math.abs(tx - p.tx) <= p.half && Math.abs(ty - p.ty) <= p.half) return { type: 1, folk: UI.folkName(p) };
         for (const b of builds.values()) {
             const z = b.zone;
             if (z && tx >= z.min_tx && tx <= z.max_tx && ty >= z.min_ty && ty <= z.max_ty) return z;
@@ -527,7 +529,7 @@
         }
     }
     // stationsNear: what there is to work with here (see game.Station).
-    const STATION = { 80: 1, 82: 1, 83: 2, 84: 3, 85: 4 };
+    const STATION = { 80: 1, 82: 1, 83: 2, 84: 3, 85: 4, 95: 5 };
     function stationsNear() {
         const near = new Set([0]);
         if (me) tilesAround(mineRange + 16, (t) => { if (STATION[t]) near.add(STATION[t]); });
@@ -617,7 +619,7 @@
         // Not on top of ourselves, if we couldn't stand there after.
         const x = tx * tileSize, y = ty * tileSize;
         if (solidSet.has(slot.tile) && me.x + playerW / 2 > x && me.x - playerW / 2 < x + tileSize && me.y + playerH / 2 > y && me.y - playerH / 2 < y + tileSize) return null;
-        if ([12, 13, 31].includes(slot.tile)) t.chore = 'build'; // walls and fences come in rows
+        if ([12, 13, 31, 94].includes(slot.tile)) t.chore = 'build'; // walls and fences come in rows
         return t;
     }
 
@@ -626,7 +628,7 @@
         const slot = slots[activeSlot];
         if (!slot || !inventory.get(slot.item)) return;
         const z = zoneAt(tx, ty), crop = cropOfSeed(slot.item), tile = getTile(tx, ty);
-        if (editBlocked(tx, ty)) log('sys', z.type === 1 ? 'O acampamento é de todos. Construa um pouco mais longe da fogueira do clã.' : 'Este terreno é de ' + z.owner + '.');
+        if (editBlocked(tx, ty)) log('sys', z.folk ? 'Aqui é a aldeia dos ' + z.folk + '. Construa mais longe.' : z.type === 1 ? 'O acampamento é de todos. Construa um pouco mais longe da fogueira do clã.' : 'Este terreno é de ' + z.owner + '.');
         else if ((crop || slot.item === HOE) && !knows(KNOW_FARMING)) log('sys', 'Você ainda não sabe plantar.' + (crop ? ' Guarde estes grãos.' : ''));
         else if (slot.item === HOE) log('sys', 'A enxada abre canteiros na terra ou no capim baixo.');
         else if (crop && !inSeason(crop)) log('sys', UI.itemName(crop.item) + ' só cresce ' + UI.seasonsOf(crop) + '.');
@@ -644,7 +646,7 @@
     }
     function tryUse(item) {
         if (!(inventory.get(item) > 0)) return;
-        if (item < bookBase && hp >= maxHP) { log('sys', 'Sua energia já está cheia.'); return; }
+        if (item < bookBase && item !== 149 && hp >= maxHP) { log('sys', 'Sua energia já está cheia.'); return; }
         ask('use', { item });
     }
 
@@ -655,14 +657,14 @@
     //   tx, ty: the tile; mob, npc, id: who, when it is someone
     //   text: what it does, in words; chore: the kind of work, to go on with it
     //   space: only the space bar does it, never E, so it isn't done by accident
-    const BOW_REACH = 430; // how far an arrow flies
+    const bowReach = () => (inventory.get(LONGBOW) > 0 ? 560 : inventory.get(BOW) > 0 ? 430 : 0); // how far an arrow flies
     // What each tile gives when it breaks. These grow back or are dug out; the
     // others were built by someone.
     const NATURAL = new Map([[10, 'cortar a árvore'], [11, 'quebrar a rocha'], [38, 'tirar carvão'], [39, 'tirar cobre'], [40, 'tirar ferro'], [41, 'tirar ouro'], [42, 'tirar ametista'], [43, 'tirar diamante'], [88, 'tirar estanho']]);
     // canShoot: is there a bow, and nothing solid between us and that point?
     function canShoot(x, y) {
         const d = Math.hypot(x - me.x, y - me.y);
-        if (!(inventory.get(BOW) > 0 && inventory.get(ARROW) > 0) || d > BOW_REACH - 30) return false;
+        if (!(inventory.get(ARROW) > 0) || d > bowReach() - 30) return false;
         for (let k = 12; k < d - 20; k += 12) if (solidSet.has(getTile(Math.floor((me.x + (x - me.x) * k / d) / tileSize), Math.floor((me.y - 8 + (y - me.y + 8) * k / d) / tileSize)))) return false;
         return true;
     }
@@ -689,6 +691,7 @@
             case 83: return station('usar o forno de barro');
             case 84: return station('usar a fornalha');
             case 85: return station('usar a mesa de escrita');
+            case 95: return station('usar o moinho');
             case 86: return use('ver a barraca');
             case BUNDLE: return use('pegar a trouxa');
             case 14: return use('abrir a porta');
@@ -763,7 +766,7 @@
         // Trees and rocks are drawn taller than the tile they stand on.
         for (let up = 1; up <= 2; up++) {
             const t = getTile(tx, ty + up);
-            if (t === 10 || up === 1 && (NATURAL.has(t) || t === 73 || t === 83 || t === 84 || t === 86)) { const d = describe(tx, ty + up); if (d) return d; }
+            if (t === 10 || up === 1 && (NATURAL.has(t) || t === 73 || t === 83 || t === 84 || t === 86 || t === 95)) { const d = describe(tx, ty + up); if (d) return d; }
         }
         return goTo(w);
     }
@@ -790,7 +793,7 @@
             if (!inReach(t)) {
                 // Far away, but in front and with a bow.
                 const dx = m.x - me.x, dy = m.y - me.y, d = Math.hypot(dx, dy);
-                if (d < BOW_REACH && (dx * fx + dy * fy) / d > 0.6 && canShoot(m.x, m.y)) offer(describeMob(m, true), 200 + d);
+                if (d < bowReach() && (dx * fx + dy * fy) / d > 0.6 && canShoot(m.x, m.y)) offer(describeMob(m, true), 200 + d);
                 continue;
             }
             // A beast comes before anything else. Those that mind their own
@@ -1059,7 +1062,7 @@
         rec.name = o.name || GUEST + ' ' + o.id.slice(1);
         rec.from = o.name || 'convidado-' + o.id; // how chat names them
         rec.look = o.look;
-        rec.side = o.side || 0; rec.wear = o.wear || 0; rec.torch = !!o.torch;
+        rec.side = o.side || 0; rec.wear = o.wear || 0; rec.torch = !!o.torch; rec.brave = !!o.brave; rec.host = o.host || '';
         rec.work = o.m ? { tx: o.mx || 0, ty: o.my || 0 } : null;
         rec.vehicle = o.vehicle || 0;
         rec.sleep = o.sleep || 0;
@@ -1113,10 +1116,11 @@
             fireRadius = msg.fire_radius;
             camps = msg.camps || [];
             npcs = msg.npcs || [];
+            places = msg.places || [];
             for (const b of msg.builds || []) builds.set(buildKey(b), b);
             const seen = new Uint8Array(Math.ceil(mapCW * mapCH / 8));
             if (msg.seen) seen.set(Uint8Array.from(atob(msg.seen), (c) => c.charCodeAt(0)).subarray(0, seen.length));
-            landMap = { cells: msg.overview, cell: msg.map_cell, w: mapCW * chunkSize, h: mapCH * chunkSize, cw: mapCW, chunk: chunkSize, seen, version: 0, camps, builds };
+            landMap = { cells: msg.overview, cell: msg.map_cell, w: mapCW * chunkSize, h: mapCH * chunkSize, cw: mapCW, chunk: chunkSize, seen, version: 0, camps, builds, places, heard: msg.heard || [] };
             myName = msg.name || '';
             me = { id: msg.id, x: msg.x, y: msg.y, look: msg.look, from: myName || 'convidado-' + msg.id, side: msg.side || 0, wear: 0 };
             try { bundleAt = JSON.parse(sessionStorage.getItem('mc_bundle_' + myName)); } catch (e) { bundleAt = null; }
@@ -1166,14 +1170,14 @@
             serverAck = msg.seq;
             while (pending.length && pending[0].seq <= serverAck) pending.shift();
             if (far) pending.length = 0;
-            if (msg.speed > 0) speed = msg.speed;
             myVehicle = msg.vehicle || 0;
+            speed = msg.speed || (myVehicle === GUEST_ABOARD ? 0 : speed);
             for (const inp of pending) stepPhysics(me, inp, tickMS / 1000);
             // Energy, and a flash when it drops at once (work costs 1 or 2).
             if (msg.hp <= hp - 3) { hurtUntil = now + 180; sfx('hurt'); }
             hp = msg.hp; maxHP = msg.max_hp;
             chill = msg.chill || 0; bagCap = msg.bag;
-            me.wear = msg.wear || 0; me.torch = !!msg.torch; me.away = paused;
+            me.wear = msg.wear || 0; me.torch = !!msg.torch; me.brave = !!msg.brave; me.away = paused;
             mySleep = msg.sleep || 0;
             if (typeof msg.tod === 'number') timeOfDay = msg.tod;
             sync(others, msg.others, setOther);
@@ -1186,7 +1190,7 @@
             sync(animals, msg.animals, (rec, a) => { rec.type = a.type; rec.ready = a.ready; moveTo(rec, a.x, a.y, now); });
             sync(projectiles, msg.projectiles, (rec, p) => {
                 if (rec.x === undefined) sfx('shoot');
-                rec.vx = p.vx; rec.vy = p.vy;
+                rec.vx = p.vx; rec.vy = p.vy; rec.type = p.type;
                 moveTo(rec, p.x, p.y, now);
             });
             // Only the people nearby come.
@@ -1202,7 +1206,7 @@
         },
 
         inv(msg) {
-            const total = () => { let n = 0; for (const c of inventory.values()) n += c; return n; };
+            const total = () => { let n = 0; for (const c of inventory.values()) n += c; return n; }; // to hear what comes in
             const before = total();
             inventory.clear();
             for (const it of msg.items) inventory.set(it.id, it.count);
@@ -1255,6 +1259,7 @@
             }
             UI.fainted(msg);
         },
+        heard(msg) { landMap.heard = msg.places || []; sfx('learn'); UI.refresh(); },
         fish: onFish,
         chat_msg(msg) {
             log('chat', msg.from.replace(/^convidado-p/, GUEST + ' ') + ': ' + msg.text);
@@ -1278,7 +1283,7 @@
     }
 
     // miningPower mirrors mineDamageFor and tileNeeds on the server.
-    const FOR_PICKAXE = new Set([11, 12, 38, 39, 40, 41, 42, 43, 83, 84, 88]), FOR_AXE = new Set([10, 13, 31]);
+    const FOR_PICKAXE = new Set([11, 12, 38, 39, 40, 41, 42, 43, 83, 84, 88, 33, 94]), FOR_AXE = new Set([10, 13, 31, 95]);
     function miningPower(tile) {
         const tool = FOR_PICKAXE.has(tile) ? bestTool(1) : FOR_AXE.has(tile) ? bestTool(2) : null;
         const need = (mineable.get(tile) || {}).need || 0;
@@ -1354,7 +1359,7 @@
         1: Art.GRASS, 2: Art.DIRT, 3: Art.SAND, 4: Art.STONE, 5: Art.WATER, 89: Art.DEEP, 92: Art.ICE,
         20: Art.GRASS, 21: Art.GRASS, 22: Art.GRASS, 23: Art.GRASS,
         24: Art.SNOW, 25: Art.SWAMP, 26: Art.GRASS, 27: Art.GRASS,
-        28: Art.PATH, 29: Art.FLOOR,
+        28: Art.PATH, 29: Art.FLOOR, 34: Art.DIRT,
     };
     const GUESS_RADIUS = 4;
 
@@ -1504,6 +1509,9 @@
         84: { half: 30, up: 54, z: 28, foot: 30, draw: (c) => Art.furnace(c), moving: (c, t) => Art.smoke(c, t, -50, 1.1) },
         85: { half: 22, up: 40, z: 28, foot: 30, draw: (c) => Art.scribeDesk(c) },
         86: { half: 24, up: 60, z: 28, foot: 30, draw: (c, v, k, s) => Art.stall(c, s) },
+        33: { half: 18, up: 54, z: 28, foot: 30, draw: (c, v, k, s) => Art.lantern(c, s) },
+        94: { half: 18, up: 56, z: 32, draw: (c, v, k, s) => Art.rampart(c, s, v), varied: true },
+        95: { half: 42, up: 100, z: 30, foot: 31, draw: (c, v, k, s) => Art.mill(c, s), moving: (c, t, s) => Art.millTurns(c, t, s) },
         87: { half: 18, up: 30, z: 24, foot: 27, draw: (c) => Art.bundle(c) },
     };
     for (const t of [38, 39, 40, 41, 42, 43, 88]) OBJECTS[t] = { half: 20, up: 36, z: 27, foot: 27, draw: (c, v) => Art.ore(c, t, v), varied: true };
@@ -1523,7 +1531,7 @@
             : o.crop && o.crop.stage < RIPE && crops[o.crop.kind] && !inSeason(crops[o.crop.kind]) ? 1 : 0;
         const x = tx * tileSize + 16 - camX, y = ty * tileSize + (o.foot || 32) - camY;
         Art.stamp(ctx, zoom, t + '.' + v + '.' + k + '.' + side, o.half, o.up, 10, (c) => o.draw(c, v, k, side), x, y, skew);
-        if (o.moving && now) at(x, y, (c) => o.moving(c, now / 1000 + tx));
+        if (o.moving && now) at(x, y, (c) => o.moving(c, now / 1000 + tx, side));
     }
 
     function drawObject(t, tx, ty, now, self) {
@@ -1534,7 +1542,7 @@
         if (predictedMine && predictedMine.tx === tx && predictedMine.ty === ty) skew += Math.sin(now / 28) * 0.045;
         // Let the player be seen behind tall things.
         const base = ty * tileSize + o.z, feet = self.y + playerH / 2;
-        const hides = o.up > 45 && t < 20 && t !== 16 && feet < base && feet > base - o.up + 6 &&
+        const hides = o.up > 45 && (t < 20 && t !== 16 || t > 93) && t < 96 && feet < base && feet > base - o.up + 6 &&
             Math.abs(self.x - tx * tileSize - 16) < o.half - 6;
         if (hides) ctx.globalAlpha = 0.5;
         stampObject(t, tx, ty, skew, now);
@@ -1544,7 +1552,7 @@
     // drawHome draws a home, or a home of the clan: from outside, or without the
     // roof when the player is inside. Calls add(z, draw) for each part.
     function drawHome(b, inside, add) {
-        const x = (b.tx + b.w / 2) * tileSize - camX, y = (b.ty + b.h) * tileSize - camY, half = b.w * 16 + 26, up = b.h * tileSize + 60;
+        const x = (b.tx + b.w / 2) * tileSize - camX, y = (b.ty + b.h) * tileSize - camY, half = b.w * 16 + 32, up = b.h * tileSize + (b.level > 4 && b.kind === 1 ? 110 : 60);
         if (x + half < 0 || x - half > VW || y < -24 || y - up > VH) return;
         const side = sideOf(b.tx * tileSize), lit = Sky.darkness(timeOfDay) > 0.35, z = (b.ty + b.h) * tileSize;
         const stamp = (part, draw) => Art.stamp(ctx, zoom, ['b', b.kind, b.level, side, b.id % 6, part].join('.'), half, up, 24, draw, x, y);
@@ -1552,6 +1560,7 @@
             add(b.ty * tileSize + 1, () => stamp('in', (c) => Art.inside(c, b.level, b.w, b.h, b.id, side, false)));
             add(z, () => stamp('front', (c) => Art.inside(c, b.level, b.w, b.h, b.id, side, true)));
         } else if (b.kind === 1) add(z, () => stamp(lit ? 'lit' : '', (c) => Art.home(c, b.level, b.w, b.h, b.id, side, lit)));
+        else if (b.kind === 3) add(z, () => stamp(lit ? 'lit' : '', (c) => Art.folkHome(c, b.level, b.id, side, lit)));
         else add(z, () => stamp(lit ? 'lit' : '', (c) => Art.clanHome(c, b.level, b.id, side, lit)));
     }
 
@@ -1628,10 +1637,23 @@
         ctx.globalAlpha = 1;
     }
 
+    const SHIP = 6, GUEST_ABOARD = 8;
+    const guestsOf = (rec) => [me, ...others.values()].filter((g) => g !== rec && (g === me ? myVehicle : g.vehicle) === GUEST_ABOARD && hostOf(g) === rec);
+    // hostOf is whoever steers the ship someone is on. The server doesn't tell us
+    // our own: it's the ship in the same place.
+    function hostOf(g) {
+        if (g !== me) return g.host === me.id ? me : others.get(g.host);
+        for (const o of others.values()) if (o.vehicle === SHIP && Math.hypot(o.x - me.x, o.y - me.y) < 60) return o;
+        return null;
+    }
     // drawPerson draws a player, on foot, riding or on the water.
     // action: {dir, swing, tool, tier}.
     function drawPerson(rec, v, vehicle, now, action) {
         const moving = animate(rec, v, now), look = Art.dressed(rec.look, rec.wear || 0, rec.side || 0), idle = now / 1000;
+        if (rec.brave) { // an elixir at work
+            const x = v.x - camX, y = v.y - 6 - camY, r = 34 + Math.sin(now / 260) * 3, g = ctx.createRadialGradient(x, y, 6, x, y, r);
+            g.addColorStop(0, 'rgba(255,170,205,0.55)'); g.addColorStop(1, 'rgba(255,170,205,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+        }
         (rec.away ? ghostAt : at)(v.x - camX, v.y + playerH / 2 - camY, (c) => {
             if (!vehicle || !Art.MOUNTS[vehicle]) {
                 const dir = (action && action.dir) || rec.dir || 'down';
@@ -1640,7 +1662,10 @@
                 return;
             }
             c.scale(rec.face || 1, 1);
-            Art.MOUNTS[vehicle](c, vehicle > 3 ? idle * 1.6 : rec.walk || 0, moving);
+            if (vehicle === SHIP) for (const [i, g] of guestsOf(rec).entries()) { // friends sit along the deck, facing the way it goes
+                c.save(); c.translate([-22, 20, -40, 38, -56][i] || 0, -10); Art.human(c, Art.dressed(g.look, g.wear || 0, g.side || 0), { dir: 'right', seated: true, idle: idle + i }); c.restore();
+            }
+            Art.MOUNTS[vehicle](c, vehicle > 3 && vehicle < 7 ? idle * 1.6 : rec.walk || 0, moving);
             c.translate(0, -Art.SEAT[vehicle]);
             Art.human(c, look, vehicle === 4 ? { dir: 'right', idle } : { dir: 'right', seated: true, idle });
             if (rec.torch) Art.heldTorch(c, 'right', idle);
@@ -1696,7 +1721,7 @@
             const v = viewPos(p, now);
             ctx.fillStyle = 'rgba(38,34,62,0.22)';
             ctx.beginPath(); ctx.ellipse(v.x - camX, v.y - camY + 12, 8, 2.4, 0, 0, Math.PI * 2); ctx.fill();
-            at(v.x - camX, v.y - camY, (c) => { c.rotate(Math.atan2(p.vy, p.vx)); Art.arrow(c); });
+            at(v.x - camX, v.y - camY, (c) => { c.rotate(Math.atan2(p.vy, p.vx)); if (p.type > 20) { c.scale(1.5, 1.5); Art.fireball(c, now / 1000); } else Art.arrow(c); });
         }
     }
 
@@ -1712,11 +1737,12 @@
     // held on something in reach.
     const TOOL_KIND = { pickaxe: 1, axe: 2, sword: 3 };
     // How a tool is drawn: [picture, tier].
-    const TOOL_LOOK = { 27: ['pickaxe', 'stone'], 28: ['axe', 'stone'], 99: ['spear', 'stone'], 101: ['knife', 'stone'], 120: ['pickaxe', 'bronze'], 121: ['axe', 'bronze'], 122: ['sword', 'bronze'] };
+    const TOOL_LOOK = { 27: ['pickaxe', 'stone'], 28: ['axe', 'stone'], 99: ['spear', 'stone'], 101: ['knife', 'stone'], 120: ['pickaxe', 'bronze'], 121: ['axe', 'bronze'], 122: ['sword', 'bronze'],
+        136: ['pickaxe', 'steel'], 137: ['axe', 'steel'], 138: ['blade', 'steel'], 151: ['blade', 'moon'], 152: ['pickaxe', 'moon'] };
     ['copper', 'iron'].forEach((tier, i) => ['pickaxe', 'axe', 'sword'].forEach((k, j) => { TOOL_LOOK[52 + i * 3 + j] = [k, tier]; }));
     function swingAction(target, self, now) {
         if (!target) return null;
-        if (target.far) return Object.assign(swing(self, target.tx, target.ty, 'bow', 'wood', now), { swing: 0.35 });
+        if (target.far) return Object.assign(swing(self, target.tx, target.ty, inventory.get(LONGBOW) > 0 ? 'longbow' : 'bow', 'wood', now), { swing: 0.35 });
         const best = bestTool(TOOL_KIND[target.mob ? 'sword' : toolFor(target.tile)]), look = best && TOOL_LOOK[best.item];
         return look ? swing(self, target.tx, target.ty, look[0], look[1], now) : swing(self, target.tx, target.ty, 'hand', '', now);
     }
@@ -1773,7 +1799,7 @@
 
     // --- The clans ---
     const CHATTER = ['Hum…', 'Ha, ha!', 'O fogo está bom.', 'Ouviu isso?', 'Vai esfriar.', 'Boa caça!', 'Olhe as nuvens.', 'Verdade!'];
-    const npcRole = (n) => (n.id - 1) % 7;
+    const WORKS = { 3: 'hoe', 5: 'hammer', 10: 'hammer', 11: 'pickaxe' }; // role -> tool, by day
     // npcPose works out how someone of a clan stands: walking, working, or
     // looking at whoever comes close. Neighbors at rest talk now and then.
     function npcPose(n, v, self, now) {
@@ -1782,8 +1808,8 @@
         const pose = { dir: n.face, idle };
         const dx = self.x - v.x, dy = self.y - v.y;
         if (Math.hypot(dx, dy) < 80) pose.dir = Math.abs(dy) > Math.abs(dx) * 0.8 ? (dy < 0 ? 'up' : 'down') : dx < 0 ? 'left' : 'right';
-        else if (timeOfDay > 0.3 && timeOfDay < 0.7 && (npcRole(n) === 3 || npcRole(n) === 5)) {
-            return Object.assign(pose, { swing: ((now + n.id * 200) % 1100) / 1100, tool: npcRole(n) === 3 ? 'hoe' : 'hammer', tier: 'stone' });
+        else if (timeOfDay > 0.3 && timeOfDay < 0.7 && WORKS[n.role]) {
+            return Object.assign(pose, { swing: ((now + n.id * 200) % 1100) / 1100, tool: WORKS[n.role], tier: n.role > 9 ? 'steel' : 'stone' });
         }
         if (!(n.chatAt > now)) {
             if (n.chatAt && !UI.popup && npcs.some((o) => o !== n && npcSeen(o) && !o.said && Math.hypot(o.x - n.x, o.y - n.y) < 90)) {
@@ -1855,7 +1881,7 @@
             const act = npcPose(n, v, self, now), x = v.x - camX, y = v.y + 12 - camY;
             add(v.y + 12, () => {
                 ctx.globalAlpha = alpha;
-                at(x, y, (c) => Art.human(c, Art.folkLook(n.id, eraHere), act));
+                at(x, y, (c) => Art.human(c, Art.folkLook(n.side, n.role, eraHere), act));
                 ctx.globalAlpha = 1;
             });
             if (n.inside) continue;
@@ -1873,11 +1899,12 @@
         for (const o of others.values()) {
             const v = viewPos(o, now);
             if (!onScreen(v.x, v.y)) continue;
-            add(v.y + playerH / 2, () => (o.sleep ? drawSleeper(o, v, o.sleep, now) : drawPerson(o, v, o.vehicle, now, o.fish ? fishAction(o.fish, v, now) : workAction(o.work, v, now))));
+            const aboard = o.vehicle === GUEST_ABOARD && hostOf(o); // drawn with the ship
+            if (!aboard) add(v.y + playerH / 2, () => (o.sleep ? drawSleeper(o, v, o.sleep, now) : drawPerson(o, v, o.vehicle, now, o.fish ? fishAction(o.fish, v, now) : workAction(o.work, v, now))));
             if (o.fish) names.push(() => drawLine(o.fish, v, now));
             const house = homeAt(v.x, v.y);
             if (house && house !== room) continue; // under the roof
-            const top = v.y - (o.vehicle ? 60 : 44) - camY;
+            const top = v.y - (aboard ? 76 : o.vehicle ? 60 : 44) - camY;
             names.push(() => drawLabel(o.name + (o.away ? ' · no menu' : ''), v.x - camX, top));
             speech.push(() => drawSpeech(o, v.x - camX, top - 12, now));
         }
@@ -1885,6 +1912,7 @@
         if (fishing) names.push(() => drawLine(fishing, self, now));
         add(self.y + playerH / 2, () => {
             if (mySleep) { drawSleeper(me, self, mySleep, now); return; }
+            if (myVehicle === GUEST_ABOARD && hostOf(me)) return;
             drawPerson(me, self, myVehicle, now, action);
             if (action) me.dir = action.dir;
         });
@@ -1994,9 +2022,11 @@
             if (shore) out.push(['M', afloat() ? 'Desembarcar' : 'Descer']);
         } else {
             let sea = false;
-            if (inventory.get(110) || inventory.get(111)) tilesAround(tileSize * 2, (t) => { if (isWater(t)) sea = true; });
+            const ship = [...others.values()].find((o) => o.vehicle === SHIP && Math.hypot(o.x - me.x, o.y - me.y) < 130);
+            if (ship) out.push(['M', 'Subir no navio de ' + ship.name]);
+            else if (inventory.get(110) || inventory.get(111) || inventory.get(145)) tilesAround(tileSize * 2, (t) => { if (isWater(t)) sea = true; });
             if (sea) out.push(['M', 'Embarcar']);
-            else if (inventory.get(24) && !homeAt(me.x, me.y)) out.push(['M', 'Montar']);
+            else if (!ship && (inventory.get(24) || inventory.get(146)) && !homeAt(me.x, me.y)) out.push(['M', 'Montar']);
         }
         if (canSleep()) {
             const roof = homeAt(me.x, me.y);
@@ -2017,8 +2047,11 @@
             for (let ty = Math.floor(camY / tileSize) - reach; ty <= (camY + VH) / tileSize + reach; ty++) for (let tx = Math.floor(camX / tileSize) - reach; tx <= (camX + VW) / tileSize + reach; tx++) {
                 const t = getTile(tx, ty), big = t === BONFIRE;
                 if (big || t === CAMPFIRE) light(tx * tileSize + 16, ty * tileSize + 10, fireRadius * (big ? 1.7 : 1.25) * flick(tx + ty), 1);
+                else if (t === 33) light(tx * tileSize + 16, ty * tileSize - 8, 170 * flick(tx), 0.95);
                 else if (t === 83 || t === 84) light(tx * tileSize + 16, ty * tileSize + 20, 90, 0.8);
             }
+            for (const p of projectiles.values()) if (p.type > 20) light(p.x, p.y, 90, 0.9);
+            for (const m of mobs.values()) if (m.type > 20) light(m.x, m.y - 40, 150, 0.6);
             const room = homeAt(self.x, self.y);
             for (const b of builds.values()) {
                 const x = (b.tx + b.w / 2) * tileSize, y = (b.ty + b.h) * tileSize;

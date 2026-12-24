@@ -404,10 +404,11 @@
     // What stands for each piece of knowledge.
     const KNOW_ICON = { 1: 95, 2: 100, 3: 112, 4: 28, 5: 99, 6: 97, 7: 27, 8: 7, 9: 107, 10: 108, 11: 98, 12: 113, 13: 105, 14: 901, 20: 16, 21: 104, 22: 33, 23: 4, 24: 18, 25: 32, 26: 126, 27: 128, 28: 116, 29: 110, 30: 902, 40: 47, 41: 119, 42: 48, 43: 123, 44: 124, 45: 501, 46: 24, 47: 131, 48: 111, 49: 903, 50: 129 };
     const COVERS = ['#8a6a50', '#6f8a4e', '#4a6f96'];
-    for (let k = 1; k <= 50; k++) if (KNOW_ICON[k]) ICONS[500 + k] = (c) => book(c, COVERS[k < 20 ? 0 : k < 40 ? 1 : 2], KNOW_ICON[k] > 500 && KNOW_ICON[k] < 900 ? 124 : KNOW_ICON[k]);
+    for (let k = 1; k <= 50; k++) // the next age is in realm.js
+         if (KNOW_ICON[k]) ICONS[500 + k] = (c) => book(c, COVERS[k < 20 ? 0 : k < 40 ? 1 : 2], KNOW_ICON[k] > 500 && KNOW_ICON[k] < 900 ? 124 : KNOW_ICON[k]);
 
     Object.assign(Art, {
         pebbles, twigs, tallGrass, wildGrain, bush, flint, clay, herb, mushrooms, campfire, bonfire, flame, smoke, heldTorch,
-        kiln, furnace, scribeDesk, stall, bundle, tent, hut, home, inside, clanHome, arrow, KNOW_ICON,
+        kiln, furnace, scribeDesk, stall, bundle, tent, hut, home, inside, clanHome, arrow, book, KNOW_ICON,
     });
 })();

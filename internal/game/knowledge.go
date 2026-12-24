@@ -55,16 +55,32 @@ const (
 	KnowSailing  KnowID = 48
 	KnowBigHouse KnowID = 49
 	KnowMedicine KnowID = 50
+
+	KnowMasonry    KnowID = 60
+	KnowSteel      KnowID = 61
+	KnowArmor      KnowID = 62
+	KnowMill       KnowID = 63
+	KnowCoin       KnowID = 64
+	KnowPreserves  KnowID = 65
+	KnowShip       KnowID = 66
+	KnowStoneHouse KnowID = 67
+	KnowCastle     KnowID = 68
+	KnowSaddle     KnowID = 69
+	KnowStealth    KnowID = 70
+	KnowLongbow    KnowID = 71 // these three come from other peoples (folk.go)
+	KnowElixir     KnowID = 72
+	KnowDeepForge  KnowID = 73
 )
 
 // Eras. Stable on the wire.
 const (
-	EraStone  = 1
-	EraFields = 2
-	EraMetal  = 3
+	EraStone    = 1
+	EraFields   = 2
+	EraMetal    = 3
+	EraKingdoms = 4
 )
 
-var eraNames = [...]string{"", "Idade da Pedra", "Idade dos Campos", "Idade dos Metais"}
+var eraNames = [...]string{"", "Idade da Pedra", "Idade dos Campos", "Idade dos Metais", "Idade dos Reinos"}
 
 // Things done, for practice. Items use got and made.
 const (
@@ -75,7 +91,8 @@ const (
 	didFish    = "fish"
 	didTrade   = "trade"
 	didTame    = "tame"
-	didSail    = "sail" // tiles crossed by raft
+	didSail    = "sail"  // tiles crossed by raft or boat
+	didBeast   = "beast" // beat one that attacks people
 )
 
 func got(id ItemID) string  { return fmt.Sprint("g", id) }
@@ -174,6 +191,32 @@ var knowledge = []Knowledge{
 		[]Practice{{made(ItemBrick), 20, "Queimar tijolos"}, {made(ItemIronBar), 4, "Fundir ferro"}}},
 	{KnowMedicine, EraMetal, "Medicina", true, "Anotar o que cura e o que não cura. Permite fazer um remédio que devolve toda a energia.", []KnowID{KnowRemedies, KnowWriting},
 		[]Practice{{made(ItemTea), 5, "Fazer chá de ervas"}}},
+
+	{KnowMasonry, EraKingdoms, "Cantaria", false, "Cortar pedra em blocos que se encaixam. Permite fazer muralhas e lanternas.", []KnowID{KnowHouse, KnowCopper},
+		[]Practice{{got(ItemStone), 160, "Juntar pedras"}, {made(ItemBrick), 10, "Queimar tijolos"}}},
+	{KnowMill, EraKingdoms, "Moinho", false, "O vento gira a pedra, e a pedra mói o grão. Com farinha, o mesmo trigo dá muito mais pão.", []KnowID{KnowBaking, KnowCarpentry},
+		[]Practice{{didHarvest, 50, "Colher o que plantou"}, {made(ItemBread), 6, "Assar pães"}}},
+	{KnowPreserves, EraKingdoms, "Queijo e banquetes", false, "Leite que não estraga e uma mesa farta para receber os amigos.", []KnowID{KnowBaking, KnowTaming},
+		[]Practice{{got(ItemMilk), 4, "Tirar leite"}, {made(ItemPot), 8, "Fazer potes"}}},
+	{KnowCoin, EraKingdoms, "Moeda", false, "Um pedacinho de ouro que todos aceitam. Com moedas, as aldeias compram e vendem de tudo.", []KnowID{KnowTrade, KnowCopper},
+		[]Practice{{didTrade, 20, "Trocar com o clã ou com barracas"}, {got(ItemGoldOre), 2, "Conseguir ouro"}}},
+	{KnowSaddle, EraKingdoms, "Sela e ferraduras", false, "Um cavalo ferrado e selado corre muito mais.", []KnowID{KnowRiding, KnowIron, KnowLeather},
+		[]Practice{{got(ItemHide), 40, "Conseguir peles"}, {made(ItemIronBar), 6, "Fundir ferro"}}},
+	{KnowStealth, EraKingdoms, "Passo da noite", false, "Andar sem ser visto. Permite fazer um manto escuro que engana as feras e a caça.", []KnowID{KnowWeaving, KnowTorch, KnowLeather},
+		[]Practice{{didBeast, 12, "Vencer feras"}, {made(ItemCloth), 4, "Tecer"}}},
+	{KnowArmor, EraKingdoms, "Armadura", true, "Ferro sobre couro sobre pano. Os golpes machucam bem menos.", []KnowID{KnowIron, KnowLeather, KnowWeaving},
+		[]Practice{{made(ItemIronBar), 8, "Fundir ferro"}, {didBeast, 8, "Vencer feras"}}},
+	{KnowSteel, EraKingdoms, "Aço", true, "Ferro dobrado no carvão muitas vezes. Permite fazer as espadas dos grandes guerreiros.", []KnowID{KnowIron},
+		[]Practice{{made(ItemIronBar), 12, "Fundir ferro"}, {got(ItemCoal), 40, "Quebrar carvão"}}},
+	{KnowShip, EraKingdoms, "Navio", true, "Um casco comprido, uma vela enorme e lugar para os amigos.", []KnowID{KnowSailing, KnowIron},
+		[]Practice{{didSail, 700, "Navegar"}, {made(ItemCloth), 14, "Tecer"}}},
+	{KnowStoneHouse, EraKingdoms, "Casa de pedra", true, "Paredes grossas que duram mais do que quem as fez.", []KnowID{KnowBigHouse, KnowMasonry},
+		[]Practice{{made(ItemBlock), 40, "Cortar blocos de pedra"}}},
+	{KnowCastle, EraKingdoms, "Castelo", true, "Torres, um salão e muita terra em volta. A casa de quem manda.", []KnowID{KnowStoneHouse, KnowSteel},
+		[]Practice{{made(ItemBlock), 120, "Cortar blocos de pedra"}, {made(ItemSteelBar), 8, "Fundir aço"}}},
+	{KnowLongbow, EraKingdoms, "Arco longo", true, "Um arco da altura de quem atira. A flecha vai mais longe e bate com o dobro da força.", []KnowID{KnowBow, KnowCarpentry}, nil},
+	{KnowElixir, EraKingdoms, "Elixir", true, "Devolve toda a energia e dá coragem: por um tempo os golpes doem menos, e nem frio nem fome incomodam.", []KnowID{KnowMedicine}, nil},
+	{KnowDeepForge, EraKingdoms, "Forja profunda", true, "Aço e ametista no fogo da montanha viram aço lunar, o mais forte que existe. Com escamas de dragão, faz a melhor armadura.", []KnowID{KnowSteel}, nil},
 }
 
 var knowByID = func() map[KnowID]*Knowledge {
@@ -217,7 +260,7 @@ func names(ids []KnowID) string {
 // knowledge, having been through the ones before.
 func eraOf(knows func(KnowID) bool) int {
 	era := EraStone
-	for e := EraFields; e <= EraMetal; e++ {
+	for e := EraFields; e < len(eraNames); e++ {
 		have, all := 0, 0
 		for i := range knowledge {
 			if knowledge[i].Era == e {
@@ -250,7 +293,7 @@ func (w *World) did(p *Player, key string, n int) {
 	for more := true; more; {
 		more = false
 		for i := range knowledge {
-			if k := &knowledge[i]; p.canLearn(k.ID) && p.practiced(k) {
+			if k := &knowledge[i]; taughtBy[k.ID] == 0 && p.canLearn(k.ID) && p.practiced(k) {
 				w.learn(p, k.ID, proto.LearnedAlone, "")
 				more = true
 			}
@@ -340,7 +383,7 @@ func (w *World) sendMeet(p, q *Player) {
 
 // tryGive hands items to a player close by.
 func (w *World) tryGive(p, q *Player, item ItemID, count int) {
-	n := min(count, p.Inventory[item], q.bagCap()-inventoryTotal(q.Inventory))
+	n := min(count, p.Inventory[item], q.room(item))
 	if p == q || n <= 0 || !near(p.X, p.Y, q.X, q.Y, teachRange) {
 		return
 	}

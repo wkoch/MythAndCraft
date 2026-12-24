@@ -805,3 +805,24 @@ dos Campos e dos Metais.
 - O item da barra só aparece no chão depois de pego na mão (número ou clique).
   A enxada entrou na barra: não se abre mais canteiro sem querer.
 - Botões para comer, dormir, montar e embarcar aparecem quando servem.
+
+## M38 — A Idade dos Reinos ✅
+- **14 saberes novos** (60 a 73): cantaria, aço, armadura, moinho, moeda,
+  conservas, navio, casa de pedra, castelo, sela, furtividade, arco longo,
+  elixir e forja profunda. Itens 134 a 156, receitas 80 a 102.
+- **Outros povos** (`folk.go`): anões e elfos no Oeste, tengu e kitsune no
+  Leste, em aldeias longe dos acampamentos. Vendem livros que só eles têm. O mapa
+  marca as aldeias de que a pessoa ouviu falar ou que encontrou.
+- **Dragões:** um de cada lado, sobre o ouro. Cospem fogo e não temem fogueira
+  nem tocha. Depois de vencido, o covil descansa três dias.
+- **Moedas:** não pesam, e as aldeias compram e vendem com elas. As trocas antigas
+  continuam valendo.
+- **Casa de pedra e castelo**, muralha, lanterna e moinho.
+- **Armadura** (menos 35% de cada golpe; a lunar, 55%), **manto da noite** (as
+  feras demoram a notar) e **elixir** (coragem por três horas).
+- **Navio**, que leva até cinco amigos, e cavalo selado.
+- **Clã** com guarda, cozinha e batedor; casas de viking e de samurai.
+- **Corrigido:** a fila de mensagens de cada jogador guardava só 64. Trocar de casa
+  passava disso, e a tela perdia a casa nova, a bolsa e os avisos até a pessoa
+  entrar de novo.
+- A pessoa é avisada quando a bolsa está cheia e algo fica no chão.

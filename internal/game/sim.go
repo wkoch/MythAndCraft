@@ -52,6 +52,9 @@ type World struct {
 	clans    [tilemap.Sides]Clan
 	npcs     []*NPC
 
+	places []Place
+	lairs  map[int]uint64 // place -> clock tick when its dragon is back
+
 	fires   map[[2]int]*Campfire
 	regrow  map[[2]int]growth
 	bundles map[[2]int]*Bundle
@@ -80,9 +83,12 @@ func NewWorld(cfg Config) *World {
 		regrow:       make(map[[2]int]growth),
 		bundles:      make(map[[2]int]*Bundle),
 		stalls:       make(map[[2]int]*Stall),
+		lairs:        make(map[int]uint64),
 	}
 	w.overview = sync.OnceValue(w.drawOverview)
 	w.setupClans()
+	w.setupPlaces()
+	w.settleClans()
 	return w
 }
 
@@ -112,6 +118,11 @@ func (w *World) Restore(kind, id, data string) error {
 		s := &Stall{}
 		w.stalls[at] = s
 		return read(s)
+	case "lair":
+		var back uint64
+		err := read(&back)
+		w.lairs[at[0]] = back
+		return err
 	case "home":
 		h := &Home{}
 		if err := read(h); err != nil {
@@ -168,7 +179,7 @@ func (c joinCmd) apply(w *World) {
 	p := &Player{
 		ID: id, Name: c.params.Name, Look: c.params.Look,
 		W: PlayerSize, H: PlayerSize, Speed: w.cfg.Speed,
-		Outbound:  make(chan []byte, 64),
+		Outbound:  make(chan []byte, outboundSize),
 		Inventory: make(map[ItemID]int),
 		ToolWear:  make(map[ItemID]int16),
 		Sent:      make(map[tilemap.ChunkKey]struct{}),
@@ -246,6 +257,7 @@ func (w *World) tick() {
 	for _, p := range w.players {
 		w.movePlayer(p, dt)
 	}
+	w.tickGuests()
 	for _, p := range w.players {
 		if !w.processCombat(p, now) {
 			w.processMining(p)
@@ -278,6 +290,8 @@ func (w *World) tick() {
 		w.shipChunks(p)
 	}
 	if w.tickCount%MobSpawnInterval == 0 {
+		w.tickLairs()
+		w.tickFinds()
 		w.trySpawnMobs()
 	}
 	if w.persister != nil && w.tickCount%PlayerPersistInterval == 0 {
@@ -325,7 +339,7 @@ func (w *World) movePlayer(p *Player, dt float64) {
 // grantItemsCapped puts what fits of (item, count) in the bag and returns how
 // many went in and how many were left over.
 func (w *World) grantItemsCapped(p *Player, item ItemID, count int) (granted, overflow int) {
-	granted = max(0, min(count, p.bagCap()-inventoryTotal(p.Inventory)))
+	granted = max(0, min(count, p.room(item)))
 	if granted > 0 {
 		p.Inventory[item] += granted
 	}
@@ -458,16 +472,17 @@ func (w *World) processCombat(p *Player, now time.Time) bool {
 	}
 	d := dist(cx, cy, p.X, p.Y)
 	if d > AttackRange {
-		if p.Inventory[ItemBow] > 0 && p.Inventory[ItemArrow] > 0 && now.After(p.NextAttackAt) {
+		damage, speed := p.bow()
+		if damage > 0 && p.Inventory[ItemArrow] > 0 && now.After(p.NextAttackAt) {
 			p.NextAttackAt = now.Add(750 * ms)
 			p.take(ItemArrow, 1)
 			w.sendInventory(p)
 			w.nextProjectileID++
 			w.projectiles[w.nextProjectileID] = &Projectile{ID: w.nextProjectileID, OwnerPlayer: p.ID, X: p.X, Y: p.Y - 8,
-				VX: (cx - p.X) / d * arrowSpeed, VY: (cy - p.Y) / d * arrowSpeed, Damage: arrowDamage,
+				VX: (cx - p.X) / d * speed, VY: (cy - p.Y) / d * speed, Damage: damage,
 				ExpiresAt: now.Add(arrowFlight)}
 		}
-		return target != nil || p.Inventory[ItemBow] > 0
+		return target != nil || damage > 0
 	}
 	if target == nil {
 		return false
@@ -517,7 +532,11 @@ func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
 	}
 	if z := w.zoneAt(tx, ty); !w.canEditTile(p, tx, ty) {
 		if z.Type == ZoneSafe {
-			w.sendSysMsg(p, "O chão do acampamento é de todos. Construa fora dele.")
+			if z.Owner != "" {
+				w.sendSysMsg(p, "Aqui é a aldeia dos "+z.Owner+". Construa mais longe.")
+			} else {
+				w.sendSysMsg(p, "O chão do acampamento é de todos. Construa fora dele.")
+			}
 		} else {
 			w.sendSysMsg(p, "Este terreno é de "+z.Owner+".")
 		}
@@ -597,8 +616,12 @@ func (w *World) tryUse(p *Player, item ItemID) {
 		return
 	}
 	n := consumables[item]
-	if n <= 0 || p.HP >= p.MaxHP() {
+	if n <= 0 || p.HP >= p.MaxHP() && item != ItemElixir {
 		return
+	}
+	if item == ItemElixir {
+		p.BraveUntil = w.clock + braveTicks
+		w.sendSysMsg(p, "Uma coragem enorme toma conta de você. Vai durar algumas horas.")
 	}
 	p.HP = min(p.MaxHP(), p.HP+n)
 	p.take(item, 1)
@@ -681,11 +704,14 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 // --- What each client sees ---
 
 func (w *World) sendTick(p *Player) {
+	if len(p.Outbound) > outboundBusy {
+		return // a newer one will do
+	}
 	msg := proto.Tick{
 		T: proto.TypeTick, Seq: p.LastSeq, X: p.X, Y: p.Y,
 		HP: p.HP, MaxHP: p.MaxHP(), Sleep: uint8(p.Sleep), AttackDmg: p.AttackDamage(),
 		Chill: p.Chill, Speed: p.EffectiveSpeed(), Vehicle: uint8(p.Vehicle),
-		Wear: p.wear(), Torch: w.torch(p), Bag: p.bagCap(), TimeOfDay: w.TimeOfDay(),
+		Wear: w.wear(p), Brave: w.brave(p), Torch: w.torch(p), Bag: p.bagCap(), TimeOfDay: w.TimeOfDay(),
 		Others: w.visibleOthers(p), Mobs: w.visibleMobs(p), Animals: w.visibleAnimals(p),
 		NPCs: w.npcsFor(p), GroundItems: w.visibleGroundItems(p), Projectiles: w.visibleProjectiles(p),
 	}
@@ -699,7 +725,7 @@ func (w *World) visibleOthers(p *Player) []proto.OtherState {
 			continue
 		}
 		o := proto.OtherState{ID: q.ID, Name: q.Name, Look: q.Look, X: q.X, Y: q.Y, Vehicle: uint8(q.Vehicle), Sleep: uint8(q.Sleep),
-			Side: uint8(q.Life.Side), Wear: q.wear(), Torch: w.torch(q), Away: q.Away}
+			Side: uint8(q.Life.Side), Wear: w.wear(q), Brave: w.brave(q), Host: q.Host, Torch: w.torch(q), Away: q.Away}
 		if q.Input.Mine {
 			o.Mine, o.MineX, o.MineY = true, q.Input.MineX, q.Input.MineY
 		}
@@ -730,12 +756,11 @@ func (w *World) shipChunks(p *Player) {
 			if err != nil {
 				continue
 			}
-			select {
-			case p.Outbound <- data:
-				p.Sent[key] = struct{}{}
-			default:
-				return
+			if len(p.Outbound) > outboundBusy {
+				return // the rest goes once this has been read
 			}
+			w.push(p, data)
+			p.Sent[key] = struct{}{}
 			if i := cy*w.tmap.WidthChunks + cx; i/8 < len(p.Life.Seen) && p.Life.Began {
 				p.Life.Seen[i/8] |= 1 << (i % 8)
 			}
@@ -839,7 +864,7 @@ func (c askCmd) apply(w *World) {
 			w.sendTalk(p, n, "")
 		}
 	case proto.TypeSwap:
-		w.trySwap(p, a.NPC, a.N)
+		w.trySwap(p, a.NPC, a.N, ItemID(a.Item))
 	case proto.TypeSellBook:
 		w.trySellBook(p, a.NPC, ItemID(a.Item))
 	case proto.TypeLesson:

@@ -53,6 +53,14 @@ func (m *Map) AddPlan(p *Plan) { m.plans = append(m.plans, p) }
 func (m *Map) SideOf(tx int) Side       { return m.gen.SideOf(tx) }
 func (m *Map) Camp(s Side) (tx, ty int) { return m.gen.Camp(s) }
 
+// Find and FindAround look for land; see Generator.
+func (m *Map) Find(s Side, b Biome, gap int, others [][2]int) (tx, ty int) {
+	return m.gen.Find(s, b, gap, others)
+}
+func (m *Map) FindAround(b Biome, fx, fy, from, to int) (tx, ty int) {
+	return m.gen.FindAround(b, fx, fy, from, to)
+}
+
 // Planned reports whether authored land covers a tile.
 func (m *Map) Planned(tx, ty int) bool { return m.planAt(tx, ty) != nil }
 

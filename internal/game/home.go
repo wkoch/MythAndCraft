@@ -38,6 +38,8 @@ var homeSpecs = [...]homeSpec{
 	{"cabana", 5, 5, 7, KnowHut, []ItemCount{{ItemWood, 20}, {ItemFiber, 20}, {ItemRope, 6}}},
 	{"casa", 7, 6, 10, KnowHouse, []ItemCount{{ItemPlank, 24}, {ItemStone, 20}, {ItemClay, 12}}},
 	{"casa grande", 9, 7, 14, KnowBigHouse, []ItemCount{{ItemPlank, 40}, {ItemBrick, 20}, {ItemIronBar, 4}}},
+	{"casa de pedra", 9, 8, 18, KnowStoneHouse, []ItemCount{{ItemBlock, 60}, {ItemPlank, 40}, {ItemIronBar, 6}}},
+	{"castelo", 11, 10, 24, KnowCastle, []ItemCount{{ItemBlock, 160}, {ItemPlank, 60}, {ItemSteelBar, 10}, {ItemCloth, 20}}},
 }
 
 func (h *Home) spec() *homeSpec { return &homeSpecs[h.Level] }
@@ -137,6 +139,9 @@ func (w *World) homeFits(h, old *Home) (string, bool) {
 		case z == outside:
 			return "Não dá para construir na beira do mundo.", false
 		case z.Type == ZoneSafe:
+			if z.Owner != "" {
+				return "Aqui é perto demais da aldeia dos " + z.Owner + ".", false
+			}
 			return "Aqui é perto demais do acampamento do clã.", false
 		default:
 			return "Aqui é perto demais do terreno de " + z.Owner + ".", false
@@ -305,7 +310,7 @@ func (w *World) tryGrowHome(p *Player) {
 		w.recordContainer(key)
 	}
 	w.sendInventory(p)
-	w.sendSysMsg(p, "Agora você mora em uma "+s.Name+"!")
+	w.sendSysMsg(p, "Pronto! Sua casa agora é: "+s.Name+".")
 	w.sendHome(p, &next)
 	w.savePlayer(p)
 }

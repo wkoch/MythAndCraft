@@ -321,16 +321,30 @@ func (w *World) inSafeZone(x, y float64) bool {
 	return z != nil && z.Type == ZoneSafe || w.indoors(x, y)
 }
 
-// send queues one message for a player, dropping it if their queue is full.
+// Each player has a queue of messages to be written to the network. It has to
+// hold all that one action can cause: a castle alone changes some 200 tiles.
+// What will be sent again anyway (ticks, chunks) waits when many are pending.
+const (
+	outboundSize = 2048
+	outboundBusy = 256
+)
+
+// push queues bytes for a player. A full queue means the connection is dead,
+// and the network side is about to close it.
+func (w *World) push(p *Player, data []byte) {
+	select {
+	case p.Outbound <- data:
+	default:
+	}
+}
+
+// send queues one message for a player.
 func (w *World) send(p *Player, msg any) {
 	data, err := json.Marshal(msg)
 	if err != nil {
 		return
 	}
-	select {
-	case p.Outbound <- data:
-	default:
-	}
+	w.push(p, data)
 }
 
 func (w *World) broadcastSys(text string) {

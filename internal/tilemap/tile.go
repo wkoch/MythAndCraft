@@ -52,7 +52,7 @@ const (
 	TileBuilding Tile = 30 // wall of a building; the client draws the building
 	TileFence    Tile = 31
 	TileBoard    Tile = 32 // job board; interact → offers
-	TileLamp     Tile = 33 // street lamp
+	TileLamp     Tile = 33 // lantern on a post; gives light
 
 	// The mine (game/mine.go).
 	TileCave       Tile = 34 // cave floor
@@ -120,6 +120,10 @@ const (
 	TileTinOre Tile = 88
 	TileDeep   Tile = 89 // open sea
 	TileIce    Tile = 92 // frozen sea
+
+	// The kingdoms. 93 is the client's tent ghost.
+	TileRampart Tile = 94 // wall of cut stone
+	TileMill    Tile = 95
 
 	// Every crop but wheat (game/plants.go) takes 8 IDs from here on: four
 	// stages dry, then the first three watered. 90 and 91 are taken by the
@@ -214,7 +218,9 @@ var table = map[Tile]props{
 	TileBuilding: {Solid: true},
 	TileFence:    {Solid: true, HP: 40},
 	TileBoard:    {Solid: true},
-	TileLamp:     {Solid: true},
+	TileLamp:     {Solid: true, HP: 40},
+	TileRampart:  {Solid: true, HP: 600},
+	TileMill:     {Solid: true, HP: 90},
 
 	TileCave:       {},
 	TileCaveWall:   {Solid: true},

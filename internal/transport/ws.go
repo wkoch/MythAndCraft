@@ -317,12 +317,15 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 		SolidTiles: tilemap.SolidTileIDs(),
 		Eras:       game.EraNames(), Books: uint16(game.ItemBooks), BookCost: wireItems(game.BookCost()), Food: wireItems(game.Consumables()),
 		MineRange: game.MineRange, FireRadius: game.FireRadius,
-		Builds: scene.Builds, NPCs: scene.NPCs,
+		Builds: scene.Builds, NPCs: scene.NPCs, Heard: scene.Life.Heard,
 		Overview: s.World.Overview(), MapCell: game.MapCellTiles,
 	}
 	for side := tilemap.West; side < tilemap.Sides; side++ {
 		tx, ty := m.Camp(side)
 		msg.Camps = append(msg.Camps, [2]int{tx, ty})
+	}
+	for _, pl := range s.World.Places() {
+		msg.Places = append(msg.Places, proto.Landmark{Kind: uint8(pl.Kind), Side: uint8(pl.Side), TX: pl.TX, TY: pl.TY, Half: pl.Half()})
 	}
 	for _, t := range tilemap.MineableTileInfos() {
 		kind, power := game.NeedOf(tilemap.Tile(t.ID))
@@ -348,7 +351,7 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 		msg.Recipes = append(msg.Recipes, proto.Recipe{ID: r.ID, Know: uint8(r.Know), At: uint8(r.At), In: wireItems(r.In), Out: wireItems([]game.ItemCount{r.Out})[0]})
 	}
 	for _, k := range game.AllKnowledge() {
-		w := proto.Knowledge{ID: uint8(k.ID), Era: k.Era, Name: k.Name, Book: k.Book, Text: k.Text}
+		w := proto.Knowledge{ID: uint8(k.ID), Era: k.Era, Name: k.Name, Book: k.Book, From: uint8(game.TeacherOf(k.ID)), Text: k.Text, Practice: []proto.Practice{}}
 		for _, n := range k.Needs {
 			w.Needs = append(w.Needs, int(n))
 		}

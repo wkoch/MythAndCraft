@@ -174,8 +174,8 @@ func (w *World) savePlayer(p *Player) {
 // enforcement in grantItemsCapped.
 func inventoryTotal(inv map[ItemID]int) int {
 	n := 0
-	for _, c := range inv {
-		if c > 0 {
+	for id, c := range inv {
+		if c > 0 && id != ItemCoin { // coins take no room
 			n += c
 		}
 	}
@@ -444,10 +444,7 @@ func (w *World) broadcastTileChange(tx, ty int, newTile tilemap.Tile) {
 		if _, ok := p.Sent[key]; !ok {
 			continue
 		}
-		select {
-		case p.Outbound <- data:
-		default:
-		}
+		w.push(p, data)
 	}
 }
 
@@ -464,10 +461,7 @@ func (w *World) sendInventory(p *Player) {
 	if err != nil {
 		return
 	}
-	select {
-	case p.Outbound <- data:
-	default:
-	}
+	w.push(p, data)
 }
 
 // visibleMobs returns the mobs within VisRadius chunks of the player.
@@ -548,7 +542,11 @@ func (w *World) tickRangedMob(m *Mob, spec MobTypeSpec, target *Player, dx, dy, 
 // applyMobHit takes energy from the player and wakes them up. Factored out
 // so melee, ranged and lightning hits share it.
 func (w *World) applyMobHit(p *Player, damage int16) {
-	w.drain(p, damage)
+	keeps := 100 - p.armor()
+	if w.brave(p) {
+		keeps /= 2
+	}
+	w.drain(p, max(1, int16(int(damage)*keeps/100)))
 	p.Sleep = Awake
 	w.stopFishing(p)
 }
@@ -780,6 +778,9 @@ func (w *World) tryChestTransfer(p *Player, tx, ty int, item ItemID, count int, 
 	if toChest {
 		have := p.Inventory[item]
 		room := ChestCap - inventoryTotal(c.Inventory)
+		if item == ItemCoin {
+			room = count
+		}
 		moved = min3(count, have, room)
 		if moved <= 0 {
 			return
@@ -791,7 +792,7 @@ func (w *World) tryChestTransfer(p *Player, tx, ty int, item ItemID, count int, 
 		c.Inventory[item] += moved
 	} else {
 		have := c.Inventory[item]
-		room := p.bagCap() - inventoryTotal(p.Inventory)
+		room := p.room(item)
 		moved = min3(count, have, room)
 		if moved <= 0 {
 			return
@@ -839,10 +840,7 @@ func (w *World) sendChestState(p *Player, tx, ty int) {
 	if err != nil {
 		return
 	}
-	select {
-	case p.Outbound <- data:
-	default:
-	}
+	w.push(p, data)
 }
 
 // tileOccupied reports whether any player's AABB overlaps the given tile.
@@ -902,10 +900,7 @@ func (w *World) broadcastChat(from, text string) {
 		return
 	}
 	for _, p := range w.players {
-		select {
-		case p.Outbound <- data:
-		default:
-		}
+		w.push(p, data)
 	}
 }
 

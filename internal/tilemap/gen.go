@@ -175,6 +175,68 @@ func (g *Generator) BiomeAt(tx, ty int) Biome {
 	return BiomePlains
 }
 
+// share is how much of a circle a biome covers, from 0 to 1.
+func (g *Generator) share(b Biome, tx, ty, r int) float64 {
+	hits, all := 0, 0
+	for _, ring := range [...]int{0, r / 2, r} {
+		for i := 0; i < 8; i++ {
+			a := float64(i) * math.Pi / 4
+			x, y := tx+int(math.Cos(a)*float64(ring)), ty+int(math.Sin(a)*float64(ring))
+			all++
+			if g.BiomeAt(x, y) == b {
+				hits++
+			}
+		}
+	}
+	return float64(hits) / float64(all)
+}
+
+// Find returns the closest place to a side's camp, at least gap tiles from it
+// and from the others given, that is well inside a biome.
+func (g *Generator) Find(s Side, b Biome, gap int, others [][2]int) (tx, ty int) {
+	cx, cy := g.Camp(s)
+	for _, want := range [...]float64{0.99, 0.85, 0.7, 0.5, 0.3, 0} {
+		best := math.Inf(1)
+		for y := 40; y < g.h-40; y += 8 {
+			for x := int(s)*g.w/2 + 40; x < int(s+1)*g.w/2-40; x += 8 {
+				d := math.Hypot(float64(x-cx), float64(y-cy))
+				if d < float64(gap) || d >= best || g.BiomeAt(x, y) != b || g.share(b, x, y, 14) < want {
+					continue
+				}
+				far := true
+				for _, o := range others {
+					far = far && math.Hypot(float64(x-o[0]), float64(y-o[1])) >= 60
+				}
+				if far {
+					best, tx, ty = d, x, y
+				}
+			}
+		}
+		if !math.IsInf(best, 1) {
+			return tx, ty
+		}
+	}
+	return cx, cy + gap // no such land on this side
+}
+
+// FindAround is the same between two distances from a point.
+func (g *Generator) FindAround(b Biome, fx, fy, from, to int) (tx, ty int) {
+	best := -1.0
+	tx, ty = fx+from, fy
+	for y := fy - to; y <= fy+to; y += 4 {
+		for x := fx - to; x <= fx+to; x += 4 {
+			d := math.Hypot(float64(x-fx), float64(y-fy))
+			if d < float64(from) || d > float64(to) || x < 20 || y < 20 || x >= g.w-20 || y >= g.h-20 {
+				continue
+			}
+			if v := g.share(b, x, y, 10) - d/1000; v > best {
+				best, tx, ty = v, x, y
+			}
+		}
+	}
+	return tx, ty
+}
+
 // lake returns the water or shore of a lake.
 func (g *Generator) lake(tx, ty int, b Biome) (Tile, bool) {
 	dx, dy, d := g.campGap(tx, ty)

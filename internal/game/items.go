@@ -134,6 +134,31 @@ const (
 	ItemFence         ItemID = 132
 	ItemSkewer        ItemID = 133 // mushrooms on a stick
 
+	// The kingdoms.
+	ItemBlock        ItemID = 134
+	ItemSteelBar     ItemID = 135
+	ItemSteelPickaxe ItemID = 136
+	ItemSteelAxe     ItemID = 137
+	ItemSteelSword   ItemID = 138
+	ItemArmor        ItemID = 139
+	ItemMill         ItemID = 140
+	ItemFlour        ItemID = 141
+	ItemCoin         ItemID = 142 // weighs nothing
+	ItemCheese       ItemID = 143
+	ItemFeast        ItemID = 144
+	ItemShip         ItemID = 145
+	ItemSaddled      ItemID = 146 // a horse with saddle and shoes
+	ItemCloak        ItemID = 147
+	ItemLongbow      ItemID = 148
+	ItemElixir       ItemID = 149
+	ItemMoonBar      ItemID = 150
+	ItemMoonSword    ItemID = 151
+	ItemMoonPickaxe  ItemID = 152
+	ItemMoonArmor    ItemID = 153
+	ItemScale        ItemID = 154 // from a dragon
+	ItemLamp         ItemID = 155
+	ItemMeatPie      ItemID = 156
+
 	// A book teaches one thing: its ID is this plus the KnowID.
 	ItemBooks ItemID = 500
 )
@@ -157,6 +182,14 @@ func (p *Player) bagCap() int {
 	return n
 }
 
+// room is how many more of an item fit in the bag. Coins always do.
+func (p *Player) room(item ItemID) int {
+	if item == ItemCoin {
+		return 1 << 20
+	}
+	return max(0, p.bagCap()-inventoryTotal(p.Inventory))
+}
+
 // consumables is the energy each food or medicine gives.
 var consumables = map[ItemID]int16{
 	ItemBerries: 4, ItemMushroom: 2, ItemSkewer: 14, ItemMeat: 5, ItemRoast: 30, ItemFriedFish: 35,
@@ -164,6 +197,7 @@ var consumables = map[ItemID]int16{
 	ItemEgg: 10, ItemMilk: 20, ItemBread: 35,
 	ItemCarrot: 8, ItemStrawberry: 8, ItemTomato: 8, ItemCorn: 10, ItemKale: 8, ItemMelon: 50,
 	ItemSoup: 55, ItemJam: 30, ItemCornCake: 65, ItemPumpkinPie: 100, ItemStuffedEggplant: 60, ItemStew: 70,
+	ItemCheese: 40, ItemMeatPie: 110, ItemFeast: 160, ItemElixir: 200,
 }
 
 // ItemCount is some of an item.
@@ -192,6 +226,7 @@ var dropTable = map[tilemap.Tile]ItemID{
 	tilemap.TileCampfire: ItemStone, tilemap.TileCampfireOut: ItemStone,
 	tilemap.TileKiln: ItemKiln, tilemap.TileFurnace: ItemFurnace,
 	tilemap.TileScribeDesk: ItemScribeDesk, tilemap.TileStall: ItemStall,
+	tilemap.TileRampart: ItemBlock, tilemap.TileMill: ItemMill, tilemap.TileLamp: ItemLamp,
 	tilemap.TileCoal: ItemCoal, tilemap.TileCopperOre: ItemCopperOre, tilemap.TileIronOre: ItemIronOre,
 	tilemap.TileGoldOre: ItemGoldOre, tilemap.TileTinOre: ItemTinOre, tilemap.TileAmethyst: ItemAmethyst,
 }
@@ -213,6 +248,7 @@ var placeTable = map[ItemID]tilemap.Tile{
 	ItemDoor: tilemap.TileDoorClosed, ItemBed: tilemap.TileBed, ItemChest: tilemap.TileChest,
 	ItemCampfire: tilemap.TileCampfire, ItemKiln: tilemap.TileKiln, ItemFurnace: tilemap.TileFurnace,
 	ItemScribeDesk: tilemap.TileScribeDesk, ItemStall: tilemap.TileStall,
+	ItemBlock: tilemap.TileRampart, ItemMill: tilemap.TileMill, ItemLamp: tilemap.TileLamp,
 }
 
 // PlaceableItem is an item and the tile it becomes.
@@ -252,6 +288,7 @@ const (
 	AtKiln
 	AtFurnace
 	AtDesk
+	AtMill
 )
 
 var stationTiles = map[Station][]tilemap.Tile{
@@ -259,9 +296,10 @@ var stationTiles = map[Station][]tilemap.Tile{
 	AtKiln:    {tilemap.TileKiln},
 	AtFurnace: {tilemap.TileFurnace},
 	AtDesk:    {tilemap.TileScribeDesk},
+	AtMill:    {tilemap.TileMill},
 }
 
-var stationNames = [...]string{"", "de uma fogueira acesa", "de um forno de barro", "de uma fornalha", "de uma mesa de escrita"}
+var stationNames = [...]string{"", "de uma fogueira acesa", "de um forno de barro", "de uma fornalha", "de uma mesa de escrita", "de um moinho"}
 
 // Recipe turns items into others, for whoever knows how.
 type Recipe struct {
@@ -341,6 +379,30 @@ var recipes = []Recipe{
 	mk(76, KnowCart, ByHand, ItemCart, 1, ItemCount{ItemPlank, 12}, ItemCount{ItemCopperBar, 4}, ItemCount{ItemRope, 4}),
 	mk(77, KnowSailing, ByHand, ItemBoat, 1, ItemCount{ItemPlank, 20}, ItemCount{ItemCloth, 8}, ItemCount{ItemBronzeBar, 2}, ItemCount{ItemRope, 8}),
 	mk(78, KnowMedicine, AtFire, ItemMedicine, 1, ItemCount{ItemHerb, 4}, ItemCount{ItemMushroom, 2}, ItemCount{ItemPot, 1}),
+
+	mk(80, KnowMasonry, ByHand, ItemBlock, 2, ItemCount{ItemStone, 3}),
+	mk(81, KnowMasonry, ByHand, ItemLamp, 1, ItemCount{ItemBlock, 2}, ItemCount{ItemTorch, 1}, ItemCount{ItemCopperBar, 1}),
+	mk(82, KnowMill, ByHand, ItemMill, 1, ItemCount{ItemPlank, 16}, ItemCount{ItemStone, 20}, ItemCount{ItemCloth, 4}, ItemCount{ItemRope, 4}),
+	mk(83, KnowMill, AtMill, ItemFlour, 4, ItemCount{ItemWheat, 4}),
+	mk(84, KnowMill, AtFire, ItemBread, 1, ItemCount{ItemFlour, 1}),
+	mk(85, KnowMill, AtFire, ItemMeatPie, 1, ItemCount{ItemFlour, 2}, ItemCount{ItemMeat, 1}, ItemCount{ItemEgg, 1}),
+	mk(86, KnowPreserves, ByHand, ItemCheese, 2, ItemCount{ItemMilk, 3}),
+	mk(87, KnowPreserves, AtFire, ItemFeast, 1, ItemCount{ItemRoast, 2}, ItemCount{ItemBread, 1}, ItemCount{ItemCheese, 1}),
+	mk(88, KnowCoin, AtFurnace, ItemCoin, 12, ItemCount{ItemGoldOre, 2}, ItemCount{ItemCoal, 1}),
+	mk(89, KnowSaddle, ByHand, ItemSaddled, 1, ItemCount{ItemHorse, 1}, ItemCount{ItemHide, 4}, ItemCount{ItemIronBar, 3}),
+	mk(90, KnowStealth, ByHand, ItemCloak, 1, ItemCount{ItemCloth, 5}, ItemCount{ItemHide, 2}, ItemCount{ItemInk, 1}),
+	mk(91, KnowArmor, AtFurnace, ItemArmor, 1, ItemCount{ItemIronBar, 6}, ItemCount{ItemHide, 4}, ItemCount{ItemCloth, 2}),
+	mk(92, KnowSteel, AtFurnace, ItemSteelBar, 1, ItemCount{ItemIronBar, 2}, ItemCount{ItemCoal, 3}),
+	mk(93, KnowSteel, AtFurnace, ItemSteelPickaxe, 1, ItemCount{ItemSteelBar, 3}, ItemCount{ItemWood, 1}),
+	mk(94, KnowSteel, AtFurnace, ItemSteelAxe, 1, ItemCount{ItemSteelBar, 3}, ItemCount{ItemWood, 1}),
+	mk(95, KnowSteel, AtFurnace, ItemSteelSword, 1, ItemCount{ItemSteelBar, 2}, ItemCount{ItemHide, 1}),
+	mk(96, KnowShip, ByHand, ItemShip, 1, ItemCount{ItemPlank, 40}, ItemCount{ItemCloth, 16}, ItemCount{ItemIronBar, 6}, ItemCount{ItemRope, 12}),
+	mk(97, KnowLongbow, ByHand, ItemLongbow, 1, ItemCount{ItemWood, 4}, ItemCount{ItemRope, 3}, ItemCount{ItemBone, 2}),
+	mk(98, KnowElixir, AtFire, ItemElixir, 1, ItemCount{ItemMedicine, 1}, ItemCount{ItemHerb, 4}, ItemCount{ItemAmethyst, 1}),
+	mk(99, KnowDeepForge, AtFurnace, ItemMoonBar, 1, ItemCount{ItemSteelBar, 2}, ItemCount{ItemAmethyst, 1}, ItemCount{ItemCoal, 2}),
+	mk(100, KnowDeepForge, AtFurnace, ItemMoonSword, 1, ItemCount{ItemMoonBar, 3}, ItemCount{ItemHide, 1}),
+	mk(101, KnowDeepForge, AtFurnace, ItemMoonPickaxe, 1, ItemCount{ItemMoonBar, 3}, ItemCount{ItemWood, 1}),
+	mk(102, KnowDeepForge, AtFurnace, ItemMoonArmor, 1, ItemCount{ItemMoonBar, 4}, ItemCount{ItemScale, 4}, ItemCount{ItemCloth, 2}),
 }
 
 // AllRecipes returns the full recipe table. Read-only.

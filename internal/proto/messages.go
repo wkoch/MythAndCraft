@@ -36,6 +36,7 @@ const (
 	TypeBuild   = "build"   // a home went up, changed or is gone
 	TypeStall   = "stall"   // opens a stall
 	TypeHome    = "home"    // opens the player's home window
+	TypeHeard   = "heard"   // the places someone told the player about
 
 	// Asked by the client with an Ask; Meet and Talk are also the answers,
 	// which open a window.
@@ -288,8 +289,9 @@ type Tick struct {
 	Sleep       uint8             `json:"sleep,omitempty"` // 1 in bed, 2 on the ground
 	AttackDmg   int16             `json:"attack_dmg"`
 	Chill       float64           `json:"chill,omitempty"`   // energy the cold takes per second
-	Wear        uint8             `json:"wear,omitempty"`    // 0 hides, 1 furs, 2 cloth
+	Wear        uint8             `json:"wear,omitempty"`    // 0 hides, 1 furs, 2 cloth, 3 armour, 4 moon armour, 5 cloak
 	Torch       bool              `json:"torch,omitempty"`   // in hand and lit
+	Brave       bool              `json:"brave,omitempty"`   // an elixir is at work
 	Bag         int               `json:"bag"`               // how much fits
 	Speed       float64           `json:"speed,omitempty"`   // effective speed incl. mount (M21)
 	Vehicle     uint8             `json:"vehicle,omitempty"` // own mount type (M21)
@@ -346,6 +348,8 @@ type OtherState struct {
 	Side    uint8   `json:"side,omitempty"`
 	Wear    uint8   `json:"wear,omitempty"`
 	Torch   bool    `json:"torch,omitempty"`
+	Brave   bool    `json:"brave,omitempty"`
+	Host    string  `json:"host,omitempty"` // whose ship they are on
 	Away    bool    `json:"away,omitempty"` // has the pause menu open
 }
 
@@ -401,6 +405,7 @@ type Knowledge struct {
 	Era      int        `json:"era"`
 	Name     string     `json:"name"`
 	Book     bool       `json:"book,omitempty"` // only a book can teach it
+	From     uint8      `json:"from,omitempty"` // only this kind of Landmark teaches it
 	Text     string     `json:"text"`
 	Needs    []int      `json:"needs"`
 	Practice []Practice `json:"practice"`
@@ -463,15 +468,33 @@ type Welcome struct {
 	MineRange   float64          `json:"mine_range"`
 	FireRadius  float64          `json:"fire_radius"`
 
-	Camps  [][2]int  `json:"camps"`  // each clan's bonfire, by side
-	Builds []Build   `json:"builds"` // homes standing now
-	NPCs   []NPCInfo `json:"npcs"`
+	Camps  [][2]int   `json:"camps"`  // each clan's bonfire, by side
+	Builds []Build    `json:"builds"` // homes standing now
+	NPCs   []NPCInfo  `json:"npcs"`
+	Places []Landmark `json:"places"` // by ID
+	Heard  []int      `json:"heard"`
 
 	// Overview is the land for the map window: one letter per square of
 	// MapCell tiles, row by row. Seen has a bit per chunk already visited.
 	Overview string `json:"overview"`
 	MapCell  int    `json:"map_cell"`
 	Seen     []byte `json:"seen"` // base64
+}
+
+// Landmark is somewhere worth finding: 1 the mountain people's village, 2 the
+// forest people's, 3 the dragon's lair. Half is how far it reaches.
+type Landmark struct {
+	Kind uint8 `json:"kind"`
+	Side uint8 `json:"side"`
+	TX   int   `json:"tx"`
+	TY   int   `json:"ty"`
+	Half int   `json:"half"`
+}
+
+// Heard lists the places a player knows about, by ID.
+type Heard struct {
+	T      string `json:"t"`
+	Places []int  `json:"places"`
 }
 
 // Zone is land with rules. Type: 1 a camp, 3 someone's. Bounds inclusive.
@@ -487,6 +510,7 @@ type Zone struct {
 const (
 	BuildHome = 1 // a player's; Level is its size
 	BuildClan = 2 // of the clan; Level is the clan's era
+	BuildFolk = 3 // of another people; Level is the kind of their Landmark
 )
 
 // Build is a home on the map. Zone is the land around a player's.
@@ -578,7 +602,8 @@ type Talk struct {
 	Name  string   `json:"name"`
 	Role  string   `json:"role"`
 	Says  string   `json:"says"`
-	Era   int      `json:"era"` // of the clan
+	Era   int      `json:"era"`            // of the clan
+	Folk  uint8    `json:"folk,omitempty"` // the kind of their Landmark, outside the clans
 	Swaps []Swap   `json:"swaps,omitempty"`
 	Learn []Lesson `json:"learn,omitempty"` // what they can teach
 	Tell  []Lesson `json:"tell,omitempty"`  // what the player can teach them

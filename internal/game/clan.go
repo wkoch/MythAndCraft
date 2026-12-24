@@ -25,6 +25,15 @@ const (
 	RoleTrader
 	RoleSmith
 	RoleScribe
+	RoleGuard
+	RoleCook
+	RoleScout
+	clanRoles // those above live with a clan; those below, in the villages of folk.go
+
+	RoleSmithMaster = clanRoles + iota - 11
+	RoleMiner
+	RoleHealer
+	RoleWeaver
 	roles
 )
 
@@ -63,6 +72,27 @@ var roleSpecs = [roles]roleSpec{
 	{"Copia e guarda livros", EraMetal, [2]int{5, -13}, [2]string{"Alwin", "Fumi"}, [2][]string{
 		{"Traga um livro e eu troco por bronze. Outra pessoa vai querer ler.", "Um livro lembra do que a gente esquece."},
 		{"Traga um livro e eu troco por bronze. Outra pessoa vai querer ler.", "Um livro lembra do que a gente esquece."}}},
+	{"Defende a aldeia", EraKingdoms, [2]int{-10, 7}, [2]string{"Sigrun", "Kenji"}, [2][]string{
+		{"Escudo no alto, pés no chão. O resto é coragem.", "Uma boa armadura vale mais do que uma boa história.", "Ninguém vence um dragão só com espada curta. Leve flechas e comida."},
+		{"A espada só sai da bainha quando a conversa acaba.", "Uma boa armadura vale mais do que uma boa história.", "Ninguém vence um dragão só com espada curta. Leve flechas e comida."}}},
+	{"Cozinha para todos", EraKingdoms, [2]int{5, 7}, [2]string{"Olaf", "Mitsu"}, [2][]string{
+		{"Entre! Tem caldeirão no fogo e banco vazio.", "Com farinha de moinho o pão rende muito mais.", "Quem viaja de barriga cheia volta."},
+		{"Entre! O caldo está no fogo desde cedo.", "Com farinha de moinho o pão rende muito mais.", "Quem viaja de barriga cheia volta."}}},
+	{"Anda sem ser vista", EraKingdoms, [2]int{-3, 10}, [2]string{"Runa", "Kaede"}, [2][]string{
+		{"Pano escuro, passo leve. O lobo passa ao lado e nem vira a cabeça.", "Tocha na mão é um aviso para todos os olhos da noite.", "Conheço os caminhos daqui até onde acaba o mapa."},
+		{"Pano escuro, passo leve. O lobo passa ao lado e nem vira a cabeça.", "Tocha na mão é um aviso para todos os olhos da noite.", "Somos poucos, e ninguém nos vê. É assim que deve ser."}}},
+	{"Mestre da forja", EraStone, [2]int{}, [2]string{"Dorrim", "Sojun"}, [2][]string{
+		{"Gente alta! Limpe os pés. O que você quer com a nossa forja?", "Aço comum entorta. O nosso bebe a luz da ametista.", "Escama de dragão não derrete. Você costura por cima do metal."},
+		{"Uma visita que subiu tudo isso a pé! Sente, o vento já conversou comigo sobre você.", "Aço comum entorta. O nosso bebe a luz da ametista.", "Escama de dragão não derrete. Você costura por cima do metal."}}},
+	{"Conhece cada túnel", EraStone, [2]int{}, [2]string{"Bruni", "Hoshi"}, [2][]string{
+		{"Pago bem por comida. Cogumelo de caverna todo dia cansa.", "Ouro é bonito, mas carvão é que esquenta a cama."},
+		{"Pago bem por comida. Vento não enche barriga.", "Ouro é bonito, mas carvão é que esquenta a cama."}}},
+	{"Cura com as plantas", EraStone, [2]int{}, [2]string{"Liriel", "Tamamo"}, [2][]string{
+		{"Pise leve. Esta árvore é mais velha do que o seu povo.", "Remédio fecha a ferida. O elixir acorda a coragem.", "Você envelhece tão depressa... Aprenda depressa também."},
+		{"Você viu as minhas caudas? Ainda bem. Quem finge que não viu me irrita.", "Remédio fecha a ferida. O elixir acorda a coragem.", "Gosto de gente curiosa. Vocês duram pouco, mas brilham."}}},
+	{"Faz arcos e tecidos", EraStone, [2]int{}, [2]string{"Faelan", "Yuzu"}, [2][]string{
+		{"Um arco longo se escolhe pela altura de quem atira.", "A flecha já sabe o caminho. Você só não atrapalha."},
+		{"Um arco longo se escolhe pela altura de quem atira.", "Já fui uma raposa pequena. Hoje sou uma raposa que tece."}}},
 }
 
 // swap is a trade the clan always accepts.
@@ -93,14 +123,71 @@ var swaps = [roles][]swap{
 		{ItemCount{ItemPot, 1}, ItemCount{ItemClay, 5}, EraFields},
 		{ItemCount{ItemCoal, 3}, ItemCount{ItemFriedFish, 1}, EraFields},
 		{ItemCount{ItemInk, 1}, ItemCount{ItemCopperBar, 1}, EraMetal},
+		{coins(3), ItemCount{ItemPot, 2}, EraKingdoms},
+		{coins(5), ItemCount{ItemCloth, 2}, EraKingdoms},
+		{coins(6), ItemCount{ItemCheese, 2}, EraKingdoms},
+		{coins(4), ItemCount{ItemBrick, 10}, EraKingdoms},
+		{ItemCount{ItemAmethyst, 1}, coins(14), EraKingdoms},
+		{ItemCount{ItemHorse, 1}, coins(30), EraKingdoms},
 	},
 	RoleSmith: {
 		{ItemCount{ItemCopperBar, 1}, ItemCount{ItemCopperOre, 5}, EraMetal},
 		{ItemCount{ItemTinOre, 2}, ItemCount{ItemCopperBar, 1}, EraMetal},
 		{ItemCount{ItemIronBar, 1}, ItemCount{ItemBronzeBar, 2}, EraMetal},
 		{ItemCount{ItemBronzeSword, 1}, ItemCount{ItemBronzeBar, 3}, EraMetal},
+		{coins(6), ItemCount{ItemIronBar, 2}, EraKingdoms},
+		{ItemCount{ItemSteelBar, 1}, coins(12), EraKingdoms},
+	},
+	RoleGuard: {
+		{coins(3), ItemCount{ItemBone, 4}, EraKingdoms},
+		{coins(4), ItemCount{ItemHide, 4}, EraKingdoms},
+		{ItemCount{ItemArrow, 10}, coins(5), EraKingdoms},
+		{ItemCount{ItemArmor, 1}, coins(45), EraKingdoms},
+		{ItemCount{ItemSteelSword, 1}, coins(40), EraKingdoms},
+	},
+	RoleCook: {
+		{coins(3), ItemCount{ItemMeat, 4}, EraKingdoms},
+		{coins(4), ItemCount{ItemFlour, 8}, EraKingdoms},
+		{ItemCount{ItemBread, 2}, coins(5), EraKingdoms},
+		{ItemCount{ItemMeatPie, 1}, coins(8), EraKingdoms},
+		{ItemCount{ItemFeast, 1}, coins(13), EraKingdoms},
+	},
+	RoleScout: {
+		{coins(3), ItemCount{ItemFeather, 6}, EraKingdoms},
+		{ItemCount{ItemTorch, 3}, coins(3), EraKingdoms},
+		{ItemCount{ItemBandage, 2}, coins(6), EraKingdoms},
+		{ItemCount{ItemCloak, 1}, coins(28), EraKingdoms},
+	},
+	RoleSmithMaster: {
+		{ItemCount{bookOf(KnowDeepForge), 1}, coins(50), EraStone},
+		{ItemCount{ItemSteelBar, 1}, coins(11), EraStone},
+		{ItemCount{ItemIronPickaxe, 1}, coins(25), EraStone},
+		{coins(8), ItemCount{ItemGoldOre, 2}, EraStone},
+	},
+	RoleMiner: {
+		{coins(4), ItemCount{ItemRoast, 3}, EraStone},
+		{coins(5), ItemCount{ItemFriedFish, 3}, EraStone},
+		{coins(5), ItemCount{ItemBread, 3}, EraStone},
+		{ItemCount{ItemCoal, 6}, coins(4), EraStone},
+		{ItemCount{ItemAmethyst, 1}, coins(11), EraStone},
+	},
+	RoleHealer: {
+		{ItemCount{bookOf(KnowElixir), 1}, coins(40), EraStone},
+		{ItemCount{ItemElixir, 1}, coins(30), EraStone},
+		{ItemCount{ItemTea, 2}, coins(5), EraStone},
+		{coins(3), ItemCount{ItemHerb, 5}, EraStone},
+		{coins(3), ItemCount{ItemMushroom, 6}, EraStone},
+	},
+	RoleWeaver: {
+		{ItemCount{bookOf(KnowLongbow), 1}, coins(30), EraStone},
+		{ItemCount{ItemArrow, 12}, coins(5), EraStone},
+		{ItemCount{ItemClothes, 1}, coins(12), EraStone},
+		{coins(3), ItemCount{ItemFiber, 12}, EraStone},
+		{coins(3), ItemCount{ItemFeather, 5}, EraStone},
 	},
 }
+
+func coins(n int) ItemCount { return ItemCount{ItemCoin, n} }
 
 // Clan is saved as JSON.
 type Clan struct {
@@ -121,7 +208,8 @@ var clanStart = []KnowID{KnowKnapping, KnowRope, KnowFire, KnowHerbs}
 
 const campHalf = 15 // tiles from the bonfire to the edge of the camp
 
-// NPC is someone of a clan. IDs are side*roles + role + 1.
+// NPC is someone of a clan or of another people. IDs count from 1, in the
+// order of World.npcs, and are not saved.
 type NPC struct {
 	ID     int
 	Side   tilemap.Side
@@ -129,7 +217,9 @@ type NPC struct {
 	X, Y   float64
 	Face   uint8
 	Inside bool
-	Here   bool // has arrived
+	Here   bool       // has arrived
+	Home   [2]int     // top-left tile
+	Fire   [2]float64 // where they gather, in pixels
 
 	pause   int
 	tx, ty  float64
@@ -161,13 +251,17 @@ func (w *World) setupClans() {
 		plan.Put(cx, cy, tilemap.TileBonfire)
 		w.tmap.AddPlan(plan)
 		w.zones = append(w.zones, &Zone{Type: ZoneSafe, MinTX: cx - campHalf, MinTY: cy - campHalf, MaxTX: cx + campHalf, MaxTY: cy + campHalf})
-		for r := Role(0); r < roles; r++ {
-			n := &NPC{ID: int(s)*int(roles) + int(r) + 1, Side: s, Role: r}
-			n.X, n.Y = w.lotFront(n)
-			w.npcs = append(w.npcs, n)
+		for r := Role(0); r < clanRoles; r++ {
+			lot := roleSpecs[r].Lot
+			w.addNPC(s, r, [2]int{cx + lot[0], cy + lot[1]}, c.fire)
 		}
 	}
-	w.settleClans()
+}
+
+func (w *World) addNPC(s tilemap.Side, r Role, home [2]int, fire [2]float64) {
+	n := &NPC{ID: len(w.npcs) + 1, Side: s, Role: r, Home: home, Fire: fire}
+	n.X, n.Y = n.front()
+	w.npcs = append(w.npcs, n)
 }
 
 // settleClans puts up the homes of whoever has arrived. Runs at boot and when
@@ -183,7 +277,7 @@ func (w *World) settleClans() {
 			continue
 		}
 		n.Here = true
-		x, y := c.cx+roleSpecs[n.Role].Lot[0], c.cy+roleSpecs[n.Role].Lot[1]
+		x, y := n.Home[0], n.Home[1]
 		for ty := y; ty < y+lotH; ty++ {
 			for tx := x; tx < x+lotW; tx++ {
 				w.tmap.SetTile(tx, ty, tilemap.TileBuilding) // rebuilt from the clan at every boot
@@ -196,9 +290,8 @@ func (w *World) settleClans() {
 	}
 }
 
-func (w *World) lotFront(n *NPC) (float64, float64) {
-	c, lot := &w.clans[n.Side], roleSpecs[n.Role].Lot
-	return tileCenter(c.cx+lot[0]+lotFrontX, c.cy+lot[1]+lotFrontY)
+func (n *NPC) front() (float64, float64) {
+	return tileCenter(n.Home[0]+lotFrontX, n.Home[1]+lotFrontY)
 }
 
 // campSpot is where newcomers appear.
@@ -219,8 +312,11 @@ func (w *World) clanBuilds() []proto.Build {
 }
 
 func (w *World) clanBuild(n *NPC) proto.Build {
-	c, lot := &w.clans[n.Side], roleSpecs[n.Role].Lot
-	return proto.Build{T: proto.TypeBuild, ID: n.ID, Kind: proto.BuildClan, Level: c.era, TX: c.cx + lot[0], TY: c.cy + lot[1], W: lotW, H: lotH}
+	b := proto.Build{T: proto.TypeBuild, ID: n.ID, Kind: proto.BuildClan, Level: w.clans[n.Side].era, TX: n.Home[0], TY: n.Home[1], W: lotW, H: lotH}
+	if kind := n.folk(); kind != 0 {
+		b.Kind, b.Level = proto.BuildFolk, int(kind)
+	}
+	return b
 }
 
 // --- Everyday life ---
@@ -230,14 +326,13 @@ const npcSpeed = 46.0
 // npcGoal is where someone should be: by their home in the day, by the fire
 // in the evening, inside late at night.
 func (w *World) npcGoal(n *NPC) (x, y float64, inside bool) {
-	fx, fy := w.lotFront(n)
+	fx, fy := n.front()
 	switch h := w.hour(); {
 	case h >= 23 || h < DawnHour:
 		return fx, fy, true
 	case h >= 18:
-		a := math.Pi*0.15 + float64(n.Role)*2*math.Pi/float64(roles)
-		c := &w.clans[n.Side]
-		return c.fire[0] + math.Cos(a)*78, c.fire[1] + math.Sin(a)*62, false
+		a := math.Pi*0.15 + float64(n.Role)*2*math.Pi/float64(clanRoles)
+		return n.Fire[0] + math.Cos(a)*78, n.Fire[1] + math.Sin(a)*62, false
 	}
 	return fx, fy, false
 }
@@ -266,8 +361,7 @@ func (w *World) tickNPCs(dt float64) {
 		n.Inside = inside && d <= 2
 		if !n.walking {
 			if w.hour() >= 18 && !inside { // facing the fire
-				c := &w.clans[n.Side]
-				n.Face = faceTo(c.fire[0]-n.X, c.fire[1]-n.Y)
+				n.Face = faceTo(n.Fire[0]-n.X, n.Fire[1]-n.Y)
 			}
 			continue
 		}
@@ -317,8 +411,13 @@ func (w *World) npcNear(p *Player, id int) *NPC {
 // --- Talking, trading, teaching ---
 
 // price is what the clan asks to teach something.
-func price(k *Knowledge) ItemCount {
+func (c *Clan) price(k *Knowledge) ItemCount {
 	switch k.Era {
+	case EraKingdoms:
+		if c.knows(KnowCoin) {
+			return coins(12)
+		}
+		return ItemCount{ItemBread, 12}
 	case EraStone:
 		return ItemCount{ItemBerries, 6}
 	case EraFields:
@@ -334,17 +433,20 @@ func (w *World) sendTalk(p *Player, n *NPC, says string) {
 	c := &w.clans[n.Side]
 	r := &roleSpecs[n.Role]
 	if says == "" {
+		says = w.rumor(p, n)
+	}
+	if says == "" {
 		lines := r.Says[n.Side]
 		says = lines[(w.Day()+int(n.Role))%len(lines)]
 	}
-	msg := proto.Talk{T: proto.TypeTalk, NPC: n.ID, Name: n.name(), Role: r.Name, Says: says, Era: c.era}
+	msg := proto.Talk{T: proto.TypeTalk, NPC: n.ID, Name: n.name(), Role: r.Name, Says: says, Era: c.era, Folk: uint8(n.folk())}
 	for _, s := range w.swapsOf(n) {
 		msg.Swaps = append(msg.Swaps, proto.Swap{Give: wireItem(s.Give), Want: wireItem(s.Want)})
 	}
 	if n.Role == RoleElder {
 		for _, id := range c.Known {
 			if k := knowByID[id]; !p.knows(id) {
-				msg.Learn = append(msg.Learn, proto.Lesson{Know: uint8(id), Price: wireItem(price(k)), Ready: p.canLearn(id), Book: k.Book})
+				msg.Learn = append(msg.Learn, proto.Lesson{Know: uint8(id), Price: wireItem(c.price(k)), Ready: p.canLearn(id), Book: k.Book})
 			}
 		}
 		for _, id := range p.Life.Known {
@@ -388,8 +490,9 @@ func (w *World) swapsOf(n *NPC) []swap {
 	return out
 }
 
-// trySwap makes the i-th trade of someone's list once.
-func (w *World) trySwap(p *Player, npc, i int) {
+// trySwap makes the i-th trade of someone's list once. item is what the player
+// expects to get: the list may have changed since it was shown.
+func (w *World) trySwap(p *Player, npc, i int, item ItemID) {
 	n := w.npcNear(p, npc)
 	if n == nil {
 		return
@@ -399,13 +502,17 @@ func (w *World) trySwap(p *Player, npc, i int) {
 		return
 	}
 	s := list[i]
+	if s.Give.Item != item {
+		w.sendTalk(p, n, "O que eu tenho mudou. Olhe de novo.")
+		return
+	}
 	if p.Inventory[s.Want.Item] < s.Want.Count {
 		w.sendTalk(p, n, "Isso não paga. Volte quando tiver o que eu pedi.")
 		return
 	}
 	p.take(s.Want.Item, s.Want.Count)
 	w.give(p, s.Give.Item, s.Give.Count)
-	if k := bookAbout(s.Give.Item); k != nil {
+	if k := bookAbout(s.Give.Item); k != nil && n.Role == RoleScribe {
 		c := &w.clans[n.Side]
 		c.Shelf[k.ID]--
 		w.saveClan(c)
@@ -439,7 +546,7 @@ func (w *World) tryLesson(p *Player, npc int, id KnowID) {
 	if n == nil || k == nil || n.Role != RoleElder || !w.clans[n.Side].knows(id) || p.knows(id) {
 		return
 	}
-	cost := price(k)
+	cost := w.clans[n.Side].price(k)
 	switch lack := missing(k, p.knows); {
 	case k.Book:
 		w.sendTalk(p, n, "Isso não se explica falando. Só com um livro.")
@@ -492,7 +599,7 @@ func (w *World) tryTell(p *Player, npc int, id KnowID) {
 	w.savePlayer(p)
 }
 
-var clanGifts = map[int]ItemCount{EraStone: {ItemHide, 2}, EraFields: {ItemCloth, 2}, EraMetal: {ItemBronzeBar, 3}}
+var clanGifts = map[int]ItemCount{EraStone: {ItemHide, 2}, EraFields: {ItemCloth, 2}, EraMetal: {ItemBronzeBar, 3}, EraKingdoms: {ItemCoin, 15}}
 
 var sideNames = [...]string{"Oeste", "Leste"}
 

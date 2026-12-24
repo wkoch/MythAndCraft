@@ -60,15 +60,18 @@ Não há pontos para distribuir.
 | 1. Pedra | fogo, lança, caça, cozinha, couro, remédio de ervas | tenda, cabana | jogável |
 | 2. Campos | plantio, cerâmica, pesca, criação, jangada, tecido | casa simples | jogável |
 | 3. Metais | cobre, bronze, ferro, escrita, livros, cavalo, barco | casa grande | jogável |
-| 4. Reinos | vikings e samurais, ninjas, castelos, moinhos, moeda, navios | casa de pedra, casa de senhor | planejada |
+| 4. Reinos | vikings e samurais, ninjas, castelos, moinhos, moeda, navios | casa de pedra, castelo | jogável |
 | 5. Impressão | imprensa, pólvora, lentes, cirurgia, universidades | sobrado | planejada |
 | 6. Indústria | carvão, vapor, trem, fábricas, vacina | casa de tijolo | planejada |
 | 7. Motores | petróleo, eletricidade, carros, aviões, antibióticos | prédio | planejada |
 | 8. Informação | computadores, internet, robôs, satélites | casa moderna | planejada |
 | 9. Espaço | foguetes, estação, outros mundos | base espacial | planejada |
 
-Os outros povos entram na era 4, quando há armas e barcos para chegar até eles:
-anões e tengu ensinam metal e forja; elfos e kitsune ensinam remédio e arco.
+Os outros povos aparecem na era 4, quando há armas e barcos para chegar até eles:
+anões e tengu, nas montanhas, vendem o livro da forja; elfos e kitsune, nas
+grandes florestas, vendem os do arco longo e do elixir. São os únicos saberes que
+ninguém descobre por conta própria. O ancião do clã conta onde eles vivem a quem
+chega à Idade dos Metais, e os povos das montanhas contam onde dorme o dragão.
 
 ## Regras para as próximas eras
 

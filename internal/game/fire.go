@@ -114,6 +114,11 @@ func (w *World) byFire(x, y float64) bool {
 			return true
 		}
 	}
+	for _, pl := range w.places {
+		if fx, fy := tileCenter(pl.TX, pl.TY); pl.Kind != PlaceLair && near(x, y, fx, fy, FireRadius) {
+			return true
+		}
+	}
 	for at := range w.fires {
 		if fx, fy := tileCenter(at[0], at[1]); near(x, y, fx, fy, FireRadius) {
 			return true
@@ -190,6 +195,10 @@ func (w *World) chill(p *Player) float64 {
 func (w *World) tickNeeds(dt float64) {
 	for _, p := range w.players {
 		if !p.Life.Began || p.Away {
+			continue
+		}
+		if w.brave(p) {
+			p.Chill = 0
 			continue
 		}
 		p.Chill = w.chill(p)

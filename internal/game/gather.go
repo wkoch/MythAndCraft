@@ -150,6 +150,7 @@ func (w *World) give(p *Player, item ItemID, n int) {
 	granted, over := w.grantItemsCapped(p, item, n)
 	if over > 0 {
 		w.dropOnGround(item, over, p.X, p.Y)
+		w.sendSysMsg(p, "Sua bolsa está cheia. O que não coube ficou no chão.")
 	}
 	w.did(p, got(item), granted)
 }

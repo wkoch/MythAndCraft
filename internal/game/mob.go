@@ -31,6 +31,8 @@ const (
 	MobAurochs    MobType = 18 // becomes a cow
 	MobWildHorse  MobType = 19
 	MobFowl       MobType = 20 // becomes a chicken
+	MobDragon     MobType = 21 // West; see folk.go
+	MobRyu        MobType = 22 // East
 )
 
 // Mood is how a creature takes people.
@@ -55,6 +57,7 @@ type MobTypeSpec struct {
 	AggroRange float64 // notices people from here, to attack or to run
 	Size       float64 // AABB side
 	Night      bool    // sleeps by day
+	Bold       bool    // doesn't fear fire
 
 	ShootRange, IdealRange, ProjectileSpeed float64
 }
@@ -81,6 +84,13 @@ var mobTypes = map[MobType]MobTypeSpec{
 		ShootRange: 320, IdealRange: 200, ProjectileSpeed: 260},
 	MobGhost: {Type: MobGhost, MaxHP: 40, Speed: 80, Damage: 8, AttackCD: 1400 * ms, MeleeRange: 28, AggroRange: 300, Size: 24, Night: true,
 		ShootRange: 300, IdealRange: 180, ProjectileSpeed: 220},
+	MobDragon: dragon(MobDragon),
+	MobRyu:    dragon(MobRyu),
+}
+
+func dragon(t MobType) MobTypeSpec {
+	return MobTypeSpec{Type: t, MaxHP: 3600, Speed: 92, Damage: 34, AttackCD: 1200 * ms, MeleeRange: 74, AggroRange: 300, Size: 60, Bold: true,
+		ShootRange: 340, IdealRange: 60, ProjectileSpeed: 230}
 }
 
 // MobTypeSpecs returns every kind, by ID.
@@ -145,6 +155,8 @@ var mobLoot = map[MobType][]ItemCount{
 	MobSkeleton:   {{ItemBone, 3}},
 	MobVampire:    {{ItemBone, 2}, {ItemCloth, 1}},
 	MobGhost:      {{ItemCloth, 1}},
+	MobDragon:     {{ItemScale, 4}, {ItemGoldOre, 8}, {ItemAmethyst, 3}},
+	MobRyu:        {{ItemScale, 4}, {ItemGoldOre, 8}, {ItemAmethyst, 3}},
 }
 
 type mobWeight struct {
@@ -300,12 +312,15 @@ func (w *World) targetOf(m *Mob, spec *MobTypeSpec, now time.Time) *Player {
 		}
 		r := reach
 		if spec.Mood == Hunter {
-			if w.inSafeZone(p.X, p.Y) || w.byFire(p.X, p.Y) {
+			if w.inSafeZone(p.X, p.Y) || !spec.Bold && w.byFire(p.X, p.Y) {
 				continue
 			}
 			if w.torch(p) {
 				r *= 0.6
 			}
+		}
+		if p.Inventory[ItemCloak] > 0 && !w.torch(p) && !now.Before(m.Angry) && (night || spec.Mood == Prey) {
+			r *= 0.5
 		}
 		if best := dist(p.X, p.Y, m.X, m.Y); best < r {
 			reach, found = best, p
@@ -371,7 +386,7 @@ func (w *World) moveMob(m *Mob, spec MobTypeSpec, dx, dy float64) {
 	if w.inSafeZone(x, y) && !w.inSafeZone(m.X, m.Y) {
 		return
 	}
-	if spec.Mood == Hunter && w.byFire(x, y) {
+	if spec.Mood == Hunter && !spec.Bold && w.byFire(x, y) {
 		if !w.byFire(m.X, m.Y) {
 			return
 		}
@@ -407,6 +422,11 @@ func (w *World) hurtMob(p *Player, m *Mob, damage int16, now time.Time) {
 	}
 	if mobTypes[m.Type].Mood != Hunter {
 		w.did(p, didPrey, 1)
+	} else {
+		w.did(p, didBeast, 1)
+	}
+	if m.Type == MobDragon || m.Type == MobRyu {
+		w.dragonBeaten(p, m)
 	}
 }
 

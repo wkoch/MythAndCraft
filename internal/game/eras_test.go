@@ -117,7 +117,7 @@ func TestEverythingCanBeLearnedAlone(t *testing.T) {
 			for _, in := range r.In {
 				ok = ok && have[in.Item]
 			}
-			station := r.At == ByHand || r.At == AtFire && have[ItemCampfire] || r.At == AtKiln && have[ItemKiln] || r.At == AtFurnace && have[ItemFurnace] || r.At == AtDesk && have[ItemScribeDesk]
+			station := r.At == ByHand || r.At == AtFire && have[ItemCampfire] || r.At == AtKiln && have[ItemKiln] || r.At == AtFurnace && have[ItemFurnace] || r.At == AtDesk && have[ItemScribeDesk] || r.At == AtMill && have[ItemMill]
 			if ok && station {
 				get(r.Out.Item)
 			}
@@ -126,7 +126,7 @@ func TestEverythingCanBeLearnedAlone(t *testing.T) {
 			switch key {
 			case didFeed:
 				return true // the clan's fire counts too
-			case didPrey, didTrade:
+			case didPrey, didBeast, didTrade:
 				return true
 			case didSleep:
 				return have[ItemTent]
@@ -438,12 +438,22 @@ func TestHomeGrows(t *testing.T) {
 	if w.homeOf("ana").Level != 1 {
 		t.Fatal("grew without knowing how")
 	}
-	p.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse}
+	p.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle}
 	for l := 2; l < len(homeSpecs); l++ {
 		for _, c := range homeSpecs[l].Cost {
 			p.Inventory[c.Item] = c.Count
 		}
+		// Everything about it must reach the client, not only the tiles.
+		for cy := (ty - 40) / 32; cy <= (ty+40)/32; cy++ {
+			for cx := (tx - 40) / 32; cx <= (tx+40)/32; cx++ {
+				p.Sent[tilemap.ChunkKey{CX: cx, CY: cy}] = struct{}{}
+			}
+		}
+		said(p, "")
 		w.tryGrowHome(p)
+		if n := len(p.Outbound); n == cap(p.Outbound) || len(said(p, proto.TypeHome)) != 1 {
+			t.Fatalf("level %d: %d messages, and the last ones were lost", l, n)
+		}
 		h = w.homeOf("ana")
 		if h.Level != l {
 			t.Fatalf("level %d, want %d: %v", h.Level, l, said(p, proto.TypeSysMsg))
@@ -482,7 +492,7 @@ func TestNeighborsLeaveRoom(t *testing.T) {
 	tx, ty := away(w, p)
 	for i, r := range []*Player{p, q} {
 		r.X, r.Y = tileCenter(tx+11*i, ty+1)
-		r.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse}
+		r.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle}
 		r.Inventory[ItemTent] = 1
 		w.tryPlace(r, tx+11*i, ty, ItemTent)
 	}
@@ -557,7 +567,7 @@ func TestClanLearnsAndGrows(t *testing.T) {
 		}
 		return
 	}
-	if here() != 3 {
+	if here() != 3+4 { // the clan and two villages of other peoples
 		t.Fatalf("%d people at the start", here())
 	}
 	w.tryLesson(p, elder.ID, KnowRope)
@@ -588,7 +598,7 @@ func TestClanLearnsAndGrows(t *testing.T) {
 		}
 		w.tryTell(p, elder.ID, k.ID)
 	}
-	if w.clans[0].era != EraMetal || here() != int(roles) || w.clans[1].era != EraStone {
+	if w.clans[0].era != EraKingdoms || here() != int(roles) || w.clans[1].era != EraStone {
 		t.Fatalf("era %d with %d people", w.clans[0].era, here())
 	}
 	if len(w.clans[0].Shelf) == 0 {
@@ -596,10 +606,11 @@ func TestClanLearnsAndGrows(t *testing.T) {
 	}
 	scribe := w.npcs[RoleScribe]
 	p.X, p.Y = scribe.X+20, scribe.Y+20
+	clear(p.Inventory)
 	p.Inventory[ItemBronzeBar] = 30
 	for i, s := range w.swapsOf(scribe) {
 		if bookAbout(s.Give.Item) != nil {
-			w.trySwap(p, scribe.ID, i)
+			w.trySwap(p, scribe.ID, i, s.Give.Item)
 			if p.Inventory[s.Give.Item] != 1 {
 				t.Fatal("no book bought")
 			}
@@ -626,7 +637,7 @@ func TestCampsAreOpen(t *testing.T) {
 		if !n.Here {
 			t.Fatal("everybody should have come")
 		}
-		x, y := w.lotFront(n)
+		x, y := n.front()
 		if tilemap.SolidAt(w.tmap, x, y, 26, 26) {
 			t.Errorf("no room in front of %s's home", n.name())
 		}

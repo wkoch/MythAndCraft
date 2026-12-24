@@ -10,6 +10,9 @@ const (
 	VehicleHorse VehicleType = 1
 	VehicleRaft  VehicleType = 4 // lakes and the edge of the sea
 	VehicleBoat  VehicleType = 5 // the open sea too
+	VehicleShip  VehicleType = 6 // takes friends aboard
+	VehicleSteed VehicleType = 7 // a saddled horse
+	VehicleGuest VehicleType = 8 // on someone else's ship
 )
 
 // Where a vehicle goes. Stable on the wire.
@@ -29,8 +32,11 @@ type VehicleSpec struct {
 
 var vehicleTypes = []VehicleSpec{
 	{VehicleHorse, ItemHorse, 1.7, OnLand},
+	{VehicleSteed, ItemSaddled, 2.3, OnLand},
 	{VehicleRaft, ItemRaft, 0.8, OnShallow},
 	{VehicleBoat, ItemBoat, 2.1, OnSea},
+	{VehicleShip, ItemShip, 2.8, OnSea},
+	{VehicleGuest, ItemNone, 0, OnSea},
 }
 
 // VehicleSpecs returns every vehicle. Read-only.
@@ -79,6 +85,50 @@ func (w *World) spotFor(p *Player, solid tilemap.Blocks, reach int) (x, y float6
 	return
 }
 
+const (
+	shipGuests = 5
+	boardRange = 130.0
+)
+
+// shipNear finds someone's ship with room for one more.
+func (w *World) shipNear(p *Player) *Player {
+	for _, q := range w.players {
+		if q == p || q.Vehicle != VehicleShip || !near(p.X, p.Y, q.X, q.Y, boardRange) {
+			continue
+		}
+		n := 0
+		for _, g := range w.players {
+			if g.Vehicle == VehicleGuest && g.Host == q.ID {
+				n++
+			}
+		}
+		if n < shipGuests {
+			return q
+		}
+	}
+	return nil
+}
+
+// tickGuests moves whoever travels on someone else's ship along with it, and
+// puts them on land when the trip is over.
+func (w *World) tickGuests() {
+	for _, p := range w.players {
+		if p.Vehicle != VehicleGuest {
+			continue
+		}
+		if h := w.players[p.Host]; h != nil && h.Vehicle == VehicleShip {
+			p.X, p.Y = h.X, h.Y
+			continue
+		}
+		p.Vehicle = VehicleNone
+		if x, y, ok := w.spotFor(p, w.tmap.IsSolid, 3); ok {
+			p.X, p.Y = x, y
+		} else {
+			p.X, p.Y = w.freeSpotNear(p.X, p.Y)
+		}
+	}
+}
+
 // tryToggleMount gets on the best boat by the water, or on the horse, or off
 // whatever the player is riding.
 func (w *World) tryToggleMount(p *Player) {
@@ -113,6 +163,9 @@ func (w *World) tryToggleMount(p *Player) {
 			p.X, p.Y, p.Vehicle = x, y, boat.Type
 			return
 		}
+	} else if host := w.shipNear(p); host != nil {
+		p.X, p.Y, p.Vehicle, p.Host = host.X, host.Y, VehicleGuest, host.ID
+		return
 	}
 	switch {
 	case mount.Type != VehicleNone && !w.indoors(p.X, p.Y):

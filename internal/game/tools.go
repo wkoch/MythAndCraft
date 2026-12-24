@@ -45,6 +45,12 @@ var toolSpecs = map[ItemID]ToolSpec{
 	ItemIronPickaxe:   {Category: ToolPickaxe, MineMul: 14, Durability: 2200},
 	ItemIronAxe:       {Category: ToolAxe, MineMul: 14, Durability: 1800},
 	ItemIronSword:     {Category: ToolSword, DamageBonus: 30, Durability: 500},
+
+	ItemSteelPickaxe: {Category: ToolPickaxe, MineMul: 20, Durability: 3600},
+	ItemSteelAxe:     {Category: ToolAxe, MineMul: 20, Durability: 3000},
+	ItemSteelSword:   {Category: ToolSword, DamageBonus: 42, Durability: 900},
+	ItemMoonPickaxe:  {Category: ToolPickaxe, MineMul: 32, Durability: 9000},
+	ItemMoonSword:    {Category: ToolSword, DamageBonus: 60, Durability: 2400},
 }
 
 // ToolInfo ships a tool to the client: what it does and how well.
@@ -92,9 +98,9 @@ func NeedOf(t tilemap.Tile) (ToolCategory, int16) { n := tileNeeds[t]; return n.
 func toolMatchesTile(cat ToolCategory, t tilemap.Tile) bool {
 	switch cat {
 	case ToolPickaxe:
-		return t == tilemap.TileRock || t == tilemap.TileWall || t == tilemap.TileFurnace || t == tilemap.TileKiln || t.IsOre()
+		return t == tilemap.TileRock || t == tilemap.TileWall || t == tilemap.TileRampart || t == tilemap.TileLamp || t == tilemap.TileFurnace || t == tilemap.TileKiln || t.IsOre()
 	case ToolAxe:
-		return t == tilemap.TileTree || t == tilemap.TilePlankWall || t == tilemap.TileFence
+		return t == tilemap.TileTree || t == tilemap.TilePlankWall || t == tilemap.TileFence || t == tilemap.TileMill
 	}
 	return false
 }

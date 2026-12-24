@@ -22,6 +22,8 @@ type Life struct {
 	Known []KnowID     // in the order learned
 	Did   map[string]int
 
+	Heard []int `json:",omitempty"` // places someone told them about (folk.go)
+
 	Seen []byte // a bit for each chunk already visited, row by row
 
 	// Fire is the last campfire used: where they wake up without a home.
@@ -80,6 +82,11 @@ type Player struct {
 	TorchTicks   int  // left in the torch in hand
 	lit          bool // it has been burning
 
+	// Host is who steers the ship this player is a guest on.
+	Host string
+
+	BraveUntil uint64 // clock tick when the elixir wears off
+
 	Away bool // has the pause menu open (away.go)
 
 	Fishing *Fishing // the line in the water, or nil (fish.go)
@@ -125,10 +132,19 @@ const (
 	WearHides = 0 // what everyone starts with
 	WearFurs  = 1
 	WearCloth = 2
+	WearArmor = 3
+	WearMoon  = 4
+	WearCloak = 5
 )
 
-func (p *Player) wear() uint8 {
+func (w *World) wear(p *Player) uint8 {
 	switch {
+	case p.Inventory[ItemCloak] > 0 && w.isNight():
+		return WearCloak
+	case p.Inventory[ItemMoonArmor] > 0:
+		return WearMoon
+	case p.Inventory[ItemArmor] > 0:
+		return WearArmor
 	case p.Inventory[ItemClothes] > 0:
 		return WearCloth
 	case p.Inventory[ItemFurs] > 0:
@@ -137,4 +153,33 @@ func (p *Player) wear() uint8 {
 	return WearHides
 }
 
-func (p *Player) warm() bool { return p.wear() != WearHides }
+func (p *Player) warm() bool {
+	return p.Inventory[ItemFurs]+p.Inventory[ItemClothes]+p.Inventory[ItemCloak] > 0
+}
+
+// armor is how much of each blow it stops, in percent.
+func (p *Player) armor() int {
+	switch {
+	case p.Inventory[ItemMoonArmor] > 0:
+		return 55
+	case p.Inventory[ItemArmor] > 0:
+		return 35
+	}
+	return 0
+}
+
+const braveTicks = 3 * HourTicks
+
+// brave reports whether an elixir is at work.
+func (w *World) brave(p *Player) bool { return w.clock < p.BraveUntil }
+
+// bow is how hard and how fast the best bow in the bag shoots; 0 is none.
+func (p *Player) bow() (damage int16, speed float64) {
+	switch {
+	case p.Inventory[ItemLongbow] > 0:
+		return arrowDamage * 2, arrowSpeed * 1.35
+	case p.Inventory[ItemBow] > 0:
+		return arrowDamage, arrowSpeed
+	}
+	return 0, 0
+}

@@ -19,6 +19,9 @@ window.UI = (() => {
         112: 'Fogueira', 113: 'Tenda', 114: 'Forno de barro', 115: 'Fornalha', 116: 'Barraca de trocas', 117: 'Cogumelo', 118: 'Minério de estanho',
         119: 'Barra de bronze', 120: 'Picareta de bronze', 121: 'Machado de bronze', 122: 'Espada de bronze', 123: 'Folha', 124: 'Tinta', 125: 'Mesa de escrita',
         126: 'Tecido', 127: 'Roupa de tecido', 128: 'Chá de ervas', 129: 'Remédio', 130: 'Pena', 131: 'Carroça', 132: 'Cerca', 133: 'Espeto de cogumelo',
+        134: 'Bloco de pedra', 135: 'Barra de aço', 136: 'Picareta de aço', 137: 'Machado de aço', 138: 'Espada de aço', 139: 'Armadura', 140: 'Moinho', 141: 'Farinha', 142: 'Moeda',
+        143: 'Queijo', 144: 'Banquete', 145: 'Navio', 146: 'Cavalo selado', 147: 'Manto da noite', 148: 'Arco longo', 149: 'Elixir', 150: 'Barra de aço lunar', 151: 'Espada lunar', 152: 'Picareta lunar', 153: 'Armadura lunar',
+        154: 'Escama de dragão', 155: 'Lanterna', 156: 'Torta de carne',
     };
     const ITEM_INFO = {
         1: 'Vem das árvores, com um machado. Alimenta bem uma fogueira.', 2: 'Há pedrinhas soltas pelo chão. As rochas grandes pedem uma picareta.', 3: 'Barro queimado. Faz paredes firmes.',
@@ -28,9 +31,9 @@ window.UI = (() => {
         24: 'Monte e desmonte com M.', 27: 'Quebra rochas, carvão e cobre.', 28: 'Derruba árvores.', 30: 'Para regar as plantas.', 31: 'Dá pouca energia assim. Asse no fogo.', 32: 'Dá bastante energia.',
         33: 'Use na beira da água.', 34: 'Pequeno e comum em qualquer água.', 35: 'Gosta de lagos e rios sem gelo. Some no inverno.', 36: 'Sai à noite, em lagos e pântanos.', 37: 'Vive nas águas geladas.',
         38: 'Briga bastante. Aparece de dia, na primavera e no verão.', 39: 'Só morde quando chove.', 40: 'Escorregadia, dos pântanos.', 41: 'O peixe mais raro e mais brigador de todos.',
-        43: 'Queima forte: serve para fundir metal e fazer tinta.', 44: 'Três destes e um carvão viram uma barra na fornalha.', 45: 'Pede uma picareta de bronze para quebrar.', 46: 'Bonito e mole demais para ferramentas. Vale boas trocas.',
-        47: 'O primeiro metal. Para ferramentas de cobre.', 48: 'Para as melhores ferramentas desta época.', 50: 'Uma pedra bonita, boa para trocar.',
-        52: 'Quebra estanho e ametista.', 55: 'A melhor picareta que se sabe fazer.', 56: 'Corta árvores num instante.', 57: 'Muito afiada.',
+        43: 'Queima forte: serve para fundir metal e fazer tinta.', 44: 'Três destes e um carvão viram uma barra na fornalha.', 45: 'Pede uma picareta de bronze para quebrar.', 46: 'Mole demais para ferramentas, mas vira moedas. Vale boas trocas.',
+        47: 'O primeiro metal. Para ferramentas de cobre.', 48: 'Para boas ferramentas e armas. Com mais carvão, vira aço.', 50: 'Uma pedra bonita, boa para trocar.',
+        52: 'Quebra estanho e ametista.', 55: 'Quebra quase tudo, e bem mais depressa que a de bronze.', 56: 'Corta árvores num instante.', 57: 'Muito afiada.',
         73: 'Não se come crua. Vai bem na sopa e no cozido.', 76: 'Com ovo e leite, vira bolo.', 80: 'Alegra qualquer canto.',
         93: 'Caído debaixo das árvores. Para fogo e cabos.', 94: 'Do capim alto. Torcida, vira corda.', 95: 'Pedra que faz faísca e corta.', 96: 'Do mato. O arbusto dá mais amanhã.', 97: 'Quentinha. Dá boa energia.',
         98: 'À noite acende sozinha enquanto estiver na bolsa. Ilumina e deixa as feras receosas.', 99: 'Basta estar na bolsa: você ataca com ela.', 100: 'Amarra quase tudo.', 101: 'Corta melhor do que a mão vazia.', 102: 'Basta estar na bolsa. Protege do frio e deixa andar na neve.',
@@ -40,7 +43,15 @@ window.UI = (() => {
         116: 'Coloque no chão e diga o que dá e o que quer em troca. Funciona mesmo sem você.', 117: 'Dá para comer. No espeto é melhor.', 118: 'Misturado ao cobre, vira bronze.', 119: 'Dura. Os livros são trocados por ela.', 120: 'Quebra ferro e ouro.',
         123: 'Fibra batida e seca. Para escrever.', 124: 'Carvão, frutinhas e um pote.', 125: 'Coloque no chão. É onde se escrevem livros.', 126: 'Para roupas e velas.', 127: 'Basta estar na bolsa. Protege do frio, com mais elegância.',
         128: 'Devolve bastante energia.', 129: 'Devolve toda a energia.', 130: 'Das galinhas-do-mato. Para flechas e para escrever.', 131: 'Basta estar na bolsa: cabe muito mais do que no cesto.', 132: 'Marca o terreno e segura os animais.', 133: 'Dá boa energia.',
+        134: 'Vira muralha quando colocado no chão. Serve para casas de pedra e castelos.', 135: 'Dois ferros dobrados no carvão. Para armas de verdade.', 136: 'Quebra tudo mais depressa e dura muito.', 137: 'Derruba uma árvore em poucos golpes.', 138: 'Basta estar na bolsa. No Oeste é longa e reta; no Leste, curva.',
+        139: 'Basta estar na bolsa: cada golpe tira um terço a menos de energia. Não protege do frio.', 140: 'Coloque no chão. Mói trigo.', 141: 'Do moinho. Cada uma vira um pão inteiro.', 142: 'Não ocupa espaço. Vale nas aldeias e nas barracas.',
+        143: 'Leite que não estraga. Boa energia, e as aldeias compram.', 144: 'Devolve energia de sobra.', 145: 'Perto da água, aperte M. Muito rápido, e até cinco amigos podem subir junto.', 146: 'Monte e desmonte com M. O mais rápido por terra.', 147: 'Basta estar na bolsa, sem tocha acesa: à noite as feras demoram muito mais a notar você, e a caça também. Protege do frio.',
+        148: 'Com flechas na bolsa. Atira mais longe e com o dobro da força.', 149: 'Devolve toda a energia. Por três horas os golpes doem metade, e o frio não pega.', 150: 'Aço que bebeu a luz da ametista. Das forjas das montanhas.', 151: 'A espada mais forte que existe.', 152: 'Nada resiste a ela.', 153: 'Basta estar na bolsa: tira mais da metade de cada golpe. Não protege do frio.',
+        154: 'De um dragão vencido. Não queima.', 155: 'Coloque no chão. Ilumina para sempre, mas não aquece nem afasta as feras.', 156: 'Farinha, carne e ovo. Dá muita energia.',
     };
+    const COIN = 142; // weighs nothing
+    const FOLK = { 1: ['anões', 'tengu'], 2: ['elfos', 'kitsune'] };
+    const folkName = (p) => FOLK[p.kind][p.side];
     let S = null; // last state from main.js
     let W = { recipes: [], tree: [], eras: [], bookBase: 500, bookCost: [], food: new Map(), crops: [], itemsPlaced: new Set() }; // what never changes
     let on = {};  // handlers from main.js
@@ -80,7 +91,7 @@ window.UI = (() => {
         ]],
         ['Atalhos', [
             ['H', 'comer algo ou usar um emplastro'],
-            ['M', 'montar, embarcar e descer'],
+            ['M', 'montar, embarcar e descer. Perto do navio de alguém, sobe junto'],
             ['Z', 'dormir onde estiver, à noite'],
             ['Esc', 'fecha a janela aberta ou abre o menu. No menu você fica transparente: nada vê nem machuca você'],
         ]],
@@ -109,7 +120,7 @@ window.UI = (() => {
         ]],
         ['Casa', [
             ['Tenda', 'coloque no chão fora do acampamento: vira sua casa, e o terreno em volta fica seu'],
-            ['Porta', 'E ou clique nela para melhorar a casa: tenda, cabana, casa e casa grande'],
+            ['Porta', 'E ou clique nela para melhorar a casa: tenda, cabana, casa, casa grande, casa de pedra e castelo'],
             ['Mudar de lugar', 'na mesma janela dá para desmontar e levar a tenda'],
             ['Baú', 'a partir da cabana, só você abre o seu'],
         ]],
@@ -123,7 +134,9 @@ window.UI = (() => {
         ['O mundo', [
             ['Dois lados', 'Oeste e Leste, com um mar no meio. Dá para ir a pé pelo gelo do norte, ou de barco a vela'],
             ['N', 'mapa: clareia por onde você passa. Clique nele para marcar um lugar'],
-            ['Trocas', 'não há dinheiro: o clã e as barracas trocam uma coisa por outra'],
+            ['Trocas', 'no começo é uma coisa por outra. Quem aprende a cunhar moedas pode comprar e vender em todas as aldeias'],
+            ['Outros povos', 'vivem longe, nas montanhas e nas grandes florestas. O ancião do clã conta onde, quando você chega à Idade dos Metais. Eles vendem livros que ninguém mais tem'],
+            ['Dragões', 'cada lado tem um, dormindo sobre o ouro. O fogo e as tochas não assustam: leve armadura, arco e amigos'],
         ]],
         ['Janelas', [
             ['I ou Tab', 'bolsa'], ['C', 'criar'], ['K', 'saberes'], ['N', 'mapa'], ['L', 'plantas'],
@@ -276,9 +289,9 @@ window.UI = (() => {
 
     // --- Discoveries ---
     const lacks = (k) => k.needs.filter((n) => !S.know.known.has(n));
-    const done = (k) => k.practice.reduce((t, p) => t + Math.min(1, (S.know.did[p.key] || 0) / p.n), 0) / k.practice.length;
+    const done = (k) => !k.practice.length ? 0 : k.practice.reduce((t, p) => t + Math.min(1, (S.know.did[p.key] || 0) / p.n), 0) / k.practice.length;
     // nextIdeas lists what can be learned now, the closest first.
-    const nextIdeas = () => W.tree.filter((k) => !S.know.known.has(k.id) && !lacks(k).length).sort((a, b) => done(b) - done(a) || a.era - b.era || a.id - b.id);
+    const nextIdeas = () => W.tree.filter((k) => !S.know.known.has(k.id) && !k.from && !lacks(k).length).sort((a, b) => done(b) - done(a) || a.era - b.era || a.id - b.id);
     function drawGoal() {
         const kids = nextIdeas().slice(0, 3).map((k) => el('div', 'idea', [knowIcon(k.id), el('div', 'grow', [el('b', '', [k.name]),
             ...k.practice.map((p) => { const have = Math.min(p.n, S.know.did[p.key] || 0); return el('p', have >= p.n ? 'ok' : '', [p.text, el('em', '', [have + '/' + p.n])]); })])]));
@@ -387,7 +400,7 @@ window.UI = (() => {
 
     const bagItems = () => [...S.bag].filter(([, n]) => n > 0).sort((a, b) => a[0] - b[0]);
     function bagTab() {
-        const s = S, items = bagItems(), total = items.reduce((t, [, n]) => t + n, 0);
+        const s = S, items = bagItems(), total = items.reduce((t, [id, n]) => t + (id === COIN ? 0 : n), 0);
         if (!items.some(([id]) => id === picked)) picked = items.length ? items[0][0] : 0;
         const cells = items.map(([id, n]) => button('slot' + (id === picked ? ' on' : ''), [itemIcon(id), el('em', '', [String(n)])], () => { picked = id; render(); }, itemName(id)));
         while (cells.length < 24) cells.push(el('span', 'slot blank'));
@@ -433,7 +446,7 @@ window.UI = (() => {
     }
 
     // --- Making things ---
-    const PLACE = ['Com as mãos', 'Perto do fogo', 'No forno de barro', 'Na fornalha', 'Na mesa de escrita'];
+    const PLACE = ['Com as mãos', 'Perto do fogo', 'No forno de barro', 'Na fornalha', 'Na mesa de escrita', 'No moinho'];
     function craftTab() {
         const near = S.stations(), kids = [];
         nearNow = [...near].sort().join();
@@ -445,7 +458,7 @@ window.UI = (() => {
                 el('div', 'grow', [el('b', '', [itemName(r.out.item) + (r.out.count > 1 ? ' ×' + r.out.count : '')]), el('div', 'needs', r.in.map((i) => counted(i, has(i.item))))]), b]);
         };
         // What can be made here comes first.
-        for (const at of [0, 1, 2, 3, 4].sort((a, b) => (b === bench) - (a === bench) || near.has(b) - near.has(a) || a - b)) {
+        for (const at of [0, 1, 2, 3, 4, 5].sort((a, b) => (b === bench) - (a === bench) || near.has(b) - near.has(a) || a - b)) {
             const list = W.recipes.filter((r) => (r.at || 0) === at && S.know.known.has(r.know)), books = at === 4 && S.know.known.has(45);
             if (!list.length && !books) continue;
             kids.push(el('h3', 'group' + (near.has(at) ? '' : ' far'), [PLACE[at] + (near.has(at) ? '' : ' (chegue perto)')]));
@@ -473,6 +486,7 @@ window.UI = (() => {
             const known = S.know.known.has(k.id), lack = lacks(k), kids = [el('b', '', [k.name + (k.book && !known ? ' (livro)' : '')]), el('p', 'small', [k.text])];
             if (known) kids.push(el('p', 'ok', ['Você sabe']));
             else if (lack.length) kids.push(el('p', 'lack', ['Antes: ' + lack.map(knowName).join(', ')]));
+            else if (k.from) kids.push(el('p', 'small', ['Só ' + (k.from === 1 ? 'o povo das montanhas' : 'o povo da grande floresta') + ' conhece isto. Procure um livro.']));
             else for (const p of k.practice) { const have = Math.min(p.n, S.know.did[p.key] || 0); kids.push(meter('xp', have, p.n, p.text + ': ' + have + ' de ' + p.n)); }
             return el('div', 'recipe know' + (known ? ' known' : lack.length ? ' no' : ' next'), [knowIcon(k.id), el('div', 'grow', kids)]);
         };
@@ -501,9 +515,13 @@ window.UI = (() => {
         const ways = [go('Ir ao acampamento', [(camp[0] + 0.5) * 32, (camp[1] + 2.5) * 32])];
         if (S.home) ways.push(go('Ir para casa', S.home));
         if (S.left) ways.push(go('Buscar minha trouxa', S.left));
+        for (const id of S.map.heard) {
+            const p = S.map.places[id];
+            if (p.side === S.here) ways.push(go(p.kind === 3 ? 'Ir ao covil do dragão' : 'Ir à aldeia dos ' + folkName(p), [(p.tx + 0.5) * 32, (p.ty + 2.5) * 32]));
+        }
         if (S.guide) ways.push(button('main second', ['Tirar a seta'], () => { on.goTo(null); mapAt = 0; }));
         const key = (color, text) => { const i = el('i'); i.style.background = color; return el('span', '', [i, text]); };
-        return el('div', 'mapbox', [mapCanvas, el('div', 'legend', [key('#e23f35', 'Você'), key('#3f7fd0', 'Outros jogadores'), key('#e8873a', 'Fogueiras dos clãs'), key('#7fdc5a', 'Sua casa'), key('#c9826b', 'Outras casas'), key('#ffcf4d', 'Para onde ir')]),
+        return el('div', 'mapbox', [mapCanvas, el('div', 'legend', [key('#e23f35', 'Você'), key('#3f7fd0', 'Outros jogadores'), key('#e8873a', 'Fogueiras dos clãs'), key('#7fdc5a', 'Sua casa'), key('#c9826b', 'Outras casas'), ...(S.map.heard.length ? [key('#8a5fc0', 'Outros povos')] : []), key('#ffcf4d', 'Para onde ir')]),
             el('div', 'legend', [...ways, el('span', 'chint', ['O mapa clareia por onde você passa. Clique nele para marcar um lugar.'])])]);
     }
     const seenAt = (tx, ty) => { const m = S.map, i = Math.floor(ty / m.chunk) * m.cw + Math.floor(tx / m.chunk); return !!(m.seen[i >> 3] & (1 << (i & 7))); };
@@ -538,6 +556,11 @@ window.UI = (() => {
             dot(tx * 32, ty * 32, 10, '#e8873a');
             text(side === S.side ? 'Seu clã' : 'Clã do ' + (side ? 'Leste' : 'Oeste'), tx * k, ty * k - 26, 24);
         });
+        for (const id of m.heard) {
+            const p = m.places[id], x = p.tx * k, y = p.ty * k;
+            if (p.kind === 3) { c.strokeStyle = '#fffaf0'; c.lineWidth = 9; const cross = () => { c.beginPath(); c.moveTo(x - 8, y - 8); c.lineTo(x + 8, y + 8); c.moveTo(x + 8, y - 8); c.lineTo(x - 8, y + 8); c.stroke(); }; cross(); c.strokeStyle = '#b3262c'; c.lineWidth = 4.5; cross(); text('Dragão', x, y + 24, 20); continue; }
+            dot(p.tx * 32, p.ty * 32, 9, '#8a5fc0'); text(folkName(p)[0].toUpperCase() + folkName(p).slice(1), x, y - 24, 21);
+        }
         for (const o of S.others.values()) { dot(o.x, o.y, 8, '#3f7fd0'); text(o.name, o.x / 32 * k, o.y / 32 * k + 24, 18); }
         if (S.guide) dot(S.guide[0], S.guide[1], 10, '#ffcf4d');
         dot(S.me.x, S.me.y, 11, '#e23f35');
@@ -656,7 +679,7 @@ window.UI = (() => {
                 b.disabled = !ok;
                 rows.push(['tell', el('div', 'offer' + (ok ? '' : ' no'), [knowIcon(l.know), el('div', 'grow', [el('b', '', [k.name]), el('p', 'small', [!l.ready ? 'O clã ainda não entenderia' : !book ? 'Traga um livro sobre isto' : 'O clã aprende, cresce e agradece com um presente'])]), b])]);
             }
-            (m.swaps || []).forEach((s, i) => rows.push(['swap', deal(s.give, s.want, 'Trocar', () => on.ask('swap', { npc: m.npc, n: i }))]));
+            (m.swaps || []).forEach((s, i) => rows.push(['swap', deal(s.give, s.want, 'Trocar', () => on.ask('swap', { npc: m.npc, n: i, item: s.give.item }))]));
             if (/escri/i.test(m.role)) for (const [id] of bagItems()) if (id > W.bookBase) {
                 rows.push(['book', el('div', 'offer', [itemIcon(id), el('div', 'grow', [el('b', '', [itemName(id)])]), counted({ item: 119, count: 2 }), button('main', ['Entregar'], () => on.ask('sell_book', { npc: m.npc, item: id }))])]);
             }
@@ -666,7 +689,7 @@ window.UI = (() => {
                 const mine = rows.filter((r) => r[0] === kind).map((r) => r[1]);
                 if (mine.length) list.push(el('h3', 'group', [TITLE[kind]]), ...mine);
             }
-            return [el('div', 'talkhead', [person(Art.folkLook(npc ? npc.id : m.npc, m.era), 'head', 300), el('div', 'grow', [el('div', 'chead', [el('span', '', [m.name, el('small', '', [m.role])]), button('', ['Fechar'], closePopup)]), el('p', 'dlgline', [m.says])])]),
+            return [el('div', 'talkhead', [person(Art.folkLook(npc ? npc.side : 0, npc ? npc.role : 0, m.era), 'head', 300), el('div', 'grow', [el('div', 'chead', [el('span', '', [m.name, el('small', '', [m.role])]), button('', ['Fechar'], closePopup)]), el('p', 'dlgline', [m.says])])]),
                 ...(list.length ? [el('div', 'scroll', list)] : [])];
         });
     }
@@ -696,8 +719,9 @@ window.UI = (() => {
             const pic = el('canvas', 'homepic'); pic.width = 720; pic.height = 420;
             const c = pic.getContext('2d'); c.lineCap = c.lineJoin = 'round';
             c.fillStyle = '#8fa86a'; c.fillRect(0, 0, 720, 420);
-            const SIZE = [[3, 3], [5, 5], [7, 6], [9, 7]], show = (lv, x, k, alpha) => { c.save(); c.globalAlpha = alpha; c.translate(x, 390); c.scale(k, k); Art.home(c, lv, SIZE[lv - 1][0], SIZE[lv - 1][1], 1, side, false); c.restore(); };
-            if (m.next) { show(m.level, 170, 1.2, 1); show(m.level + 1, 500, 1.2, 0.55); } else show(m.level, 360, 1.3, 1);
+            const SIZE = [[3, 3], [5, 5], [7, 6], [9, 7], [9, 8], [11, 10]], show = (lv, x, k, alpha) => { c.save(); c.globalAlpha = alpha; c.translate(x, 390); c.scale(k, k); Art.home(c, lv, SIZE[lv - 1][0], SIZE[lv - 1][1], 1, side, false); c.restore(); };
+            const k = m.level + (m.next ? 1 : 0) > 5 ? 0.86 : m.next && m.level > 3 ? 1 : 1.2; // the big ones have to fit
+            if (m.next) { show(m.level, 175, k, 1); show(m.level + 1, 510, k, 0.55); } else show(m.level, 360, k * 1.05, 1);
             const grow = m.next ? [el('h3', '', ['Próximo passo: ' + m.next]), el('div', 'needs wide', m.cost.map((i) => counted(i, has(i.item)))),
                 ...(lack ? [el('p', 'lack', ['Antes você precisa aprender: ' + knowName(m.know)])] : [])] : [el('p', '', ['Não há casa maior que esta, por enquanto.'])];
             const up = button('main big', ['Construir'], () => on.ask('grow_home')); up.disabled = !ready;
@@ -712,7 +736,7 @@ window.UI = (() => {
     const moving = (items, act) => el('div', 'clist', items.map(([id, n]) => button('citem', [itemIcon(id), itemName(id) + ' ×' + n], (e) => act(id, e.shiftKey ? 1 : n))));
     function store(m) {
         const xfer = (toChest) => (item, count) => on.ask('chest_xfer', { tx: m.tx, ty: m.ty, item, count, to_chest: toChest });
-        const items = (m.items || []).map((i) => [i.id, i.count]), total = items.reduce((t, i) => t + i[1], 0);
+        const items = (m.items || []).map((i) => [i.id, i.count]), total = items.reduce((t, i) => t + (i[0] === COIN ? 0 : i[1]), 0);
         return [el('div', 'ccols', [el('div', 'ccol', [el('div', 'ctitle', ['Guardado (' + total + ' de ' + m.cap + ')']), moving(items, xfer(false))]), el('div', 'ccol', [el('div', 'ctitle', ['Você']), moving(bagItems(), xfer(true))])]),
             el('p', 'chint', ['Clique para mover a pilha. Com Shift, move só um.'])];
     }
@@ -937,7 +961,7 @@ window.UI = (() => {
     }
 
     return {
-        el, button, itemIcon, itemName, seasonsOf, person, start, update, refresh, begin, titleScene, toast, learned,
+        el, button, itemIcon, itemName, folkName, seasonsOf, person, start, update, refresh, begin, titleScene, toast, learned,
         showTalk, showMeet, showHome, showChest, showStall, fainted, showPause, pauseBack, move, closePopup, openMenu, closeMenu, toggleMenu,
         get menuOpen() { return !!tab; },
         get popup() { return popup ? popup.kind : ''; },
