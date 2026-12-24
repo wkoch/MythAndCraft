@@ -103,3 +103,17 @@ func TestJoinUnsticksFromSolid(t *testing.T) {
 		t.Fatalf("player moved too far: %.0f,%.0f", p.X, p.Y)
 	}
 }
+
+// What people built comes back after a restart, also on the land that the world
+// already looked at while setting itself up.
+func TestEditsSurviveARestart(t *testing.T) {
+	w := NewWorld(Config{Seed: 1, MapCW: 16, MapCH: 16, TickRate: 50 * time.Millisecond, Speed: 200})
+	for cy := range 16 {
+		for cx := range 16 {
+			w.tmap.AddOverride(cx, cy, 5, 5, tilemap.TileWall)
+			if w.tmap.GetTile(cx*tilemap.ChunkSize+5, cy*tilemap.ChunkSize+5) != tilemap.TileWall {
+				t.Errorf("chunk %d,%d lost its edits", cx, cy)
+			}
+		}
+	}
+}

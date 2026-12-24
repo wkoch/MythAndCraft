@@ -80,8 +80,7 @@ func main() {
 		}
 	}
 
-	// Apply persisted tile edits BEFORE any chunk is generated. AddOverride
-	// only takes effect on chunks not yet materialized.
+	// Apply persisted tile edits before anything that depends on them.
 	overrides, err := st.LoadTileOverrides()
 	if err != nil {
 		log.Fatalf("store: load tile overrides: %v", err)

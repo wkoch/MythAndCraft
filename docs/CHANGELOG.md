@@ -751,3 +751,8 @@ polish UI (craft bar wrap, durability bar), produção: TLS/WSS + rate-limit log
 - Tiles 46 a 64 (`TileRoomWall` a `TileBench`); prédios 8 (mercado) e 9 (hospital);
   `Building.door_tx/door_ty/room`. Sem migração.
 - Testes: `rooms_test.go`; a cidade inteira e a rotina passam pelas portas.
+
+### Correção depois do M35
+- Ao reiniciar o servidor, as mudanças feitas em dois pedaços do mapa, os da horta
+  comunitária da cidade e o vizinho, voltavam ao estado original. O que estava
+  salvo reaparece. Teste: `TestEditsSurviveARestart`.
