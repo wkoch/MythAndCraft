@@ -878,3 +878,28 @@ dos Campos e dos Metais.
   pedaços do mapa (como perto do acampamento do Leste) voltava a ser mato. O que
   estava salvo reaparece. O piso não aparece mais atrás dos andares altos do
   castelo, e um raio não ensina mais o fogo a quem está no menu.
+
+## M41 — A Idade dos Motores ✅
+- **Plano novo das eras:** a 8 ganha foguetes de carga pequena e satélites, a 9
+  passa a ser a da inteligência artificial e dos robôs que decidem sozinhos, e o
+  espaço vira a era 10. Está em [ERAS.md](ERAS.md).
+- **14 saberes novos** (120 a 133), itens 188 a 204, receitas 150 a 165. Regras
+  em `motors.go` e `plane.go`, desenhos em `motors.js`.
+- **Petróleo:** poças no pântano, na neve e na praia. Dá para juntar à mão ou pôr
+  um poço em cima, que tira sozinho. Vira gasolina e asfalto.
+- **Eletricidade:** um gerador com gasolina alimenta tudo a até quatorze passos:
+  luz (clareia longe e segura as feras), geladeira (160 lugares e sorvete), rádio
+  (música que descansa e previsão do tempo) e fábricas, que dispensam o carvão e
+  trabalham em dobro.
+- **Carro** (três amigos) e **asfalto**, que apressa quem anda a pé e mais ainda
+  os carros. **Trator:** colhe, semeia e rega três fileiras de uma vez.
+- **Avião:** três amigos, atravessa o mundo em menos de um minuto e meio. Espera
+  no chão, com o motor ligado, até o piloto segurar uma direção; depois não para
+  no ar. Precisa de oito passos livres em linha para sair e para pousar. Com o
+  mouse, um clique diz para onde ir e o servidor pilota até lá.
+- **Motosserra e britadeira** levam tudo o que estiver encostado; gastam gasolina
+  e não quebram. **Metralhadora**, com cartuchos.
+- **Antibiótico:** cura tudo e, na vez seguinte em que a energia acabar, a pessoa
+  se levanta ali mesmo com metade dela.
+- **Prédio**, a nona casa: qualquer pessoa pode dormir na cama dele.
+- **Clã** com mecânico e piloto, em sobrados novos dos dois lados.

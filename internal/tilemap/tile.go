@@ -142,6 +142,20 @@ const (
 	TilePump       Tile = 194 // waters what is planted around it
 	TileTelegraph  Tile = 195
 
+	// The age of motors. 196 is a ghost of the client. Those that end in On are
+	// the same thing with a running generator close by.
+	TileOilSeep     Tile = 197 // a puddle of oil in the wild
+	TileDerrick     Tile = 198 // stands on it; interact → take the oil
+	TileAsphalt     Tile = 199 // everyone is faster on it, and cars even more
+	TileGenerator   Tile = 200 // interact → pour gasoline
+	TileGeneratorOn Tile = 201
+	TileBulb        Tile = 202
+	TileBulbOn      Tile = 203
+	TileFridge      Tile = 204
+	TileFridgeOn    Tile = 205
+	TileRadio       Tile = 206
+	TileRadioOn     Tile = 207
+
 	// Every crop but wheat (game/plants.go) takes 8 IDs from here on: four
 	// stages dry, then the first three watered. 90 and 91 are taken by the
 	// client's animal ghosts.
@@ -252,6 +266,18 @@ var table = map[Tile]props{
 	TileGasLamp:    {Solid: true, HP: 60},
 	TilePump:       {Solid: true, HP: 90},
 	TileTelegraph:  {Solid: true, HP: 50},
+
+	TileOilSeep:     {},
+	TileDerrick:     {Solid: true, HP: 160},
+	TileAsphalt:     {HP: 20},
+	TileGenerator:   {Solid: true, HP: 90},
+	TileGeneratorOn: {Solid: true, HP: 90},
+	TileBulb:        {Solid: true, HP: 50},
+	TileBulbOn:      {Solid: true, HP: 50},
+	TileFridge:      {Solid: true, HP: 60},
+	TileFridgeOn:    {Solid: true, HP: 60},
+	TileRadio:       {Solid: true, HP: 40},
+	TileRadioOn:     {Solid: true, HP: 40},
 
 	TileCave:       {},
 	TileCaveWall:   {Solid: true},

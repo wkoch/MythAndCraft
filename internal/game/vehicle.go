@@ -20,6 +20,10 @@ const (
 	VehicleBicycle VehicleType = 11
 	VehicleTrain   VehicleType = 12 // only on rails
 	VehicleSteamer VehicleType = 13
+
+	VehicleCar     VehicleType = 14 // takes friends too
+	VehicleTractor VehicleType = 15 // works the plants it passes over
+	VehiclePlane   VehicleType = 16
 )
 
 // Where a vehicle goes. Stable on the wire.
@@ -41,16 +45,19 @@ type VehicleSpec struct {
 }
 
 var vehicleTypes = []VehicleSpec{
+	{VehicleTractor, ItemTractor, 1.4, OnLand, 0},
 	{VehicleHorse, ItemHorse, 1.7, OnLand, 0},
 	{VehicleSteed, ItemSaddled, 2.3, OnLand, 0},
 	{VehicleCarriage, ItemCarriage, 2.5, OnLand, 3},
 	{VehicleBicycle, ItemBicycle, 2.7, OnLand, 0},
+	{VehicleCar, ItemCar, 3.2, OnLand, 3},
 	{VehicleTrain, ItemLocomotive, 3.8, OnRails, 6},
 	{VehicleRaft, ItemRaft, 0.8, OnShallow, 0},
 	{VehicleBoat, ItemBoat, 2.1, OnSea, 0},
 	{VehicleShip, ItemShip, 2.8, OnSea, 5},
 	{VehicleSteamer, ItemSteamer, 3.7, OnSea, 8},
 	{VehicleBalloon, ItemBalloon, 1.6, OnAir, 2},
+	{VehiclePlane, ItemPlane, 6.5, OnAir, 3},
 	{VehicleGuest, ItemNone, 0, OnSea, 0},
 }
 
@@ -115,16 +122,40 @@ func (w *World) flying(p *Player) bool {
 	return vehicleSpec(p.Vehicle).Goes == OnAir
 }
 
-// tilesPerCoal is how far a vehicle goes on one piece of coal. Without any, it
-// hardly moves.
-var tilesPerCoal = map[VehicleType]float64{VehicleBalloon: 40, VehicleTrain: 140, VehicleSteamer: 90}
+// fuel is what a vehicle burns.
+type fuel struct {
+	Item  ItemID
+	Tiles float64 // how far it goes on one
+	Empty string  // what is said when there is none left
+}
+
+// Without fuel these hardly move.
+var fuels = map[VehicleType]fuel{
+	VehicleBalloon: {ItemCoal, 40, "O carvão acabou! O balão só anda com o vento. Procure onde pousar."},
+	VehicleTrain:   {ItemCoal, 140, "O carvão acabou! O trem quase não sai do lugar."},
+	VehicleSteamer: {ItemCoal, 90, "O carvão acabou! O navio só anda com a correnteza."},
+	VehicleCar:     {ItemGasoline, 160, "A gasolina acabou! O carro só vai empurrado."},
+	VehicleTractor: {ItemGasoline, 120, "A gasolina acabou! O trator só vai empurrado e não trabalha."},
+	VehiclePlane:   {ItemGasoline, 90, "A gasolina acabou! O avião está planando. Procure onde pousar."},
+}
 
 const driftSpeed = 0.3
 
-var outOfCoal = map[VehicleType]string{
-	VehicleBalloon: "O carvão acabou! O balão só anda com o vento. Procure onde pousar.",
-	VehicleTrain:   "O carvão acabou! O trem quase não sai do lugar.",
-	VehicleSteamer: "O carvão acabou! O navio só anda com a correnteza.",
+const (
+	roadHelps    = 1.25 // how much faster asphalt is
+	roadHelpsCar = 1.5
+)
+
+// speedOf is how fast a player goes right where they are.
+func (w *World) speedOf(p *Player) float64 {
+	v := p.EffectiveSpeed()
+	if !p.aboard() && w.tmap.GetTile(p.tile()) == tilemap.TileAsphalt {
+		if p.Vehicle == VehicleCar {
+			return v * roadHelpsCar
+		}
+		return v * roadHelps
+	}
+	return v
 }
 
 // travel counts the way someone made on a vehicle.
@@ -133,26 +164,26 @@ func (w *World) travel(p *Player, d float64) {
 	if v.Type == VehicleNone {
 		return
 	}
-	if far := tilesPerCoal[v.Type]; far > 0 {
-		if p.Burned += d; p.Burned > tilemap.TileSize*far {
+	if f, ok := fuels[v.Type]; ok {
+		if p.Burned += d; p.Burned > tilemap.TileSize*f.Tiles {
 			p.Burned = 0
-			if p.Inventory[ItemCoal] > 0 {
-				p.take(ItemCoal, 1)
+			if p.Inventory[f.Item] > 0 {
+				p.take(f.Item, 1)
 				w.sendInventory(p)
-				if p.Inventory[ItemCoal] == 0 {
-					w.sendSysMsg(p, outOfCoal[v.Type])
+				if p.Inventory[f.Item] == 0 {
+					w.sendSysMsg(p, f.Empty)
 				}
 			}
 		}
 	}
-	if v.Goes == OnAir {
-		return
-	}
 	if p.Sailed += d; p.Sailed > tilemap.TileSize*10 {
 		p.Sailed = 0
-		if v.Goes == OnLand || v.Goes == OnRails {
+		switch v.Goes {
+		case OnLand, OnRails:
 			w.did(p, didRide, 10)
-		} else {
+		case OnAir:
+			w.did(p, didFly, 10)
+		default:
 			w.did(p, didSail, 10)
 		}
 	}
@@ -162,7 +193,7 @@ func (w *World) travel(p *Player, d float64) {
 func (w *World) hostNear(p *Player) *Player {
 	for _, q := range w.players {
 		seats := vehicleSpec(q.Vehicle).Seats
-		if q == p || seats == 0 || !near(p.X, p.Y, q.X, q.Y, boardRange) {
+		if q == p || seats == 0 || !near(p.X, p.Y, q.X, q.Y, boardRange) || q.Vehicle == VehiclePlane && q.Plane.Speed > 0 {
 			continue
 		}
 		n := 0
@@ -206,7 +237,8 @@ func (w *World) landable(tx, ty int) bool {
 
 // tryToggleMount gets on the train by the rails, on the best boat by the water,
 // or on the best mount, or off whatever the player is riding. What was picked
-// from the bag (Ride) comes before the best. With air, it takes the balloon.
+// from the bag (Ride) comes before the best. With air, it takes the plane or
+// the balloon.
 func (w *World) tryToggleMount(p *Player, air bool) {
 	if p.Fishing != nil || p.Sleep != Awake {
 		return
@@ -214,6 +246,15 @@ func (w *World) tryToggleMount(p *Player, air bool) {
 	p.PlayUntil = 0
 	if p.aboard() {
 		x, y, ok := w.spotFor(p, w.landable, 2)
+		if p.Vehicle == VehiclePlane {
+			at, _, open := w.runway(p.tile())
+			if !open {
+				w.sendSysMsg(p, "Aqui não dá para pousar. O avião precisa de oito passos livres em linha reta.")
+				return
+			}
+			x, y = tileCenter(at[0], at[1])
+			ok = true
+		}
 		if !ok && w.flying(p) {
 			w.sendSysMsg(p, "Aqui não dá para pousar. Procure um lugar aberto.")
 			return
@@ -232,6 +273,8 @@ func (w *World) tryToggleMount(p *Player, air bool) {
 	p.Sailed = 0
 	if air {
 		switch {
+		case p.Inventory[ItemPlane] > 0 && (p.Inventory[ItemBalloon] == 0 || p.Ride != ItemBalloon):
+			w.takeOff(p)
 		case p.Inventory[ItemBalloon] == 0:
 		case w.indoors(p.X, p.Y):
 			w.sendSysMsg(p, "O balão não passa pelo teto. Saia primeiro.")
@@ -245,7 +288,7 @@ func (w *World) tryToggleMount(p *Player, air bool) {
 		return
 	}
 	host := w.hostNear(p)
-	if host != nil && host.Vehicle == VehicleTrain {
+	if host != nil && (host.Vehicle == VehicleTrain || host.Vehicle == VehicleCar) {
 		p.X, p.Y, p.Vehicle, p.Host = host.X, host.Y, VehicleGuest, host.ID
 		return
 	}
@@ -256,6 +299,9 @@ func (w *World) tryToggleMount(p *Player, air bool) {
 	for _, v := range vehicleTypes {
 		if v.Item == ItemNone || p.Inventory[v.Item] == 0 {
 			continue
+		}
+		if f, ok := fuels[v.Type]; ok && p.Inventory[f.Item] == 0 {
+			continue // picked by hand it still goes, slowly (ride)
 		}
 		best := &boat
 		switch v.Goes {
@@ -281,6 +327,10 @@ func (w *World) tryToggleMount(p *Player, air bool) {
 		w.sendSysMsg(p, "Chegue perto da água para embarcar.")
 	case p.Inventory[ItemLocomotive] > 0:
 		w.sendSysMsg(p, "Chegue perto dos trilhos para subir no trem.")
+	case p.Inventory[ItemCar]+p.Inventory[ItemTractor] > 0:
+		w.sendSysMsg(p, "Falta gasolina.")
+	case p.Inventory[ItemSteamer] > 0:
+		w.sendSysMsg(p, "Falta carvão para o navio a vapor.")
 	default:
 		w.sendSysMsg(p, "Você ainda não tem cavalo nem barco.")
 	}
@@ -295,6 +345,9 @@ func (w *World) board(p *Player, v VehicleSpec) bool {
 			return false
 		}
 		p.Vehicle = v.Type
+		if fuels[v.Type].Item == ItemGasoline {
+			w.effect("engine", p.X, p.Y, effectReach, 0)
+		}
 		return true
 	case OnAir:
 		return false // see tryToggleMount

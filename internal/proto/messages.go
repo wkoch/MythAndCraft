@@ -87,6 +87,7 @@ type Tool struct {
 	Item  uint16 `json:"item"`
 	Kind  uint8  `json:"kind"`
 	Power int    `json:"power"`
+	Fuel  uint16 `json:"fuel,omitempty"` // it only works with this in the bag
 }
 
 // PlaceableItem maps an inventory item to the tile it produces when
@@ -276,7 +277,8 @@ type ChestTransfer struct {
 }
 
 // Input is the client's per-tick held-key + mining state.
-// MineX, MineY are in world-tile coordinates and only used when Mine is true.
+// MineX, MineY are in world-tile coordinates and used when Mine is true; at the
+// controls of a plane and without Mine, they are where to fly.
 type Input struct {
 	T     string `json:"t"`
 	Seq   uint32 `json:"seq"`
@@ -715,8 +717,10 @@ type Factory struct {
 	Make   uint8  `json:"make"` // recipe
 	Fuel   int    `json:"fuel"` // batches left before the next coal
 	On     bool   `json:"on"`
-	Batch  int    `json:"batch"` // seconds each takes
-	Times  int    `json:"times"` // how many times the recipe's yield it gives
+	Batch  int    `json:"batch"`           // seconds each takes
+	Times  int    `json:"times"`           // how many times the recipe's yield it gives
+	Power  bool   `json:"power,omitempty"` // has electricity, and needs no coal
+	Well   bool   `json:"well,omitempty"`  // it is an oil well: nothing to choose
 	Update bool   `json:"update,omitempty"`
 }
 

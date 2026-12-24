@@ -331,7 +331,7 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 		msg.MineableTiles = append(msg.MineableTiles, proto.MineableTile{ID: t.ID, HP: int(t.HP), Need: int(power), NeedKind: uint8(kind)})
 	}
 	for _, t := range game.ToolInfos() {
-		msg.Tools = append(msg.Tools, proto.Tool{Item: uint16(t.Item), Kind: uint8(t.Category), Power: int(t.Power)})
+		msg.Tools = append(msg.Tools, proto.Tool{Item: uint16(t.Item), Kind: uint8(t.Category), Power: int(t.Power), Fuel: uint16(t.Fuel)})
 	}
 	for _, v := range game.VehicleSpecs() {
 		msg.Vehicles = append(msg.Vehicles, proto.Vehicle{Type: uint8(v.Type), Item: uint16(v.Item), Mult: v.SpeedMult, Goes: v.Goes, Seats: v.Seats})

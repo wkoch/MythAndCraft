@@ -194,6 +194,25 @@ const (
 	ItemPump       ItemID = 186
 	ItemTelegraph  ItemID = 187
 
+	// The age of motors.
+	ItemOil        ItemID = 188
+	ItemDerrick    ItemID = 189
+	ItemGasoline   ItemID = 190
+	ItemMotor      ItemID = 191
+	ItemCar        ItemID = 192
+	ItemAsphalt    ItemID = 193
+	ItemTractor    ItemID = 194
+	ItemPlane      ItemID = 195
+	ItemGenerator  ItemID = 196
+	ItemBulb       ItemID = 197
+	ItemFridge     ItemID = 198
+	ItemIceCream   ItemID = 199
+	ItemRadio      ItemID = 200
+	ItemChainsaw   ItemID = 201
+	ItemJackhammer ItemID = 202
+	ItemMachineGun ItemID = 203
+	ItemAntibiotic ItemID = 204
+
 	// A book teaches one thing: its ID is this plus the KnowID.
 	ItemBooks ItemID = 500
 )
@@ -205,6 +224,7 @@ const (
 	BagCart   = 100
 	BagCoach  = 160 // a carriage, instead of a cart
 	BagTrain  = 260 // the wagons, instead of either
+	BagCar    = 200 // the boot
 )
 
 // bagCap is how many items a player can carry.
@@ -216,6 +236,8 @@ func (p *Player) bagCap() int {
 	switch {
 	case p.Inventory[ItemLocomotive] > 0:
 		n += BagTrain
+	case p.Inventory[ItemCar] > 0:
+		n += BagCar
 	case p.Inventory[ItemCarriage] > 0:
 		n += BagCoach
 	case p.Inventory[ItemCart] > 0:
@@ -240,7 +262,7 @@ var consumables = map[ItemID]int16{
 	ItemCarrot: 8, ItemStrawberry: 8, ItemTomato: 8, ItemCorn: 10, ItemKale: 8, ItemMelon: 50,
 	ItemSoup: 55, ItemJam: 30, ItemCornCake: 65, ItemPumpkinPie: 100, ItemStuffedEggplant: 60, ItemStew: 70,
 	ItemCheese: 40, ItemMeatPie: 110, ItemFeast: 160, ItemElixir: 200,
-	ItemPasta: 130, ItemCake: 110, ItemCanned: 120,
+	ItemPasta: 130, ItemCake: 110, ItemCanned: 120, ItemIceCream: 170,
 }
 
 // ItemCount is some of an item.
@@ -275,6 +297,9 @@ var dropTable = map[tilemap.Tile]ItemID{
 	tilemap.TileSulfur: ItemSulfur, tilemap.TileSaltpeter: ItemSaltpeter,
 	tilemap.TileFactory: ItemFactory, tilemap.TileFactoryOn: ItemFactory, tilemap.TileRail: ItemRail, tilemap.TileRailBridge: ItemRail,
 	tilemap.TileGasLamp: ItemGasLamp, tilemap.TilePump: ItemPump, tilemap.TileTelegraph: ItemTelegraph,
+	tilemap.TileDerrick: ItemDerrick, tilemap.TileAsphalt: ItemAsphalt, tilemap.TileGenerator: ItemGenerator, tilemap.TileGeneratorOn: ItemGenerator,
+	tilemap.TileBulb: ItemBulb, tilemap.TileBulbOn: ItemBulb, tilemap.TileFridge: ItemFridge, tilemap.TileFridgeOn: ItemFridge,
+	tilemap.TileRadio: ItemRadio, tilemap.TileRadioOn: ItemRadio,
 	tilemap.TileGoldOre: ItemGoldOre, tilemap.TileTinOre: ItemTinOre, tilemap.TileAmethyst: ItemAmethyst,
 }
 
@@ -299,6 +324,8 @@ var placeTable = map[ItemID]tilemap.Tile{
 	ItemPress: tilemap.TilePress, ItemKeg: tilemap.TileKeg, ItemBookcase: tilemap.TileBookcase,
 	ItemFactory: tilemap.TileFactory, ItemRail: tilemap.TileRail, ItemGasLamp: tilemap.TileGasLamp,
 	ItemPump: tilemap.TilePump, ItemTelegraph: tilemap.TileTelegraph,
+	ItemDerrick: tilemap.TileDerrick, ItemAsphalt: tilemap.TileAsphalt, ItemGenerator: tilemap.TileGenerator,
+	ItemBulb: tilemap.TileBulb, ItemFridge: tilemap.TileFridge, ItemRadio: tilemap.TileRadio,
 }
 
 // PlaceableItem is an item and the tile it becomes.
@@ -341,6 +368,7 @@ const (
 	AtDesk
 	AtMill
 	AtPress
+	AtFridge // a running one
 )
 
 var stationTiles = map[Station][]tilemap.Tile{
@@ -350,9 +378,10 @@ var stationTiles = map[Station][]tilemap.Tile{
 	AtDesk:    {tilemap.TileScribeDesk},
 	AtMill:    {tilemap.TileMill},
 	AtPress:   {tilemap.TilePress},
+	AtFridge:  {tilemap.TileFridgeOn},
 }
 
-var stationNames = [...]string{"", "de uma fogueira acesa", "de um forno de barro", "de uma fornalha", "de uma mesa de escrita", "de um moinho", "de uma prensa"}
+var stationNames = [...]string{"", "de uma fogueira acesa", "de um forno de barro", "de uma fornalha", "de uma mesa de escrita", "de um moinho", "de uma prensa", "de uma geladeira ligada na energia"}
 
 // Recipe turns items into others, for whoever knows how.
 type Recipe struct {
@@ -489,6 +518,23 @@ var recipes = []Recipe{
 	mk(142, KnowGaslight, ByHand, ItemGasLamp, 2, ItemCount{ItemSteelBar, 1}, ItemCount{ItemCopperBar, 1}, ItemCount{ItemGlass, 2}, ItemCount{ItemCoal, 6}),
 	mk(143, KnowTelegraph, ByHand, ItemTelegraph, 1, ItemCount{ItemCopperBar, 10}, ItemCount{ItemPlank, 6}, ItemCount{ItemIronBar, 2}),
 	mk(144, KnowIrrigation, ByHand, ItemPump, 1, ItemCount{ItemEngine, 1}, ItemCount{ItemCopperBar, 6}, ItemCount{ItemBlock, 6}),
+
+	mk(150, KnowOil, ByHand, ItemDerrick, 1, ItemCount{ItemEngine, 1}, ItemCount{ItemSteelBar, 8}, ItemCount{ItemPlank, 12}, ItemCount{ItemRope, 4}),
+	mk(151, KnowRefining, AtFurnace, ItemGasoline, 3, ItemCount{ItemOil, 2}, ItemCount{ItemCoal, 1}),
+	mk(152, KnowCombustion, AtFurnace, ItemMotor, 1, ItemCount{ItemSteelBar, 5}, ItemCount{ItemCopperBar, 3}, ItemCount{ItemOil, 1}),
+	mk(153, KnowCar, ByHand, ItemCar, 1, ItemCount{ItemMotor, 1}, ItemCount{ItemSteelBar, 14}, ItemCount{ItemGlass, 4}, ItemCount{ItemHide, 6}, ItemCount{ItemOil, 4}),
+	mk(154, KnowAsphalt, AtFurnace, ItemAsphalt, 10, ItemCount{ItemOil, 1}, ItemCount{ItemStone, 5}),
+	mk(155, KnowTractor, ByHand, ItemTractor, 1, ItemCount{ItemMotor, 1}, ItemCount{ItemSteelBar, 12}, ItemCount{ItemIronBar, 6}, ItemCount{ItemOil, 4}),
+	mk(156, KnowPlane, ByHand, ItemPlane, 1, ItemCount{ItemMotor, 2}, ItemCount{ItemSteelBar, 10}, ItemCount{ItemPlank, 24}, ItemCount{ItemCloth, 16}, ItemCount{ItemGlass, 3}),
+	mk(157, KnowElectricity, ByHand, ItemGenerator, 1, ItemCount{ItemMotor, 1}, ItemCount{ItemCopperBar, 12}, ItemCount{ItemSteelBar, 4}),
+	mk(158, KnowElectricity, ByHand, ItemBulb, 2, ItemCount{ItemGlass, 2}, ItemCount{ItemCopperBar, 2}, ItemCount{ItemSteelBar, 1}),
+	mk(159, KnowFridge, ByHand, ItemFridge, 1, ItemCount{ItemSteelBar, 8}, ItemCount{ItemCopperBar, 6}, ItemCount{ItemGlass, 1}),
+	mk(160, KnowFridge, AtFridge, ItemIceCream, 2, ItemCount{ItemMilk, 2}, ItemCount{ItemBerries, 6}, ItemCount{ItemEgg, 1}),
+	mk(161, KnowRadio, ByHand, ItemRadio, 1, ItemCount{ItemCopperBar, 6}, ItemCount{ItemGlass, 3}, ItemCount{ItemPlank, 4}),
+	mk(162, KnowPowerTools, ByHand, ItemChainsaw, 1, ItemCount{ItemMotor, 1}, ItemCount{ItemSteelBar, 5}),
+	mk(163, KnowPowerTools, ByHand, ItemJackhammer, 1, ItemCount{ItemMotor, 1}, ItemCount{ItemSteelBar, 8}),
+	mk(164, KnowMachineGun, AtFurnace, ItemMachineGun, 1, ItemCount{ItemRifle, 1}, ItemCount{ItemSteelBar, 8}, ItemCount{ItemOil, 1}),
+	mk(165, KnowAntibiotic, ByHand, ItemAntibiotic, 2, ItemCount{ItemMushroom, 8}, ItemCount{ItemMedicine, 1}, ItemCount{ItemGlass, 1}),
 }
 
 // AllRecipes returns the full recipe table. Read-only.

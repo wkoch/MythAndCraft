@@ -62,11 +62,11 @@ func TestFactoryWorksAlone(t *testing.T) {
 		t.Fatal("only its owner can take it down")
 	}
 	c.Inventory[ItemClay], c.Inventory[ItemStone] = 3, BigCap-inventoryTotal(c.Inventory)-3
-	if f.Fuel = 1; !f.canWork(c, findRecipe(51)) {
+	if f.Fuel = 1; !f.canWork(c, findRecipe(51), false) {
 		t.Fatal("three out and two in fit")
 	}
 	c.Inventory[ItemStone] += 2
-	if f.canWork(c, findRecipe(51)) {
+	if f.canWork(c, findRecipe(51), false) {
 		t.Fatal("there is no room")
 	}
 	w.breakTile(a, fx, ty, tilemap.TileFactory)

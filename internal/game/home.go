@@ -42,6 +42,7 @@ var homeSpecs = [...]homeSpec{
 	{"castelo", 11, 10, 24, KnowCastle, []ItemCount{{ItemBlock, 160}, {ItemPlank, 60}, {ItemSteelBar, 10}, {ItemCloth, 20}}},
 	{"palácio", 11, 10, 28, KnowPalace, []ItemCount{{ItemBlock, 120}, {ItemGlass, 40}, {ItemBrick, 40}, {ItemSteelBar, 10}, {ItemCloth, 20}}},
 	{"mansão", 11, 10, 30, KnowMansion, []ItemCount{{ItemBrick, 160}, {ItemGlass, 40}, {ItemPlank, 60}, {ItemSteelBar, 20}, {ItemEngine, 1}}},
+	{"prédio", 11, 10, 30, KnowTower, []ItemCount{{ItemBlock, 120}, {ItemBrick, 80}, {ItemSteelBar, 40}, {ItemGlass, 60}, {ItemCopperBar, 20}, {ItemMotor, 1}}},
 }
 
 func (h *Home) spec() *homeSpec { return &homeSpecs[h.Level] }
@@ -115,6 +116,16 @@ func (w *World) inTheWay(land *Zone) *Zone {
 	return nil
 }
 
+// openBed reports whether a bed is one where visitors may sleep too.
+func (w *World) openBed(tx, ty int) bool {
+	for _, h := range w.homes {
+		if h.Level >= levelTower && h.contains(tx, ty) {
+			return true
+		}
+	}
+	return false
+}
+
 func (w *World) homeOf(owner string) *Home {
 	if owner == "" {
 		return nil
@@ -174,7 +185,12 @@ func placed(t tilemap.Tile) bool {
 			return true
 		}
 	}
-	return t == tilemap.TileFactoryOn || t == tilemap.TileRailBridge || t == tilemap.TileDoorOpen || t == tilemap.TileCampfireOut || t == tilemap.TileBundle
+	for _, on := range needsPower {
+		if on == t {
+			return true
+		}
+	}
+	return t == tilemap.TileGeneratorOn || t == tilemap.TileFactoryOn || t == tilemap.TileRailBridge || t == tilemap.TileDoorOpen || t == tilemap.TileCampfireOut || t == tilemap.TileBundle
 }
 
 // tryPitch puts up a tent with its door at a tile.

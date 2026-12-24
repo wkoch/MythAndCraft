@@ -29,7 +29,8 @@ type Life struct {
 	// Fire is the last campfire used: where they wake up without a home.
 	Fire *[2]int `json:",omitempty"`
 
-	Vaccine int `json:",omitempty"` // last day it works
+	Vaccine int  `json:",omitempty"` // last day it works
+	Guard   bool `json:",omitempty"` // an antibiotic is keeping watch (motors.go)
 }
 
 // Player is a connected, in-world entity.
@@ -105,6 +106,7 @@ type Player struct {
 	Burned  float64 // pixels since the last piece of coal
 	Ride    ItemID  // the vehicle picked from the bag, to be preferred
 	Train   train   // where on the rails (rails.go)
+	Plane   plane   // how it is flying (plane.go)
 
 	vaccinated bool // Life.Vaccine still works today
 
@@ -127,7 +129,7 @@ func (p *Player) AttackDamage() int16 { return AttackDamage + bestTool(p, ToolSw
 // EffectiveSpeed returns the player's movement speed including any mount.
 func (p *Player) EffectiveSpeed() float64 {
 	v := p.Speed * speedMultFor(p.Vehicle)
-	if tilesPerCoal[p.Vehicle] > 0 && p.Inventory[ItemCoal] == 0 {
+	if f, ok := fuels[p.Vehicle]; ok && p.Inventory[f.Item] == 0 {
 		v *= driftSpeed
 	}
 	return v
@@ -214,6 +216,8 @@ const ShotBall MobType = 255
 // or nothing to load it with.
 func (p *Player) gun() *shot {
 	switch arrows := p.Inventory[ItemArrow] > 0; {
+	case p.Inventory[ItemMachineGun] > 0 && p.Inventory[ItemCartridge] > 0:
+		return &shot{ItemCartridge, ShotBall, 42, 950, 140 * ms, 660 * ms}
 	case p.Inventory[ItemRifle] > 0 && p.Inventory[ItemCartridge] > 0:
 		return &shot{ItemCartridge, ShotBall, 90, 950, 700 * ms, 800 * ms}
 	case p.Inventory[ItemMusket] > 0 && p.Inventory[ItemCartridge] > 0:

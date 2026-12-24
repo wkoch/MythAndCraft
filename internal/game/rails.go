@@ -81,7 +81,7 @@ func (w *World) driveTrain(p *Player, dt float64) {
 		}
 	}
 	t.last = want
-	most := p.EffectiveSpeed()
+	most := w.speedOf(p)
 	if want == [2]int{} {
 		t.Speed = max(0, t.Speed-trainBrakes*dt)
 	} else {

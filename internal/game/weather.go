@@ -78,11 +78,16 @@ func pickWeather(s Season, last Weather, rng *rand.Rand) Weather {
 
 // changeWeather starts a new spell of 3 to 7 hours.
 func (w *World) changeWeather() {
-	w.setWeather(pickWeather(w.SeasonNow(), w.weather, mobRNG), 3*HourTicks+mobRNG.Intn(4*HourTicks))
+	next := w.next // what the radio said
+	if !w.nextKnown || seasonWeather[w.SeasonNow()][next] == 0 || next == w.weather {
+		next = pickWeather(w.SeasonNow(), w.weather, mobRNG)
+	}
+	w.setWeather(next, 3*HourTicks+mobRNG.Intn(4*HourTicks))
+	w.tuneRadios()
 }
 
 func (w *World) setWeather(k Weather, ticks int) {
-	w.weather = k
+	w.weather, w.nextKnown = k, false
 	w.weatherUntil = w.clock + uint64(ticks)
 	if k.wet() {
 		w.waterAllCrops()

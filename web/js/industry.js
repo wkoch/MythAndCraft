@@ -369,5 +369,6 @@
     Object.assign(Art.KNOW_ICON, NEW);
     for (const k of Object.keys(NEW)) ICONS[500 + Number(k)] = (c) => Art.book(c, '#7a3b34', NEW[k]);
 
+    Object.assign(Art.kit, { bricks, cog, plume, someone }); // for motors.js
     Object.assign(Art, { folkLook, factory, factoryTurns, rail, gasLamp, gasFlame, pump, pumpWorks, telegraph, ticking, home, clanHome, inside, locomotive, wagon, whistle, feed });
 })();

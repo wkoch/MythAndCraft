@@ -117,7 +117,7 @@ func TestEverythingCanBeLearnedAlone(t *testing.T) {
 			for _, in := range r.In {
 				ok = ok && have[in.Item]
 			}
-			station := r.At == ByHand || r.At == AtFire && have[ItemCampfire] || r.At == AtKiln && have[ItemKiln] || r.At == AtFurnace && have[ItemFurnace] || r.At == AtDesk && have[ItemScribeDesk] || r.At == AtMill && have[ItemMill] || r.At == AtPress && have[ItemPress]
+			station := r.At == ByHand || r.At == AtFire && have[ItemCampfire] || r.At == AtKiln && have[ItemKiln] || r.At == AtFurnace && have[ItemFurnace] || r.At == AtDesk && have[ItemScribeDesk] || r.At == AtMill && have[ItemMill] || r.At == AtPress && have[ItemPress] || r.At == AtFridge && have[ItemFridge] && have[ItemGenerator] && have[ItemGasoline]
 			if ok && station {
 				get(r.Out.Item)
 			}
@@ -145,6 +145,8 @@ func TestEverythingCanBeLearnedAlone(t *testing.T) {
 				return known[KnowBooks] && have[ItemScribeDesk] && have[ItemInk]
 			case didRide:
 				return have[ItemHorse]
+			case didFly:
+				return have[ItemBalloon]
 			}
 			for id := range have {
 				if key == got(id) || key == made(id) {
@@ -445,7 +447,7 @@ func TestHomeGrows(t *testing.T) {
 	if w.homeOf("ana").Level != 1 {
 		t.Fatal("grew without knowing how")
 	}
-	p.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace, KnowMansion}
+	p.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace, KnowMansion, KnowTower}
 	for l := 2; l < len(homeSpecs); l++ {
 		for _, c := range homeSpecs[l].Cost {
 			p.Inventory[c.Item] = c.Count
@@ -499,7 +501,7 @@ func TestNeighborsLeaveRoom(t *testing.T) {
 	tx, ty := away(w, p)
 	for i, r := range []*Player{p, q} {
 		r.X, r.Y = tileCenter(tx+11*i, ty+1)
-		r.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace, KnowMansion}
+		r.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace, KnowMansion, KnowTower}
 		r.Inventory[ItemTent] = 1
 		w.tryPlace(r, tx+11*i, ty, ItemTent)
 	}
@@ -605,7 +607,7 @@ func TestClanLearnsAndGrows(t *testing.T) {
 		}
 		w.tryTell(p, elder.ID, k.ID)
 	}
-	if w.clans[0].era != EraIndustry || here() != int(roles) || w.clans[1].era != EraStone {
+	if w.clans[0].era != EraMotors || here() != int(roles) || w.clans[1].era != EraStone {
 		t.Fatalf("era %d with %d people", w.clans[0].era, here())
 	}
 	if len(w.clans[0].Shelf) == 0 {
@@ -779,6 +781,7 @@ func TestRestore(t *testing.T) {
 	put(w2, "stall", "2,8", Stall{Owner: "ana"})
 	put(w2, "factory", "3,8", Factory{Owner: "ana", Make: 51, Fuel: 2, Left: 40})
 	put(w2, "post", "4,8", tilemap.TilePump)
+	put(w2, "generator", "5,8", Generator{Fuel: 77})
 	w2.Open()
 	h2 := w2.homeOf("ana")
 	if h2 == nil || h2.TX != tx || h2.zone == nil || *h2.zone != *h.zone || w2.nextHome != 101 {
@@ -786,10 +789,10 @@ func TestRestore(t *testing.T) {
 	}
 	if !slices.Contains(w2.clans[1].Known, KnowAxe) || w2.fires[[2]int{7, 8}].Fuel != 99 || w2.regrow[[2]int{9, 8}].Tile != tilemap.TileTree ||
 		w2.bundles[[2]int{1, 8}].Items[ItemStone] != 2 || w2.stalls[[2]int{2, 8}].Owner != "ana" ||
-		*w2.factories[[2]int{3, 8}] != (Factory{"ana", 51, 2, 40}) || w2.posts[[2]int{4, 8}] != tilemap.TilePump {
+		*w2.factories[[2]int{3, 8}] != (Factory{"ana", 51, 2, 40}) || w2.posts[[2]int{4, 8}] != tilemap.TilePump || w2.generators[[2]int{5, 8}].Fuel != 77 {
 		t.Fatal("something is missing")
 	}
-	if err := w2.Restore("home", "1", `{"Level":9}`); err == nil {
+	if err := w2.Restore("home", "1", `{"Level":99}`); err == nil {
 		t.Fatal("bad data accepted")
 	}
 

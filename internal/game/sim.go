@@ -63,7 +63,13 @@ type World struct {
 	fuses   map[[2]int]fuse // kegs about to go off
 
 	factories map[[2]int]*Factory
-	posts     map[[2]int]tilemap.Tile // gas lamps and pumps (industry.go)
+	posts     map[[2]int]tilemap.Tile // lamps, pumps, fridges and radios (industry.go, motors.go)
+
+	generators map[[2]int]*Generator
+
+	// What the weather will be next, once a radio has said it.
+	next      Weather
+	nextKnown bool
 
 	overview func() string
 }
@@ -93,6 +99,7 @@ func NewWorld(cfg Config) *World {
 		fuses:        make(map[[2]int]fuse),
 		factories:    make(map[[2]int]*Factory),
 		posts:        make(map[[2]int]tilemap.Tile),
+		generators:   make(map[[2]int]*Generator),
 	}
 	w.overview = sync.OnceValue(w.drawOverview)
 	w.setupClans()
@@ -139,6 +146,10 @@ func (w *World) Restore(kind, id, data string) error {
 		f := &Factory{}
 		w.factories[at] = f
 		return read(f)
+	case "generator":
+		g := &Generator{}
+		w.generators[at] = g
+		return read(g)
 	case "post":
 		var t tilemap.Tile
 		err := read(&t)
@@ -243,8 +254,10 @@ func (c joinCmd) apply(w *World) {
 					}
 				}
 			}
-			if p.Vehicle == VehicleNone && p.Inventory[ItemBalloon] > 0 {
-				p.Vehicle = VehicleBalloon
+			for _, v := range vehicleTypes {
+				if p.Vehicle == VehicleNone && v.Goes == OnAir && p.Inventory[v.Item] > 0 {
+					p.Vehicle = v.Type
+				}
 			}
 		}
 		if !p.aboard() {
@@ -309,6 +322,7 @@ func (w *World) tick() {
 	}
 	w.tickNeeds(dt)
 	if w.tickCount%factoryTicks == 0 {
+		w.tickPower()
 		w.tickFactories()
 		w.tickVaccines()
 	}
@@ -339,12 +353,18 @@ func (w *World) tick() {
 	}
 }
 
+const longestStep = 16.0 // pixels
+
 func (w *World) movePlayer(p *Player, dt float64) {
 	if p.Sleep != Awake || (p.Fishing != nil && p.Fishing.State == FishFight) {
 		return
 	}
-	if p.Vehicle == VehicleTrain {
+	switch p.Vehicle {
+	case VehicleTrain:
 		w.driveTrain(p, dt)
+		return
+	case VehiclePlane:
+		w.flyPlane(p, dt)
 		return
 	}
 	var dx, dy float64
@@ -368,11 +388,19 @@ func (w *World) movePlayer(p *Player, dt float64) {
 		dx /= math.Sqrt2
 		dy /= math.Sqrt2
 	}
-	step := p.EffectiveSpeed() * dt
-	x, y := tilemap.MoveIn(w.solidFor(p), p.X, p.Y, p.W, p.H, dx*step, dy*step)
+	step, x, y := w.speedOf(p)*dt, p.X, p.Y
+	// The fast ones go in short steps, not to end up inside or beyond what is in
+	// the way. The client does the same.
+	n := math.Ceil(step / longestStep)
+	for range int(n) {
+		x, y = tilemap.MoveIn(w.solidFor(p), x, y, p.W, p.H, dx*step/n, dy*step/n)
+	}
 	gone := dist(x, y, p.X, p.Y)
 	p.X, p.Y = x, y
 	w.travel(p, gone)
+	if p.Vehicle == VehicleTractor && gone > 0 {
+		w.plow(p)
+	}
 }
 
 // grantItemsCapped puts what fits of (item, count) in the bag and returns how
@@ -446,13 +474,20 @@ func (w *World) processMining(p *Player) {
 		return
 	}
 	p.MineDamage += mineDamageFor(p, tile)
+	var wide ToolSpec // of a power tool
 	for _, cat := range [...]ToolCategory{ToolPickaxe, ToolAxe} {
 		if item, spec := bestToolItem(p, cat); toolMatchesTile(cat, tile) && spec.MineMul > 0 {
+			if spec.Fuel != ItemNone {
+				wide = spec
+			}
 			w.wearTool(p, item)
 		}
 	}
 	if p.MineDamage >= tile.HP() {
 		w.breakTile(p, tx, ty, tile)
+		if wide.Fuel != ItemNone && regrowDays(tile) > 0 {
+			w.breakAround(p, tx, ty, wide.Category, wide.MineMul)
+		}
 		w.drain(p, EnergyBreak)
 		p.MineActive, p.MineDamage = false, 0
 	}
@@ -469,11 +504,17 @@ func (w *World) breakTile(p *Player, tx, ty int, tile tilemap.Tile) {
 		w.save("stall", spotKey(tx, ty), nil)
 	case tilemap.TileCampfire, tilemap.TileCampfireOut:
 		w.forgetFire(tx, ty)
-	case tilemap.TileFactory, tilemap.TileFactoryOn:
+	case tilemap.TileFactory, tilemap.TileFactoryOn, tilemap.TileDerrick:
 		w.spillContainer(tx, ty)
 		delete(w.factories, at)
 		w.save("factory", spotKey(tx, ty), nil)
-	case tilemap.TileGasLamp, tilemap.TilePump:
+	case tilemap.TileGenerator, tilemap.TileGeneratorOn:
+		delete(w.generators, at)
+		w.save("generator", spotKey(tx, ty), nil)
+	case tilemap.TileGasLamp, tilemap.TilePump, tilemap.TileBulb, tilemap.TileBulbOn, tilemap.TileRadio, tilemap.TileRadioOn, tilemap.TileFridge, tilemap.TileFridgeOn:
+		if w.posts[at] == tilemap.TileFridge {
+			w.spillContainer(tx, ty)
+		}
 		delete(w.posts, at)
 		w.save("post", spotKey(tx, ty), nil)
 	case tilemap.TileBookcase:
@@ -489,7 +530,11 @@ func (w *World) breakTile(p *Player, tx, ty int, tile tilemap.Tile) {
 	if days := regrowDays(tile); days > 0 && w.tmap.GeneratedAt(tx, ty) == tile {
 		w.growBack(tx, ty, tile, days)
 	}
-	w.put(tx, ty, w.tmap.GroundAt(tx, ty))
+	under := w.tmap.GroundAt(tx, ty)
+	if tile == tilemap.TileDerrick {
+		under = w.tmap.GeneratedAt(tx, ty)
+	}
+	w.put(tx, ty, under)
 	if tile == tilemap.TileRailBridge { // nobody is left standing in the water
 		for _, q := range w.players {
 			if !q.aboard() {
@@ -650,22 +695,42 @@ func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
 		w.sendSysMsg(p, "Entre com uma conta para ter uma estante.")
 		return
 	}
-	if t == tilemap.TileFactory && p.Name == "" {
-		w.sendSysMsg(p, "Entre com uma conta para ter uma fábrica.")
+	if (t == tilemap.TileFactory || t == tilemap.TileDerrick) && p.Name == "" {
+		w.sendSysMsg(p, "Entre com uma conta para ter uma fábrica ou um poço.")
+		return
+	}
+	if t == tilemap.TileDerrick && !w.onSeep(tx, ty) {
+		w.sendSysMsg(p, "O poço precisa ficar em cima de uma poça de petróleo. Há poças no pântano, na neve e na praia.")
+		return
+	}
+	if t == tilemap.TileAsphalt && w.indoors(cx, cy) {
 		return
 	}
 	p.take(item, 1)
 	w.sendInventory(p)
 	w.put(tx, ty, t)
 	switch t {
-	case tilemap.TileFactory:
+	case tilemap.TileFactory, tilemap.TileDerrick:
 		key := ContainerKey{tx, ty}
 		w.containers[key] = newContainer(nil)
 		w.recordContainer(key)
+		if t == tilemap.TileDerrick {
+			delete(w.regrow, [2]int{tx, ty}) // the oil is taken by the well now
+			w.save("grow", spotKey(tx, ty), nil)
+		}
 		f := &Factory{Owner: p.Name}
 		w.factories[[2]int{tx, ty}] = f
 		w.save("factory", spotKey(tx, ty), f)
-	case tilemap.TileGasLamp, tilemap.TilePump:
+	case tilemap.TileGenerator:
+		g := &Generator{}
+		w.generators[[2]int{tx, ty}] = g
+		w.save("generator", spotKey(tx, ty), g)
+	case tilemap.TileGasLamp, tilemap.TilePump, tilemap.TileBulb, tilemap.TileRadio, tilemap.TileFridge:
+		if t == tilemap.TileFridge {
+			key := ContainerKey{tx, ty}
+			w.containers[key] = newContainer(nil)
+			w.recordContainer(key)
+		}
 		w.posts[[2]int{tx, ty}] = t
 		w.save("post", spotKey(tx, ty), t)
 	case tilemap.TileChest, tilemap.TileStall:
@@ -770,8 +835,12 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 		w.sendStall(p, tx, ty)
 	case tilemap.TileBookcase:
 		w.sendShelf(p, tx, ty)
-	case tilemap.TileFactory, tilemap.TileFactoryOn:
+	case tilemap.TileFactory, tilemap.TileFactoryOn, tilemap.TileDerrick:
 		w.sendFactory(p, tx, ty)
+	case tilemap.TileGenerator, tilemap.TileGeneratorOn:
+		w.fillGenerator(p, tx, ty)
+	case tilemap.TileRadio, tilemap.TileRadioOn:
+		w.tryRadio(p, tx, ty)
 	case tilemap.TileTelegraph:
 		w.sendWire(p, tx, ty)
 	case tilemap.TileKeg:
@@ -785,14 +854,14 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 			w.put(tx, ty, tilemap.TileDoorClosed)
 		}
 	case tilemap.TileBed:
-		if !w.canEditTile(p, tx, ty) {
+		if !w.canEditTile(p, tx, ty) && !w.openBed(tx, ty) {
 			w.sendSysMsg(p, "Esta cama é de outra pessoa.")
 			return
 		}
 		w.trySleep(p, SleepBed, cx, cy)
-	case tilemap.TileChest:
+	case tilemap.TileChest, tilemap.TileFridge, tilemap.TileFridgeOn:
 		if !w.canEditTile(p, tx, ty) {
-			w.sendSysMsg(p, "Este baú não é seu.")
+			w.sendSysMsg(p, "Isto não é seu.")
 			return
 		}
 		w.sendChestState(p, tx, ty)
@@ -821,7 +890,7 @@ func (w *World) sendTick(p *Player) {
 	msg := proto.Tick{
 		T: proto.TypeTick, Seq: p.LastSeq, X: p.X, Y: p.Y,
 		HP: p.HP, MaxHP: p.MaxHP(), Sleep: uint8(p.Sleep), AttackDmg: p.AttackDamage(),
-		Chill: p.Chill, Speed: p.EffectiveSpeed(), Vehicle: uint8(p.Vehicle),
+		Chill: p.Chill, Speed: w.speedOf(p), Vehicle: uint8(p.Vehicle),
 		Wear: w.wear(p), Brave: w.brave(p), Plays: w.playing(p), Torch: w.torch(p), Bag: p.bagCap(), TimeOfDay: w.TimeOfDay(),
 		Others: w.visibleOthers(p), Mobs: w.visibleMobs(p), Animals: w.visibleAnimals(p),
 		NPCs: w.npcsFor(p), GroundItems: w.visibleGroundItems(p), Projectiles: w.visibleProjectiles(p),

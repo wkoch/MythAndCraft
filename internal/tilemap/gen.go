@@ -62,17 +62,17 @@ type biomeSpec struct {
 
 var biomeSpecs = [...]biomeSpec{
 	BiomePlains: {TileGrass, []scatter{{TileTree, 60}, {TileTallGrass, 15}, {TilePebbles, 75}, {TileTwigs, 60}, {TileBush, 110},
-		{TileWildGrain, 100}, {TileHerb, 170}, {TileFlint, 220}, {TileRock, 220}}},
+		{TileWildGrain, 100}, {TileHerb, 170}, {TileFlint, 220}, {TileRock, 220}, {TileOilSeep, 3000}}},
 	BiomeForest: {TileGrass, []scatter{{TileTree, 8}, {TileTwigs, 28}, {TileTallGrass, 40}, {TileBush, 60}, {TileMushroom, 90},
 		{TileHerb, 80}, {TilePebbles, 110}, {TileRock, 120}}},
 	BiomeQuarry: {TileStone, []scatter{{TileRock, 11}, {TileCopperOre, 70}, {TileTinOre, 140}, {TileCoal, 120}, {TilePebbles, 20},
 		{TileFlint, 40}, {TileTree, 200}, {TileTallGrass, 60}, {TileSaltpeter, 90}}},
 	BiomeMountain: {TileCave, []scatter{{TileRock, 7}, {TileIronOre, 60}, {TileCoal, 60}, {TileTinOre, 90}, {TileCopperOre, 140},
 		{TileGoldOre, 420}, {TileAmethyst, 700}, {TilePebbles, 25}, {TileFlint, 60}, {TileSulfur, 80}, {TileSaltpeter, 160}}},
-	BiomeSnow:        {TileSnow, []scatter{{TileTree, 18}, {TileTwigs, 60}, {TileRock, 80}, {TilePebbles, 110}, {TileBush, 260}}},
-	BiomeSwamp:       {TileSwamp, []scatter{{TileTree, 16}, {TileClay, 40}, {TileTallGrass, 24}, {TileHerb, 55}, {TileMushroom, 80}, {TileTwigs, 70}, {TileRock, 160}}},
+	BiomeSnow:        {TileSnow, []scatter{{TileTree, 18}, {TileTwigs, 60}, {TileRock, 80}, {TilePebbles, 110}, {TileBush, 260}, {TileOilSeep, 450}}},
+	BiomeSwamp:       {TileSwamp, []scatter{{TileTree, 16}, {TileClay, 40}, {TileTallGrass, 24}, {TileHerb, 55}, {TileMushroom, 80}, {TileTwigs, 70}, {TileRock, 160}, {TileOilSeep, 180}}},
 	BiomeGreatForest: {TileGrass, []scatter{{TileTree, 5}, {TileMushroom, 45}, {TileHerb, 45}, {TileTwigs, 24}, {TileBush, 70}, {TileTallGrass, 40}}},
-	BiomeBeach:       {TileSand, []scatter{{TileClay, 16}, {TilePebbles, 45}, {TileTwigs, 70}, {TileRock, 200}}},
+	BiomeBeach:       {TileSand, []scatter{{TileClay, 16}, {TilePebbles, 45}, {TileTwigs, 70}, {TileRock, 200}, {TileOilSeep, 400}}},
 	BiomeIce:         {TileIce, []scatter{{TileRock, 45}, {TileSnow, 5}}},
 	BiomeSea:         {TileWater, nil},
 }

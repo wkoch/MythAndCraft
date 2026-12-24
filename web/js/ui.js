@@ -25,6 +25,7 @@ window.UI = (() => {
         157: 'Prensa', 158: 'Areia', 159: 'Vidro', 160: 'Enxofre', 161: 'Salitre', 162: 'Pólvora', 163: 'Mosquete', 164: 'Cartucho', 165: 'Barril de pólvora', 166: 'Fogos de artifício',
         167: 'Luneta', 168: 'Estojo de cirurgia', 169: 'Estante de livros', 170: 'Carruagem', 171: 'Balão', 172: 'Macarrão', 173: 'Bolo de festa', 174: 'Rabeca',
         175: 'Máquina a vapor', 176: 'Fábrica', 177: 'Trilho', 178: 'Locomotiva', 179: 'Navio a vapor', 180: 'Rifle', 181: 'Comida em lata', 182: 'Vacina', 183: 'Adubo', 184: 'Bicicleta', 185: 'Poste de gás', 186: 'Bomba d\'água', 187: 'Telégrafo',
+        188: 'Petróleo', 189: 'Poço de petróleo', 190: 'Gasolina', 191: 'Motor a gasolina', 192: 'Automóvel', 193: 'Asfalto', 194: 'Trator', 195: 'Avião', 196: 'Gerador', 197: 'Luz elétrica', 198: 'Geladeira', 199: 'Sorvete', 200: 'Rádio', 201: 'Motosserra', 202: 'Britadeira', 203: 'Metralhadora', 204: 'Antibiótico',
     };
     const ITEM_INFO = {
         1: 'Vem das árvores, com um machado. Alimenta bem uma fogueira.', 2: 'Há pedrinhas soltas pelo chão. As rochas grandes pedem uma picareta.', 3: 'Barro queimado. Faz paredes firmes.',
@@ -59,10 +60,14 @@ window.UI = (() => {
         178: 'Perto dos trilhos, aperte M. Leva seis amigos e muita carga, e as feras fogem dela. Gasta carvão no caminho.', 179: 'Perto da água, aperte M. O mais rápido do mar, com até oito amigos. Gasta carvão no caminho.', 180: 'Com cartuchos na bolsa. Um pouco mais fraco que o mosquete, mas atira três vezes mais depressa.',
         181: 'Não estraga nunca. Dá muita energia.', 182: 'Uma dose por pessoa, para todos em volta. Por sete dias, a energia máxima fica 40 pontos maior. Só quem estudou a vacina sabe aplicar.', 183: 'Pegue na barra e use numa planta regada: na hora ela cresce um quarto do caminho até a colheita.',
         184: 'Monte e desmonte com M. O mais rápido por terra, fora dos trilhos.', 185: 'Coloque no chão. Clareia para sempre e as feras não entram na luz, mas não aquece.', 186: 'Coloque no meio da horta. Rega sozinha tudo o que estiver a até cinco passos.', 187: 'Coloque no chão. Dá para trocar, aprender e ensinar com os dois clãs sem sair do lugar.',
+        188: 'De poças pretas no pântano, na neve e na praia. Vira gasolina e asfalto.', 189: 'Coloque em cima de uma poça de petróleo. Trabalha sozinho e guarda o que tira. Só você abre o seu.', 190: 'Para carro, trator, avião, gerador e ferramentas a motor. Basta estar na bolsa.', 191: 'O coração de tudo o que anda com gasolina.',
+        192: 'Longe da água, aperte M. Leva três amigos e bastante carga. No asfalto corre muito mais. Gasta gasolina no caminho.', 193: 'Coloque em fila no chão. Todo mundo anda mais depressa em cima dele, e os carros mais ainda.', 194: 'Suba com M e passe pela horta: colhe, semeia o que houver na bolsa e rega três fileiras de uma vez.', 195: 'B decola e pousa, com oito passos livres em linha reta. Leva três amigos e passa por cima de tudo. Gasta gasolina no caminho.',
+        196: 'Coloque no chão e ponha gasolina. Dá energia para tudo o que estiver a até quatorze passos.', 197: 'Coloque perto de um gerador ligado. Clareia longe, e as feras não entram na luz.', 198: 'Coloque no chão. Guarda muita coisa. Ligada na energia, dá para fazer sorvete perto dela.', 199: 'Geladinho. Dá muita energia.', 200: 'Coloque perto de um gerador e ligue com E. A música descansa quem está em volta, e ele avisa como vai ficar o tempo.',
+        201: 'Derruba a árvore e as que estiverem encostadas nela. Usa gasolina em vez de gastar.', 202: 'Quebra a rocha e as que estiverem encostadas nela. Usa gasolina em vez de gastar.', 203: 'Com cartuchos na bolsa. Sete tiros por segundo, para quem tem muita munição.', 204: 'Cura tudo. E, na próxima vez que a sua energia acabar, você se levanta ali mesmo com metade dela.',
     };
     const COIN = 142; // weighs nothing
-    const GADGETS = { 166: 'Soltar', 167: 'Olhar longe', 168: 'Cuidar de todos', 174: 'Tocar', 182: 'Vacinar' }; // used, but not eaten
-    const RIDES = new Set([24, 110, 111, 145, 146, 170, 171, 178, 179, 184]); // what M gets on
+    const GADGETS = { 166: 'Soltar', 167: 'Olhar longe', 168: 'Cuidar de todos', 174: 'Tocar', 182: 'Vacinar', 204: 'Tomar' }; // used, but not eaten
+    const RIDES = new Set([24, 110, 111, 145, 146, 170, 171, 178, 179, 184, 192, 194, 195]); // what M gets on
     const FOLK = { 1: ['anões', 'tengu'], 2: ['elfos', 'kitsune'] };
     const folkName = (p) => FOLK[p.kind][p.side];
     let S = null; // last state from main.js
@@ -104,9 +109,9 @@ window.UI = (() => {
         ]],
         ['Atalhos', [
             ['H', 'comer algo ou usar um emplastro'],
-            ['M', 'montar, embarcar e descer. Perto do navio, do trem, da carruagem ou do balão de alguém, sobe junto. Para escolher outro, abra a bolsa e clique em Usar este'],
-            ['B', 'subir no balão e pousar'],
-            ['F', 'usar de novo o último objeto usado: fogos, luneta, estojo, vacina ou rabeca'],
+            ['M', 'montar, embarcar e descer. Perto do navio, do trem, do carro, do avião ou do balão de alguém, sobe junto. Para escolher outro, abra a bolsa e clique em Usar este'],
+            ['B', 'subir no avião ou no balão, e pousar'],
+            ['F', 'usar de novo o último objeto usado: fogos, luneta, estojo, vacina, antibiótico ou rabeca'],
             ['Z', 'dormir onde estiver, à noite'],
             ['Esc', 'fecha a janela aberta ou abre o menu. No menu você fica transparente: nada vê nem machuca você'],
         ]],
@@ -135,7 +140,7 @@ window.UI = (() => {
         ]],
         ['Casa', [
             ['Tenda', 'coloque no chão fora do acampamento: vira sua casa, e o terreno em volta fica seu'],
-            ['Porta', 'E ou clique nela para melhorar a casa: tenda, cabana, casa, casa grande, casa de pedra, castelo, palácio e mansão. O material pode estar na bolsa ou no baú da casa'],
+            ['Porta', 'E ou clique nela para melhorar a casa: tenda, cabana, casa, casa grande, casa de pedra, castelo, palácio, mansão e prédio. O material pode estar na bolsa ou no baú da casa'],
             ['Mudar de lugar', 'na mesma janela dá para desmontar e levar a tenda'],
             ['Baú', 'a partir da cabana, só você abre o seu'],
         ]],
@@ -167,6 +172,16 @@ window.UI = (() => {
             ['Trem com o mouse', 'clique em qualquer ponto: ele vai até o trilho mais perto dali'],
             ['Tirar trilhos', 'segure espaço em cima deles, ou segure o botão do mouse parado sobre um'],
             ['Telégrafo', 'fala com os dois clãs de onde você estiver'],
+        ]],
+        ['Petróleo, motores e energia', [
+            ['Petróleo', 'junte à mão nas poças pretas do pântano, da neve e da praia, ou ponha um poço em cima de uma delas'],
+            ['Gasolina', 'faça na fornalha e leve na bolsa: carro, trator, avião e ferramentas a motor usam sozinhos'],
+            ['Avião', 'B decola e pousa, com oito passos livres em linha reta. Segure uma direção para virar; ele nunca para no ar'],
+            ['Avião com o mouse', 'clique para onde quer ir, ou segure o botão para ele seguir o cursor'],
+            ['Trator', 'ande com ele pela sua horta: colhe, semeia e rega sem gastar a sua energia'],
+            ['Gerador', 'E ou clique põe gasolina. Luz, geladeira, rádio e fábricas a até quatorze passos passam a funcionar com ele'],
+            ['Fábrica com energia', 'dispensa o carvão e trabalha duas vezes mais depressa'],
+            ['Prédio', 'qualquer pessoa pode dormir na cama de um prédio. O baú continua só do dono'],
         ]],
         ['Janelas', [
             ['I ou Tab', 'bolsa'], ['C', 'criar'], ['K', 'saberes'], ['N', 'mapa'], ['L', 'plantas'],
@@ -478,7 +493,7 @@ window.UI = (() => {
     }
 
     // --- Making things ---
-    const PLACE = ['Com as mãos', 'Perto do fogo', 'No forno de barro', 'Na fornalha', 'Na mesa de escrita', 'No moinho', 'Na prensa'];
+    const PLACE = ['Com as mãos', 'Perto do fogo', 'No forno de barro', 'Na fornalha', 'Na mesa de escrita', 'No moinho', 'Na prensa', 'Com uma geladeira ligada'];
     function craftTab() {
         const near = S.stations(), kids = [];
         nearNow = [...near].sort().join();
@@ -751,14 +766,14 @@ window.UI = (() => {
             const pic = el('canvas', 'homepic'); pic.width = 720; pic.height = 420;
             const c = pic.getContext('2d'); c.lineCap = c.lineJoin = 'round';
             c.fillStyle = '#8fa86a'; c.fillRect(0, 0, 720, 420);
-            const SIZE = [[3, 3], [5, 5], [7, 6], [9, 7], [9, 8], [11, 10], [11, 10], [11, 10]], show = (lv, x, k, alpha) => { c.save(); c.globalAlpha = alpha; c.translate(x, 390); c.scale(k, k); Art.home(c, lv, SIZE[lv - 1][0], SIZE[lv - 1][1], 1, side, false); c.restore(); };
+            const SIZE = [[3, 3], [5, 5], [7, 6], [9, 7], [9, 8], [11, 10], [11, 10], [11, 10], [11, 10]], show = (lv, x, k, alpha) => { c.save(); c.globalAlpha = alpha; c.translate(x, 390); c.scale(k, k); Art.home(c, lv, SIZE[lv - 1][0], SIZE[lv - 1][1], 1, side, false); c.restore(); };
             const k = m.level + (m.next ? 1 : 0) > 7 ? 0.82 : m.level + (m.next ? 1 : 0) > 5 ? 0.86 : m.next && m.level > 3 ? 1 : 1.2; // the big ones have to fit
             if (m.next) { show(m.level, 175, k, 1); show(m.level + 1, 510, k, 0.55); } else show(m.level, 360, k * 1.05, 1);
             const grow = m.next ? [el('h3', '', ['Próximo passo: ' + m.next]), el('div', 'needs wide', m.cost.map((i) => counted(i, own(i)))), ...(m.chest ? [el('p', 'chint', ['Vale o que está na bolsa e no baú da casa.'])] : []),
                 ...(lack ? [el('p', 'lack', ['Antes você precisa aprender: ' + knowName(m.know)])] : [])] : [el('p', '', ['Não há casa maior que esta, por enquanto.'])];
             const up = button('main big', ['Construir'], () => on.ask('grow_home')); up.disabled = !ready;
             const leave = button('main quit', [sure ? 'Desmontar mesmo' : 'Desmontar'], () => { if (sure) { on.ask('leave_home'); closePopup(); } else { sure = true; popup.render(); } });
-            return [head((/^(castelo|palácio)/.test(m.name) ? 'Seu ' : 'Sua ') + m.name), pic, ...grow, el('div', 'foot', [...(m.next ? [up] : []), leave]),
+            return [head((/^(castelo|palácio|prédio)/.test(m.name) ? 'Seu ' : 'Sua ') + m.name), pic, ...grow, el('div', 'foot', [...(m.next ? [up] : []), leave]),
                 el('p', 'chint', [sure ? 'A tenda volta para a bolsa. O que estava no baú e metade do material ficam no chão.' : 'Desmontar serve para morar em outro lugar.'])];
         });
     }
@@ -777,7 +792,7 @@ window.UI = (() => {
         if (popup && (popup.kind === 'stall' || popup.kind === 'factory') && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data.stock = m; popup.render(); return true; }
         if (popup && popup.kind === 'chest' && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data = m; popup.render(); return true; }
         if (m.update) return false;
-        openPopup('chest', 'cpanel', m, (m) => [head('Baú'), ...store(m)]);
+        openPopup('chest', 'cpanel', m, (m) => [head(m.cold ? 'Geladeira' : 'Baú'), ...store(m)]);
         return false;
     }
 
@@ -810,10 +825,11 @@ window.UI = (() => {
         if (same) { m.stock = popup.data.stock; popup.data = m; popup.render(); return true; }
         if (m.update) return false;
         openPopup('factory', 'cpanel factory', m, (m) => {
+            if (m.well) return [head('Seu poço de petróleo'), el('p', 'doing on', ['Tira um petróleo a cada ' + m.batch + ' segundos, mesmo sem você, até juntar 60.']), ...(m.stock ? store(m.stock) : [])];
             const list = W.recipes.filter((r) => r.factory && S.know.known.has(r.know)), now = list.find((r) => r.id === m.make);
             const inside = (id) => ((((m.stock || {}).items || []).find((i) => i.id === id)) || { count: 0 }).count;
             const lack = now && now.in.find((i) => inside(i.item) < i.count);
-            const says = !now ? 'Escolha o que ela vai fazer.' : m.on ? 'Trabalhando: uma leva a cada ' + m.batch + ' segundos.' : lack ? 'Parada: falta ' + itemName(lack.item).toLowerCase() + '.' : !m.fuel && !inside(43) ? 'Parada: falta carvão.' : m.stock ? 'Começando… se não andar, tire alguma coisa: pode estar cheia.' : '';
+            const says = !now ? 'Escolha o que ela vai fazer.' : m.on ? 'Trabalhando' + (m.power ? ' com eletricidade, sem carvão' : '') + ': uma leva a cada ' + m.batch + ' segundos.' : lack ? 'Parada: falta ' + itemName(lack.item).toLowerCase() + '.' : !m.power && !m.fuel && !inside(43) ? 'Parada: falta carvão.' : m.stock ? 'Começando… se não andar, tire alguma coisa: pode estar cheia.' : '';
             const pick = (r) => {
                 const b = button('make' + (r.id === m.make ? ' on' : ''), [itemIcon(r.out.item), el('span', '', [itemName(r.out.item) + ' ×' + r.out.count * m.times]), el('small', '', [r.in.map((i) => i.count + ' ' + itemName(i.item).toLowerCase()).join(', ')])], () => on.ask('factory_set', { tx: m.tx, ty: m.ty, n: r.id === m.make ? 0 : r.id }));
                 b.setAttribute('aria-pressed', String(r.id === m.make));

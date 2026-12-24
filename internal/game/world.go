@@ -200,8 +200,16 @@ func (w *World) wearTool(p *Player, item ItemID) {
 	if p.ToolWear[item] < spec.Durability {
 		return
 	}
-	// Tool breaks: consume one, reset wear, tell the player.
 	p.ToolWear[item] = 0
+	if spec.Fuel != ItemNone {
+		p.take(spec.Fuel, 1)
+		w.sendInventory(p)
+		if p.Inventory[spec.Fuel] == 0 {
+			w.sendSysMsg(p, "A gasolina acabou. A ferramenta parou.")
+		}
+		return
+	}
+	// Tool breaks: consume one, tell the player.
 	p.Inventory[item]--
 	if p.Inventory[item] <= 0 {
 		delete(p.Inventory, item)

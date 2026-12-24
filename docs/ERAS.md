@@ -66,9 +66,14 @@ Não há pontos para distribuir.
 | 4. Reinos | vikings e samurais, ninjas, castelos, moinhos, moeda, navios | casa de pedra, castelo | jogável |
 | 5. Impressão | imprensa, pólvora, mosquete, lentes, cirurgia, bibliotecas, carruagem, balão | palácio | jogável |
 | 6. Indústria | vapor, trem, fábricas, telégrafo, rifle, vacina, adubo, luz de gás, bicicleta, navio a vapor | mansão | jogável |
-| 7. Motores | petróleo, eletricidade, carros, aviões, antibióticos | prédio | planejada |
-| 8. Informação | computadores, internet, robôs, satélites | casa moderna | planejada |
-| 9. Espaço | foguetes, estação, outros mundos | base espacial | planejada |
+| 7. Motores | petróleo, eletricidade, carros, asfalto, trator, aviões, geladeira, rádio, ferramentas a motor, metralhadora, antibiótico | prédio | jogável |
+| 8. Informação | computadores, internet, foguetes de carga pequena, satélites, robôs simples | casa moderna | planejada |
+| 9. Inteligência | IA, robôs inteligentes, automação que decide sozinha | casa inteligente | planejada |
+| 10. Espaço | foguetes tripulados, estação, outros mundos | base espacial | planejada |
+
+Os foguetes chegam em dois passos: na era 8 levam só carga pequena, o bastante
+para pôr satélites em órbita; levar gente fica para a era 10. Os robôs também: na
+8 repetem o que alguém programou, na 9 entendem o que precisa ser feito.
 
 Os outros povos aparecem na era 4, quando há armas e barcos para chegar até eles:
 anões e tengu, nas montanhas, vendem o livro da forja; elfos e kitsune, nas

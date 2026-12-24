@@ -99,6 +99,21 @@ const (
 	KnowTelegraph  KnowID = 111
 	KnowMansion    KnowID = 112
 	KnowIrrigation KnowID = 113
+
+	KnowOil         KnowID = 120
+	KnowRefining    KnowID = 121
+	KnowCombustion  KnowID = 122
+	KnowCar         KnowID = 123
+	KnowAsphalt     KnowID = 124
+	KnowTractor     KnowID = 125
+	KnowPlane       KnowID = 126
+	KnowElectricity KnowID = 127
+	KnowFridge      KnowID = 128
+	KnowRadio       KnowID = 129
+	KnowPowerTools  KnowID = 130
+	KnowMachineGun  KnowID = 131
+	KnowAntibiotic  KnowID = 132
+	KnowTower       KnowID = 133
 )
 
 // Eras. Stable on the wire.
@@ -109,9 +124,10 @@ const (
 	EraKingdoms = 4
 	EraPrint    = 5
 	EraIndustry = 6
+	EraMotors   = 7
 )
 
-var eraNames = [...]string{"", "Idade da Pedra", "Idade dos Campos", "Idade dos Metais", "Idade dos Reinos", "Idade da Impressão", "Idade da Indústria"}
+var eraNames = [...]string{"", "Idade da Pedra", "Idade dos Campos", "Idade dos Metais", "Idade dos Reinos", "Idade da Impressão", "Idade da Indústria", "Idade dos Motores"}
 
 // Things done, for practice. Items use got and made.
 const (
@@ -126,6 +142,7 @@ const (
 	didBeast   = "beast" // beat one that attacks people
 	didWrite   = "write" // wrote a book
 	didRide    = "ride"  // tiles crossed on a mount
+	didFly     = "fly"   // tiles crossed in the air
 )
 
 func got(id ItemID) string  { return fmt.Sprint("g", id) }
@@ -306,6 +323,35 @@ var knowledge = []Knowledge{
 		[]Practice{{made(ItemMedKit), 4, "Fazer estojos de cirurgia"}, {got(ItemMilk), 16, "Tirar leite"}}},
 	{KnowMansion, EraIndustry, "Mansão", true, "Tijolo, vidro e uma caldeira que aquece todos os quartos.", []KnowID{KnowPalace, KnowSteam},
 		[]Practice{{made(ItemBrick), 160, "Queimar tijolos"}, {made(ItemEngine), 3, "Fazer máquinas a vapor"}}},
+
+	{KnowOil, EraMotors, "Petróleo", false, "Aquela poça preta que não seca serve para muita coisa. Permite fazer um poço que tira petróleo sozinho.", []KnowID{KnowFoundry, KnowSteam},
+		[]Practice{{got(ItemOil), 10, "Juntar petróleo em poças no pântano, na neve ou na praia"}, {made(ItemEngine), 4, "Fazer máquinas a vapor"}}},
+	{KnowRefining, EraMotors, "Gasolina", true, "Aquecido com cuidado, o petróleo solta um líquido claro que pega fogo num instante.", []KnowID{KnowOil, KnowGlass},
+		[]Practice{{got(ItemOil), 40, "Conseguir petróleo"}, {made(ItemGlass), 60, "Fazer vidro"}}},
+	{KnowAsphalt, EraMotors, "Asfalto", false, "Petróleo grosso e pedra moída viram um chão liso. Todo mundo anda mais depressa nele.", []KnowID{KnowOil, KnowMasonry},
+		[]Practice{{got(ItemOil), 30, "Conseguir petróleo"}, {got(ItemStone), 300, "Juntar pedras"}}},
+	{KnowCombustion, EraMotors, "Motor a gasolina", true, "Pequenas explosões, uma atrás da outra, giram um eixo. Pequeno, leve e muito forte.", []KnowID{KnowRefining, KnowSteam},
+		[]Practice{{made(ItemGasoline), 12, "Fazer gasolina"}, {made(ItemSteelBar), 60, "Fundir aço"}}},
+	{KnowPowerTools, EraMotors, "Ferramentas a motor", false, "A motosserra e a britadeira levam de uma vez tudo o que estiver encostado.", []KnowID{KnowCombustion},
+		[]Practice{{made(ItemMotor), 1, "Fazer motores a gasolina"}, {got(ItemWood), 400, "Cortar madeira"}}},
+	{KnowCar, EraMotors, "Automóvel", true, "Quatro rodas, um motor e lugar para três amigos. No asfalto, ninguém alcança.", []KnowID{KnowCombustion, KnowCarriage, KnowBicycle},
+		[]Practice{{made(ItemMotor), 2, "Fazer motores a gasolina"}, {didRide, 3400, "Cavalgar, pedalar ou andar de trem"}}},
+	{KnowTractor, EraMotors, "Trator", false, "Passe com ele pela horta: colhe, semeia e rega três fileiras de uma vez.", []KnowID{KnowCombustion, KnowFertilizer},
+		[]Practice{{made(ItemMotor), 1, "Fazer motores a gasolina"}, {didHarvest, 260, "Colher o que plantou"}}},
+	{KnowPlane, EraMotors, "Avião", true, "Asas, hélices e coragem. O outro lado do mundo fica a menos de um minuto.", []KnowID{KnowCombustion, KnowBalloon},
+		[]Practice{{made(ItemMotor), 3, "Fazer motores a gasolina"}, {didFly, 400, "Voar de balão"}}},
+	{KnowElectricity, EraMotors, "Eletricidade", true, "Um ímã girando dentro de fios de cobre. Permite fazer geradores e luz elétrica, e as fábricas por perto trabalham em dobro, sem carvão.", []KnowID{KnowCombustion, KnowTelegraph},
+		[]Practice{{made(ItemMotor), 2, "Fazer motores a gasolina"}, {made(ItemCopperBar), 80, "Fundir cobre"}}},
+	{KnowFridge, EraMotors, "Geladeira", false, "Frio guardado numa caixa. Cabe muita coisa dentro, e perto dela dá para fazer sorvete.", []KnowID{KnowElectricity, KnowCanning},
+		[]Practice{{made(ItemBulb), 4, "Fazer luzes elétricas"}, {got(ItemMilk), 30, "Tirar leite"}}},
+	{KnowRadio, EraMotors, "Rádio", true, "Música para todos em volta, e uma voz que conta como vai ficar o tempo.", []KnowID{KnowElectricity, KnowMusic},
+		[]Practice{{made(ItemBulb), 6, "Fazer luzes elétricas"}, {made(ItemCopperBar), 100, "Fundir cobre"}}},
+	{KnowMachineGun, EraMotors, "Metralhadora", true, "Um cartucho empurra o outro. Nenhuma fera chega perto, enquanto houver munição.", []KnowID{KnowRifle, KnowFactory},
+		[]Practice{{made(ItemCartridge), 180, "Fazer cartuchos"}, {didBeast, 80, "Vencer feras"}}},
+	{KnowAntibiotic, EraMotors, "Antibiótico", true, "Um mofo que mata a doença sem matar o doente. Quem toma não cai na primeira vez em que a energia acaba.", []KnowID{KnowVaccine},
+		[]Practice{{made(ItemVaccine), 12, "Fazer vacinas"}, {got(ItemMushroom), 40, "Juntar cogumelos"}}},
+	{KnowTower, EraMotors, "Prédio", true, "Aço dentro do concreto, e um elevador. Tem quarto para as visitas: qualquer amigo pode dormir nele.", []KnowID{KnowMansion, KnowElectricity},
+		[]Practice{{made(ItemSteelBar), 120, "Fundir aço"}, {made(ItemGlass), 120, "Fazer vidro"}}},
 }
 
 var knowByID = func() map[KnowID]*Knowledge {

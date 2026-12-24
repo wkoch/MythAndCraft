@@ -108,8 +108,8 @@ func (w *World) torch(p *Player) bool {
 }
 
 // lit reports whether a point is where beasts don't go: by a fire or under a
-// gas lamp.
-func (w *World) lit(x, y float64) bool { return w.byFire(x, y) || w.byGasLamp(x, y) }
+// gas or electric lamp.
+func (w *World) lit(x, y float64) bool { return w.byFire(x, y) || w.byGasLamp(x, y) || w.byBulb(x, y) }
 
 // byFire reports whether a point is in the light of a fire.
 func (w *World) byFire(x, y float64) bool {

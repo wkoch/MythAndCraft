@@ -196,6 +196,11 @@ func (w *World) tryUseTool(p *Player, item ItemID, now time.Time) bool {
 			p.PlayUntil = w.clock + songTicks
 		}
 		return true
+	case ItemAntibiotic:
+		if !w.takeAntibiotic(p) {
+			return true
+		}
+		p.take(item, 1)
 	case ItemVaccine:
 		if !w.vaccinate(p) {
 			return true
@@ -279,23 +284,26 @@ const (
 	songPerDay = 45 // energy a person gets from music in one day
 )
 
-// tickMusic cheers up whoever is around someone playing. Runs every 40 ticks.
+// tickMusic cheers up whoever is around someone playing or a radio. Runs every
+// 40 ticks.
 func (w *World) tickMusic() {
-	for _, p := range w.players {
-		if p.PlayUntil <= w.clock {
+	for _, q := range w.players {
+		if q.HP <= 0 || q.Away {
 			continue
 		}
-		for _, q := range w.players {
-			if q.HP <= 0 || q.Away || !near(p.X, p.Y, q.X, q.Y, songReach) {
-				continue
-			}
-			if q.CheerDay != w.Day() {
-				q.CheerDay, q.Cheer = w.Day(), 0
-			}
-			if q.Cheer < songPerDay && q.HP < q.MaxHP() {
-				q.Cheer += songGives
-				q.HP = min(q.MaxHP(), q.HP+songGives)
-			}
+		hears := w.byRadio(q)
+		for _, p := range w.players {
+			hears = hears || p.PlayUntil > w.clock && near(p.X, p.Y, q.X, q.Y, songReach)
+		}
+		if !hears {
+			continue
+		}
+		if q.CheerDay != w.Day() {
+			q.CheerDay, q.Cheer = w.Day(), 0
+		}
+		if q.Cheer < songPerDay && q.HP < q.MaxHP() {
+			q.Cheer += songGives
+			q.HP = min(q.MaxHP(), q.HP+songGives)
 		}
 	}
 }

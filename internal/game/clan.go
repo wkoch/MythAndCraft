@@ -38,6 +38,8 @@ const (
 	RoleInventor
 	RoleEngineer
 	RoleForeman
+	RoleMechanic
+	RolePilot
 	roles
 )
 
@@ -112,6 +114,12 @@ var roleSpecs = [roles]roleSpec{
 	{"Toca a fábrica", EraIndustry, [2]int{-15, 6}, [2]string{"Ingrid", "Tomoe"}, [2][]string{
 		{"Máquina boa é a que você esquece que está ligada. Até faltar carvão.", "Compro o que você tiver de sobra. A fábrica nunca enche a barriga.", "Lata não é bonita, mas espera por você o inverno inteiro."},
 		{"Máquina boa é a que você esquece que está ligada. Até faltar carvão.", "Compro o que você tiver de sobra. A fábrica nunca enche a barriga.", "Fio de seda, fio de algodão, fio de cobre. No fim é tudo fio."}}},
+	{"Conserta motores", EraMotors, [2]int{10, -10}, [2]string{"Bjarne", "Daiki"}, [2][]string{
+		{"Escute. Ouviu? É o motor dizendo que quer óleo.", "Procure poças pretas no pântano, na neve ou na praia. O poço faz o resto.", "No asfalto o carro voa. Bom, quase. Quem voa mesmo mora do outro lado da aldeia."},
+		{"Escute. Ouviu? É o motor dizendo que quer óleo.", "Procure poças pretas no pântano, na neve ou na praia. O poço faz o resto.", "Um bom motor é como um bom chá: esquente devagar."}}},
+	{"Voa pelo mundo", EraMotors, [2]int{-15, -10}, [2]string{"Freya", "Sora"}, [2][]string{
+		{"Lá de cima não existe Oeste nem Leste. Só um mar no meio.", "Oito passos livres em linha reta: é tudo de que um avião precisa.", "Leve gasolina para a volta. Falo por experiência."},
+		{"Meu nome quer dizer céu. Não tive muita escolha.", "Oito passos livres em linha reta: é tudo de que um avião precisa.", "Leve gasolina para a volta. Falo por experiência."}}},
 }
 
 // swap is a trade the clan always accepts.
@@ -232,6 +240,20 @@ var swaps = [roles][]swap{
 		{coins(5), ItemCount{ItemCanned, 1}, EraIndustry},
 		{coins(9), ItemCount{ItemCloth, 4}, EraIndustry},
 		{coins(4), ItemCount{ItemSheet, 10}, EraIndustry},
+	},
+	RoleMechanic: {
+		{ItemCount{ItemGasoline, 6}, coins(12), EraMotors},
+		{ItemCount{ItemMotor, 1}, coins(95), EraMotors},
+		{ItemCount{ItemAsphalt, 10}, coins(12), EraMotors},
+		{coins(5), ItemCount{ItemOil, 3}, EraMotors},
+		{coins(6), ItemCount{ItemCopperBar, 3}, EraMotors},
+	},
+	RolePilot: {
+		{ItemCount{ItemAntibiotic, 1}, coins(45), EraMotors},
+		{ItemCount{ItemIceCream, 1}, coins(16), EraMotors},
+		{ItemCount{ItemBulb, 1}, coins(20), EraMotors},
+		{coins(6), ItemCount{ItemIceCream, 1}, EraMotors},
+		{coins(10), ItemCount{ItemAmethyst, 1}, EraMotors},
 	},
 }
 
@@ -387,7 +409,7 @@ func (w *World) npcGoal(n *NPC) (x, y float64, inside bool) {
 	case h >= 18:
 		seat := float64(n.Role)
 		if n.Role >= RoleDoctor {
-			seat = [...]float64{2.5, 7.5, 0.5, 5.5}[n.Role-RoleDoctor] // between the others
+			seat = [...]float64{2.5, 7.5, 0.5, 5.5, 4.5, 8.5}[n.Role-RoleDoctor] // between the others
 		}
 		a := math.Pi*0.15 + seat*2*math.Pi/float64(clanRoles)
 		return n.Fire[0] + math.Cos(a)*78, n.Fire[1] + math.Sin(a)*62, false
@@ -471,6 +493,11 @@ func (w *World) npcNear(p *Player, id int) *NPC {
 // price is what the clan asks to teach something.
 func (c *Clan) price(k *Knowledge) ItemCount {
 	switch k.Era {
+	case EraMotors:
+		if c.knows(KnowCoin) {
+			return coins(60)
+		}
+		return ItemCount{ItemMeatPie, 9}
 	case EraIndustry:
 		if c.knows(KnowCoin) {
 			return coins(40)
@@ -673,7 +700,7 @@ func (w *World) tryTell(p *Player, npc int, id KnowID) {
 	w.savePlayer(p)
 }
 
-var clanGifts = map[int]ItemCount{EraStone: {ItemHide, 2}, EraFields: {ItemCloth, 2}, EraMetal: {ItemBronzeBar, 3}, EraKingdoms: {ItemCoin, 15}, EraPrint: {ItemCoin, 25}, EraIndustry: {ItemCoin, 40}}
+var clanGifts = map[int]ItemCount{EraStone: {ItemHide, 2}, EraFields: {ItemCloth, 2}, EraMetal: {ItemBronzeBar, 3}, EraKingdoms: {ItemCoin, 15}, EraPrint: {ItemCoin, 25}, EraIndustry: {ItemCoin, 40}, EraMotors: {ItemCoin, 60}}
 
 var sideNames = [...]string{"Oeste", "Leste"}
 

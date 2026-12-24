@@ -36,6 +36,7 @@ var factoryMakes = map[uint8]bool{
 	61: true, 65: true, 69: true, 92: true, 131: true, // metals
 	111: true, 112: true, 113: true, 115: true, // sand, glass, powder, cartridges
 	133: true, 137: true, 138: true, 140: true, // rails, cans, fertilizer
+	151: true, 154: true, 158: true, // gasoline, asphalt, electric lights
 }
 
 // FactoryMakes reports whether a factory can make a recipe.
@@ -45,8 +46,14 @@ func FactoryMakes(id uint8) bool { return factoryMakes[id] }
 func (w *World) tickFactories() {
 	for at, f := range w.factories {
 		tx, ty := at[0], at[1]
+		if w.tmap.GetTile(tx, ty) == tilemap.TileDerrick {
+			w.tickWell(tx, ty, f)
+			continue
+		}
 		c, r := w.containers[ContainerKey{tx, ty}], findRecipe(f.Make)
-		on := c != nil && r != nil && f.canWork(c, r)
+		// Electricity does without coal, and works twice as fast.
+		power := w.powered(tx, ty)
+		on := c != nil && r != nil && f.canWork(c, r, power)
 		if want := factoryTile(on); w.tmap.GetTile(tx, ty) != want {
 			w.put(tx, ty, want)
 			f.Left = factoryBatch
@@ -56,11 +63,15 @@ func (w *World) tickFactories() {
 		if !on {
 			continue
 		}
-		if f.Left -= factoryTicks; f.Left > 0 {
+		f.Left -= factoryTicks
+		if power {
+			f.Left -= factoryTicks
+		}
+		if f.Left > 0 {
 			continue
 		}
-		f.Left = factoryBatch
-		f.work(c, r)
+		f.Left += factoryBatch
+		f.work(c, r, power)
 		w.recordContainer(ContainerKey{tx, ty})
 		w.save("factory", spotKey(tx, ty), f)
 		w.showFactory(tx, ty)
@@ -80,9 +91,9 @@ func factoryTile(on bool) tilemap.Tile {
 }
 
 // canWork reports whether there is fuel, material and room for one more batch.
-func (f *Factory) canWork(c *Container, r *Recipe) bool {
+func (f *Factory) canWork(c *Container, r *Recipe, power bool) bool {
 	need := map[ItemID]int{}
-	if f.Fuel <= 0 {
+	if f.Fuel <= 0 && !power {
 		need[ItemCoal] = 1
 	}
 	used := need[ItemCoal]
@@ -99,17 +110,19 @@ func (f *Factory) canWork(c *Container, r *Recipe) bool {
 }
 
 // work makes the recipe once.
-func (f *Factory) work(c *Container, r *Recipe) {
+func (f *Factory) work(c *Container, r *Recipe, power bool) {
 	use := func(id ItemID, n int) {
 		if c.Inventory[id] -= n; c.Inventory[id] <= 0 {
 			delete(c.Inventory, id)
 		}
 	}
-	if f.Fuel <= 0 {
-		use(ItemCoal, 1)
-		f.Fuel = batchesPerCoal
+	if !power {
+		if f.Fuel <= 0 {
+			use(ItemCoal, 1)
+			f.Fuel = batchesPerCoal
+		}
+		f.Fuel--
 	}
-	f.Fuel--
 	for _, in := range r.In {
 		use(in.Item, in.Count)
 	}
@@ -124,12 +137,28 @@ func (w *World) sendFactory(p *Player, tx, ty int) {
 	}
 	mine := f.Owner == p.Name && p.Name != ""
 	if !mine {
+		if w.tmap.GetTile(tx, ty) == tilemap.TileDerrick {
+			w.sendSysMsg(p, "Este poço é de "+f.Owner+".")
+			return
+		}
 		w.sendSysMsg(p, "Esta fábrica é de "+f.Owner+".")
 		return
 	}
-	w.send(p, proto.Factory{T: proto.TypeFactory, TX: tx, TY: ty, Make: f.Make, Fuel: f.Fuel, On: w.tmap.GetTile(tx, ty) == tilemap.TileFactoryOn,
-		Batch: int(w.cfg.TickRate.Seconds() * factoryBatch), Times: factoryMultiply})
+	w.send(p, w.factoryMsg(tx, ty, f, false))
 	w.sendChestState(p, tx, ty)
+}
+
+func (w *World) factoryMsg(tx, ty int, f *Factory, update bool) proto.Factory {
+	t := w.tmap.GetTile(tx, ty)
+	if t == tilemap.TileDerrick {
+		return wellMsg(tx, ty, update)
+	}
+	msg := proto.Factory{T: proto.TypeFactory, TX: tx, TY: ty, Make: f.Make, Fuel: f.Fuel, On: t == tilemap.TileFactoryOn, Power: w.powered(tx, ty),
+		Batch: factoryBatch / 20, Times: factoryMultiply, Update: update}
+	if msg.Power {
+		msg.Batch = (msg.Batch + 1) / 2
+	}
+	return msg
 }
 
 // showFactory updates the window of an owner who is standing by it. Clients
@@ -139,8 +168,7 @@ func (w *World) showFactory(tx, ty int) {
 	x, y := tileCenter(tx, ty)
 	for _, p := range w.players {
 		if p.Name == f.Owner && !p.Away && near(p.X, p.Y, x, y, MineRange+24) {
-			w.send(p, proto.Factory{T: proto.TypeFactory, TX: tx, TY: ty, Make: f.Make, Fuel: f.Fuel, On: w.tmap.GetTile(tx, ty) == tilemap.TileFactoryOn,
-				Batch: int(w.cfg.TickRate.Seconds() * factoryBatch), Times: factoryMultiply, Update: true})
+			w.send(p, w.factoryMsg(tx, ty, f, true))
 			w.sendChestStateAs(p, tx, ty, true)
 		}
 	}

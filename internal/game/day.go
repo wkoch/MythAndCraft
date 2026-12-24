@@ -219,7 +219,7 @@ func (w *World) tickSleep(dt float64) {
 // wake up later at home, by their last fire or with the clan.
 func (w *World) wakeFainted() {
 	for _, p := range w.players {
-		if p.HP > 0 {
+		if p.HP > 0 || w.guarded(p) {
 			continue
 		}
 		lost := w.leaveBundle(p)
@@ -283,7 +283,8 @@ func (w *World) leaveBundle(p *Player) bool {
 var keepsake = map[ItemID]bool{ItemFurs: true, ItemClothes: true, ItemBasket: true, ItemCart: true, ItemRod: true,
 	ItemHoe: true, ItemWateringCan: true, ItemBow: true, ItemHorse: true, ItemRaft: true, ItemBoat: true,
 	ItemSaddled: true, ItemCloak: true, ItemArmor: true, ItemMoonArmor: true, ItemShip: true, ItemCarriage: true, ItemBalloon: true,
-	ItemSpyglass: true, ItemFiddle: true, ItemLocomotive: true, ItemSteamer: true, ItemBicycle: true}
+	ItemSpyglass: true, ItemFiddle: true, ItemLocomotive: true, ItemSteamer: true, ItemBicycle: true,
+	ItemCar: true, ItemTractor: true, ItemPlane: true}
 
 // bundleSpot finds bare ground around a tile.
 func (w *World) bundleSpot(tx, ty int) ([2]int, bool) {

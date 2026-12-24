@@ -1293,6 +1293,7 @@ window.Art = (() => {
     function tool(c, kind, tier) {
         const [a, b] = TIER[tier] || TIER.wood;
         if (kind === 'hand') return;
+        if (WORN.tools && WORN.tools[kind]) { WORN.tools[kind](c); return; }
         if (kind === 'torch') { limb(c, -5, 0, 14, 0, 2.6, '#7a5638'); smooth(c, [12, -3, 20, -3, 21, 0, 20, 3, 12, 3], '#4a3a34', INK, 1.1); return; }
         if (kind === 'spear') { limb(c, -14, 0, 22, 0, 2, '#9b6a42'); poly(c, [21, -3, 32, 0, 21, 3, 19, 0], a, INK, 1.1); line(c, [19, -2, 21.6, 2], '#e8dcc0', 1.4); line(c, [21.6, -2, 19, 2], '#e8dcc0', 1.4); return; }
         if (kind === 'knife') { limb(c, -4, 0, 3, 0, 2.6, '#9b6a42'); poly(c, [3, -2.6, 11, -2, 15, 0, 10, 2.8, 3, 2.4], a, INK, 1.1); line(c, [5, -0.6, 12, -0.4], '#fff', 0.8); return; }

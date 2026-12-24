@@ -26,6 +26,7 @@ var gatherTable = map[tilemap.Tile]gathering{
 	tilemap.TileHerb:      {ItemHerb, 1, 2, 2},
 	tilemap.TileMushroom:  {ItemMushroom, 1, 3, 1},
 	tilemap.TileWildGrain: {ItemWheatSeed, 1, 3, 2},
+	tilemap.TileOilSeep:   {ItemOil, 2, 3, 1},
 }
 
 // regrowDays is how long big things take to come back.
