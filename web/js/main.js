@@ -111,6 +111,7 @@
         coin: () => { tone(988, 0.06, 'square', 0.09); setTimeout(() => tone(1319, 0.1, 'square', 0.09), 55); },
         breaktool: () => { noise(0.18, 0.2); tone(200, 0.15, 'sawtooth', 0.11, 80); },
         talk: () => tone(440, 0.05, 'triangle', 0.08, 560),
+        friend: () => { tone(587, 0.09, 'triangle', 0.1); setTimeout(() => tone(880, 0.14, 'triangle', 0.1), 90); },
         splash: () => { noise(0.16, 0.12); tone(520, 0.12, 'sine', 0.09, 210); },
         bite: () => { tone(880, 0.07, 'square', 0.1); setTimeout(() => tone(1175, 0.12, 'square', 0.1), 80); },
         catch: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.12, 'triangle', 0.13), i * 85)),
@@ -164,10 +165,10 @@
         // The character creator and the hospital notice own the keyboard.
         if (UI.creating) return;
         // With a window open, Enter and Tab belong to its buttons.
-        const windowOpen = UI.menuOpen || UI.boardOpen || openChest || openShop || openDialogue;
+        const windowOpen = UI.menuOpen || UI.boardOpen || openChest || openShop || talking;
         if (windowOpen && (e.key === 'Enter' || (e.key === 'Tab' && !UI.menuOpen))) return;
         if (e.key === 'Enter') { openChat(); e.preventDefault(); return; }
-        const tab = { '?': 'help', f1: 'help', i: 'bag', tab: 'bag', c: 'craft', n: 'map' }[e.key.toLowerCase()];
+        const tab = { '?': 'help', f1: 'help', i: 'bag', tab: 'bag', c: 'craft', n: 'map', v: 'folk' }[e.key.toLowerCase()];
         if (tab) {
             closePanels();
             UI.toggleMenu(tab);
@@ -239,7 +240,7 @@
             if (e.repeat) return;
             if (openChest) closeChestPanel();
             else if (openShop) closeShopPanel();
-            else if (openDialogue) closeDialoguePanel();
+            else if (talking) closeDialoguePanel();
             else if (UI.boardOpen) UI.closeBoard();
             else tryInteract();
             return;
@@ -267,6 +268,8 @@
             e.preventDefault();
             updateMouse(e);
             if (fishing) { reel(true); return; }
+            const who = me && npcUnder();
+            if (who && inTalkReach(who)) { talkTo(who); return; }
             const w = me && inventory.get(ROD) && mouseWorld();
             if (w && getTile(Math.floor(w.x / tileSize), Math.floor(w.y / tileSize)) === 5) { tryInteract(); return; }
             mouseHeld = true;
@@ -641,6 +644,8 @@
         if (!me || ws.readyState !== WebSocket.OPEN) return;
         const w = mouseWorld();
         if (!w) return;
+        const who = talkTarget();
+        if (who) { talkTo(who); return; }
         const tx = Math.floor(w.x / tileSize);
         const ty = Math.floor(w.y / tileSize);
         const cx = tx * tileSize + tileSize / 2;
@@ -808,9 +813,9 @@
         shopBuyEl.replaceChildren();
         shopSellEl.replaceChildren();
         for (const entry of shopBuy) {
-            const name = UI.itemName(entry.item);
-            const b = priceButton(entry.item, name + ' — $' + entry.price, () => shopTx(entry.item, 1, true));
-            if (playerMoney < entry.price) b.classList.add('dim');
+            const name = UI.itemName(entry.item), price = priceFor(entry.price);
+            const b = priceButton(entry.item, name + ' — $' + price, () => shopTx(entry.item, 1, true));
+            if (playerMoney < price) b.classList.add('dim');
             shopBuyEl.appendChild(b);
         }
         let anySellable = false;
@@ -846,31 +851,46 @@
     }
 
     // --- NPC dialogue panel (M22) ---
-    let npcs = [];           // [{id, name, x, y}] from welcome
-    let openDialogue = null; // {name} of the NPC being talked to
-    let dlgPanel = null;
+    // From welcome: id, name, home and birthday. Position, facing, what they are
+    // doing and whether they are inside come with the ticks.
+    let npcs = [];
+    let friends = new Map(); // by resident, from 'friends'
+    let talking = 0;         // id of the resident in conversation
+    let seeking = 0;         // id of the resident the arrow leads to
 
-    function showDialogue(name, lines) {
-        sfx('talk');
-        openDialogue = { name };
-        if (!dlgPanel) {
-            dlgPanel = el('div', 'overlay talk');
-            document.body.appendChild(dlgPanel);
-        }
-        const i = Math.max(0, npcs.findIndex((n) => n.name === name));
-        dlgPanel.replaceChildren(el('div', 'panel window talkbox', [
-            UI.person(Art.NPC_LOOKS[i % Art.NPC_LOOKS.length], 'head', 300),
-            el('div', 'grow', [
-                el('div', 'chead', [el('span', '', [name]), UI.button('', ['Fechar'], closeDialoguePanel)]),
-                ...(lines || []).map((l) => el('p', 'dlgline', [l])),
-            ]),
-        ]));
-        dlgPanel.classList.add('show');
+    function closeDialoguePanel() { talking = 0; UI.closeTalk(); }
+
+    // Greta's friends pay less; the server does the same sum (friend.go).
+    const priceFor = (price) => ((friends.get(2) || { points: 0 }).points >= 500 ? price - Math.floor(price / 10) : price);
+
+    const npcSeen = (n) => n.x !== undefined && !n.inside;
+    const inTalkReach = (n) => Math.hypot(n.x - me.x, n.y - me.y) <= mineRange;
+    // npcUnder returns the resident under the cursor, head to feet.
+    function npcUnder() {
+        const w = mouseWorld(), now = performance.now();
+        return (w && npcs.find((n) => {
+            if (!npcSeen(n)) return false;
+            const v = viewPos(n, now);
+            return Math.abs(w.x - v.x) < 16 && w.y > v.y - 36 && w.y < v.y + 15;
+        })) || null;
     }
-
-    function closeDialoguePanel() {
-        openDialogue = null;
-        if (dlgPanel) dlgPanel.classList.remove('show');
+    // talkTarget is who E would talk to: the resident under the cursor or, when
+    // the cursor is on nothing useful, one right beside the player.
+    function talkTarget() {
+        if (!me || floorOf(me.x, me.y)) return null;
+        const n = npcUnder();
+        if (n) return inTalkReach(n) ? n : null;
+        if (tileHint()) return null;
+        return npcs.find((x) => npcSeen(x) && Math.hypot(x.x - me.x, x.y - me.y) < 74) || null;
+    }
+    function talkTo(n) {
+        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'talk', npc: n.id }));
+    }
+    // atDoor: is this the door of a resident who is at home? The server also
+    // takes the wall above it (tryKnock).
+    function atDoor(tx, ty) {
+        const y = getTile(tx, ty) === 30 ? ty + 1 : ty;
+        return npcs.some((n) => n.inside && Math.floor(n.x / tileSize) === tx && Math.floor(n.y / tileSize) === y);
     }
 
     // --- Chat (M25) ---
@@ -1014,6 +1034,9 @@
                     craft: tryCraft,
                     use: tryUse,
                     job: (kind) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'take_job', kind })); },
+                    gift: (npc, item) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'gift', npc, item })); },
+                    talkClosed: () => { talking = 0; },
+                    find: (npc) => { seeking = npc; },
                     mine: (floor) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'mine_go', floor })); },
                     look: (code) => {
                         me.look = code;
@@ -1148,6 +1171,15 @@
                 for (const id of Array.from(animals.keys())) {
                     if (!seenAnimals.has(id)) animals.delete(id);
                 }
+                // Residents: only those that changed come, the others stay put.
+                for (const s of (msg.npcs || [])) {
+                    const n = npcs.find((x) => x.id === s.id);
+                    if (!n) continue;
+                    moveTo(n, s.x, s.y, now);
+                    n.face = ['down', 'up', 'left', 'right'][s.d || 0];
+                    n.doing = s.w || 0;
+                    if (n.inside !== !!s.in) { n.inside = !!s.in; n.doorAt = now; }
+                }
                 // Projectiles: replace the live set each tick. Keep the
                 // previous (x,y) so drawProjectiles can orient the dash
                 // along movement direction.
@@ -1211,7 +1243,15 @@
                 break;
 
             case 'npc_dialogue':
-                showDialogue(msg.name, msg.lines);
+                sfx(msg.item ? 'levelup' : msg.up > 0 ? 'friend' : 'talk');
+                talking = msg.npc;
+                UI.showTalk(msg);
+                break;
+
+            case 'friends':
+                friends = new Map(msg.list.map((f) => [f.npc, f]));
+                UI.refreshFolk();
+                if (openShop) refreshShopPanel();
                 break;
 
             case 'sys_msg':
@@ -1736,6 +1776,39 @@
         return mineableHP.has(tile) ? swing(v, work.tx, work.ty, toolFor(tile), 'wood', now) : null;
     }
 
+    // --- Residents ---
+    const UMBRELLAS = ['#7d64ab', '#6f9f68', '#6fa5b0', '#c9803f', '#d98aa0', '#e9a53f', '#b0485e'];
+    const CHATTER = ['Pois é…', 'Ha, ha!', 'É mesmo?', 'Quem diria!', 'Conte mais!', 'Hum…', 'Imagine só!', 'Verdade!'];
+    const poleOf = (n) => ({ state: 1, tx: Math.floor(n.x / tileSize) - 2, ty: Math.floor(n.y / tileSize) });
+    // npcPose works out how a resident stands: walking, working, or looking at
+    // whoever comes close. Neighbors at rest chat now and then.
+    function npcPose(n, i, v, self, now) {
+        const moving = animate(n, v, now), idle = now / 1000 + i * 1.3;
+        if (moving) return { dir: n.dir, t: n.walk, moving, idle };
+        const pose = { dir: n.face, idle };
+        if (n.doing === 1 || n.doing === 4) return Object.assign(pose, { swing: ((now + i * 200) % 760) / 760, tool: 'hammer' });
+        if (n.doing === 2) return Object.assign(pose, { swing: 0.62 + Math.sin(now / 500) * 0.03, tool: 'can' });
+        if (n.doing === 3) return Object.assign(pose, fishAction(poleOf(n), v, now));
+        const dx = self.x - v.x, dy = self.y - v.y;
+        if (talking !== n.id && Math.hypot(dx, dy) < 80) pose.dir = Math.abs(dy) > Math.abs(dx) * 0.8 ? (dy < 0 ? 'up' : 'down') : dx < 0 ? 'left' : 'right';
+        if (!(n.chatAt > now)) {
+            if (n.chatAt && !n.inside && !talking && npcs.some((o) => o !== n && npcSeen(o) && !o.said && Math.hypot(o.x - n.x, o.y - n.y) < 90)) {
+                n.said = { text: CHATTER[Math.floor(Math.random() * CHATTER.length)], until: now + 2200 };
+            }
+            n.chatAt = now + 5000 + Math.random() * 9000;
+        }
+        return pose;
+    }
+    // drawPour: water falling from a can onto the bed.
+    function drawPour(x, y, dir, now) {
+        const side = dir === 'up' ? 1 : dir === 'left' ? -1 : 1;
+        ctx.fillStyle = '#7cc4ea';
+        for (let k = 0; k < 7; k++) {
+            const f = (now / 520 + k / 7) % 1;
+            ctx.beginPath(); ctx.ellipse(x + side * (25 + k % 3 * 2.4 + f * 4), y - 15 + f * f * 17, 1, 1.9, 0, 0, 7); ctx.fill();
+        }
+    }
+
     // drawSpeech shows what someone just said, over their head.
     function drawSpeech(p, x, y, now) {
         if (!p.said) return;
@@ -1820,14 +1893,26 @@
         }
         for (const [id, g] of ground) if (onScreen(g.x, g.y)) add(g.y + 6, () => drawDrop(id, g, now));
         npcs.forEach((n, i) => {
-            if (!onScreen(n.x, n.y)) return;
-            // They turn to whoever comes close.
-            const dx = self.x - n.x, dy = self.y - n.y;
-            const dir = Math.hypot(dx, dy) > 90 || dy > Math.abs(dx) * 0.8 ? 'down' : dx < 0 ? 'left' : 'right';
-            add(n.y + 12, () => {
-                at(n.x - camX, n.y + 12 - camY, (c) => Art.human(c, Art.NPC_LOOKS[i % Art.NPC_LOOKS.length], { dir, idle: now / 1000 + i * 1.3 }));
+            if (n.x === undefined) return;
+            const fade = Math.min(1, (now - n.doorAt) / 300), alpha = n.inside ? 1 - fade : fade;
+            const v = viewPos(n, now);
+            if (alpha <= 0 || !onScreen(v.x, v.y)) return;
+            const act = npcPose(n, i, v, self, now), wet = !act.tool && Sky.wetness(now) > 0.2;
+            const x = v.x - camX, y = v.y + 12 - camY;
+            add(v.y + 12, () => {
+                ctx.globalAlpha = alpha;
+                at(x, y, (c) => {
+                    if (n.doing === 4 && !act.moving) { c.save(); c.translate(30, 0); Art.trestle(c); c.restore(); }
+                    Art.human(c, Art.NPC_LOOKS[i % Art.NPC_LOOKS.length], act);
+                    if (wet) { if (act.dir === 'left') c.scale(-1, 1); Art.umbrella(c, UMBRELLAS[i % UMBRELLAS.length]); }
+                });
+                if (n.doing === 2 && !act.moving) drawPour(x, y, act.dir, now);
+                ctx.globalAlpha = 1;
             });
-            names.push(() => drawLabel(n.name, n.x - camX, n.y - 41 - camY));
+            if (n.doing === 3 && !act.moving) names.push(() => drawLine(poleOf(n), v, now));
+            if (n.inside) return;
+            names.push(() => drawLabel(n.name, x, v.y - (wet ? 65 : 41) - camY));
+            speech.push(() => drawSpeech(n, x, v.y - (wet ? 77 : 53) - camY, now));
         });
         for (const a of animals.values()) {
             const v = viewPos(a, now), info = animalTypes.get(a.type);
@@ -1895,12 +1980,17 @@
 
     // guideTo says where the current job or goal wants the player to go.
     function guideTo() {
-        const npc = (id) => { const n = npcs.find((x) => x.id === id); return n && [n.x, n.y]; };
+        const npc = (id) => { const n = npcs.find((x) => x.id === id); return n && n.x !== undefined ? (n.inside ? [n.home_x, n.home_y] : [n.x, n.y]) : null; };
         const near = (list) => list.sort((a, b) => Math.hypot(a[0] - me.x, a[1] - me.y) - Math.hypot(b[0] - me.x, b[1] - me.y))[0];
         const center = ([tx, ty]) => [tx * tileSize + 16, ty * tileSize + 16];
-        const lake = () => npc(6);
+        const lake = () => (inventory.get(ROD) ? [(worldW / 2) + 36 * tileSize, (worldH / 2) - 4.5 * tileSize] : npc(6));
         const mineDoor = () => { const b = buildings.find((x) => x.kind === 6); return b && [(b.tx + b.w / 2) * tileSize, (b.ty + b.h) * tileSize - 10]; };
         if (floorOf(me.x, me.y)) return null;
+        const sought = seeking && npc(seeking);
+        if (sought) {
+            if (Math.hypot(sought[0] - me.x, sought[1] - me.y) > 110) return sought;
+            seeking = 0;
+        }
         if (job) {
             if (job.kind === 2) return center(job.spots[0]);
             if (job.spots) return near(job.spots.map(center));
@@ -1942,7 +2032,10 @@
         if (fishing) {
             return ['', 'Esperando um peixe… E recolhe a linha', 'Agora! E: fisgar', 'Segure E ou o botão do mouse para subir a barra'][fishing.state];
         }
-        const hint = farmHint();
+        const who = talkTarget();
+        if (who) return 'E: falar com ' + who.name;
+        const hint = tileHint();
+        if (!hint && npcUnder()) return 'Chegue mais perto';
         if (hint) return hint;
         if (canSleep() && playerHP < playerMaxHP / 2) return 'Z: dormir no chão (uma cama descansa bem mais)';
         const z = zoneAt(Math.floor(me.x / tileSize), Math.floor(me.y / tileSize));
@@ -1952,11 +2045,11 @@
             : 'Esta fazenda custa $ ' + farmPrice + '. Você tem $ ' + playerMoney;
     }
 
-    // farmHint returns a farming call-to-action for the tile under the
+    // tileHint returns a call-to-action for the tile under the
     // cursor (within reach), or null. Mirrors the server's interact gates:
     // grass/dirt → till (E); soil → plant the active seed (click); ripe
     // wheat → harvest (E).
-    function farmHint() {
+    function tileHint() {
         if (!me) return null;
         const w = mouseWorld();
         if (!w) return null;
@@ -1966,15 +2059,10 @@
         const cy = ty * tileSize + tileSize / 2;
         const dx = cx - me.x, dy = cy - me.y;
         if (dx * dx + dy * dy > mineRangeSq) {
-            const useful = [16, 18, 19, 32, 36, 37, 44, 45].includes(getTile(tx, ty)) || npcs.some((n) => Math.floor(n.x / tileSize) === tx && Math.floor(n.y / tileSize) === ty);
+            const useful = [16, 18, 19, 32, 36, 37, 44, 45].includes(getTile(tx, ty)) ;
             return useful && dx * dx + dy * dy < mineRangeSq * 9 ? 'Chegue mais perto' : null;
         }
-        // An NPC on the cursor tile → talk prompt.
-        for (const n of npcs) {
-            if (Math.floor(n.x / tileSize) === tx && Math.floor(n.y / tileSize) === ty) {
-                return 'E: falar com ' + n.name;
-            }
-        }
+        if (atDoor(tx, ty)) return 'E: bater na porta';
         // A ready animal on the cursor tile → collect prompt (highest priority).
         for (const a of animals.values()) {
             if (Math.floor(a.x / tileSize) === tx && Math.floor(a.y / tileSize) === ty && a.ready) {
@@ -2049,7 +2137,10 @@
                 light(self.x, self.y - 8, 150, 0.8);
                 for (const o of others.values()) { const v = viewPos(o, now); light(v.x, v.y - 8, 120, 0.7); }
                 // The city keeps its lamps on.
-                for (const n of npcs) light(n.x, n.y - 24, 190, 0.85);
+                for (const n of npcs) {
+                    light(n.home_x, n.home_y - 24, 190, 0.85);
+                    if (n.x !== undefined && !n.inside) { const v = viewPos(n, now); light(v.x, v.y - 8, 130, 0.8); }
+                }
                 for (const b of buildings) if (b.kind >= 6) light((b.tx + b.w / 2) * tileSize, (b.ty + b.h) * tileSize - 26, 170, 0.9);
                 for (const [x, y] of lamps) light(x, y, 170, 0.9);
                 const room = buildingAt(self.x, self.y);
@@ -2076,6 +2167,9 @@
 
             if (now < fadeUntil) { ctx.fillStyle = 'rgba(12,8,16,' + Math.min(1, (fadeUntil - now) / 260).toFixed(2) + ')'; ctx.fillRect(0, 0, VW, VH); }
             drawGuide(self, now);
+            // Walking away ends a conversation.
+            const partner = talking && npcs.find((n) => n.id === talking);
+            if (partner && Math.hypot(partner.x - me.x, partner.y - me.y) > 160) closeDialoguePanel();
 
             setLayer(uiScale); // everything below is HUD
 
@@ -2085,9 +2179,9 @@
                 xp: ((playerXP % xpPerLevel) + xpPerLevel) % xpPerLevel, xpNeed: xpPerLevel,
                 money: playerMoney, debt: playerDebt, sky, food, time: timeOfDay, cold: playerCold,
                 goal, job, map: landMap, myName, me: self, others, guide: guideTo(), floor, forge: nearForge(),
-                prompt: UI.menuOpen || UI.boardOpen || openChest || openShop || openDialogue ? '' : actionPrompt(),
+                prompt: UI.menuOpen || UI.boardOpen || openChest || openShop || talking ? '' : actionPrompt(),
                 slots: placeableSlots, active: activeSlot,
-                bag: inventory, cap: inventoryCap, sell: shopSell, recipes,
+                bag: inventory, cap: inventoryCap, sell: shopSell, recipes, friends, npcs,
             });
 
             if (debugOpen) {

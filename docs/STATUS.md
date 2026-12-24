@@ -90,8 +90,8 @@ go run ./cmd/server            # :8080, tick 50ms, db mythandcraft.db
   **gating de frio** (DoT na neve sem `Casaco`); casaco comprável+craftável
 - ✅ **Veículos** (M21): cavalo/moto/carro (×1.6/×2.2/×2.8 velocidade), tecla M
   monta/desmonta o melhor possuído; compráveis; mount efêmero, item persiste
-- ✅ **NPCs** (M22): 3 habitantes fixos na cidade (Prefeita/Comerciante/Doutor),
-  interact (E) → painel de diálogo. Gancho p/ quests; sem persist (autorados)
+- ✅ **Moradores** (M22, refeitos no M33): 7, com rotina por hora e clima, amizade
+  de 10 corações, presentes, aniversários e ajudas. A amizade é salva por jogador
 
 ## Lacunas vs. visão original (lado "Stardew Valley")
 - ✅ **Economia / dinheiro** — moeda + venda (M14) + compra/mercado (M16)
@@ -102,7 +102,7 @@ go run ./cmd/server            # :8080, tick 50ms, db mythandcraft.db
 - ✅ **Biomas de aventura**: Neve (yeti), Pântano (vampiro, fantasma) — M20
 - ✅ **Gating ambiental**: DoT na neve sem "Casaco de Frio" — M20
 - ✅ **Veículos** (cavalo/moto/carro → multiplicador de velocidade) — M21
-- ✅ **NPCs** — M22 (3 habitantes + diálogo; quests futuras)
+- ✅ **NPCs** — M22; rotina e amizade no M33 (quests futuras)
 - ✅ **Durabilidade** de ferramentas — M23 (madeira e pedra; cobre, ferro e ouro no M32)
 - 🟡 **Sprites/áudio** — M24: áudio (WebAudio sintetizado) + textura procedural
   feitos; PNG sprites reais adiados (sem assets de arte, zero-dep)

@@ -142,7 +142,7 @@ func TestJobs(t *testing.T) {
 				if steps == 1 {
 					p.Inventory[jobSpecs[k].Item] = j.Need + 1
 				}
-				if w.tryDeliver(p, npcDoctor) != "" {
+				if reply, _ := w.tryDeliver(p, npcDoctor); reply != "" {
 					t.Fatal("the doctor ordered nothing")
 				}
 				w.tryDeliver(p, jobSpecs[k].To)

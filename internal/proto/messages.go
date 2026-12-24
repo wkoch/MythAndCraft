@@ -39,6 +39,9 @@ const (
 	TypeReel        = "reel"     // client → server: fishing button down or up
 	TypeMine        = "mine"     // server → client: choose a mine floor
 	TypeMineGo      = "mine_go"  // client → server: go to a mine floor
+	TypeTalk        = "talk"     // client → server: talk to a resident
+	TypeGift        = "gift"     // client → server: give a resident a present
+	TypeFriends     = "friends"  // server → client: friendship with the residents
 )
 
 // Envelope is used to peek the message type before full decoding.
@@ -145,7 +148,7 @@ type Welcome struct {
 	Overview string `json:"overview"`
 	MapCell  int    `json:"map_cell"`
 
-	// Town inhabitants (M22): static NPCs the client renders + can talk to.
+	// The residents of the city: who they are. Where they are is in Tick.
 	NPCs []NPCInfo `json:"npcs"`
 
 	// Market price tables (M16). Static; the client renders the shop from
@@ -180,21 +183,70 @@ type ShopTx struct {
 	Buy   bool   `json:"buy"`
 }
 
-// NPCInfo is a town inhabitant's static position + name, shipped in Welcome
-// (M22). NPCs never move, so they ride the one-shot welcome, not per-tick.
+// NPCInfo is what never changes about a resident of the city. Where they are
+// comes in Tick.
 type NPCInfo struct {
-	ID   int     `json:"id"`
-	Name string  `json:"name"`
-	X    float64 `json:"x"`
-	Y    float64 `json:"y"`
+	ID     int     `json:"id"`
+	Name   string  `json:"name"`
+	HomeX  float64 `json:"home_x"` // ground in front of their door
+	HomeY  float64 `json:"home_y"`
+	Season int     `json:"season"` // birthday
+	Day    int     `json:"day"`
+}
+
+// NPCState is where a resident is and what they are doing. Face: 0 down,
+// 1 up, 2 left, 3 right. Doing: game.Doing. Inside: at home, out of sight.
+type NPCState struct {
+	ID     int     `json:"id"`
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	Face   uint8   `json:"d,omitempty"`
+	Doing  uint8   `json:"w,omitempty"`
+	Inside bool    `json:"in,omitempty"`
 }
 
 // NPCDialogue (server → client) carries an NPC's lines in reply to talking
 // to it (interact on its tile). The client shows a dialogue panel.
 type NPCDialogue struct {
-	T     string   `json:"t"`
-	Name  string   `json:"name"`
-	Lines []string `json:"lines"`
+	T       string   `json:"t"`
+	NPC     int      `json:"npc"`
+	Name    string   `json:"name"`
+	Lines   []string `json:"lines"`
+	Points  int      `json:"points"`             // friendship, 100 per heart
+	Up      int      `json:"up,omitempty"`       // how much of that is new
+	CanGift bool     `json:"can_gift,omitempty"` // no gift from the player yet today
+	Item    uint16   `json:"item,omitempty"`     // something they gave the player
+}
+
+// Talk (client → server) starts a conversation with a resident close by.
+type Talk struct {
+	T   string `json:"t"`
+	NPC int    `json:"npc"`
+}
+
+// Gift (client → server) hands a resident one of an item.
+type Gift struct {
+	T    string `json:"t"`
+	NPC  int    `json:"npc"`
+	Item uint16 `json:"item"`
+}
+
+// Friend is how a player stands with one resident.
+type Friend struct {
+	NPC    int      `json:"npc"`
+	Points int      `json:"points"`
+	Met    bool     `json:"met,omitempty"`
+	Talked bool     `json:"talked,omitempty"` // today
+	Gave   bool     `json:"gave,omitempty"`   // today
+	Likes  []uint16 `json:"likes,omitempty"`  // gifts found out so far
+	At     string   `json:"at"`               // where they are, in words
+}
+
+// Friends (server → client) lists every resident. Sent when anything in it
+// changes.
+type Friends struct {
+	T    string   `json:"t"`
+	List []Friend `json:"list"`
 }
 
 // SysMsg (server → client) is a one-line system notice the client logs,
@@ -498,6 +550,7 @@ type Tick struct {
 	Others      []OtherState      `json:"others"`
 	Mobs        []MobState        `json:"mobs"`
 	Animals     []AnimalState     `json:"animals,omitempty"`
+	NPCs        []NPCState        `json:"npcs,omitempty"` // only what changed; those left out stay as they were
 	GroundItems []GroundItemState `json:"ground_items"`
 	Projectiles []ProjectileState `json:"projectiles,omitempty"`
 }

@@ -205,10 +205,11 @@ func (w *World) sendFaintedToHospital() {
 		p.ColdAccum = 0
 		w.stopFishing(p)
 		p.SleptDay = w.Day() // the hospital stay counts as rest
-		paid := min(p.Money, HospitalBill)
+		bill := p.hospitalBill()
+		paid := min(p.Money, bill)
 		p.Money -= paid
-		p.Debt += HospitalBill - paid
-		w.send(p, proto.Fainted{T: proto.TypeFainted, Bill: HospitalBill, Paid: paid, Debt: p.Debt})
+		p.Debt += bill - paid
+		w.send(p, proto.Fainted{T: proto.TypeFainted, Bill: bill, Paid: paid, Debt: p.Debt})
 		w.savePlayer(p)
 	}
 }

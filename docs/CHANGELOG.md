@@ -681,3 +681,30 @@ polish UI (craft bar wrap, durability bar), produção: TLS/WSS + rate-limit log
   da pesca, painel da mina, ferramentas por material.
 - Tiles 34–45, itens 33–60, mobs 11–12, receitas 15–28. Sem migração de banco.
 - Testes: `fish_test.go`, `mine_test.go`, `tilemap/collide_test.go`.
+
+## M33 — Moradores com rotina e amizade ✅
+- **Rotina** (`game/routine.go`): cada um dos 7 moradores trabalha, almoça,
+  passeia e volta para casa à noite, conforme a hora. Chuva e neve cancelam os
+  passeios, tempestade põe todos em casa, e no dia 7 de cada estação a tarde é na
+  praça. O caminho é o mais fácil a pé (Dijkstra na cidade, prefere a calçada). A
+  posição sai do relógio: nada é salvo.
+- **Casas**: moram onde trabalham. A Dona Flora mora com o filho, o Doutor Alvin;
+  o Seu Nico, com a filha Rosa. Com o morador em casa, E na porta bate. Das 22h
+  às 6h só atendem quem tem entrega a fazer, quem ainda não conhece a prefeita ou
+  quem ainda não ganhou a vara.
+- **Amizade** (`game/friend.go`, `game/folk.go`): 10 corações de 100 pontos.
+  Primeira conversa do dia +15, entrega de trabalho +20, um presente por dia
+  (−20 a +60 conforme o gosto, triplo no aniversário). Não diminui com o tempo.
+  Fica em `players.life`, sem migração.
+- **O que se ganha**: um presente aos 3 e aos 8 corações e uma ajuda aos 5:
+  Ovis, trabalhos pagam 20% a mais; Greta, 10% de desconto; Alvin, metade da conta
+  do hospital; Bento, +1 madeira por árvore; Flora, +1 trigo por colheita; Nico,
+  peixes mordem antes; Rosa, ferramentas duram 50% mais.
+- **Falas** conforme clima, hora, domingo, aniversário e intimidade.
+- Cliente: moradores andam, martelam, regam, pescam, conversam entre si e abrem
+  guarda-chuva; janela de conversa com corações e presentes; aba Moradores (V),
+  com "Encontrar"; moradores no mapa. E fala com quem está ao lado, sem precisar
+  apontar.
+- Mensagens: `talk`, `gift`, `friends`; `tick.npcs` leva só quem mudou, e todos uma
+  vez por segundo. `Welcome.npcs` agora só tem nome, casa e aniversário.
+- Testes: `npc_test.go` (inclui uma semana inteira de rotina).

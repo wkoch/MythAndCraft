@@ -56,6 +56,13 @@ window.UI = (() => {
             ['Seta amarela', 'mostra para onde o trabalho ou o objetivo leva'],
             ['Fazenda', 'junte o dinheiro, entre numa que esteja à venda e aperte B'],
         ]],
+        ['Moradores', [
+            ['V', 'quem são, onde estão agora e do que gostam; "Encontrar" mostra o caminho'],
+            ['Conversar', 'chegue perto e aperte E, ou clique; todo dia conta para a amizade'],
+            ['Presentes', 'um por dia para cada morador; cada um tem seu gosto, e no aniversário vale o triplo'],
+            ['Rotina', 'eles trabalham, passeiam e dormem; na chuva ficam em casa, e dá para bater na porta'],
+            ['Amizade', 'com 5 corações, cada morador ajuda você de um jeito; outros mimos vêm no caminho'],
+        ]],
         ['Fazenda', [
             ['B', 'comprar a fazenda onde você está (uma por jogador)'],
             ['E na grama', 'arar a terra da sua fazenda'],
@@ -64,7 +71,7 @@ window.UI = (() => {
             ['Balãozinho', 'o animal tem ovo ou leite: chegue perto e use E'],
         ]],
         ['Pesca', [
-            ['Vara', 'o Seu Nico, no lago da cidade, dá uma a quem conversa com ele'],
+            ['Vara', 'o Seu Nico, que passa o dia no lago da cidade, dá uma a quem conversa com ele'],
             ['E na água', 'jogar a linha; quando aparecer o "!", aperte E de novo'],
             ['Segurar E', 'sobe a barra verde; soltar desce. Mantenha o peixe dentro dela'],
             ['Onde e quando', 'os peixes mudam com o lugar, a hora, a estação e a chuva'],
@@ -79,6 +86,7 @@ window.UI = (() => {
             ['I ou Tab', 'mochila'],
             ['C', 'criar itens'],
             ['N', 'mapa'],
+            ['V', 'moradores'],
             ['Enter', 'conversar com todos'],
             ['Esc', 'fechar'],
             ['J', 'ligar ou desligar o som'],
@@ -104,10 +112,10 @@ window.UI = (() => {
 
     // The story, by the index the server sends (internal/game/job.go).
     const GOALS = [
-        ['Conheça a prefeita', 'A Prefeita Ovis está na praça. Aponte para ela e aperte E.'],
+        ['Conheça a prefeita', 'Siga a seta amarela até a Prefeita Ovis e aperte E perto dela. Se ela estiver em casa, bata na porta.'],
         ['O primeiro trabalho', 'Escolha um serviço no quadro da praça e termine.'],
         ['Uma noite de sono', 'Das 18h às 6h, durma na cama da sua casa.'],
-        ['O primeiro peixe', 'O Seu Nico, no lago a leste da cidade, tem uma vara para você. Pesque alguma coisa.'],
+        ['O primeiro peixe', 'O Seu Nico, que passa o dia no lago a leste da praça, tem uma vara para você. Pesque alguma coisa.'],
         ['Juntar dinheiro', 'Trabalhe e venda o que encontrar para poder comprar uma fazenda.'],
         ['Sua própria fazenda', 'Entre numa fazenda à venda e aperte B.'],
         ['As primeiras colheitas', 'Are a terra, plante, regue e colha 30 trigos.'],
@@ -208,7 +216,8 @@ window.UI = (() => {
             button('dockbtn', ['Mochila', el('kbd', '', ['I'])], () => toggleMenu('bag')),
             button('dockbtn', ['Criar', el('kbd', '', ['C'])], () => toggleMenu('craft')),
             button('dockbtn', ['Mapa', el('kbd', '', ['N'])], () => toggleMenu('map')),
-            button('dockbtn', ['Ajuda', el('kbd', '', ['?'])], () => toggleMenu('help')),
+            button('dockbtn', ['Moradores', el('kbd', '', ['V'])], () => toggleMenu('folk')),
+            button('dockbtn', ['?'], () => toggleMenu('help'), 'Ajuda'),
         ]);
         hud.root = el('div', '', [status, hud.goal, hud.toast, clock, hud.cold, el('div', 'bottom', [hud.prompt, hud.hotbar]), dock]);
         hud.root.id = 'hud';
@@ -318,6 +327,82 @@ window.UI = (() => {
     }
     function closeBoard() { if (boardBox) { boardBox.remove(); boardBox = null; } }
 
+    // --- Residents ---
+    // What each one does for friends with 5 hearts or more (friend.go).
+    const PERKS = {
+        1: 'Seus trabalhos pagam 20% a mais', 2: '10% de desconto no mercado', 3: 'Metade da conta do hospital', 4: 'Uma madeira a mais por árvore',
+        5: 'Um trigo a mais por colheita', 6: 'Os peixes mordem mais depressa', 7: 'Suas ferramentas duram 50% mais',
+    };
+    const PERK_HEARTS = 5;
+    const heartURL = {};
+    function heartIcon(full) {
+        if (!heartURL[full]) {
+            const k = document.createElement('canvas'); k.width = k.height = 48;
+            const c = k.getContext('2d'); c.scale(1.9, 1.9); c.translate(12.6, 13.4); Art.heart(c, full);
+            heartURL[full] = 'url(' + k.toDataURL() + ')';
+        }
+        const n = el('i', 'heart'); n.style.backgroundImage = heartURL[full];
+        return n;
+    }
+    function heartsRow(points) {
+        const full = Math.floor(points / 100), row = el('span', 'hearts');
+        for (let i = 0; i < 10; i++) {
+            const heart = heartIcon(i < full);
+            if (i === full && points % 100) { const part = heartIcon(true); part.style.clipPath = 'inset(0 ' + (88 - points % 100 * 0.76) + '% 0 0)'; heart.append(part); }
+            row.append(heart);
+        }
+        row.title = full + ' de 10 corações';
+        row.setAttribute('role', 'img'); row.setAttribute('aria-label', row.title);
+        return row;
+    }
+    const lookOf = (npc) => Art.NPC_LOOKS[(npc - 1) % Art.NPC_LOOKS.length];
+
+    // showTalk is the conversation window: what they say, how close the player
+    // is to them and, once a day, a present.
+    let talkBox = null;
+    function closeTalk() { if (talkBox) { talkBox.remove(); talkBox = null; on.talkClosed(); } }
+    function showTalk(m) {
+        closeBoard();
+        if (talkBox) talkBox.remove();
+        const lines = el('div', '', m.lines.map((l) => el('p', 'dlgline', [l.replace(/\$ /g, '$\u00a0')])));
+        if (m.item) lines.append(el('p', 'got', [itemIcon(m.item), 'Você ganhou: ' + itemName(m.item)]));
+        const up = m.up ? el('b', m.up > 0 ? 'up' : 'up bad', [m.up > 0 ? 'Amizade +' + m.up : 'Amizade −' + -m.up]) : '';
+        const foot = el('div', 'talkfoot', [heartsRow(m.points), up]);
+        if (m.can_gift) foot.append(button('main', ['Dar um presente'], () => pickGift(m, lines, foot)));
+        talkBox = el('div', 'overlay talk show', [el('div', 'panel window talkbox', [person(lookOf(m.npc), 'head', 300),
+            el('div', 'grow', [el('div', 'chead', [el('span', '', [m.name]), button('', ['Fechar'], closeTalk)]), lines, foot])])]);
+        document.body.append(talkBox);
+    }
+    function pickGift(m, lines, foot) {
+        const known = (state.friends.get(m.npc) || {}).likes || [];
+        const items = [...state.bag].filter(([id, n]) => n > 0 && state.sell.has(id)).sort((a, b) => known.includes(b[0]) - known.includes(a[0]) || a[0] - b[0]);
+        foot.lastChild.remove();
+        if (!items.length) { lines.replaceChildren(el('p', 'dlgline', ['Você não tem nada na mochila que sirva de presente.'])); return; }
+        lines.replaceChildren(el('p', 'chint', ['Escolha o que dar. É um presente por dia.']), el('div', 'gifts', items.map(([id, n]) => {
+            const b = button('slot', [itemIcon(id), el('em', '', [String(n)])], () => on.gift(m.npc, id), itemName(id) + (known.includes(id) ? ' (gosta muito)' : ''));
+            if (known.includes(id)) b.append(heartIcon(true));
+            return b;
+        })));
+    }
+
+    function folkTab() {
+        const s = state;
+        return el('div', 'folk', s.npcs.map((n) => {
+            const f = s.friends.get(n.id) || { points: 0 }, met = !!f.met, perk = f.points >= PERK_HEARTS * 100;
+            const info = [el('div', 'who', [el('b', '', [n.name]), el('span', 'at', [f.at || ''])]),
+                el('div', 'who', [heartsRow(f.points), button('find', ['Encontrar'], () => { on.find(n.id); closeMenu(); }, 'Mostrar o caminho até ' + n.name)])];
+            if (!met) info.push(el('p', '', ['Vocês ainda não conversaram.']));
+            else {
+                const today = f.talked && f.gave ? 'Hoje vocês já conversaram e você deu um presente.' : f.talked ? 'Hoje vocês já conversaram. Falta um presente!' : f.gave ? 'Hoje você já deu um presente.' : 'Vocês ainda não se falaram hoje.';
+                info.push(el('p', '', [today]), el('p', '', ['Aniversário: dia ' + n.day + ' ' + (n.season === 0 ? 'da ' : 'do ') + SEASONS[n.season]]));
+                info.push(f.likes ? el('p', 'likes', ['Gosta de ', ...f.likes.map((id) => { const i = itemIcon(id); i.title = itemName(id); return i; })]) : el('p', '', ['Você ainda não sabe do que gosta.']));
+            }
+            info.push(el('p', 'perk' + (perk ? ' on' : ''), [perk ? PERKS[n.id] + '.' : met ? 'Com ' + PERK_HEARTS + ' corações: ' + PERKS[n.id].toLowerCase() + '.' : '']));
+            return el('div', 'resident' + (met ? '' : ' new'), [person(lookOf(n.id), 'head', 200), el('div', 'grow', info)]);
+        }));
+    }
+    function refreshFolk() { if (tab === 'folk') render(); }
+
     // --- Map ---
     let mapAt = 0, mapCanvas = null, land = null;
     const LAND = { p: '#9cc765', f: '#5f9147', q: '#b1ada6', c: '#a9835f', s: '#edf3fa', m: '#6d7c55', w: '#4d9fc4', r: '#d9c39d', g: '#a8d072' };
@@ -327,7 +412,7 @@ window.UI = (() => {
         const key = (color, text) => { const i = el('i'); i.style.background = color; return el('p', '', [i, text]); };
         const house = state.map.zones.find((z) => z.type === 3 && state.myName && z.owner === state.myName);
         return el('div', 'cols mapcols', [mapCanvas, el('div', 'legend', [
-            el('h3', '', ['Mapa']), key('#e23f35', 'Você'), key('#3f7fd0', 'Outros jogadores por perto'), key('#ffcf4d', 'Para onde ir'),
+            el('h3', '', ['Mapa']), key('#e23f35', 'Você'), key('#3f7fd0', 'Outros jogadores por perto'), key('#e58bb0', 'Moradores'), key('#ffcf4d', 'Para onde ir'),
             key('#7fdc5a', 'Sua fazenda e sua casa'), key('#fff3c4', 'Fazendas à venda'), key('#c9826b', 'Fazendas com dono'),
             el('p', '', [house ? 'Sua casa na cidade é a número ' + house.id + '.' : 'Com uma conta, você ganha uma casa na cidade.']),
             el('p', '', ['O branco é neve, o verde escuro é floresta, o marrom esverdeado é pântano.']),
@@ -372,6 +457,7 @@ window.UI = (() => {
             dot((shaft.tx + shaft.w / 2) * 32, (shaft.ty + shaft.h) * 32, 10, '#e23f35');
             return;
         }
+        for (const n of state.npcs) if (n.x !== undefined && !n.inside) dot(n.x, n.y, 7, '#e58bb0');
         for (const o of state.others.values()) dot(o.x, o.y, 7, '#3f7fd0');
         if (state.guide) dot(state.guide[0], state.guide[1], 9, '#ffcf4d');
         dot(state.me.x, state.me.y, 10, '#e23f35');
@@ -391,7 +477,7 @@ window.UI = (() => {
     // =====================================================================
     // Menu window
     // =====================================================================
-    const TABS = [['bag', 'Mochila'], ['craft', 'Criar'], ['map', 'Mapa'], ['look', 'Personagem'], ['help', 'Ajuda']];
+    const TABS = [['bag', 'Mochila'], ['craft', 'Criar'], ['map', 'Mapa'], ['folk', 'Moradores'], ['look', 'Personagem'], ['help', 'Ajuda']];
     let menu = null, tab = '', picked = 0, creator = null;
 
     function openMenu(name) {
@@ -426,6 +512,7 @@ window.UI = (() => {
         if (tab === 'bag') menu.body.replaceChildren(bagTab());
         else if (tab === 'craft') menu.body.replaceChildren(craftTab());
         else if (tab === 'map') { menu.body.replaceChildren(mapTab()); paintMap(); }
+        else if (tab === 'folk') menu.body.replaceChildren(folkTab());
         else if (tab === 'help') menu.body.replaceChildren(helpTab());
         else {
             creator = buildCreator(state.look, 'Salvar', (code) => { on.look(code); closeMenu(); });
@@ -643,7 +730,7 @@ window.UI = (() => {
 
     return {
         el, button, itemIcon, itemName, person, start, update, refresh, newCharacter, hospital, titleScene,
-        goalDone, toast, caught, showBoard, showMine, closeBoard,
+        goalDone, toast, caught, showBoard, showMine, closeBoard, showTalk, closeTalk, refreshFolk,
         openMenu, closeMenu, toggleMenu,
         get menuOpen() { return !!tab; },
         get boardOpen() { return !!boardBox; },

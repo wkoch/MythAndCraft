@@ -780,6 +780,29 @@ window.Art = (() => {
         smooth(c, [-8, -1, -6, -8, 1, -9, 5, -4, 2, 1], '#f4efe2', INK, 1.2); line(c, [-4, -5, 0, -4, 1, -7], '#c9bfae', 1);
         smooth(c, [1, 0, 3, -6, 9, -5, 10, 1], v % 2 ? '#8fb7c9' : '#e2a45c', INK, 1.1); line(c, [-9, 1, -5, 2.4, 0, 1.6], '#7fa650', 1.6);
     }
+    // trestle: a board being worked on. Feet at the origin.
+    function trestle(c) {
+        shadow(c, 17, 4.5, 0, 0);
+        for (const x of [-10, 10]) { limb(c, x, -13, x - 4, -1, 2, '#9b6a42'); limb(c, x, -13, x + 4, -1, 2, '#9b6a42'); }
+        box(c, -19, -17, 38, 5, 1.4, '#e0b27c', INK, 1.4); line(c, [-16, -14.6, 15, -14.6], '#c08e58', 1);
+        for (const [x, y] of [[-4, -1], [3, 0.6], [-13, 1], [8, -0.4]]) ell(c, x, y, 1.6, 0.8, '#f0cf9c');
+    }
+    // umbrella over someone's head; the hand is at (8, -12) when facing down.
+    function umbrella(c, color) {
+        line(c, [9, -11, 5, -54], INK, 3); line(c, [9, -11, 5, -54], '#a8713f', 1.4);
+        c.beginPath(); c.moveTo(-19, -47); c.quadraticCurveTo(-16, -66, 4, -67); c.quadraticCurveTo(25, -66, 28, -47);
+        c.quadraticCurveTo(22, -51, 16, -47); c.quadraticCurveTo(10.5, -51.5, 4.5, -47); c.quadraticCurveTo(-1.5, -51.5, -7, -47); c.quadraticCurveTo(-13, -51, -19, -47); c.closePath();
+        paint(c, color, INK, 1.6);
+        c.save(); c.clip(); c.fillStyle = 'rgba(255,255,255,0.28)'; ell(c, -5, -61, 9, 5, 'rgba(255,255,255,0.28)', null, 0, -0.4); c.restore();
+        line(c, [4, -66, -7, -48], shade(color, 0.8), 1); line(c, [4, -66, 16, -48], shade(color, 0.8), 1); line(c, [4, -66, 4, -71], INK, 2.4);
+    }
+    // heart is 20 wide, centered; full or just the outline.
+    function heart(c, full) {
+        c.beginPath(); c.moveTo(0, 8.5); c.bezierCurveTo(-15, -2, -8.5, -13, 0, -5.5); c.bezierCurveTo(8.5, -13, 15, -2, 0, 8.5); c.closePath();
+        paint(c, full ? '#e4574d' : '#e2cfa8', full ? INK : '#b79c74', 1.7);
+        if (full) ell(c, -4.4, -4, 2.2, 1.6, 'rgba(255,255,255,0.75)', null, 0, -0.6);
+    }
+
     // arrowDown points at something; bounce it from outside.
     function arrowDown(c) { poly(c, [0, 0, -9, -11, -3.6, -11, -3.6, -21, 3.6, -21, 3.6, -11, 9, -11], '#ffcf4d', INK, 1.8); }
 
@@ -1131,8 +1154,16 @@ window.Art = (() => {
             box(c, 1, -4.6, 2.8, 9.2, 1.2, '#e2b24e', INK, 1.1);
             return;
         }
+        if (kind === 'can') { // held out by the handle, spout down
+            c.rotate(0.5); c.translate(5, 5);
+            line(c, [-5, -2, -2, -9, 5, -8, 6, -2], INK, 3.4); line(c, [-5, -2, -2, -9, 5, -8, 6, -2], '#8fb0bd', 1.5);
+            line(c, [5, 3, 14, -2], INK, 4.4); line(c, [5, 3, 14, -2], '#8fb0bd', 2.4); ell(c, 14.6, -2.4, 1.6, 3.2, '#6f97a8', INK, 1.1, -0.5);
+            box(c, -7, -3, 13, 11, 2.5, '#6f97a8', INK, 1.4); box(c, -5, -1, 3, 7, 1, '#a9c8d2');
+            return;
+        }
         limb(c, -5, 0, 16, 0, 2.3, '#9b6a42');
-        if (kind === 'axe') { smooth(c, [11, -1, 12, -9, 19, -10, 21, -3, 18.6, 1.5, 12, 1.5], a, INK, 1.3); line(c, [19.4, -9, 20.4, -4, 18.6, 0.8], '#fff', 1); }
+        if (kind === 'hammer') { box(c, 11, -5.5, 6.5, 11, 1.5, '#8d93a3', INK, 1.3); line(c, [12.8, -4, 12.8, 4], '#c9ced8', 1); }
+        else if (kind === 'axe') { smooth(c, [11, -1, 12, -9, 19, -10, 21, -3, 18.6, 1.5, 12, 1.5], a, INK, 1.3); line(c, [19.4, -9, 20.4, -4, 18.6, 0.8], '#fff', 1); }
         else if (kind === 'pickaxe') { smooth(c, [13, 0, 11, -8, 6, -13, 14, -10.5, 18.4, -3, 18.4, 3, 14, 10.5, 6, 13, 11, 8], a, INK, 1.3); line(c, [16, -5, 17, 0, 16, 5], b, 1.1); }
     }
 
@@ -1507,7 +1538,7 @@ window.Art = (() => {
         WATER, SAND, DIRT, STONE, SWAMP, GRASS, SNOW, PATH, FLOOR, CAVE, GROUND,
         hash, ground, stamp, clearStamps, iconURL, icon,
         tree, rock, wheat, wall, door, bed, chest, market, hospital, saleSign,
-        house, room, hall, clockHands, carpenter, fountain, fountainWater, board, lamp, fence, litter, arrowDown,
+        house, room, hall, clockHands, carpenter, fountain, fountainWater, board, lamp, fence, litter, arrowDown, trestle, umbrella, heart,
         ore, ladderUp, ladderDown, mineEntrance, forge, forgeFire, bobber,
         setSeason, sleeper, human, LOOK, LOOK_FIELDS, decodeLook, NPC_LOOKS, MOBS, MOB_TOP, ANIMALS, MOUNTS, SEAT,
     };

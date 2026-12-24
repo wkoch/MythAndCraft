@@ -327,6 +327,7 @@ func (w *World) tick() {
 		w.tickCrops(CropTickInterval * w.cfg.TickRate)
 	}
 	w.tickAnimals(dt, now)
+	w.tickNPCs(dt)
 	w.applyEnvironment(dt)
 	w.tickStorm()
 	w.tickFishing(dt)
@@ -552,7 +553,11 @@ func (w *World) wearTool(p *Player, item ItemID) {
 		p.ToolWear = make(map[ItemID]int16)
 	}
 	p.ToolWear[item]++
-	if p.ToolWear[item] < spec.Durability {
+	lasts := spec.Durability
+	if p.hasPerk(npcSmith) {
+		lasts += lasts / 2
+	}
+	if p.ToolWear[item] < lasts {
 		return
 	}
 	// Tool breaks: consume one, reset wear, tell the player.
@@ -595,7 +600,7 @@ func (w *World) breakTile(p *Player, tx, ty int, tile tilemap.Tile) {
 	if item, ok := DropFor(tile); ok {
 		// Overflow lands on the ground at the player's position,
 		// consistent with mob drops.
-		w.grantOrDrop(p, item, 1, time.Now())
+		w.grantOrDrop(p, item, 1+p.extraWood(tile), time.Now())
 	}
 	if tile.IsOre() {
 		w.mineOre(p, tile)
@@ -766,8 +771,12 @@ func (w *World) tryHarvest(p *Player, tx, ty int) {
 		return
 	}
 	delete(w.crops, key)
-	w.grantOrDrop(p, ItemWheat, CropYield, time.Now())
-	p.Life.Wheat += CropYield
+	yield := CropYield
+	if p.hasPerk(npcGardener) {
+		yield++
+	}
+	w.grantOrDrop(p, ItemWheat, yield, time.Now())
+	p.Life.Wheat += yield
 	w.tmap.SetTile(tx, ty, tilemap.TileSoil)
 	w.broadcastTileChange(tx, ty, tilemap.TileSoil)
 	w.sendInventory(p)
@@ -1022,6 +1031,7 @@ func (w *World) sendTick(p *Player) {
 		Others:      w.visibleOthers(p),
 		Mobs:        w.visibleMobs(p),
 		Animals:     w.visibleAnimals(p),
+		NPCs:        w.npcsFor(p),
 		GroundItems: w.visibleGroundItems(p),
 		Projectiles: w.visibleProjectiles(p),
 	}
@@ -1031,6 +1041,7 @@ func (w *World) sendTick(p *Player) {
 	}
 	select {
 	case p.Outbound <- data:
+		p.metNPCs = true
 	default:
 	}
 }
@@ -1813,6 +1824,7 @@ func (w *World) tryBuy(p *Player, item ItemID, count int) {
 	if !w.nearMarket(p) {
 		return
 	}
+	price = p.priceFor(price)
 	affordable := p.Money / price
 	room := InventoryCap - inventoryTotal(p.Inventory)
 	n := min3(count, affordable, room)
@@ -1829,20 +1841,6 @@ func (w *World) tryBuy(p *Player, item ItemID, count int) {
 // prices already arrived in Welcome; this just signals "you're at a shop".
 func (w *World) sendShopOpen(p *Player, tx, ty int) {
 	msg := proto.ShopOpen{T: proto.TypeShopOpen, TX: tx, TY: ty}
-	data, err := json.Marshal(msg)
-	if err != nil {
-		return
-	}
-	select {
-	case p.Outbound <- data:
-	default:
-	}
-}
-
-// sendNPCDialogue ships an NPC's lines to the client, which shows a dialogue
-// panel (M22).
-func (w *World) sendNPCDialogue(p *Player, n *NPC, lines []string) {
-	msg := proto.NPCDialogue{T: proto.TypeNPCDialogue, Name: n.Name, Lines: lines}
 	data, err := json.Marshal(msg)
 	if err != nil {
 		return

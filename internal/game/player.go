@@ -61,6 +61,8 @@ type Player struct {
 	// Life is the story so far: jobs, goals and firsts (job.go). Persisted.
 	Life         Life
 	progressSent string // last Progress message sent
+	friendsSent  string // last Friends message sent
+	metNPCs      bool   // the client knows where the residents are
 
 	// Fishing is the line in the water, or nil (fish.go).
 	Fishing *Fishing

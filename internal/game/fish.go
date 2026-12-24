@@ -140,14 +140,17 @@ func (w *World) tryFish(p *Player, tx, ty int) {
 	}
 	p.Vehicle = VehicleNone
 	p.MineActive, p.MineDamage = false, 0
-	p.Fishing = &Fishing{State: FishWaiting, TX: tx, TY: ty, Ticks: w.biteWait()}
+	p.Fishing = &Fishing{State: FishWaiting, TX: tx, TY: ty, Ticks: w.biteWait(p)}
 	w.sendFish(p)
 }
 
-// biteWait is 3 to 9 seconds, less in the rain.
-func (w *World) biteWait() int {
+// biteWait is 3 to 9 seconds, less in the rain or for a friend of Seu Nico.
+func (w *World) biteWait(p *Player) int {
 	n := 60 + mobRNG.Intn(120)
 	if w.weather.wet() {
+		n = n * 2 / 3
+	}
+	if p.hasPerk(npcFisher) {
 		n = n * 2 / 3
 	}
 	return n
@@ -207,7 +210,7 @@ func (w *World) tickFishing(dt float64) {
 			}
 		case FishBite:
 			if f.Ticks--; f.Ticks <= 0 { // it ate the bait and left; another may come
-				f.State, f.Ticks = FishWaiting, w.biteWait()
+				f.State, f.Ticks = FishWaiting, w.biteWait(p)
 				w.sendFish(p)
 			}
 		case FishFight:

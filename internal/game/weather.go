@@ -194,4 +194,5 @@ func (w *World) RestoreClock(c store.Clock) {
 	if c.Weather < uint8(weatherKinds) {
 		w.weather = Weather(c.Weather)
 	}
+	w.placeNPCs()
 }

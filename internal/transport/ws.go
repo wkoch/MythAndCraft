@@ -163,6 +163,18 @@ func (s *Server) HandleWS(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			s.World.MineGo(player.ID, mg.Floor)
+		case proto.TypeTalk:
+			var tk proto.Talk
+			if err := json.Unmarshal(data, &tk); err != nil {
+				continue
+			}
+			s.World.Talk(player.ID, tk.NPC)
+		case proto.TypeGift:
+			var gf proto.Gift
+			if err := json.Unmarshal(data, &gf); err != nil {
+				continue
+			}
+			s.World.Gift(player.ID, gf.NPC, gf.Item)
 		case proto.TypeSleep:
 			s.World.Sleep(player.ID)
 		case proto.TypeMount:
@@ -394,7 +406,9 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 	npcs := s.World.NPCs()
 	pnpcs := make([]proto.NPCInfo, len(npcs))
 	for i, n := range npcs {
-		pnpcs[i] = proto.NPCInfo{ID: n.ID, Name: n.Name, X: n.CenterX(), Y: n.CenterY()}
+		x, y := s.World.HomeOf(n.ID)
+		season, day := game.Birthday(n.ID)
+		pnpcs[i] = proto.NPCInfo{ID: n.ID, Name: n.Name, HomeX: x, HomeY: y, Season: season, Day: day}
 	}
 
 	zones := s.World.Zones()

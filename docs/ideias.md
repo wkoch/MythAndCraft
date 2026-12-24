@@ -34,6 +34,7 @@ Riscos conhecidos desde o M13 (auth). Bloqueiam um deploy público real.
 Recursos novos que aprofundam os sistemas existentes.
 
 ### Quests (gancho já pronto no M22)
+- ✅ Feito no M33: rotina, amizade e presentes. Falta: pedidos dos moradores.
 - `NPC.Dialogue` já é estrutura — estender p/ **diálogo ramificado por estado
   de quest**. Ex.: Prefeita Ovis dá uma quest "colha 10 trigos" → recompensa
   moeda/item. Precisa: estado de quest por jogador (persistido), tipos de

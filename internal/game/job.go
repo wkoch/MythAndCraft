@@ -69,6 +69,8 @@ type Life struct {
 	Rod     bool   `json:"rod,omitempty"`      // got the free rod
 	Deep    int    `json:"deep,omitempty"`     // deepest mine floor reached
 	Story   int    `json:"story,omitempty"`    // storyVersion Goal refers to
+
+	Friends map[int]*Friend `json:"friends,omitempty"` // by NPC ID
 }
 
 // jobPay varies by up to 20% from day to day, the same for everyone.
@@ -85,7 +87,7 @@ func (w *World) sendBoard(p *Player) {
 	msg := proto.Board{T: proto.TypeBoard}
 	for k := JobKind(1); k <= jobKinds; k++ {
 		msg.Offers = append(msg.Offers, proto.JobOffer{Kind: uint8(k), Need: jobSpecs[k].Need,
-			Pay: w.jobPay(k), Done: w.jobDone(p, k)})
+			Pay: w.payFor(p, k), Done: w.jobDone(p, k)})
 	}
 	w.send(p, msg)
 }
@@ -101,7 +103,7 @@ func (w *World) tryTakeJob(p *Player, k JobKind) {
 	if !ok || p.Life.Job != nil || w.jobDone(p, k) || !w.nearTile(p, w.boardTiles) {
 		return
 	}
-	j := &Job{Kind: k, Need: spec.Need, Pay: w.jobPay(k)}
+	j := &Job{Kind: k, Need: spec.Need, Pay: w.payFor(p, k)}
 	switch k {
 	case JobLitter:
 		j.Spots = w.litterSpots(spec.Need)
@@ -120,9 +122,6 @@ func (w *World) tryTakeJob(p *Player, k JobKind) {
 // litterSpots picks n different street tiles, all in the middle of town.
 func (w *World) litterSpots(n int) [][2]int {
 	seen := map[[2]int]bool{}
-	for _, n := range w.npcs {
-		seen[[2]int{n.TX, n.TY}] = true
-	}
 	var out [][2]int
 	for len(out) < n {
 		s := [2]int{w.centerX - 24 + mobRNG.Intn(48), w.centerY - 16 + mobRNG.Intn(37)}
@@ -200,22 +199,22 @@ func (w *World) tryGardenJob(p *Player, tx, ty int) bool {
 }
 
 // tryDeliver hands an NPC what they ordered. Returns the reply, or "" if the
-// player has no job for them.
-func (w *World) tryDeliver(p *Player, npc int) string {
+// player has no job for them, and whether that finished the job.
+func (w *World) tryDeliver(p *Player, npc int) (reply string, done bool) {
 	j := p.Life.Job
 	if j == nil || jobSpecs[j.Kind].To != npc {
-		return ""
+		return "", false
 	}
 	item := jobSpecs[j.Kind].Item
 	if n := p.Inventory[item]; n < j.Need {
-		return fmt.Sprintf("Você trouxe %d de %d. Volte quando tiver tudo.", n, j.Need)
+		return fmt.Sprintf("Você trouxe %d de %d. Volte quando tiver tudo.", n, j.Need), false
 	}
 	if p.Inventory[item] -= j.Need; p.Inventory[item] == 0 {
 		delete(p.Inventory, item)
 	}
 	w.sendInventory(p)
 	w.finishJob(p)
-	return "Era disso que eu precisava. Aqui está seu pagamento!"
+	return "Era disso que eu precisava. Aqui está seu pagamento!", true
 }
 
 // countKill updates hunting jobs and the story.
@@ -290,6 +289,7 @@ func (w *World) tickLife() {
 		if p.Sleep == SleepBed {
 			p.Life.Slept = true
 		}
+		w.sendFriends(p)
 		have, need := 0, 0
 		for ; p.Life.Goal < len(goals); p.Life.Goal++ {
 			if have, need = goals[p.Life.Goal](w, p); have < need {
