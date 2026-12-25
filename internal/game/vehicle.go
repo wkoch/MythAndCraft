@@ -26,6 +26,7 @@ const (
 	VehiclePlane   VehicleType = 16
 
 	VehicleElectric VehicleType = 17 // a car that needs no gasoline (information.go)
+	VehicleDrone    VehicleType = 18 // flies by itself to where it is told (mind.go)
 )
 
 // Where a vehicle goes. Stable on the wire.
@@ -61,6 +62,7 @@ var vehicleTypes = []VehicleSpec{
 	{VehicleSteamer, ItemSteamer, 3.7, OnSea, 8},
 	{VehicleBalloon, ItemBalloon, 1.6, OnAir, 2},
 	{VehiclePlane, ItemPlane, 6.5, OnAir, 3},
+	{VehicleDrone, ItemAirTaxi, 5.6, OnAir, 3},
 	{VehicleGuest, ItemNone, 0, OnSea, 0},
 }
 
@@ -181,8 +183,11 @@ func (w *World) travel(p *Player, d float64) {
 			}
 		}
 	}
-	if v.Type == VehicleElectric {
+	switch v.Type {
+	case VehicleElectric:
 		w.useCharge(p, d)
+	case VehicleDrone:
+		w.useCharge(p, d*droneUses)
 	}
 	if p.Sailed += d; p.Sailed > tilemap.TileSize*10 {
 		p.Sailed = 0
@@ -284,7 +289,11 @@ func (w *World) tryToggleMount(p *Player, air bool) {
 	}
 	p.Sailed = 0
 	if air {
+		has := func(item ItemID) bool { return p.Inventory[item] > 0 }
+		picked := has(p.Ride) && (p.Ride == ItemPlane || p.Ride == ItemBalloon)
 		switch {
+		case has(ItemAirTaxi) && !(picked && p.Ride != ItemAirTaxi) && (p.Life.Charge > 0 || p.Ride == ItemAirTaxi || !has(ItemPlane) && !has(ItemBalloon)):
+			w.boardDrone(p)
 		case p.Inventory[ItemPlane] > 0 && (p.Inventory[ItemBalloon] == 0 || p.Ride != ItemBalloon):
 			w.takeOff(p)
 		case p.Inventory[ItemBalloon] == 0:

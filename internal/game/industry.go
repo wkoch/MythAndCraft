@@ -37,7 +37,7 @@ var factoryMakes = map[uint8]bool{
 	111: true, 112: true, 113: true, 115: true, // sand, glass, powder, cartridges
 	133: true, 137: true, 138: true, 140: true, // rails, cans, fertilizer
 	151: true, 154: true, 158: true, // gasoline, asphalt, electric lights
-	170: true, 171: true, // chips, batteries
+	170: true, 171: true, 186: true, // chips, batteries, cores
 }
 
 // FactoryMakes reports whether a factory can make a recipe.

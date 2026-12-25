@@ -21,23 +21,33 @@ const levelModern = 10
 func (w *World) mayInstall(p *Player, t tilemap.Tile, tx, ty int) string {
 	x, y := tileCenter(tx, ty)
 	switch t {
-	case tilemap.TileSolar, tilemap.TileAntenna, tilemap.TilePad, tilemap.TileRobotBase:
+	case tilemap.TileSolar, tilemap.TileAntenna, tilemap.TilePad, tilemap.TileRobotBase, tilemap.TileAndroidBase, tilemap.TileHub, tilemap.TileGrower:
 	default:
 		return ""
 	}
 	switch {
+	case p.Name == "" && t >= tilemap.TileAndroidBase:
+		return "Entre com uma conta para ter máquinas que pensam."
+	case t == tilemap.TileGrower:
+		return ""
+	case t == tilemap.TileHub && w.hubsOf(p.Name) >= hubsEach:
+		return fmt.Sprintf("Você já tem %d centrais. Elas começariam a discutir.", hubsEach)
+	case t == tilemap.TileHub:
+		return ""
 	case w.tmap.Under(ty) && t == tilemap.TileSolar:
 		return "Aqui embaixo não há sol."
 	case w.tmap.Under(ty):
 		return "Aqui embaixo não chega sinal nenhum. Isto só funciona lá em cima."
-	case w.indoors(x, y) && t != tilemap.TileRobotBase:
+	case w.indoors(x, y) && t != tilemap.TileRobotBase && t != tilemap.TileAndroidBase:
 		return "Isto precisa ficar a céu aberto."
 	case t == tilemap.TileSolar || t == tilemap.TileAntenna:
 		return ""
 	case p.Name == "":
 		return "Entre com uma conta para ter robôs e foguetes."
-	case t == tilemap.TileRobotBase && w.robotsOf(p.Name) >= robotsEach:
+	case t == tilemap.TileRobotBase && w.robotsOf(p.Name, false) >= robotsEach:
 		return fmt.Sprintf("Você já tem %d robôs. Mais do que isso ninguém consegue cuidar.", robotsEach)
+	case t == tilemap.TileAndroidBase && w.robotsOf(p.Name, true) >= androidsEach:
+		return fmt.Sprintf("Você já tem %d androides. É uma família e tanto.", androidsEach)
 	}
 	return ""
 }
@@ -50,14 +60,33 @@ func (w *World) install(p *Player, t tilemap.Tile, tx, ty int) {
 		s := &Solar{}
 		w.solars[at] = s
 		w.save("solar", spotKey(tx, ty), s)
-	case tilemap.TileRobotBase:
+	case tilemap.TileRobotBase, tilemap.TileAndroidBase:
 		key := ContainerKey{tx, ty}
 		w.containers[key] = newContainer(nil)
 		w.recordContainer(key)
 		r := &Robot{Owner: p.Name}
+		if t == tilemap.TileAndroidBase {
+			r.Smart, r.Job = true, JobDecide
+			r.Name = androidNames[mobRNG.Intn(len(androidNames))]
+			w.androidGreets(p, r)
+		}
 		r.X, r.Y = tileCenter(tx, ty)
 		w.robots[at] = r
 		w.save("robot", spotKey(tx, ty), r)
+	case tilemap.TileHub:
+		key := ContainerKey{tx, ty}
+		w.containers[key] = newContainer(nil)
+		w.recordContainer(key)
+		h := &Hub{Owner: p.Name, Knows: slices.Clone(p.Life.Known)}
+		w.hubs[at] = h
+		w.save("hub", spotKey(tx, ty), h)
+	case tilemap.TileGrower:
+		key := ContainerKey{tx, ty}
+		w.containers[key] = newContainer(nil)
+		w.recordContainer(key)
+		g := &Grower{Owner: p.Name}
+		w.growers[at] = g
+		w.save("grower", spotKey(tx, ty), g)
 	case tilemap.TilePad:
 		d := &Pad{Owner: p.Name}
 		w.pads[at] = d
@@ -148,7 +177,11 @@ func (w *World) useCharge(p *Player, d float64) {
 	}
 	if p.Life.Charge -= d / tilemap.TileSize; p.Life.Charge <= 0 {
 		p.Life.Charge = 0
-		w.sendSysMsg(p, "A bateria acabou! O carro só vai empurrado. Ele recarrega perto de um gerador ou de um painel solar.")
+		says := "A bateria acabou! O carro só vai empurrado. Ele recarrega perto de um gerador ou de um painel solar."
+		if p.Vehicle == VehicleDrone {
+			says = "A bateria acabou! O drone está só planando. Pouse: ele recarrega perto de um gerador ou de um painel solar."
+		}
+		w.sendSysMsg(p, says)
 	}
 }
 
@@ -156,7 +189,7 @@ func (w *World) useCharge(p *Player, d float64) {
 // second.
 func (w *World) chargeCars() {
 	for _, p := range w.players {
-		if p.Inventory[ItemElectricCar] == 0 || p.Life.Charge >= chargeMax || !w.powered(p.tile()) {
+		if !p.electric() || p.Life.Charge >= chargeMax || !w.powered(p.tile()) {
 			continue
 		}
 		// a car going around at home is topped up all the time: only the end
@@ -166,14 +199,21 @@ func (w *World) chargeCars() {
 		}
 		if p.Life.Charge = min(chargeMax, p.Life.Charge+chargeGets); p.Life.Charge == chargeMax && p.charging {
 			p.charging = false
-			w.sendSysMsg(p, "A bateria do carro elétrico está cheia.")
+			says := "A bateria do carro elétrico está cheia."
+			if p.Inventory[ItemElectricCar] == 0 {
+				says = "A bateria do drone está cheia."
+			}
+			w.sendSysMsg(p, says)
 		}
 	}
 }
 
+// electric reports whether a player has something that runs on the battery.
+func (p *Player) electric() bool { return p.Inventory[ItemElectricCar]+p.Inventory[ItemAirTaxi] > 0 }
+
 // charge is what Tick.Charge says.
 func (p *Player) charge() int {
-	if p.Inventory[ItemElectricCar] == 0 {
+	if !p.electric() {
 		return 0
 	}
 	return 1 + int(math.Ceil(p.Life.Charge*100/chargeMax))
@@ -278,7 +318,7 @@ func (w *World) signal(tx, ty int) bool {
 	if w.tmap.Under(ty) {
 		return false
 	}
-	if w.satellite(proto.PadTalk) {
+	if w.satellite(proto.PadTalk) || w.smartHomeAt(tileCenter(tx, ty)) != nil {
 		return true
 	}
 	for at, t := range w.posts {
@@ -429,6 +469,9 @@ func (w *World) sendNet(p *Player) {
 			}
 		}
 		msg.People = w.people(p.Name)
+		if msg.Helper = w.assisted(p); msg.Helper {
+			msg.Can = fetchables
+		}
 		msg.Clans = w.wirePeople()
 		msg.Market = w.market(p)
 		if p.Name != "" {
@@ -436,7 +479,7 @@ func (w *World) sendNet(p *Player) {
 			box := w.web.Mail[p.Name]
 			for i := len(box) - 1; i >= 0; i-- {
 				l := &box[i]
-				knows := p.speaks(l.Side)
+				knows := p.understands(l.Side)
 				msg.Mail = append(msg.Mail, proto.NetLetter{From: l.From, Text: inTongue(l.Text, l.Side, knows), Ago: max(0, w.Day()-l.Day), Foreign: knows < fluent})
 				fresh, l.Read = fresh || !l.Read, true
 			}
@@ -502,7 +545,28 @@ func (w *World) thingsOf(p *Player) []proto.NetThing {
 	}
 	for at, r := range w.robots {
 		if r.Owner == p.Name {
-			out = append(out, proto.NetThing{Kind: proto.ThingRobot, TX: at[0], TY: at[1], Job: r.Job, State: r.state, On: r.state == RobotWorks, N: inside(at), Of: BigCap})
+			out = append(out, proto.NetThing{Kind: proto.ThingRobot, TX: at[0], TY: at[1], Job: r.Job, State: r.state, On: r.state == RobotWorks || r.state == RobotFights || r.state == RobotFollows,
+				N: inside(at), Of: BigCap, Name: r.Name, Want: uint16(r.Want), Count: r.Count})
+		}
+	}
+	for at, h := range w.hubs {
+		if h.Owner == p.Name {
+			t := proto.NetThing{Kind: proto.ThingHub, TX: at[0], TY: at[1], On: w.tmap.GetTile(at[0], at[1]) == tilemap.TileHubOn, Of: len(h.Orders)}
+			for _, o := range h.Orders {
+				if o.state == OrderDone {
+					t.N++
+				}
+			}
+			out = append(out, t)
+		}
+	}
+	for at, g := range w.growers {
+		if g.Owner == p.Name {
+			t := proto.NetThing{Kind: proto.ThingGrower, TX: at[0], TY: at[1], On: g.Has && w.tmap.GetTile(at[0], at[1]) == tilemap.TileGrowerOn, N: inside(at), Of: ChestCap}
+			if g.Has {
+				t.Make = uint8(g.Kind) + 1
+			}
+			out = append(out, t)
 		}
 	}
 	for at, s := range w.stalls {

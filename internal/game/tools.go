@@ -112,7 +112,7 @@ func toolMatchesTile(cat ToolCategory, t tilemap.Tile) bool {
 	case ToolPickaxe:
 		return t == tilemap.TileRock || t == tilemap.TileWall || t == tilemap.TileRampart || t == tilemap.TileLamp || t == tilemap.TileFurnace || t == tilemap.TileKiln ||
 			t == tilemap.TileFactory || t == tilemap.TileFactoryOn || t == tilemap.TileMineDoor || t.IsRail() || t == tilemap.TileGasLamp || t == tilemap.TilePump || t == tilemap.TileDerrick || t == tilemap.TileAsphalt || t == tilemap.TileGenerator || t == tilemap.TileGeneratorOn ||
-			t == tilemap.TileBulb || t == tilemap.TileBulbOn || t == tilemap.TileFridge || t == tilemap.TileFridgeOn || t.IsOre() || t >= tilemap.TileSolar && t <= tilemap.TilePadRocket
+			t == tilemap.TileBulb || t == tilemap.TileBulbOn || t == tilemap.TileFridge || t == tilemap.TileFridgeOn || t.IsOre() || t >= tilemap.TileSolar && t <= tilemap.TileKitchenOn
 	case ToolAxe:
 		return t == tilemap.TileTree || t == tilemap.TilePlankWall || t == tilemap.TileFence || t == tilemap.TileMill || t == tilemap.TilePress || t == tilemap.TileKeg || t == tilemap.TileBookcase || t == tilemap.TileTelegraph || t == tilemap.TileRadio || t == tilemap.TileRadioOn
 	}

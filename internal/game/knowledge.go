@@ -130,6 +130,18 @@ const (
 	KnowShock       KnowID = 145
 	KnowMicrowave   KnowID = 146
 	KnowPatch       KnowID = 147
+
+	KnowAI         KnowID = 148
+	KnowAssistant  KnowID = 149
+	KnowAndroid    KnowID = 150
+	KnowAutomation KnowID = 151
+	KnowSentinel   KnowID = 152
+	KnowSmartRifle KnowID = 153
+	KnowNanobots   KnowID = 154
+	KnowAirTaxi    KnowID = 155
+	KnowGrower     KnowID = 156
+	KnowKitchen    KnowID = 157
+	KnowSmartHome  KnowID = 158
 )
 
 // Eras. Stable on the wire.
@@ -142,9 +154,10 @@ const (
 	EraIndustry = 6
 	EraMotors   = 7
 	EraInfo     = 8
+	EraMind     = 9
 )
 
-var eraNames = [...]string{"", "Idade da Pedra", "Idade dos Campos", "Idade dos Metais", "Idade dos Reinos", "Idade da Impressão", "Idade da Indústria", "Idade dos Motores", "Idade da Informação"}
+var eraNames = [...]string{"", "Idade da Pedra", "Idade dos Campos", "Idade dos Metais", "Idade dos Reinos", "Idade da Impressão", "Idade da Indústria", "Idade dos Motores", "Idade da Informação", "Idade da Inteligência"}
 
 // Things done, for practice. Items use got and made.
 const (
@@ -399,6 +412,29 @@ var knowledge = []Knowledge{
 		[]Practice{{made(ItemIceCream), 8, "Fazer sorvete"}, {made(ItemPasta), 8, "Fazer macarrão"}}},
 	{KnowPatch, EraInfo, "Adesivo de remédio", true, "Cola na pele e solta o remédio aos poucos. A energia volta sozinha enquanto você anda.", []KnowID{KnowAntibiotic, KnowChip},
 		[]Practice{{made(ItemAntibiotic), 8, "Fazer antibióticos"}, {got(ItemHerb), 100, "Juntar ervas"}}},
+
+	{KnowAI, EraMind, "Inteligência artificial", true, "Um cérebro feito de chips que aprende com exemplos. Ninguém escreve cada passo: ele entende o que se quer.", []KnowID{KnowInternet, KnowRobot},
+		[]Practice{{made(ItemChip), 100, "Fazer chips"}, {made(ItemRobot), 3, "Fazer robôs"}}},
+	{KnowAssistant, EraMind, "Assistente", false, "Uma voz no celular que responde perguntas, encontra o que você procura e traduz a outra língua na hora.", []KnowID{KnowAI, KnowPhone},
+		[]Practice{{made(ItemCore), 2, "Fazer cérebros artificiais"}, {didWrite, 16, "Escrever ou imprimir livros"}}},
+	{KnowAndroid, EraMind, "Androide", true, "Um robô com braços, pernas e juízo. Olha em volta, vê o que precisa ser feito e faz. Também viaja com você e protege.", []KnowID{KnowAI},
+		[]Practice{{made(ItemCore), 5, "Fazer cérebros artificiais"}, {made(ItemBattery), 60, "Fazer baterias"}}},
+	{KnowAutomation, EraMind, "Automação", true, "Diga o que nunca pode faltar. A central confere os baús, faz o que falta e pede o resto aos androides.", []KnowID{KnowAI},
+		[]Practice{{made(ItemCore), 7, "Fazer cérebros artificiais"}, {made(ItemMotor), 10, "Fazer motores a gasolina"}}},
+	{KnowSentinel, EraMind, "Sentinela", false, "Uma torre que reconhece as feras e cuida do lugar enquanto você dorme. Gente e bichos mansos ela deixa em paz.", []KnowID{KnowAI, KnowShock},
+		[]Practice{{made(ItemShockGun), 2, "Fazer armas de choque"}, {didBeast, 130, "Vencer feras"}}},
+	{KnowSmartRifle, EraMind, "Rifle inteligente", true, "A bala enxerga o alvo e faz a curva atrás dele.", []KnowID{KnowAI, KnowMachineGun},
+		[]Practice{{made(ItemCartridge), 260, "Fazer cartuchos"}, {didBeast, 160, "Vencer feras"}}},
+	{KnowNanobots, EraMind, "Nanorrobôs", true, "Robôs menores que um grão de pó passeiam pelo sangue e fecham qualquer ferida, por dois dias.", []KnowID{KnowAI, KnowPatch},
+		[]Practice{{made(ItemPatch), 8, "Fazer adesivos de remédio"}, {made(ItemCore), 8, "Fazer cérebros artificiais"}}},
+	{KnowAirTaxi, EraMind, "Drone de passageiros", true, "Diga para onde quer ir. Ele decola, voa, pousa e ainda deixa você olhar pela janela.", []KnowID{KnowAI, KnowElectricCar, KnowPlane},
+		[]Practice{{didFly, 3000, "Voar"}, {made(ItemBattery), 90, "Fazer baterias"}}},
+	{KnowGrower, EraMind, "Horta vertical", false, "Prateleiras de plantas com luz própria. Dá tomate no inverno e nunca espera pela chuva.", []KnowID{KnowAI, KnowSolar, KnowFertilizer},
+		[]Practice{{didHarvest, 320, "Colher o que plantou"}, {made(ItemFertilizer), 30, "Fazer adubo"}}},
+	{KnowKitchen, EraMind, "Cozinha robótica", false, "Fogão, geladeira e micro-ondas com um par de braços. Faz qualquer prato, e alguns que só ela sabe.", []KnowID{KnowAI, KnowMicrowave},
+		[]Practice{{made(ItemPizza), 10, "Fazer pizza"}, {made(ItemPopcorn), 18, "Fazer pipoca"}}},
+	{KnowSmartHome, EraMind, "Casa inteligente", true, "Ela rega a horta, guarda o que ficou no chão, afasta as feras, tem internet própria e cuida de quem está dentro.", []KnowID{KnowModern, KnowAI},
+		[]Practice{{made(ItemCore), 12, "Fazer cérebros artificiais"}, {made(ItemSolar), 8, "Fazer painéis solares"}}},
 }
 
 var knowByID = func() map[KnowID]*Knowledge {

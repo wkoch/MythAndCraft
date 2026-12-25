@@ -63,6 +63,7 @@ func (c *Crop) tile() tilemap.Tile { return tilemap.CropTile(uint8(c.Kind), c.st
 func (w *World) tickCrops(dt time.Duration) {
 	if w.tickCount%factoryTicks == 0 {
 		w.pumpWater()
+		w.waterSmartHomes()
 	}
 	season := w.SeasonNow()
 	for key, c := range w.crops {
@@ -118,6 +119,7 @@ func (w *World) dryCrops() {
 		w.showCrop(key, c)
 	}
 	w.pumpWater()
+	w.waterSmartHomes()
 }
 
 // tryWater waters one crop. It takes a watering can and a bit of energy.

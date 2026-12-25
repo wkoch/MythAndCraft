@@ -21,6 +21,16 @@ func (w *World) effect(kind string, x, y, reach float64, n int) {
 	}
 }
 
+// effectTo is an effect that goes from one point to another.
+func (w *World) effectTo(kind string, x, y, x2, y2 float64) {
+	msg := proto.Effect{T: proto.TypeEffect, Kind: kind, X: x, Y: y, X2: x2, Y2: y2}
+	for _, p := range w.players {
+		if near(p.X, p.Y, x, y, effectReach) {
+			w.send(p, msg)
+		}
+	}
+}
+
 const effectReach = 1700.0
 
 // --- Powder ---
@@ -209,6 +219,11 @@ func (w *World) tryUseTool(p *Player, item ItemID, now time.Time) bool {
 		p.PatchUntil = w.clock + patchTicks
 		w.effect("heal", p.X, p.Y, effectReach, 0)
 		w.sendSysMsg(p, "O adesivo vai soltando o remédio. A sua energia volta aos poucos por duas horas.")
+		p.take(item, 1)
+	case ItemNanobots:
+		if !w.takeNanobots(p) {
+			return true
+		}
 		p.take(item, 1)
 	case ItemPhone:
 		w.usePhone(p)

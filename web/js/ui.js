@@ -28,6 +28,7 @@ window.UI = (() => {
         205: 'Entrada de mina', 206: 'Diamante', 207: 'Picareta de diamante', 208: 'Cartilha da língua do Oeste', 209: 'Cartilha da língua do Leste',
         210: 'Chip', 211: 'Bateria', 212: 'Painel solar', 213: 'Computador', 214: 'Antena', 215: 'Celular', 216: 'Robô', 217: 'Plataforma de lançamento', 218: 'Foguete de carga', 219: 'Satélite', 220: 'Carro elétrico',
         221: 'Arma de choque', 222: 'Micro-ondas', 223: 'Pizza', 224: 'Pipoca', 225: 'Adesivo de remédio',
+        226: 'Cérebro artificial', 227: 'Androide', 228: 'Central de automação', 229: 'Sentinela', 230: 'Rifle inteligente', 231: 'Nanorrobôs', 232: 'Drone de passageiros', 233: 'Horta vertical', 234: 'Cozinha robótica', 235: 'Prato do chef', 236: 'Vitamina',
         188: 'Petróleo', 189: 'Poço de petróleo', 190: 'Gasolina', 191: 'Motor a gasolina', 192: 'Automóvel', 193: 'Asfalto', 194: 'Trator', 195: 'Avião', 196: 'Gerador', 197: 'Luz elétrica', 198: 'Geladeira', 199: 'Sorvete', 200: 'Rádio', 201: 'Motosserra', 202: 'Britadeira', 203: 'Metralhadora', 204: 'Antibiótico',
     };
     const ITEM_INFO = {
@@ -73,12 +74,16 @@ window.UI = (() => {
         216: 'Coloque no chão, perto da energia, e escolha o trabalho: horta, lenha, pedra, coleta ou bichos. Ele traz tudo para a base, mesmo sem você. Cada pessoa pode ter seis.', 217: 'Coloque a céu aberto, longe de casa. É de onde sobem os foguetes.', 218: 'Leve até a plataforma. Cada um voa uma vez.',
         219: 'Vai dentro do foguete. Você escolhe o que ele faz: ver o tempo, ver o mundo ou levar o sinal a todos. Dura quarenta dias.', 220: 'Longe da água, aperte M. Mais rápido que o outro carro e sem gasolina: recarrega sozinho perto da energia.',
         221: 'Com baterias na bolsa. Paralisa a fera por uns segundos e pula para a que estiver ao lado. Não faz barulho.', 222: 'Coloque perto da energia. Faz pizza e pipoca.', 223: 'Dá muita energia.', 224: 'Leve e rápida de fazer.', 225: 'Por duas horas a sua energia sobe sozinha, mesmo no meio de uma luta.',
+        226: 'Uma máquina que aprende. Fábricas também fazem.', 227: 'Coloque no chão, perto da energia. Ele decide sozinho o que precisa ser feito em volta, busca o que você pedir ou viaja com você e luta ao seu lado. Cada pessoa pode ter quatro.',
+        228: 'Coloque perto da energia, dos baús e das bancadas, e diga o que nunca pode faltar. Ela faz o que falta e pede o resto aos androides.', 229: 'Coloque a céu aberto, perto da energia. Acerta com raios as feras que chegarem a até nove passos. Não gasta munição e deixa gente e bichos mansos em paz.',
+        230: 'Com cartuchos na bolsa. A bala persegue o alvo, vai muito longe e não faz barulho.', 231: 'Por dois dias a sua energia volta sozinha, bem depressa, e os golpes doem menos.', 232: 'Abra o mapa, marque um lugar e escolha voar até a seta: ele vai sozinho, com você e dois amigos. B sobe e pousa. Recarrega perto da energia.',
+        233: 'Coloque perto da energia e use com uma semente na bolsa. Cresce em dobro, em qualquer estação, e guarda a colheita.', 234: 'Coloque perto da energia. Vale por fogo, geladeira e micro-ondas, e faz pratos que só ela sabe.', 235: 'Dá energia para o dia inteiro.', 236: 'Gelada e cheia de energia.',
         208: 'Uma lição por dia. Também se aprende com o ancião de lá, conversando ou vivendo entre eles.', 209: 'Uma lição por dia. Também se aprende com o ancião de lá, conversando ou vivendo entre eles.',
     };
     const COIN = 142; // weighs nothing
-    const GADGETS = { 166: 'Soltar', 167: 'Olhar longe', 168: 'Cuidar de todos', 174: 'Tocar', 182: 'Vacinar', 204: 'Tomar', 215: 'Abrir a internet', 225: 'Colar' };
-    const GUNS = new Set([105, 148, 163, 180, 203, 221]); // used, but not eaten
-    const RIDES = new Set([24, 110, 111, 145, 146, 170, 171, 178, 179, 184, 192, 194, 195, 220]); // what M gets on
+    const GADGETS = { 166: 'Soltar', 167: 'Olhar longe', 168: 'Cuidar de todos', 174: 'Tocar', 182: 'Vacinar', 204: 'Tomar', 215: 'Abrir a internet', 225: 'Colar', 231: 'Injetar' };
+    const GUNS = new Set([105, 148, 163, 180, 203, 221, 230]); // used, but not eaten
+    const RIDES = new Set([24, 110, 111, 145, 146, 170, 171, 178, 179, 184, 192, 194, 195, 220, 232]); // what M gets on
     const FOLK = { 1: ['anões', 'tengu'], 2: ['elfos', 'kitsune'] };
     const folkName = (p) => FOLK[p.kind][p.side];
     let S = null; // last state from main.js
@@ -121,7 +126,7 @@ window.UI = (() => {
         ['Atalhos', [
             ['H', 'comer algo ou usar um emplastro'],
             ['M', 'montar, embarcar e descer. Perto do navio, do trem, do carro, do avião ou do balão de alguém, sobe junto. Para escolher outro, abra a bolsa e clique em Usar este'],
-            ['B', 'subir no avião ou no balão, e pousar'],
+            ['B', 'subir no drone, no avião ou no balão, e pousar'],
             ['F', 'usar de novo o último objeto usado: fogos, luneta, estojo, vacina, antibiótico, celular ou rabeca'],
             ['Z', 'dormir onde estiver, à noite'],
             ['Esc', 'fecha a janela aberta ou abre o menu. No menu você fica transparente: nada vê nem machuca você'],
@@ -151,7 +156,7 @@ window.UI = (() => {
         ]],
         ['Casa', [
             ['Tenda', 'coloque no chão fora do acampamento: vira sua casa, e o terreno em volta fica seu'],
-            ['Porta', 'E ou clique nela para melhorar a casa: tenda, cabana, casa, casa grande, casa de pedra, castelo, palácio, mansão, prédio e casa moderna. O material pode estar na bolsa ou no baú da casa'],
+            ['Porta', 'E ou clique nela para melhorar a casa: tenda, cabana, casa, casa grande, casa de pedra, castelo, palácio, mansão, prédio, casa moderna e casa inteligente. O material pode estar na bolsa ou no baú da casa'],
             ['Mudar de lugar', 'na mesma janela dá para desmontar e levar a tenda'],
             ['Baú', 'a partir da cabana, só você abre o seu'],
         ]],
@@ -170,6 +175,13 @@ window.UI = (() => {
             ['Trocas', 'no começo é uma coisa por outra. Quem aprende a cunhar moedas pode comprar e vender em todas as aldeias'],
             ['Outros povos', 'vivem longe, nas montanhas e nas grandes florestas. O ancião do clã conta onde, quando você chega à Idade dos Metais. Eles vendem livros que ninguém mais tem'],
             ['Dragões', 'cada lado tem um, dormindo sobre o ouro. O fogo e as tochas não assustam: leve armadura, arco e amigos'],
+        ]],
+        ['Máquinas que pensam', [
+            ['Androide', 'E ou clique na base dele: deixe que decida sozinho, chame para vir com você ou peça para buscar alguma coisa'],
+            ['Central', 'coloque perto de baús, fornalha e energia, e diga o que nunca pode faltar'],
+            ['Assistente', 'no celular ou no computador com sinal: pergunte onde encontrar, como fazer e o que há para cuidar'],
+            ['Drone', 'B sobe e pousa. No mapa, marque um lugar e escolha “Voar de drone até a seta”: ele vai sozinho. Andar com as teclas toma os controles'],
+            ['Sentinela', 'fica a céu aberto, perto da energia, e afasta as feras a noite toda'],
         ]],
         ['Minas', [
             ['Abrir uma', 'aprenda Mineração, na Idade dos Metais, faça a entrada e coloque em qualquer terra livre. Cada pessoa pode ter cinco'],
@@ -333,7 +345,8 @@ window.UI = (() => {
             hud.hp.text.textContent = hp + ' / ' + s.maxHP + ' de energia';
             hud.hp.root.classList.toggle('low', hp < s.maxHP * 0.3);
         }
-        if (changed('state', s.chill > 0)) hud.state.textContent = s.chill > 0 ? 'Com frio! Procure fogo' : '';
+        const state = s.chill > 0 ? 'Com frio! Procure fogo' : s.nano ? 'Nanorrobôs: mais ' + s.nano + (s.nano > 1 ? ' horas' : ' hora') : '';
+        if (changed('state', state)) hud.state.textContent = state;
         if (changed('date', s.sky.day + '/' + s.sky.season)) hud.date.textContent = 'Dia ' + s.sky.day + ' de ' + SEASONS[s.sky.season];
         if (changed('weather', s.sky.weather + '/' + s.here + '/' + s.mine.level + '/' + (s.mine.id || 0))) {
             hud.weather.textContent = s.mine.level ? 'Mina, nível ' + s.mine.level + ' de ' + s.mine.levels + ': ' + s.mine.says : (s.here ? 'Leste' : 'Oeste') + ' · ' + WEATHERS[s.sky.weather];
@@ -525,7 +538,7 @@ window.UI = (() => {
     }
 
     // --- Making things ---
-    const PLACE = ['Com as mãos', 'Perto do fogo', 'No forno de barro', 'Na fornalha', 'Na mesa de escrita', 'No moinho', 'Na prensa', 'Com uma geladeira ligada', 'Com um micro-ondas ligado'];
+    const PLACE = ['Com as mãos', 'Perto do fogo', 'No forno de barro', 'Na fornalha', 'Na mesa de escrita', 'No moinho', 'Na prensa', 'Com uma geladeira ligada', 'Com um micro-ondas ligado', 'Com uma cozinha robótica ligada'];
     function craftTab() {
         const near = S.stations(), kids = [];
         nearNow = [...near].sort().join();
@@ -667,6 +680,7 @@ window.UI = (() => {
         if (S.left) ways.push(go('Buscar minha trouxa', S.left));
         const mines = S.map.mines.filter((m) => S.name && m.owner === S.name);
         mines.forEach((m, i) => ways.push(go('Ir à minha mina' + (mines.length > 1 ? ' ' + (i + 1) : ''), [(m.tx + 0.5) * 32, (m.ty + 1.5) * 32])));
+        if (has(232)) ways.push(button('main', ['Voar de drone até a seta'], () => { if (S.guide) { on.fly(S.guide); closeMenu(); } else toast('Para onde?', 'Marque um lugar no mapa antes', 232); }));
         for (const id of S.map.heard) {
             const p = S.map.places[id];
             if (p.side === S.here) ways.push(go(p.kind === 3 ? 'Ir ao covil do dragão' : 'Ir à aldeia dos ' + folkName(p), [(p.tx + 0.5) * 32, (p.ty + 2.5) * 32]));
@@ -952,7 +966,7 @@ window.UI = (() => {
             const pic = el('canvas', 'homepic'); pic.width = 720; pic.height = 420;
             const c = pic.getContext('2d'); c.lineCap = c.lineJoin = 'round';
             c.fillStyle = '#8fa86a'; c.fillRect(0, 0, 720, 420);
-            const SIZE = [[3, 3], [5, 5], [7, 6], [9, 7], [9, 8], [11, 10], [11, 10], [11, 10], [11, 10], [11, 10]], show = (lv, x, k, alpha) => { c.save(); c.globalAlpha = alpha; c.translate(x, 390); c.scale(k, k); Art.home(c, lv, SIZE[lv - 1][0], SIZE[lv - 1][1], 1, side, false); c.restore(); };
+            const SIZE = [[3, 3], [5, 5], [7, 6], [9, 7], [9, 8], [11, 10], [11, 10], [11, 10], [11, 10], [11, 10], [11, 10]], show = (lv, x, k, alpha) => { c.save(); c.globalAlpha = alpha; c.translate(x, 390); c.scale(k, k); Art.home(c, lv, SIZE[lv - 1][0], SIZE[lv - 1][1], 1, side, false); c.restore(); };
             const k = m.level + (m.next ? 1 : 0) > 7 ? 0.82 : m.level + (m.next ? 1 : 0) > 5 ? 0.86 : m.next && m.level > 3 ? 1 : 1.2; // the big ones have to fit
             if (m.next) { show(m.level, 175, k, 1); show(m.level + 1, 510, k, 0.55); } else show(m.level, 360, k * 1.05, 1);
             const grow = m.next ? [el('h3', '', ['Próximo passo: ' + m.next]), el('div', 'needs wide', m.cost.map((i) => counted(i, own(i)))), ...(m.chest ? [el('p', 'chint', ['Vale o que está na bolsa e no baú da casa.'])] : []),
@@ -975,7 +989,7 @@ window.UI = (() => {
     }
     // showChest returns whether it only updated a window that was open.
     function showChest(m) {
-        if (popup && ['stall', 'factory', 'robot'].includes(popup.kind) && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data.stock = m; popup.render(); return true; }
+        if (popup && ['stall', 'factory', 'robot', 'hub', 'grower'].includes(popup.kind) && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data.stock = m; popup.render(); return true; }
         if (popup && popup.kind === 'chest' && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data = m; popup.render(); return true; }
         if (m.update) return false;
         openPopup('chest', 'cpanel', m, (m) => [head(m.cold ? 'Geladeira' : 'Baú'), ...store(m)]);
@@ -1044,12 +1058,95 @@ window.UI = (() => {
         b.setAttribute('aria-pressed', String(i === now));
         return b;
     }));
+    // choices: a list to pick an item from, by name; and a number.
+    const byName = (ids) => [...new Set(ids)].sort((a, b) => itemName(a).localeCompare(itemName(b), 'pt-BR'));
+    function choices(ids, now, label, change) {
+        const sel = el('select', '', byName(ids).map((id) => { const o = el('option', '', [itemName(id)]); o.value = id; return o; }));
+        sel.value = now; sel.setAttribute('aria-label', label); sel.onchange = () => change(Number(sel.value));
+        return sel;
+    }
+    function amount(now, most, change) {
+        const n = el('input'); n.type = 'number'; n.min = 1; n.max = most; n.value = now; n.setAttribute('aria-label', 'Quantos');
+        n.onchange = () => { n.value = Math.max(1, Math.min(most, Math.floor(Number(n.value) || 1))); change(Number(n.value)); };
+        return n;
+    }
+
+    // Androids decide by themselves; these are the ways to ask.
+    const DECIDE = 6, FOLLOW = 7, FETCH = 8;
+    const ANDROID_JOBS = [[0, 'Descansar', 'fica na base', 14], [DECIDE, 'Decidir sozinho', 'vê o que precisa ser feito em volta, e faz', 226], [FOLLOW, 'Vir comigo', 'ajuda no que você faz e protege você', 227], [FETCH, 'Buscar', 'traz o que você pedir, até ter o bastante', 107]];
+    const ANDROID_SAYS = ['Esperando você dizer o que quer.', 'Trabalhando.', 'Descansando: está tudo feito por aqui.', 'Parado: a base está cheia.', ROBOT_SAYS[4], 'Com você.', 'Protegendo você!', 'Na base, esperando você voltar.'];
+    const jobName = (t) => (t.name ? (ANDROID_JOBS.find((j) => j[0] === t.job) || ANDROID_JOBS[0])[1] : JOBS[t.job][0]) + (t.job === FETCH ? ' ' + t.count + ' ' + itemName(t.want) : '');
+    const wants = new Map(); // base -> [item, count] being picked
+    function androidPicker(t, can) {
+        const key = t.tx + ',' + t.ty, want = wants.get(key) || (t.want ? [t.want, t.count] : [can.includes(1) ? 1 : can[0], 20]);
+        const tell = (n) => () => on.ask('robot_set', { tx: t.tx, ty: t.ty, n, item: want[0], count: want[1] });
+        const pick = (i) => { wants.set(key, want); if (i) popup.render(); };
+        const jobs = el('div', 'makes jobs', ANDROID_JOBS.map(([id, name, text, icon]) => {
+            const b = button('make' + (id === t.job ? ' on' : ''), [itemIcon(id === FETCH ? want[0] : icon), el('span', '', [name]), el('small', '', [text])], tell(id));
+            b.setAttribute('aria-pressed', String(id === t.job));
+            return b;
+        }));
+        const fetch = el('div', 'offerset', [el('span', 'for', ['Buscar']), amount(want[1], 150, (n) => { want[1] = n; pick(); }), choices(can, want[0], 'O que buscar', (id) => { want[0] = id; pick(true); }), button('main', ['Pedir'], tell(FETCH))]);
+        return el('div', '', [jobs, fetch]);
+    }
+    function androidWindow(m) {
+        const box = el('input'); box.type = 'text'; box.maxLength = 14; box.value = m.name; box.setAttribute('aria-label', 'Nome');
+        const call = () => { if (box.value.trim() && box.value.trim() !== m.name) on.ask('robot_set', { tx: m.tx, ty: m.ty, n: m.job, item: m.want || 0, count: m.count || 0, text: box.value.trim() }); };
+        box.onkeydown = (e) => { if (e.key === 'Enter') call(); };
+        return [head(m.name + ', androide'), el('p', 'doing' + ([1, 2, 5, 6, 7].includes(m.state) ? ' on' : ''), [ANDROID_SAYS[m.state]]), androidPicker(m, m.can || []),
+            el('div', 'offerset name', [el('span', 'for', ['Nome']), box, button('main second', ['Mudar'], call)]),
+            ...(m.job === DECIDE ? [el('p', 'chint', ['Cuida da horta, recolhe ovos e leite, junta o que caiu, corta e quebra o que está faltando nos baús. Para plantar, deixe sementes na base.'])] : []), ...(m.stock ? store(m.stock) : [])];
+    }
+
     // These return whether they only updated a window that was open.
     function showRobot(m) {
         const same = popup && popup.kind === 'robot' && popup.data.tx === m.tx && popup.data.ty === m.ty;
         if (same) { m.stock = popup.data.stock; popup.data = m; popup.render(); return true; }
-        openPopup('robot', 'cpanel factory', m, (m) => [head('Seu robô'), el('p', 'doing' + (m.state === 1 || m.state === 2 ? ' on' : ''), [ROBOT_SAYS[m.state]]), jobPicker(m.tx, m.ty, m.job),
+        openPopup('robot', 'cpanel factory' + (m.name ? ' android' : ''), m, (m) => m.name ? androidWindow(m) : [head('Seu robô'), el('p', 'doing' + (m.state === 1 || m.state === 2 ? ' on' : ''), [ROBOT_SAYS[m.state]]), jobPicker(m.tx, m.ty, m.job),
             ...(m.job === 1 ? [el('p', 'chint', ['Deixe sementes na base: ele planta a que tiver mais, nos canteiros vazios.'])] : []), ...(m.stock ? store(m.stock) : [])]);
+        return false;
+    }
+
+    // The hub: what should never run out.
+    const orderSays = (o) => ['Tem o bastante', 'Fazendo mais', 'Esperando um androide trazer', 'Falta ' + (o.lack || []).map((id) => itemName(id).toLowerCase()).join(', '), 'Precisa de um lugar por perto: ' + (PLACE[o.need || 0] || '').toLowerCase(), 'Os baús estão cheios'][o.state];
+    let order = [0, 20];
+    function showHub(m) {
+        const same = popup && popup.kind === 'hub' && popup.data.tx === m.tx && popup.data.ty === m.ty;
+        if (same) { m.stock = popup.data.stock; popup.data = m; popup.render(); return true; }
+        if (m.update) return false;
+        openPopup('hub', 'cpanel factory hub', m, (m) => {
+            const set = (item, n) => on.ask('hub_set', { tx: m.tx, ty: m.ty, item, n });
+            const rows = m.orders.map((o) => {
+                const step = (d) => { const b = button('main second', [d < 0 ? '−' : '+'], () => set(o.item, Math.max(1, Math.min(m.most, o.n + d)))); b.disabled = d < 0 ? o.n <= 1 : o.n >= m.most; b.title = d < 0 ? 'Menos cinco' : 'Mais cinco'; return b; };
+                return el('div', 'offer', [itemIcon(o.item), el('div', 'grow', [el('b', '', [itemName(o.item)]), el('p', 'small' + (o.state > 2 ? ' lack' : ''), [orderSays(o)])]), el('b', o.have >= o.n ? 'ok' : '', [o.have + ' de ']), step(-5), amount(o.n, m.most, (n) => set(o.item, n)), step(5), button('main second', ['Tirar'], () => set(o.item, 0))]);
+            });
+            const free = byName([...m.can, ...W.recipes.filter((r) => S.know.known.has(r.know)).map((r) => r.out.item)]).filter((id) => !m.orders.some((o) => o.item === id));
+            if (!free.includes(order[0])) order[0] = free.includes(32) ? 32 : free[0];
+            const add = m.orders.length < m.max ? [el('div', 'offerset', [el('span', 'for', ['Ter sempre']), amount(order[1], m.most, (n) => { order[1] = n; }), itemIcon(order[0]), choices(free, order[0], 'O que não pode faltar', (id) => { order[0] = id; popup.render(); }), button('main', ['Pedir'], () => set(order[0], order[1]))])]
+                : [el('p', 'chint', ['A central cuida de ' + m.max + ' coisas de cada vez. Tire uma para pedir outra.'])];
+            return [head('Sua central de automação'), el('p', 'doing' + (m.on ? ' on' : ''), [!m.on ? 'Desligada. Ponha um gerador ou um painel solar por perto.' : rows.length ? 'Cuidando de tudo a até quatorze passos.' : 'Diga o que nunca pode faltar.']),
+                ...(rows.length ? [el('div', 'scroll orders', rows)] : []), ...add, el('p', 'chint', ['Ela usa o que está nela e nos seus baús por perto, trabalha nas suas bancadas e manda os androides buscar o que é da natureza.']), ...(m.stock ? store(m.stock) : [])];
+        });
+        return false;
+    }
+
+    // The garden on shelves.
+    const soon = (s) => (s < 50 ? 'menos de uma hora' : s < 1200 ? Math.round(s / 50) + (s < 75 ? ' hora' : ' horas') : (s / 1200).toFixed(1).replace('.0', '').replace('.', ',') + (s < 1260 ? ' dia' : ' dias'));
+    function showGrower(m) {
+        const same = popup && popup.kind === 'grower' && popup.data.tx === m.tx && popup.data.ty === m.ty;
+        if (same) { m.stock = popup.data.stock; popup.data = m; popup.render(); return true; }
+        if (m.update) return false;
+        openPopup('grower', 'cpanel factory', m, (m) => {
+            const crop = W.crops[m.kind - 1];
+            const pick = (q, i) => {
+                const now = i === m.kind - 1, can = has(q.seed) > 0, b = button('make' + (now ? ' on' : ''), [itemIcon(q.item), el('span', '', [itemName(q.item)]), el('small', '', [(now ? 'plantado' : can ? 'você tem semente' : 'sem semente') + ', leva ' + soon(m.secs[i])])], () => on.ask('grower_set', { tx: m.tx, ty: m.ty, n: i }));
+                b.disabled = !now && !can; b.setAttribute('aria-pressed', String(now));
+                return b;
+            };
+            const order = W.crops.map((_, i) => i).sort((a, b) => (b === m.kind - 1) - (a === m.kind - 1) || (has(W.crops[b].seed) > 0) - (has(W.crops[a].seed) > 0));
+            return [head('Sua horta vertical'), el('p', 'doing' + (m.on && crop ? ' on' : ''), [!m.on ? 'Sem energia: as luzes estão apagadas. Ponha um gerador ou um painel solar por perto.' : !crop ? 'Escolha o que plantar. Basta uma semente na bolsa.' : m.left > 0 ? itemName(crop.item) + ': próxima colheita em ' + soon(m.left) + '.' : 'Cheia: tire a colheita para ela continuar.']),
+                el('div', 'makes', order.map((i) => pick(W.crops[i], i))), ...(m.stock ? store(m.stock) : [])];
+        });
         return false;
     }
 
@@ -1082,22 +1179,115 @@ window.UI = (() => {
         return false;
     }
 
-    const NET_TABS = [['mine', 'Minhas coisas'], ['books', 'Biblioteca'], ['mail', 'Recados'], ['market', 'Mercado'], ['clans', 'Clãs'], ['sky', 'Céu']];
+    const NET_TABS = [['helper', 'Assistente'], ['mine', 'Minhas coisas'], ['books', 'Biblioteca'], ['mail', 'Recados'], ['market', 'Mercado'], ['clans', 'Clãs'], ['sky', 'Céu']];
     let netTab = 'mine', mailTo = '', mailText = '', robotOpen = '';
-    const THING = { 1: ['Fábrica', 176], 2: ['Poço de petróleo', 189], 3: ['Robô', 216], 4: ['Barraca', 116], 5: ['Sua horta', 75] };
-    function netThing(t) {
-        const [name, icon] = THING[t.kind], r = t.make && W.recipes.find((x) => x.id === t.make), key = t.tx + ',' + t.ty, open = robotOpen === key;
+    const THING = { 1: ['Fábrica', 176], 2: ['Poço de petróleo', 189], 3: ['Robô', 216], 4: ['Barraca', 116], 5: ['Sua horta', 75], 6: ['Central de automação', 228], 7: ['Horta vertical', 233] };
+    function netThing(t, can) {
+        const [name, icon] = t.name ? [t.name, 227] : THING[t.kind], r = t.kind === 1 && t.make && W.recipes.find((x) => x.id === t.make), key = t.tx + ',' + t.ty, open = robotOpen === key;
         const says = t.kind === 1 ? (r ? (t.on ? 'Fazendo ' : 'Parada. Faria ') + itemName(r.out.item).toLowerCase() : 'Sem trabalho escolhido') : t.kind === 2 ? (t.on ? 'Tirando petróleo' : 'Cheio')
-            : t.kind === 3 ? ROBOT_SAYS[t.state].slice(0, -1) : t.kind === 4 ? (t.on ? 'Com ofertas à mostra' : 'Sem ofertas')
+            : t.kind === 6 ? (!t.on ? 'Desligada, sem energia' : t.of ? t.n + ' de ' + t.of + ' pedidos em dia' : 'Sem pedidos') : t.kind === 7 ? (t.make ? 'Plantado: ' + itemName(W.crops[t.make - 1].item).toLowerCase() + (t.on ? '' : ', parada sem energia') : 'Vazia')
+            : t.kind === 3 ? (t.name ? ANDROID_SAYS : ROBOT_SAYS)[t.state].slice(0, -1) : t.kind === 4 ? (t.on ? 'Com ofertas à mostra' : 'Sem ofertas')
                 : (t.n ? t.n + (t.n > 1 ? ' prontas para colher' : ' pronta para colher') : 'Nada para colher ainda') + (t.dry ? ', ' + t.dry + ' com sede' : ', tudo regado');
-        const kids = [itemIcon(t.kind === 1 && r ? r.out.item : icon), el('div', 'grow', [el('b', '', [name + (t.kind === 3 && t.job ? ': ' + JOBS[t.job][0].toLowerCase() : '')]), el('p', 'small', [says + (t.kind < 5 ? '. Guardado: ' + t.n + ' de ' + t.of : ', de ' + t.of + (t.of > 1 ? ' plantas' : ' planta'))])])];
+        const kids = [itemIcon(t.kind === 1 && r ? r.out.item : t.kind === 7 && t.make ? W.crops[t.make - 1].item : icon), el('div', 'grow', [el('b', '', [name + (t.kind === 3 && t.job ? ': ' + jobName(t).toLowerCase() : '')]), el('p', 'small', [says + (t.kind === 6 ? '' : t.kind !== 5 ? '. Guardado: ' + t.n + ' de ' + t.of : ', de ' + t.of + (t.of > 1 ? ' plantas' : ' planta'))])])];
         if (t.kind === 3) kids.push(button('main', [open ? 'Pronto' : 'Programar'], () => { robotOpen = open ? '' : key; popup.render(); }));
         kids.push(button('main second', ['Ir até lá'], () => { on.goTo([(t.tx + 0.5) * 32, (t.ty + 1.5) * 32]); closePopup(); }));
         const row = el('div', 'offer', kids);
-        return open && t.kind === 3 ? [row, jobPicker(t.tx, t.ty, t.job)] : [row];
+        return open && t.kind === 3 ? [row, t.name ? androidPicker(t, can) : jobPicker(t.tx, t.ty, t.job)] : [row];
     }
+
+    // --- The assistant ---
+    // It answers from what the client already knows; only where things are is
+    // asked of the server.
+    const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/ +/g, ' ').trim();
+    const BEAST = { 2: 'Lobo', 3: 'Esqueleto', 4: 'Ogro', 5: 'Yeti', 6: 'Vampiro', 7: 'Fantasma', 8: 'Javali', 9: 'Urso', 10: 'Onça', 11: 'Morcego', 12: 'Golem', 13: 'Coelho', 14: 'Veado', 15: 'Mamute', 16: 'Dente-de-sabre', 17: 'Tigre', 18: 'Auroque', 19: 'Cavalo selvagem', 20: 'Galinha-do-mato', 21: 'Dragão', 22: 'Dragão' };
+    const QUESTIONS = [['learn', 'O que aprendo agora?'], ['needs', 'O que precisa de mim?'], ['sky', 'Como fica o tempo?'], ['people', 'Onde estão os outros?']];
+    let helper = { about: '', text: '', item: 0, like: [], spots: null };
+    function about(item, like) {
+        Object.assign(helper, { about: 'item', item, like: like || [], spots: null });
+        on.ask('find', { item }); popup.render();
+    }
+    // understand finds what a question is about.
+    function understand(text) {
+        const q = ' ' + plain(text) + ' ', names = Object.keys(ITEM_NAME).map((id) => [Number(id), plain(ITEM_NAME[id])]);
+        if (q.trim().length < 2) return;
+        const said = names.filter(([, n]) => q.includes(' ' + n + ' ') || q.includes(' ' + n + 's ')).sort((a, b) => b[1].length - a[1].length);
+        if (said.length) { about(said[0][0], said.slice(1, 5).map((n) => n[0])); return; }
+        const topic = /\b(tempo|chuva|chove|chover|neve|sol|tempestade|clima|previsao)\b/.test(q) ? 'sky' : /\b(aprend\w*|sab\w*|descobr\w*|estud\w*|era)\b/.test(q) ? 'learn' : /\b(quem|amig\w*|jogador\w*|outros|pessoas)\b/.test(q) ? 'people' : /\b(precis\w*|falta\w*|agora|tarefa\w*|cuidar)\b/.test(q) ? 'needs' : '';
+        const words = q.trim().split(' ').filter((w) => w.length > 2 && !['onde', 'como', 'tem', 'faco', 'fazer', 'faz', 'acho', 'achar', 'encontro', 'encontrar', 'para', 'que', 'uma', 'uns', 'umas', 'dos', 'das', 'mais', 'quero', 'pego', 'pegar'].includes(w)).map((w) => (w.length > 4 ? w.replace(/s$/, '') : w));
+        const near = words.length ? names.map(([id, n]) => [id, words.filter((w) => n.includes(w)).length, n.length]).filter((n) => n[1]).sort((a, b) => b[1] - a[1] || a[2] - b[2]) : [];
+        if (near.length && !topic) { about(near[0][0], near.slice(1, 6).map((n) => n[0])); return; }
+        const k = words.length && W.tree.find((k) => words.every((w) => plain(k.name).includes(w)));
+        if (!topic && k) { helper.about = 'know'; helper.know = k.id; } else helper.about = topic || 'lost';
+        popup.render();
+    }
+    // way says how far a place is, and in which direction.
+    function way(x, y) {
+        const [mx, my] = S.above([S.me.x, S.me.y]), [ax, ay] = S.above([x, y]), dx = ax - mx, dy = ay - my, n = Math.round(Math.hypot(dx, dy) / 32);
+        if (n < 3) return 'aqui do lado';
+        return n + ' passos para ' + ['o leste', 'o sudeste', 'o sul', 'o sudoeste', 'o oeste', 'o noroeste', 'o norte', 'o nordeste'][Math.round(Math.atan2(dy, dx) / Math.PI * 4 + 8) % 8];
+    }
+    const spotRow = (icon, title, text, x, y) => el('div', 'offer', [icon, el('div', 'grow', [el('b', '', [title]), el('p', 'small', [text ? text + ', ' + way(x, y) : way(x, y)])]), button('main', ['Mostrar o caminho'], () => { on.goTo([x, y]); closePopup(); })]);
+    const ideaRow = (k) => el('div', 'offer', [knowIcon(k.id), el('div', 'grow', [el('b', '', [k.name + (k.book ? ' (livro)' : '')]), el('p', 'small', [k.text]), ...k.practice.map((p) => { const have = Math.min(p.n, S.know.did[p.key] || 0); return meter('xp', have, p.n, p.text + ': ' + have + ' de ' + p.n); })])]);
+    const ANSWERS = {
+        item() {
+            const id = helper.item, out = [el('div', 'offer', [itemIcon(id), el('div', 'grow', [el('b', '', [itemName(id)]), el('p', 'small', [(ITEM_INFO[id] ? ITEM_INFO[id] + ' ' : '') + (has(id) ? 'Você tem ' + has(id) + ' na bolsa.' : '')])])])];
+            for (const r of W.recipes.filter((q) => q.out.item === id)) {
+                const known = S.know.known.has(r.know), k = knowOf(r.know), lack = lacks(k);
+                out.push(el('div', 'offer', [itemIcon(id), el('div', 'grow', [el('b', '', [known ? 'Você sabe fazer: ' + PLACE[r.at || 0].toLowerCase() : 'Para fazer, aprenda ' + k.name]), known ? el('div', 'needs', r.in.map((i) => counted(i, has(i.item)))) : el('p', 'small', [lack.length ? 'Antes: ' + lack.map(knowName).join(', ') : 'Você já pode aprender isso'])])]));
+            }
+            const crop = W.crops.find((q) => q.item === id || q.seed === id);
+            if (crop) out.push(el('p', 'chint', [itemName(crop.item) + ' cresce ' + seasonsOf(crop) + (crop.seasons.includes(S.sky.season) ? ', e agora dá para plantar.' : '. Agora não é a estação, a não ser na horta vertical.')]));
+            if (!helper.spots) out.push(el('p', 'chint', ['Procurando…']));
+            else if (!helper.spots.length) out.push(el('p', 'chint', ['Não vi isso em nenhum lugar por onde você passou.']));
+            else out.push(el('h3', 'group', ['Onde encontrar']), ...helper.spots.map((s) => spotRow(itemIcon(id), ['', 'Você guardou ' + s.n, 'Na natureza', (BEAST[s.n] || 'Um animal') + ' deixa isso', (s.who || 'Alguém do clã') + ' troca', 'Na barraca de ' + s.who][s.kind], '', s.x, s.y)));
+            if (helper.like.length) out.push(el('h3', 'group', ['Ou você quis dizer']), el('div', 'asks', helper.like.map((i) => button('make', [itemIcon(i), el('span', '', [itemName(i)])], () => about(i, helper.like.filter((x) => x !== i).concat(id))))));
+            return out;
+        },
+        know: () => [ideaRow(knowOf(helper.know)), el('p', 'chint', [S.know.known.has(helper.know) ? 'Você já sabe isso.' : lacks(knowOf(helper.know)).length ? 'Antes: ' + lacks(knowOf(helper.know)).map(knowName).join(', ') : 'Você já pode aprender isso.'])],
+        learn() { const list = nextIdeas().slice(0, 5); return list.length ? [el('p', 'chint', ['O que está mais perto de você descobrir:']), ...list.map(ideaRow)] : [el('p', 'chint', ['Você já sabe tudo o que se sabe por aqui!'])]; },
+        needs(m) {
+            const out = [], say = (t, text, icon) => out.push(spotRow(itemIcon(icon || (t.name ? 227 : THING[t.kind][1])), t.name || THING[t.kind][0], text, (t.tx + 0.5) * 32, (t.ty + 1.5) * 32));
+            for (const t of m.things) {
+                if (t.kind === 5) { if (t.n) say(t, t.n + ' para colher'); else if (t.dry) say(t, t.dry + ' com sede'); }
+                else if (t.kind === 1 && !t.on) say(t, t.make ? 'parada, falta material ou espaço' : 'sem trabalho escolhido');
+                else if (t.kind === 2 && !t.on) say(t, 'cheio');
+                else if (t.kind === 3 && (t.state === 3 || t.state === 4 || !t.job)) say(t, ['sem trabalho', '', '', 'base cheia', 'sem energia'][t.state] || 'sem trabalho');
+                else if (t.kind === 4 && !t.on) say(t, 'sem ofertas');
+                else if (t.kind === 6 && (!t.on || t.n < t.of)) say(t, t.on ? (t.of - t.n) + (t.of - t.n > 1 ? ' pedidos esperando' : ' pedido esperando') : 'desligada');
+                else if (t.kind === 7 && !t.on) say(t, t.make ? 'sem energia' : 'vazia');
+            }
+            if (S.hp < S.maxHP * 0.5) out.unshift(el('p', 'chint', ['Você está com pouca energia: coma alguma coisa ou descanse.']));
+            const mail = m.mail.filter((l) => !l.ago).length;
+            if (mail) out.push(el('p', 'chint', [mail > 1 ? 'Há ' + mail + ' recados de hoje para você.' : 'Há um recado de hoje para você.']));
+            return out.length ? out : [el('p', 'chint', ['Está tudo em ordem. Aproveite o dia!'])];
+        },
+        sky(m) {
+            const now = WEATHERS[S.sky.weather].toLowerCase(), out = [el('p', 'dlgline', ['Agora: ' + now + '. ' + (S.time >= 20 / 24 || S.time < 6 / 24 ? 'É noite, fique perto da luz.' : 'As feras saem às 20h.')])];
+            if (m.weather) out.push(...NET.sky({ weather: m.weather, sky: [] }).slice(0, 2)); else out.push(el('p', 'chint', ['Para saber dos próximos dias, preciso de um satélite que olhe o tempo.']));
+            const bad = (m.weather || []).find((s, i) => i && s.kind === 3);
+            if (bad) out.push(el('p', 'chint', ['Vem tempestade: não fique debaixo de árvores.']));
+            return out;
+        },
+        people() {
+            const seen = new Map(); for (const o of S.others.values()) seen.set(o.name, o); for (const p of S.gps) if (!seen.has(p.name)) seen.set(p.name, p);
+            const face = (o) => (o.look ? person(Art.dressed(o.look, o.wear || 0, o.side || 0), 'head', 90) : itemIcon(215));
+            return seen.size ? [...seen.values()].map((o) => spotRow(face(o), o.name, '', o.x, o.y)) : [el('p', 'chint', ['Não vejo mais ninguém. Com um satélite de mapa, eu acho as pessoas no mundo inteiro.'])];
+        },
+        lost: () => [el('p', 'chint', ['Não entendi. Pergunte por uma coisa, como “onde tem ferro” ou “como faço pão”, ou escolha na lista.'])],
+    };
+    function found(m) { if (m.item !== helper.item) return; helper.spots = m.spots || []; if (popup && popup.kind === 'net') popup.render(); }
+
     const NET = {
-        mine: (m) => (m.things.length ? m.things.flatMap(netThing) : [el('p', 'chint', ['Fábricas, poços, robôs, barracas e a horta aparecem aqui quando você tiver.'])]),
+        helper(m) {
+            const box = el('input'); box.type = 'text'; box.maxLength = 60; box.value = helper.text; box.placeholder = 'Onde tem ferro? Como faço pão?'; box.setAttribute('aria-label', 'Pergunta'); box.oninput = () => { helper.text = box.value; };
+            box.onkeydown = (e) => { if (e.key === 'Enter') understand(helper.text); };
+            const all = choices(Object.keys(ITEM_NAME).map(Number), helper.about === 'item' ? helper.item : 0, 'Escolher uma coisa', (id) => about(id));
+            all.prepend(el('option', '', ['ou escolha uma coisa'])); all.options[0].value = 0; if (helper.about !== 'item') all.value = 0;
+            const asks = QUESTIONS.map(([id, text]) => button('tab' + (helper.about === id ? ' on' : ''), [text], () => { helper.about = id; popup.render(); }));
+            return [el('div', 'offerset mail', [itemIcon(912), box, button('main', ['Perguntar'], () => understand(helper.text)), all]), el('div', 'tabs', asks),
+                ...(helper.about ? ANSWERS[helper.about](m) : [el('p', 'dlgline', ['Oi' + (S.name ? ', ' + S.name : '') + '! Pergunte onde encontrar uma coisa, como fazer, ou o que há para fazer agora.']), el('p', 'chint', ['Com sinal, também traduzo na hora o que o povo do ' + (S.side ? 'Oeste' : 'Leste') + ' diz.'])])];
+        },
+        mine: (m) => (m.things.length ? m.things.flatMap((t) => netThing(t, m.can || [])) : [el('p', 'chint', ['Fábricas, poços, robôs, barracas e a horta aparecem aqui quando você tiver.'])]),
         books(m) {
             const out = m.library.map((b) => {
                 const k = knowOf(b.know), known = b.known || S.know.known.has(b.know), lack = lacks(k), study = button('main', ['Estudar'], () => on.ask('net_study', { know: b.know }));
@@ -1135,7 +1325,7 @@ window.UI = (() => {
         if (popup && popup.kind === 'net') { popup.data = m; popup.render(); return true; }
         robotOpen = '';
         openPopup('net', 'cpanel net', m, (m) => {
-            const list = m.online ? NET_TABS : NET_TABS.slice(0, 1), now = list.some(([id]) => id === netTab) ? netTab : 'mine';
+            const list = NET_TABS.filter(([id]) => (id === 'helper' ? m.helper : m.online || id === 'mine')), now = list.some(([id]) => id === netTab) ? netTab : 'mine';
             return [head(m.phone ? 'Celular' : 'Computador'), el('div', 'tabs', list.map(([id, name]) => button('tab' + (id === now ? ' on' : ''), [name], () => { netTab = id; popup.render(); }))),
                 ...(m.online ? [] : [el('p', 'chint', ['Sem sinal. Para a internet, ponha uma antena ligada na energia a até sessenta passos daqui.'])]), el('div', 'scroll', NET[now](m))];
         });
@@ -1352,7 +1542,7 @@ window.UI = (() => {
 
     return {
         el, button, itemIcon, itemName, folkName, seasonsOf, person, start, update, refresh, begin, titleScene, toast, learned,
-        showTalk, showMeet, showHome, showChest, showStall, showShelf, showFactory, showWire, showRobot, showPad, showNet, fainted, GADGETS, showPause, pauseBack, move, mapKey, survey, closePopup, openMenu, closeMenu, toggleMenu,
+        showTalk, showMeet, showHome, showChest, showStall, showShelf, showFactory, showWire, showRobot, showHub, showGrower, found, showPad, showNet, fainted, GADGETS, showPause, pauseBack, move, mapKey, survey, closePopup, openMenu, closeMenu, toggleMenu,
         get menuOpen() { return !!tab; },
         get popup() { return popup ? popup.kind : ''; },
         get creating() { return !!first; },

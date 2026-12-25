@@ -1,7 +1,7 @@
 # Status do Projeto — MythAndCraft
 
 > **Branch `eras`:** este ramo é outro jogo sobre a mesma base. Vale o que está
-> em [ERAS.md](ERAS.md) e nos marcos M36 a M43 do [CHANGELOG](CHANGELOG.md). O texto
+> em [ERAS.md](ERAS.md) e nos marcos M36 a M44 do [CHANGELOG](CHANGELOG.md). O texto
 > abaixo descreve o jogo do `main`.
 >
 > Rodar: `go run ./cmd/server -addr :8082` (banco `eras.db`).

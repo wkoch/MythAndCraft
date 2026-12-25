@@ -42,6 +42,8 @@ const (
 	RolePilot
 	RoleProgrammer
 	RoleAstronomer
+	RoleRobotist
+	RoleAndroid
 	roles
 )
 
@@ -128,6 +130,12 @@ var roleSpecs = [roles]roleSpec{
 	{"Estuda o céu", EraInfo, [2]int{-15, -15}, [2]string{"Stellan", "Subaru"}, [2][]string{
 		{"Olhe para cima. Não, mais para cima.", "O primeiro foguete quase nunca vai longe. O segundo já sabe o caminho.", "Na contagem, afaste-se da plataforma. A curiosidade espera a fumaça baixar.", "A Lua está logo ali. Quer dizer, logo ali para quem tem paciência."},
 		{"Meu nome é o de sete estrelas juntinhas. Procure-as no inverno.", "O primeiro foguete quase nunca vai longe. O segundo já sabe o caminho.", "Na contagem, afaste-se da plataforma. A curiosidade espera a fumaça baixar.", "Dizem que um coelho mora na Lua. Um dia alguém vai lá perguntar."}}},
+	{"Ensina as máquinas a pensar", EraMind, [2]int{11, 11}, [2]string{"Liv", "Akira"}, [2][]string{
+		{"Antes eu dizia cada passo. Agora eu digo o que quero e saio de perto.", "Ela aprendeu isso sozinha. Eu juro que não ensinei.", "Uma central sem androides só sabe fazer o que já está no baú.", "Pergunte ao assistente onde fica o ferro. Eu perguntei onde estava o meu café."},
+		{"Antes eu dizia cada passo. Agora eu digo o que quero e saio de perto.", "Ela aprendeu isso sozinha. Eu juro que não ensinei.", "Uma central sem androides só sabe fazer o que já está no baú.", "Quem ensina uma máquina a pensar acaba pensando melhor também."}}},
+	{"É um androide curioso", EraMind, [2]int{-15, 11}, [2]string{"Aurora", "Nozomi"}, [2][]string{
+		{"Bom dia. Eu contei as estrelas esta noite. Depois contei de novo, porque gostei.", "Vocês dormem um terço da vida. O que há de tão bom lá?", "Experimentei uma pizza. Não tenho estômago, mas entendi a ideia.", "Quando você viaja com um androide, ele aprende o seu caminho. Eu gostaria de ver o mar."},
+		{"Bom dia. Eu contei as estrelas esta noite. Depois contei de novo, porque gostei.", "Vocês dormem um terço da vida. O que há de tão bom lá?", "Meu nome quer dizer esperança. Pesquisei a palavra. Fiquei com ela.", "Quando você viaja com um androide, ele aprende o seu caminho. Eu gostaria de ver o mar."}}},
 }
 
 // swap is a trade the clan always accepts.
@@ -276,6 +284,18 @@ var swaps = [roles][]swap{
 		{coins(9), ItemCount{ItemGasoline, 6}, EraInfo},
 		{coins(4), ItemCount{ItemPopcorn, 3}, EraInfo},
 	},
+	RoleRobotist: {
+		{ItemCount{ItemCore, 1}, coins(130), EraMind},
+		{ItemCount{ItemChip, 4}, coins(80), EraMind},
+		{coins(10), ItemCount{ItemGoldOre, 2}, EraMind},
+		{coins(8), ItemCount{ItemAmethyst, 1}, EraMind},
+	},
+	RoleAndroid: {
+		{ItemCount{ItemBattery, 6}, coins(18), EraMind},
+		{ItemCount{ItemMeal, 1}, coins(34), EraMind},
+		{coins(9), ItemCount{ItemStrawberry, 3}, EraMind},
+		{coins(5), ItemCount{ItemSunflower, 2}, EraMind},
+	},
 }
 
 func coins(n int) ItemCount { return ItemCount{ItemCoin, n} }
@@ -339,7 +359,7 @@ func (w *World) setupClans() {
 				}
 			}
 		}
-		for r := RoleProgrammer; r <= RoleAstronomer; r++ { // in the corners, where the woods begin
+		for r := RoleProgrammer; r <= RoleAndroid; r++ { // in the corners, where the woods begin
 			lot := roleSpecs[r].Lot
 			for y := lot[1]; y <= lot[1]+lotFrontY+1; y++ {
 				for x := lot[0]; x < lot[0]+lotW; x++ {
@@ -438,7 +458,7 @@ func (w *World) npcGoal(n *NPC) (x, y float64, inside bool) {
 	case h >= 18:
 		seat := float64(n.Role)
 		if n.Role >= RoleDoctor {
-			seat = [...]float64{2.5, 7.5, 0.5, 5.5, 4.5, 8.5, 1.5, 6.5}[n.Role-RoleDoctor] // between the others
+			seat = [...]float64{2.5, 7.5, 0.5, 5.5, 4.5, 8.5, 1.5, 6.5, 3.5, 9.5}[n.Role-RoleDoctor] // between the others
 		}
 		a := math.Pi*0.15 + seat*2*math.Pi/float64(clanRoles)
 		return n.Fire[0] + math.Cos(a)*78, n.Fire[1] + math.Sin(a)*62, false
@@ -522,6 +542,11 @@ func (w *World) npcNear(p *Player, id int) *NPC {
 // price is what the clan asks to teach something.
 func (c *Clan) price(k *Knowledge) ItemCount {
 	switch k.Era {
+	case EraMind:
+		if c.knows(KnowCoin) {
+			return coins(120)
+		}
+		return ItemCount{ItemMeatPie, 16}
 	case EraInfo:
 		if c.knows(KnowCoin) {
 			return coins(85)
@@ -564,7 +589,7 @@ func (w *World) sendTalk(p *Player, n *NPC, says string) {
 	c := &w.clans[n.Side]
 	r := &roleSpecs[n.Role]
 	w.chatted(p, n)
-	knows := p.speaks(n.Side)
+	knows := p.understands(n.Side)
 	if says == "" && knows >= explains {
 		says = w.rumor(p, n)
 	}
@@ -691,7 +716,7 @@ func (w *World) tryLesson(p *Player, npc int, id KnowID) {
 	if n == nil || k == nil || n.Role != RoleElder || !w.clans[n.Side].knows(id) || p.knows(id) {
 		return
 	}
-	if p.speaks(n.Side) < explains {
+	if p.understands(n.Side) < explains {
 		w.sendSysMsg(p, "Você ainda não entende a "+tongueNames[n.Side]+" o bastante para aprender assim.")
 		return
 	}
@@ -717,7 +742,7 @@ func (w *World) tryTell(p *Player, npc int, id KnowID) {
 	if n == nil || k == nil || n.Role != RoleElder || !p.knows(id) || w.clans[n.Side].knows(id) {
 		return
 	}
-	if p.speaks(n.Side) < explains {
+	if p.understands(n.Side) < explains {
 		w.sendSysMsg(p, "Você ainda não fala a "+tongueNames[n.Side]+" o bastante para explicar isso.")
 		return
 	}
@@ -752,7 +777,7 @@ func (w *World) tryTell(p *Player, npc int, id KnowID) {
 	w.savePlayer(p)
 }
 
-var clanGifts = map[int]ItemCount{EraStone: {ItemHide, 2}, EraFields: {ItemCloth, 2}, EraMetal: {ItemBronzeBar, 3}, EraKingdoms: {ItemCoin, 15}, EraPrint: {ItemCoin, 25}, EraIndustry: {ItemCoin, 40}, EraMotors: {ItemCoin, 60}, EraInfo: {ItemCoin, 85}}
+var clanGifts = map[int]ItemCount{EraStone: {ItemHide, 2}, EraFields: {ItemCloth, 2}, EraMetal: {ItemBronzeBar, 3}, EraKingdoms: {ItemCoin, 15}, EraPrint: {ItemCoin, 25}, EraIndustry: {ItemCoin, 40}, EraMotors: {ItemCoin, 60}, EraInfo: {ItemCoin, 85}, EraMind: {ItemCoin, 120}}
 
 var sideNames = [...]string{"Oeste", "Leste"}
 

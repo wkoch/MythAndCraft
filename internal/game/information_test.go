@@ -179,10 +179,10 @@ func TestRobots(t *testing.T) {
 	w.put(tx+5, ty, tilemap.TileTree)
 	w.put(tx+5, ty+2, tilemap.TileTree)
 	b.X, b.Y = a.X, a.Y
-	if w.trySetRobot(b, tx+1, ty, JobWood); r.Job != JobNone || w.canMine(b, tx+1, ty) {
+	if w.trySetRobot(b, proto.Ask{TX: tx + 1, TY: ty, N: JobWood}); r.Job != JobNone || w.canMine(b, tx+1, ty) {
 		t.Fatal("it isn't theirs")
 	}
-	w.trySetRobot(a, tx+1, ty, JobWood)
+	w.trySetRobot(a, proto.Ask{TX: tx + 1, TY: ty, N: JobWood})
 	if run(20); c.Inventory[ItemWood] != 0 || r.state != RobotNoPower {
 		t.Fatal("without power")
 	}
@@ -199,7 +199,7 @@ func TestRobots(t *testing.T) {
 	kind := CropWheat
 	c.Inventory = map[ItemID]int{cropTypes[kind].Seed: 1}
 	w.put(tx+3, ty+1, tilemap.TileSoil)
-	w.trySetRobot(a, tx+1, ty, JobField)
+	w.trySetRobot(a, proto.Ask{TX: tx + 1, TY: ty, N: JobField})
 	run(12)
 	key := CropKey{tx + 3, ty + 1}
 	crop := w.crops[key]
@@ -220,7 +220,7 @@ func TestRobots(t *testing.T) {
 	z := &Zone{Type: ZoneHome, Owner: "beto", MinTX: tx + 4, MinTY: ty - 5, MaxTX: tx + 8, MaxTY: ty + 5}
 	w.zones = append(w.zones, z)
 	w.put(tx+5, ty, tilemap.TileRock)
-	w.trySetRobot(a, tx+1, ty, JobStone)
+	w.trySetRobot(a, proto.Ask{TX: tx + 1, TY: ty, N: JobStone})
 	if run(20); c.Inventory[ItemStone] != 0 {
 		t.Fatal("that rock belongs to someone")
 	}
@@ -236,7 +236,7 @@ func TestRobots(t *testing.T) {
 	// Its owner's animals.
 	ax, ay := tileCenter(tx, ty+2)
 	w.animals[1] = newAnimal(1, AnimalChicken, ax, ay, "ana", now.Add(-time.Hour))
-	w.trySetRobot(a, tx+1, ty, JobAnimals)
+	w.trySetRobot(a, proto.Ask{TX: tx + 1, TY: ty, N: JobAnimals})
 	if run(10); c.Inventory[ItemEgg] != 1 {
 		t.Fatal("no egg:", c.Inventory)
 	}

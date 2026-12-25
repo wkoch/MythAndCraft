@@ -34,7 +34,8 @@ type Life struct {
 	Vaccine int  `json:",omitempty"` // last day it works
 	Guard   bool `json:",omitempty"` // an antibiotic is keeping watch (motors.go)
 
-	Charge float64 `json:",omitempty"` // tiles left in the battery of the electric car
+	Charge float64 `json:",omitempty"` // tiles left in the battery of the electric car and the drone
+	Nano   uint64  `json:",omitempty"` // clock tick when the nanobots stop (mind.go)
 }
 
 // Player is a connected, in-world entity.
@@ -103,6 +104,9 @@ type Player struct {
 	PatchUntil uint64 // clock tick when a medicine patch runs out
 	Arm        ItemID // the gun picked from the bag, to be preferred
 
+	FlyTo      *[2]float64 // where the drone is going by itself, or nil (mind.go)
+	translated bool        // the assistant is translating the other tongue
+
 	Away bool // has the pause menu open (away.go)
 
 	Fishing *Fishing // the line in the water, or nil (fish.go)
@@ -140,7 +144,7 @@ func (p *Player) EffectiveSpeed() float64 {
 	if f, ok := fuels[p.Vehicle]; ok && p.Inventory[f.Item] == 0 {
 		v *= driftSpeed
 	}
-	if p.Vehicle == VehicleElectric && p.Life.Charge <= 0 {
+	if (p.Vehicle == VehicleElectric || p.Vehicle == VehicleDrone) && p.Life.Charge <= 0 {
 		v *= driftSpeed
 	}
 	return v
@@ -226,11 +230,15 @@ const ShotBall MobType = 255
 // ShotShock marks what a shock gun throws.
 const ShotShock MobType = 254
 
+// ShotSeek marks the bullet of a smart rifle, which goes after its target.
+const ShotSeek MobType = 253
+
 // guns goes from the best to the simplest.
 var guns = []struct {
 	Item ItemID
 	shot
 }{
+	{ItemSmartRifle, shot{ItemCartridge, ShotSeek, 125, 820, 560 * ms, 1150 * ms}},
 	{ItemMachineGun, shot{ItemCartridge, ShotBall, 42, 950, 140 * ms, 660 * ms}},
 	{ItemShockGun, shot{ItemBattery, ShotShock, shockDamage, 1000, 800 * ms, 520 * ms}},
 	{ItemRifle, shot{ItemCartridge, ShotBall, 90, 950, 700 * ms, 800 * ms}},

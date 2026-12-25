@@ -64,7 +64,7 @@ func (p *Player) speaks(s tilemap.Side) float64 {
 // between is how well two players understand each other: in the tongue of
 // either, whichever goes better.
 func between(p, q *Player) float64 {
-	return max(p.speaks(q.Life.Side), q.speaks(p.Life.Side))
+	return max(p.understands(q.Life.Side), q.understands(p.Life.Side))
 }
 
 // tongueToday is a player's Tongue, with the day's counts started again if it

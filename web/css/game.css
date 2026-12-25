@@ -323,6 +323,17 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
 .jobs { max-height: none; flex: none; }
 .net .scroll { height: 54vh; }
 .net .tabs { flex-wrap: wrap; }
+.net .offerset.mail select { max-width: 16rem; }
+.asks { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.45rem; }
+.offerset.name { margin: 0.6rem 0; }
+.offerset.name input { width: 12rem; }
+.android .clist { height: 26vh; }
+.hub .clist { height: 30vh; }
+.hub .orders { max-height: 25vh; margin-bottom: 0.6rem; }
+.hub .orders .main { min-width: 0; padding-left: 0.8rem; padding-right: 0.8rem; }
+.hub .orders input { width: 4rem; padding: 0.35rem 0.4rem; font: inherit; color: var(--ink); background: #f8f3e6; border: 0.12rem solid var(--wood-light); border-radius: 0.2rem; }
+.offer .lack { color: var(--red); }
+
 .net .tab { padding: 0.45rem 0.85rem; }
 .mail input { flex: 2; min-width: 0; width: auto; }
 .mail select { flex: 1; }

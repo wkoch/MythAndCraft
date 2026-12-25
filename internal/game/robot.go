@@ -46,18 +46,31 @@ type Robot struct {
 	Owner string
 	Job   uint8
 
+	// Of an android (android.go).
+	Smart bool   `json:",omitempty"`
+	Name  string `json:",omitempty"`
+	Want  ItemID `json:",omitempty"`
+	Count int    `json:",omitempty"`
+
 	X, Y   float64 `json:"-"`
 	state  uint8
 	goal   [2]int // the tile it is going to
 	has    bool   // has a goal
 	doneAt time.Time
 	lookAt time.Time
+
+	task   uint8  // the job done at the goal
+	prey   uint32 // the creature it is after
+	loot   uint32 // what it is going to pick up from the ground
+	scanAt time.Time
+	hitAt  time.Time
+	told   bool // that it got everything it was asked for
 }
 
-func (w *World) robotsOf(name string) int {
+func (w *World) robotsOf(name string, smart bool) int {
 	n := 0
 	for _, r := range w.robots {
-		if r.Owner == name {
+		if r.Owner == name && r.Smart == smart {
 			n++
 		}
 	}
@@ -67,8 +80,12 @@ func (w *World) robotsOf(name string) int {
 // mayWork reports whether a robot may touch a tile: in the wild, or on the land
 // of its owner.
 func (w *World) mayWork(r *Robot, tx, ty int) bool {
+	if w.tmap.Under(ty) { // an android goes along into the mines
+		p := w.byName(r.Owner)
+		return r.Job == JobFollow && p != nil && w.canEditTile(p, tx, ty)
+	}
 	z := w.zoneAt(tx, ty)
-	return !w.tmap.Under(ty) && w.tmap.InBounds(tx, ty) && (z == nil || z.Type == ZoneHome && z.Owner == r.Owner)
+	return w.tmap.InBounds(tx, ty) && (z == nil || z.Type == ZoneHome && z.Owner == r.Owner)
 }
 
 // tickRobots moves every robot and does its work.
@@ -76,6 +93,10 @@ func (w *World) tickRobots(dt float64, now time.Time) {
 	for at, r := range w.robots {
 		c := w.containers[ContainerKey{at[0], at[1]}]
 		if c == nil {
+			continue
+		}
+		if r.Smart {
+			w.tickAndroid(at, r, c, dt, now)
 			continue
 		}
 		bx, by := tileCenter(at[0], at[1])
@@ -112,7 +133,7 @@ func (w *World) tickRobots(dt float64, now time.Time) {
 			r.doneAt = now.Add(robotWork)
 		case now.After(r.doneAt):
 			r.has, r.lookAt = false, now
-			if w.robotDoes(r, c, r.goal[0], r.goal[1], now) {
+			if w.robotDoes(r, r.Job, c, r.goal[0], r.goal[1], now) {
 				w.recordContainer(ContainerKey{at[0], at[1]})
 				w.showRobot(at[0], at[1])
 			}
@@ -123,18 +144,10 @@ func (w *World) tickRobots(dt float64, now time.Time) {
 // robotGoal finds the closest thing to do, from where the robot is. What
 // another one is already going to is left to it.
 func (w *World) robotGoal(at [2]int, r *Robot, c *Container, now time.Time) (goal [2]int, ok bool) {
-	taken := func(tx, ty int) bool {
-		for _, o := range w.robots {
-			if o != r && o.has && o.goal == [2]int{tx, ty} {
-				return true
-			}
-		}
-		return false
-	}
 	best := math.Inf(1)
 	try := func(tx, ty int) {
 		x, y := tileCenter(tx, ty)
-		if d := dist(r.X, r.Y, x, y); d < best && w.robotCan(r, c, tx, ty, now) && !taken(tx, ty) {
+		if d := dist(r.X, r.Y, x, y); d < best && w.robotCan(r, r.Job, c, tx, ty, now) && !w.goalTaken(r, tx, ty) {
 			best, goal, ok = d, [2]int{tx, ty}, true
 		}
 	}
@@ -165,10 +178,10 @@ func (w *World) seedIn(c *Container) (CropKind, bool) {
 	return best, most > 0
 }
 
-// robotCan reports whether there is something of its job to do on a tile.
-func (w *World) robotCan(r *Robot, c *Container, tx, ty int, now time.Time) bool {
+// robotCan reports whether there is something of a job to do on a tile.
+func (w *World) robotCan(r *Robot, job uint8, c *Container, tx, ty int, now time.Time) bool {
 	t := w.tmap.GetTile(tx, ty)
-	switch r.Job {
+	switch job {
 	case JobField:
 		if t == tilemap.TileSoil {
 			_, ok := w.seedIn(c)
@@ -200,16 +213,11 @@ func (w *World) readyAnimal(owner string, tx, ty int, now time.Time) *Animal {
 
 // robotDoes does the job on a tile. Reports whether anything went into the
 // container, or came out of it.
-func (w *World) robotDoes(r *Robot, c *Container, tx, ty int, now time.Time) bool {
-	if r.Job != JobAnimals && !w.robotCan(r, c, tx, ty, now) {
+func (w *World) robotDoes(r *Robot, job uint8, c *Container, tx, ty int, now time.Time) bool {
+	if job != JobAnimals && !w.robotCan(r, job, c, tx, ty, now) {
 		return false // someone got there first
 	}
-	var owner *Player
-	for _, p := range w.players {
-		if p.Name == r.Owner {
-			owner = p
-		}
-	}
+	owner := w.byName(r.Owner)
 	did := func(key string, n int) {
 		if owner != nil {
 			w.did(owner, key, n)
@@ -220,7 +228,7 @@ func (w *World) robotDoes(r *Robot, c *Container, tx, ty int, now time.Time) boo
 		did(got(item), n)
 	}
 	t := w.tmap.GetTile(tx, ty)
-	switch r.Job {
+	switch job {
 	case JobField:
 		key := CropKey{tx, ty}
 		crop := w.crops[key]
@@ -291,7 +299,11 @@ func (w *World) robotDoes(r *Robot, c *Container, tx, ty int, now time.Time) boo
 }
 
 func (w *World) robotMsg(tx, ty int, r *Robot) proto.Robot {
-	return proto.Robot{T: proto.TypeRobot, TX: tx, TY: ty, Job: r.Job, State: r.state}
+	msg := proto.Robot{T: proto.TypeRobot, TX: tx, TY: ty, Job: r.Job, State: r.state}
+	if r.Smart {
+		msg.Name, msg.Want, msg.Count, msg.Can = r.Name, uint16(r.Want), r.Count, fetchables
+	}
+	return msg
 }
 
 // sendRobot opens a base for its owner.
@@ -320,9 +332,10 @@ func (w *World) showRobot(tx, ty int) {
 }
 
 // trySetRobot gives a robot its job, from its base or through the network.
-func (w *World) trySetRobot(p *Player, tx, ty, job int) {
+func (w *World) trySetRobot(p *Player, a proto.Ask) {
+	tx, ty, job := a.TX, a.TY, a.N
 	r := w.robots[[2]int{tx, ty}]
-	if r == nil || r.Owner != p.Name || p.Name == "" || job < 0 || job >= robotJobs {
+	if r == nil || r.Owner != p.Name || p.Name == "" || !r.Smart && (job < 0 || job >= robotJobs) {
 		return
 	}
 	x, y := tileCenter(tx, ty)
@@ -330,7 +343,15 @@ func (w *World) trySetRobot(p *Player, tx, ty, job int) {
 	if !close && !w.online(p) {
 		return
 	}
-	r.Job, r.has, r.lookAt = uint8(job), false, time.Time{}
+	if r.Smart {
+		if !w.setAndroid(p, r, a) {
+			return
+		}
+	} else {
+		r.Job = uint8(job)
+	}
+	r.drop()
+	r.lookAt, r.scanAt = time.Time{}, time.Time{}
 	switch {
 	case job == JobNone:
 		r.state = RobotIdle
@@ -350,10 +371,14 @@ func (w *World) trySetRobot(p *Player, tx, ty, job int) {
 func (w *World) visibleRobots(p *Player) []proto.RobotState {
 	var out []proto.RobotState
 	for at, r := range w.robots {
-		if near(r.X, r.Y, p.X, p.Y, 1500) {
-			out = append(out, proto.RobotState{ID: at[1]*100000 + at[0], X: math.Round(r.X*10) / 10, Y: math.Round(r.Y*10) / 10, Job: r.Job,
-				Busy: r.has && !r.doneAt.IsZero(), Off: r.state == RobotNoPower || r.Job == JobNone})
+		if !near(r.X, r.Y, p.X, p.Y, 1500) {
+			continue
 		}
+		if o := w.byName(r.Owner); r.state == RobotFollows && o != nil && w.flying(o) {
+			continue // sitting beside its owner
+		}
+		out = append(out, proto.RobotState{ID: at[1]*100000 + at[0], X: math.Round(r.X*10) / 10, Y: math.Round(r.Y*10) / 10, Job: r.Job, Name: r.Name,
+			Busy: r.has && !r.doneAt.IsZero(), Off: r.state == RobotNoPower || r.Job == JobNone})
 	}
 	return out
 }

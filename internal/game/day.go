@@ -286,7 +286,7 @@ var keepsake = map[ItemID]bool{ItemFurs: true, ItemClothes: true, ItemBasket: tr
 	ItemHoe: true, ItemWateringCan: true, ItemBow: true, ItemHorse: true, ItemRaft: true, ItemBoat: true,
 	ItemSaddled: true, ItemCloak: true, ItemArmor: true, ItemMoonArmor: true, ItemShip: true, ItemCarriage: true, ItemBalloon: true,
 	ItemSpyglass: true, ItemFiddle: true, ItemLocomotive: true, ItemSteamer: true, ItemBicycle: true,
-	ItemCar: true, ItemTractor: true, ItemPlane: true, ItemElectricCar: true, ItemPhone: true}
+	ItemCar: true, ItemTractor: true, ItemPlane: true, ItemElectricCar: true, ItemPhone: true, ItemAirTaxi: true}
 
 // bundleSpot finds bare ground around a tile.
 func (w *World) bundleSpot(tx, ty int) ([2]int, bool) {

@@ -13,7 +13,7 @@ func (w *World) chestCap(tx, ty int) int {
 	if w.factories[[2]int{tx, ty}] != nil {
 		return BigCap
 	}
-	if w.robots[[2]int{tx, ty}] != nil {
+	if w.robots[[2]int{tx, ty}] != nil || w.hubs[[2]int{tx, ty}] != nil {
 		return BigCap
 	}
 	if w.posts[[2]int{tx, ty}] == tilemap.TileFridge {

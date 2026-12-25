@@ -245,6 +245,12 @@ func (w *World) canMine(p *Player, tx, ty int) bool {
 	if r := w.robots[[2]int{tx, ty}]; r != nil && r.Owner != p.Name {
 		return false
 	}
+	if h := w.hubs[[2]int{tx, ty}]; h != nil && h.Owner != p.Name {
+		return false
+	}
+	if g := w.growers[[2]int{tx, ty}]; g != nil && g.Owner != p.Name {
+		return false
+	}
 	if d := w.pads[[2]int{tx, ty}]; d != nil && (d.Owner != p.Name || d.At != 0) {
 		return false
 	}
@@ -566,6 +572,9 @@ func (w *World) applyMobHit(p *Player, damage int16) {
 	if w.brave(p) {
 		keeps /= 2
 	}
+	if w.nano(p) {
+		keeps = keeps * (100 - nanoStops) / 100
+	}
 	w.drain(p, max(1, int16(int(damage)*keeps/100)))
 	p.Sleep = Awake
 	w.stopFishing(p)
@@ -622,6 +631,9 @@ func (w *World) tickProjectiles(dt float64, now time.Time) {
 const projectileStep = 10.0
 
 func (w *World) moveProjectile(id uint32, pr *Projectile, dt float64, now time.Time) {
+	if pr.Type == ShotSeek {
+		w.seek(pr, dt)
+	}
 	pr.X += pr.VX * dt
 	pr.Y += pr.VY * dt
 	// Terrain stop — walls etc. absorb arrows.
@@ -860,6 +872,12 @@ func (w *World) mayStore(p *Player, tx, ty int) bool {
 	}
 	if r := w.robots[at]; r != nil {
 		return r.Owner == p.Name && p.Name != ""
+	}
+	if h := w.hubs[at]; h != nil {
+		return h.Owner == p.Name && p.Name != ""
+	}
+	if g := w.growers[at]; g != nil {
+		return g.Owner == p.Name && p.Name != ""
 	}
 	return w.canEditTile(p, tx, ty)
 }

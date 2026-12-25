@@ -68,6 +68,11 @@ var needsPower = map[tilemap.Tile]tilemap.Tile{
 	tilemap.TileComputer:  tilemap.TileComputerOn,
 	tilemap.TileAntenna:   tilemap.TileAntennaOn,
 	tilemap.TileMicrowave: tilemap.TileMicrowaveOn,
+
+	tilemap.TileHub:      tilemap.TileHubOn,
+	tilemap.TileSentinel: tilemap.TileSentinelOn,
+	tilemap.TileGrower:   tilemap.TileGrowerOn,
+	tilemap.TileKitchen:  tilemap.TileKitchenOn,
 }
 
 // powered reports whether a tile has electricity: from a running generator, a

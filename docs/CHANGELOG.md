@@ -952,3 +952,29 @@ dos Campos e dos Metais.
   acertar, porque andavam mais que o corpo dele entre dois passos do servidor; agora
   o caminho inteiro é conferido. Rifle, metralhadora e arma de choque também atiram
   em quem já está em cima da pessoa. O sorvete não aparecia na aba Criar.
+
+## M44 — Era 9: Inteligência ✅ (branch `eras`)
+- **Onze saberes** (148–158): inteligência artificial, assistente, androide,
+  automação, sentinela, rifle inteligente, nanorrobôs, drone de passageiros, horta
+  vertical, cozinha robótica e casa inteligente.
+- **Androides** (`android.go`): decidem sozinhos o que falta fazer até dezesseis passos
+  em volta (horta, ovos e leite, coisas caídas, o que acabou nos baús), buscam a
+  quantidade pedida de alguma coisa, ou seguem a pessoa, ajudam no que ela faz e
+  lutam ao lado dela. Têm nome, que se pode mudar. Até quatro por pessoa. Os robôs da
+  era 8 continuam só repetindo a ordem.
+- **Central de automação** (`mind.go`): a pessoa diz o que nunca pode faltar, e ela
+  fabrica com o que há nos baús e bancadas em volta, inclusive os ingredientes, e
+  manda os androides buscarem o que é da natureza.
+- **Assistente**, no celular ou no computador com sinal: responde onde encontrar (só
+  lugares já visitados), como fazer, o que aprender, o que precisa de cuidado, o
+  tempo e onde estão os outros. Pelo celular, traduz a outra língua na hora, sem
+  ensiná-la.
+- **Drone de passageiros**: três lugares, vai sozinho até a seta do mapa e pousa.
+  Andar com as teclas toma o comando.
+- Sentinela que afasta feras, rifle cuja bala persegue o alvo, nanorrobôs que curam por
+  dois dias e amortecem golpes, horta vertical que dá em qualquer estação, cozinha
+  robótica com prato do chef e vitamina.
+- **Casa inteligente** (nível 11): luz e internet próprias, rega a horta, guarda o que
+  ficou no chão, não deixa feras entrarem no terreno e descansa quem está dentro.
+- Os clãs ganham quem faz robôs (Liv, Akira) e um androide morador (Aurora, Nozomi),
+  e casas e roupas novas dos dois lados.

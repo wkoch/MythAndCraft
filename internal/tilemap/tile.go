@@ -168,6 +168,17 @@ const (
 	TilePad         Tile = 216 // interact → get a rocket ready
 	TilePadRocket   Tile = 217 // the same one, with a rocket on it
 
+	// The age of intelligence.
+	TileAndroidBase Tile = 218 // where an android recharges and leaves what it brings
+	TileHub         Tile = 219 // keeps making what it was told should never run out
+	TileHubOn       Tile = 220
+	TileSentinel    Tile = 221 // a tower that keeps beasts away by itself
+	TileSentinelOn  Tile = 222
+	TileGrower      Tile = 223 // plants on shelves, all year round
+	TileGrowerOn    Tile = 224
+	TileKitchen     Tile = 225 // every kitchen in one
+	TileKitchenOn   Tile = 226
+
 	// Every crop but wheat (game/plants.go) takes 8 IDs from here on: four
 	// stages dry, then the first three watered. 90 and 91 are taken by the
 	// client's animal ghosts.
@@ -301,6 +312,15 @@ var table = map[Tile]props{
 	TileRobotBase:   {Solid: true, HP: 90},
 	TilePad:         {Solid: true, HP: 240},
 	TilePadRocket:   {Solid: true, HP: 240},
+	TileAndroidBase: {Solid: true, HP: 90},
+	TileHub:         {Solid: true, HP: 90},
+	TileHubOn:       {Solid: true, HP: 90},
+	TileSentinel:    {Solid: true, HP: 90},
+	TileSentinelOn:  {Solid: true, HP: 90},
+	TileGrower:      {Solid: true, HP: 90},
+	TileGrowerOn:    {Solid: true, HP: 90},
+	TileKitchen:     {Solid: true, HP: 60},
+	TileKitchenOn:   {Solid: true, HP: 60},
 
 	TileCave:       {},
 	TileCaveWall:   {Solid: true},

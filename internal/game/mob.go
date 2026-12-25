@@ -410,6 +410,9 @@ func (w *World) moveMob(m *Mob, spec MobTypeSpec, dx, dy float64) {
 	if w.inSafeZone(x, y) && !w.inSafeZone(m.X, m.Y) {
 		return
 	}
+	if spec.Mood == Hunter && w.smartHomeAt(x, y) != nil && w.smartHomeAt(m.X, m.Y) == nil {
+		return // the house keeps them out of its land
+	}
 	if spec.Mood == Hunter && !spec.Bold && w.lit(x, y) {
 		if !w.lit(m.X, m.Y) {
 			return

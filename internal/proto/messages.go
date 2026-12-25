@@ -47,6 +47,8 @@ const (
 	TypeMines   = "mines"   // where all the mines are
 	TypeRobot   = "robot"   // opens the base of a robot
 	TypePad     = "pad"     // opens a launch pad
+	TypeHub     = "hub"     // opens an automation hub
+	TypeGrower  = "grower"  // opens a garden on shelves
 	TypeGPS     = "gps"     // where everyone is, for whoever has a phone
 
 	// Asked by the client with an Ask; Meet and Talk are also the answers,
@@ -78,6 +80,10 @@ const (
 	TypeNetMap     = "net_map"     // the whole map, from a satellite
 	TypeRobotSet   = "robot_set"   // N is the job
 	TypePadSet     = "pad_set"     // N is a PadStep
+	TypeHubSet     = "hub_set"     // always have N of Item, 0 to forget it
+	TypeGrowerSet  = "grower_set"  // N is the kind of plant
+	TypeFlyTo      = "fly_to"      // take the drone to a tile
+	TypeFind       = "find"        // where to get Item; also the answer
 	TypeAway       = "away"        // N is 1 when the pause menu opens and 0 when it closes
 )
 
@@ -334,6 +340,9 @@ type Tick struct {
 	Robots      []RobotState      `json:"robots,omitempty"`
 	Charge      int               `json:"charge,omitempty"` // of the electric car, in percent plus 1; 0 without one
 	Patch       bool              `json:"patch,omitempty"`  // a medicine patch is at work
+	Nano        int               `json:"nano,omitempty"`   // hours left of the nanobots
+	Auto        bool              `json:"auto,omitempty"`   // the drone is flying by itself
+	Translated  bool              `json:"tr,omitempty"`     // the assistant is translating
 }
 
 // Sky (server → client) carries the date and the weather. Sent on join and
@@ -587,6 +596,8 @@ type Effect struct {
 	X    float64 `json:"x"`
 	Y    float64 `json:"y"`
 	N    int     `json:"n,omitempty"`
+	X2   float64 `json:"x2,omitempty"` // of what goes from one place to another
+	Y2   float64 `json:"y2,omitempty"`
 }
 
 // Seen is Welcome.Seen again, after a look through a spyglass.
@@ -831,6 +842,7 @@ type Ask struct {
 	Know   uint8        `json:"know"`
 	Item   uint16       `json:"item"`
 	N      int          `json:"n"`
+	Count  int          `json:"count"`
 	TX     int          `json:"tx"`
 	TY     int          `json:"ty"`
 	Offers []StallOffer `json:"offers"`
@@ -846,6 +858,7 @@ type RobotState struct {
 	Job  uint8   `json:"job,omitempty"`
 	Busy bool    `json:"busy,omitempty"` // working on something right there
 	Off  bool    `json:"off,omitempty"`  // without power
+	Name string  `json:"name,omitempty"` // of an android
 }
 
 // Robot opens the base of a robot. Its goods come as a ChestState.
@@ -855,6 +868,72 @@ type Robot struct {
 	TY    int    `json:"ty"`
 	Job   uint8  `json:"job"`
 	State uint8  `json:"state"` // see game.Robot
+
+	// Of an android.
+	Name  string   `json:"name,omitempty"`
+	Want  uint16   `json:"want,omitempty"`
+	Count int      `json:"count,omitempty"`
+	Can   []uint16 `json:"can,omitempty"` // what it knows how to fetch
+}
+
+// Hub opens an automation hub. Its goods come as a ChestState.
+type Hub struct {
+	T      string     `json:"t"`
+	TX     int        `json:"tx"`
+	TY     int        `json:"ty"`
+	On     bool       `json:"on"`
+	Max    int        `json:"max"`  // orders
+	Most   int        `json:"most"` // of each thing
+	Orders []HubOrder `json:"orders"`
+	Can    []uint16   `json:"can"` // what androids can bring
+	Update bool       `json:"update,omitempty"`
+}
+
+// HubOrder is something that should never run out.
+type HubOrder struct {
+	Item  uint16   `json:"item"`
+	N     int      `json:"n"`
+	Have  int      `json:"have"`
+	State uint8    `json:"state"` // see game.Order
+	Lack  []uint16 `json:"lack,omitempty"`
+	Need  uint8    `json:"need,omitempty"` // a station
+}
+
+// Grower opens a garden on shelves. Its goods come as a ChestState.
+type Grower struct {
+	T      string `json:"t"`
+	TX     int    `json:"tx"`
+	TY     int    `json:"ty"`
+	On     bool   `json:"on"`
+	Kind   int    `json:"kind"` // of plant, plus 1; 0 for none
+	Left   int    `json:"left"` // seconds
+	Secs   []int  `json:"secs"` // that a harvest takes, by kind
+	Times  int    `json:"times"`
+	Update bool   `json:"update,omitempty"`
+}
+
+// Kinds of FindSpot.
+const (
+	FindOwn    = 1 // in the player's own containers
+	FindWild   = 2
+	FindBeast  = 3 // N is its type
+	FindPerson = 4 // of a clan or a village, who trades it
+	FindStall  = 5
+)
+
+// Find is where the assistant says an item is, the best first.
+type Find struct {
+	T     string     `json:"t"`
+	Item  uint16     `json:"item"`
+	Spots []FindSpot `json:"spots"`
+}
+
+type FindSpot struct {
+	Kind uint8   `json:"kind"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	N    int     `json:"n,omitempty"`
+	Who  string  `json:"who,omitempty"`
 }
 
 // Steps of PadSet. The ones from PadSky on launch the rocket, with a satellite
@@ -904,6 +983,8 @@ type Net struct {
 	Sky     []Orbit      `json:"sky"`
 	Weather []NetSpell   `json:"weather,omitempty"` // now and next; needs a satellite
 	Map     bool         `json:"map,omitempty"`     // there is still map to download
+	Helper  bool         `json:"helper,omitempty"`  // there is an assistant to ask
+	Can     []uint16     `json:"can,omitempty"`     // what androids know how to fetch
 }
 
 // Kinds of NetThing.
@@ -913,20 +994,25 @@ const (
 	ThingRobot   = 3
 	ThingStall   = 4
 	ThingField   = 5
+	ThingHub     = 6 // N orders in hand, of Of
+	ThingGrower  = 7 // Make is the kind of plant plus 1
 )
 
 // NetThing is something of the player's, seen from afar.
 type NetThing struct {
-	Kind  uint8 `json:"kind"`
-	TX    int   `json:"tx"`
-	TY    int   `json:"ty"`
-	On    bool  `json:"on,omitempty"`
-	Make  uint8 `json:"make,omitempty"`  // recipe of a factory
-	Job   uint8 `json:"job,omitempty"`   // of a robot
-	State uint8 `json:"state,omitempty"` // of a robot
-	N     int   `json:"n"`               // things inside, or ripe plants
-	Of    int   `json:"of,omitempty"`    // how many fit, or plants in all
-	Dry   int   `json:"dry,omitempty"`   // plants
+	Kind  uint8  `json:"kind"`
+	TX    int    `json:"tx"`
+	TY    int    `json:"ty"`
+	On    bool   `json:"on,omitempty"`
+	Make  uint8  `json:"make,omitempty"`  // recipe of a factory
+	Job   uint8  `json:"job,omitempty"`   // of a robot
+	State uint8  `json:"state,omitempty"` // of a robot
+	N     int    `json:"n"`               // things inside, or ripe plants
+	Of    int    `json:"of,omitempty"`    // how many fit, or plants in all
+	Dry   int    `json:"dry,omitempty"`   // plants
+	Name  string `json:"name,omitempty"`  // of an android
+	Want  uint16 `json:"want,omitempty"`  // by an android
+	Count int    `json:"count,omitempty"`
 }
 
 // NetBook is something anyone can study on the network.

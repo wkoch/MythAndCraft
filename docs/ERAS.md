@@ -103,7 +103,7 @@ Não há pontos para distribuir.
 | 6. Indústria | vapor, trem, fábricas, telégrafo, rifle, vacina, adubo, luz de gás, bicicleta, navio a vapor | mansão | jogável |
 | 7. Motores | petróleo, eletricidade, carros, asfalto, trator, aviões, geladeira, rádio, ferramentas a motor, metralhadora, antibiótico | prédio | jogável |
 | 8. Informação | computadores, internet, celular, energia solar, carro elétrico, robôs simples, foguetes de carga pequena, satélites, arma de choque, micro-ondas, adesivo de remédio | casa moderna | jogável |
-| 9. Inteligência | IA, robôs inteligentes, automação que decide sozinha | casa inteligente | planejada |
+| 9. Inteligência | IA, assistente que responde e traduz, androides, central de automação, sentinela, rifle inteligente, nanorrobôs, drone de passageiros, horta vertical, cozinha robótica | casa inteligente | jogável |
 | 10. Espaço | foguetes tripulados, estação, a Lua e suas ruínas, seres iluminados, outros mundos | base espacial | planejada |
 
 Os foguetes chegam em dois passos: na era 8 levam só carga pequena, o bastante

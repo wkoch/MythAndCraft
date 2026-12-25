@@ -80,7 +80,13 @@ type World struct {
 	robots     map[[2]int]*Robot
 	pads       map[[2]int]*Pad
 	satellites map[uint8]*Satellite
-	web        Web
+
+	// mind.go
+	hubs      map[[2]int]*Hub
+	growers   map[[2]int]*Grower
+	sentinels map[[2]int]time.Time // when each one can strike again
+
+	web Web
 
 	overview func() string
 }
@@ -116,6 +122,9 @@ func NewWorld(cfg Config) *World {
 		robots:       make(map[[2]int]*Robot),
 		pads:         make(map[[2]int]*Pad),
 		satellites:   make(map[uint8]*Satellite),
+		hubs:         make(map[[2]int]*Hub),
+		growers:      make(map[[2]int]*Grower),
+		sentinels:    make(map[[2]int]time.Time),
 		web:          Web{Books: map[KnowID]string{}, Mail: map[string][]Letter{}},
 		nextMine:     1,
 	}
@@ -179,6 +188,21 @@ func (w *World) Restore(kind, id, data string) error {
 		r.X, r.Y = tileCenter(at[0], at[1])
 		w.robots[at] = r
 		return err
+	case "hub":
+		h := &Hub{}
+		err := read(h)
+		h.Knows = realOnes(h.Knows)
+		w.hubs[at] = h
+		return err
+	case "grower":
+		g := &Grower{}
+		if err := read(g); err != nil {
+			return err
+		}
+		if int(g.Kind) >= len(cropTypes) {
+			g.Has, g.Kind = false, 0
+		}
+		w.growers[at] = g
 	case "pad":
 		d := &Pad{}
 		w.pads[at] = d
@@ -373,10 +397,18 @@ func (w *World) tick() {
 	w.tickAnimals(dt, now)
 	w.tickRobots(dt, now)
 	w.tickPads(now)
+	if w.tickCount%5 == 0 {
+		w.tickSentinels(now)
+	}
+	if w.tickCount%hubTicks == 0 {
+		w.tickHubs()
+		w.tickSmartHomes(now)
+	}
 	w.tickNPCs(dt)
 	if w.tickCount%20 == 0 {
 		w.tickFires()
 		w.tickPatches()
+		w.tickCare()
 		w.warnStorm()
 		w.tickTongues()
 	}
@@ -384,6 +416,7 @@ func (w *World) tick() {
 	if w.tickCount%factoryTicks == 0 {
 		w.tickPower()
 		w.tickFactories()
+		w.tickGrowers()
 		w.tickVaccines()
 	}
 	w.tickStorm()
@@ -428,6 +461,10 @@ func (w *World) movePlayer(p *Player, dt float64) {
 	case VehiclePlane:
 		w.flyPlane(p, dt)
 		return
+	case VehicleDrone:
+		if w.autopilot(p, dt) {
+			return
+		}
 	}
 	var dx, dy float64
 	if p.Input.Left {
@@ -588,17 +625,25 @@ func (w *World) breakTile(p *Player, tx, ty int, tile tilemap.Tile) {
 	case tilemap.TileSolar:
 		delete(w.solars, at)
 		w.save("solar", spotKey(tx, ty), nil)
-	case tilemap.TileRobotBase:
+	case tilemap.TileRobotBase, tilemap.TileAndroidBase:
 		w.spillContainer(tx, ty)
 		delete(w.robots, at)
 		w.save("robot", spotKey(tx, ty), nil)
 	case tilemap.TilePad, tilemap.TilePadRocket:
 		w.clearPad(p, tx, ty)
 	case tilemap.TileComputer, tilemap.TileComputerOn, tilemap.TileAntenna, tilemap.TileAntennaOn, tilemap.TileMicrowave, tilemap.TileMicrowaveOn,
-		tilemap.TileGasLamp, tilemap.TilePump, tilemap.TileBulb, tilemap.TileBulbOn, tilemap.TileRadio, tilemap.TileRadioOn, tilemap.TileFridge, tilemap.TileFridgeOn:
-		if w.posts[at] == tilemap.TileFridge {
-			w.spillContainer(tx, ty)
+		tilemap.TileGasLamp, tilemap.TilePump, tilemap.TileBulb, tilemap.TileBulbOn, tilemap.TileRadio, tilemap.TileRadioOn, tilemap.TileFridge, tilemap.TileFridgeOn,
+		tilemap.TileHub, tilemap.TileHubOn, tilemap.TileSentinel, tilemap.TileSentinelOn, tilemap.TileGrower, tilemap.TileGrowerOn, tilemap.TileKitchen, tilemap.TileKitchenOn:
+		w.spillContainer(tx, ty) // of those that have one
+		if w.hubs[at] != nil {
+			delete(w.hubs, at)
+			w.save("hub", spotKey(tx, ty), nil)
 		}
+		if w.growers[at] != nil {
+			delete(w.growers, at)
+			w.save("grower", spotKey(tx, ty), nil)
+		}
+		delete(w.sentinels, at)
 		delete(w.posts, at)
 		w.save("post", spotKey(tx, ty), nil)
 	case tilemap.TileBookcase:
@@ -676,6 +721,10 @@ func (w *World) processCombat(p *Player, now time.Time) bool {
 			w.projectiles[w.nextProjectileID] = &Projectile{ID: w.nextProjectileID, OwnerPlayer: p.ID, Type: g.Type, X: p.X, Y: p.Y - 8,
 				VX: (cx - p.X) / d * g.Speed, VY: (cy - p.Y + 8) / d * g.Speed, Damage: g.Damage,
 				ExpiresAt: now.Add(g.Flight)}
+			if g.Type == ShotSeek {
+				w.projectiles[w.nextProjectileID].Target = w.seekFrom(cx, cy, seekSees)
+				w.effect("shot", p.X, p.Y, effectReach, 1)
+			}
 			if g.Type == ShotShock {
 				w.effect("shock", p.X, p.Y, effectReach, 0)
 			}
@@ -835,9 +884,11 @@ func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
 		g := &Generator{}
 		w.generators[[2]int{tx, ty}] = g
 		w.save("generator", spotKey(tx, ty), g)
-	case tilemap.TileSolar, tilemap.TileRobotBase, tilemap.TilePad:
+	case tilemap.TileSolar, tilemap.TileRobotBase, tilemap.TilePad, tilemap.TileAndroidBase:
 		w.install(p, t, tx, ty)
-	case tilemap.TileGasLamp, tilemap.TilePump, tilemap.TileBulb, tilemap.TileRadio, tilemap.TileFridge, tilemap.TileComputer, tilemap.TileAntenna, tilemap.TileMicrowave:
+	case tilemap.TileGasLamp, tilemap.TilePump, tilemap.TileBulb, tilemap.TileRadio, tilemap.TileFridge, tilemap.TileComputer, tilemap.TileAntenna, tilemap.TileMicrowave,
+		tilemap.TileHub, tilemap.TileSentinel, tilemap.TileGrower, tilemap.TileKitchen:
+		w.install(p, t, tx, ty)
 		if t == tilemap.TileFridge {
 			key := ContainerKey{tx, ty}
 			w.containers[key] = newContainer(nil)
@@ -973,8 +1024,20 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 		w.sendSysMsg(p, "O micro-ondas está sem energia.")
 	case tilemap.TileMicrowaveOn:
 		w.sendSysMsg(p, "Ligado. Abra a janela Criar aqui perto para fazer pizza e pipoca.")
-	case tilemap.TileRobotBase:
+	case tilemap.TileRobotBase, tilemap.TileAndroidBase:
 		w.sendRobot(p, tx, ty)
+	case tilemap.TileHub, tilemap.TileHubOn:
+		w.sendHub(p, tx, ty)
+	case tilemap.TileGrower, tilemap.TileGrowerOn:
+		w.sendGrower(p, tx, ty)
+	case tilemap.TileSentinel:
+		w.sendSysMsg(p, "A sentinela está sem energia. Ela precisa de um gerador ou de um painel solar por perto.")
+	case tilemap.TileSentinelOn:
+		w.sendSysMsg(p, "De olho em tudo. Nenhuma fera chega a nove passos daqui sem levar um choque.")
+	case tilemap.TileKitchen:
+		w.sendSysMsg(p, "A cozinha robótica está sem energia.")
+	case tilemap.TileKitchenOn:
+		w.sendSysMsg(p, "“O que vai ser hoje?” Abra a janela Criar aqui perto: ela faz tudo o que se faz no fogo, na geladeira e no micro-ondas, e mais.")
 	case tilemap.TilePad, tilemap.TilePadRocket:
 		w.sendPad(p, tx, ty)
 	case tilemap.TileTelegraph:
@@ -1043,6 +1106,7 @@ func (w *World) sendTick(p *Player) {
 		Others: w.visibleOthers(p), Mobs: w.visibleMobs(p), Animals: w.visibleAnimals(p),
 		NPCs: w.npcsFor(p), GroundItems: w.visibleGroundItems(p), Projectiles: w.visibleProjectiles(p),
 		Robots: w.visibleRobots(p), Charge: p.charge(), Patch: p.PatchUntil > w.clock,
+		Nano: w.nanoHours(p), Auto: p.Vehicle == VehicleDrone && p.FlyTo != nil, Translated: p.translated,
 	}
 	w.send(p, msg)
 }
@@ -1238,7 +1302,15 @@ func (c askCmd) apply(w *World) {
 	case proto.TypeNet, proto.TypeNetPut, proto.TypeNetStudy, proto.TypeNetMail, proto.TypeNetMap:
 		w.netAsk(p, c.kind, a)
 	case proto.TypeRobotSet:
-		w.trySetRobot(p, a.TX, a.TY, a.N)
+		w.trySetRobot(p, a)
+	case proto.TypeHubSet:
+		w.trySetHub(p, a)
+	case proto.TypeGrowerSet:
+		w.trySetGrower(p, a.TX, a.TY, a.N)
+	case proto.TypeFlyTo:
+		w.flyTo(p, a.TX, a.TY)
+	case proto.TypeFind:
+		w.find(p, ItemID(a.Item))
 	case proto.TypePadSet:
 		w.trySetPad(p, a.TX, a.TY, a.N)
 	case proto.TypeStallBuy:

@@ -44,6 +44,7 @@ var homeSpecs = [...]homeSpec{
 	{"mansão", 11, 10, 30, KnowMansion, []ItemCount{{ItemBrick, 160}, {ItemGlass, 40}, {ItemPlank, 60}, {ItemSteelBar, 20}, {ItemEngine, 1}}},
 	{"prédio", 11, 10, 30, KnowTower, []ItemCount{{ItemBlock, 120}, {ItemBrick, 80}, {ItemSteelBar, 40}, {ItemGlass, 60}, {ItemCopperBar, 20}, {ItemMotor, 1}}},
 	{"casa moderna", 11, 10, 30, KnowModern, []ItemCount{{ItemBlock, 80}, {ItemGlass, 80}, {ItemSteelBar, 40}, {ItemChip, 12}, {ItemSolar, 4}, {ItemBattery, 12}}},
+	{"casa inteligente", 11, 10, 30, KnowSmartHome, []ItemCount{{ItemBlock, 60}, {ItemGlass, 60}, {ItemSteelBar, 40}, {ItemCore, 6}, {ItemSolar, 4}, {ItemBattery, 20}}},
 }
 
 func (h *Home) spec() *homeSpec { return &homeSpecs[h.Level] }
