@@ -1097,11 +1097,13 @@ window.Art = (() => {
     // =====================================================================
     // look: { skin, hair, style, shirt, pants, boots, girl, outfit, hat, accent,
     //         dress, coat, apron, glasses, beard, scarf }
-    // pose: { dir: 'down'|'up'|'left'|'right', t: walk phase, moving, idle: seconds, swing: 0..1, tool, seated }
+    // pose: { dir: 'down'|'up'|'left'|'right', or in between, as 'down-left', t: walk phase, moving, idle: seconds, swing: 0..1, tool, seated }
     // WORN: armour, helmets, capes and the features of other peoples (realm.js).
     const WORN = {};
     function human(c, look, pose) {
-        const dir = pose.dir || 'down', side = dir === 'left' || dir === 'right', back = dir === 'up';
+        const dir = pose.dir || 'down', side = dir === 'left' || dir === 'right', back = dir.startsWith('up');
+        // Halfway between two sides: the front or the back, turned to the right by some pixels.
+        const turned = dir.includes('-'), turn = !turned ? 0 : back ? -1 : 1;
         // Each foot goes back along the ground with the body's weight on it, and
         // then forward through the air. s goes with the near leg: 1 when it is
         // farthest ahead, -1 when it is farthest behind.
@@ -1114,7 +1116,7 @@ window.Art = (() => {
         c.save(); c.lineCap = c.lineJoin = 'round';
         if (look.small) c.scale(look.small * (look.kin === 'dwarf' ? 1.14 : 1), look.small);
         if (!pose.seated && !pose.asleep) shadow(c, 11, 4, 0, 0);
-        if (dir === 'left') c.scale(-1, 1);
+        if (dir.endsWith('left')) c.scale(-1, 1);
         const rough = look.wear === 0 || look.wear === 1; // hides or furs
         const skirt = look.outfit === 'dress', boots = look.boots || (skirt || look.dress ? '#e6dfcf' : '#574338');
         const pants = skirt ? look.skin : look.pants || '#5d6c94';
@@ -1127,12 +1129,12 @@ window.Art = (() => {
                 ell(c, fx + 1.1, y + 1.5, 4, 2.5, boots, INK, 1.2, f.up * 0.3 - Math.max(0, f.x) * (f.up ? 0.35 : 0));
                 return;
             }
-            const y = f.x * (back ? -1.7 : 1.7) - f.up * 3;
-            limb(c, x, -11, x, -3.4 + y, 4.6, color);
-            ell(c, x, -1.9 + y, 3.4, 2.5, boots, INK, 1.2);
+            const y = f.x * (back ? -1.7 : 1.7) * (turned ? 0.7 : 1) - f.up * 3 - (dark ? 1.3 : 0), fx = x + (turned ? f.x * 4.6 : 0);
+            limb(c, x, -11, fx, -3.4 + y, 4.6, color);
+            ell(c, fx + (turned ? 0.9 : 0), -1.9 + y, 3.4, 2.5, boots, INK, 1.2);
         };
         if (!pose.seated) {
-            if (side) { leg(-0.6, far, true); leg(0.6, near); } else { leg(-3.9, far); leg(3.9, near); }
+            if (side) { leg(-0.6, far, true); leg(0.6, near); } else if (turned) { leg(turn * 3, far, true); leg(turn * -3, near); } else { leg(-3.9, far); leg(3.9, near); }
         }
         c.translate(0, bob);
         const shirt = look.coat || look.shirt, sleeve = look.wear === 0 ? look.skin : shirt, wide = !rough && !look.western;
@@ -1150,10 +1152,13 @@ window.Art = (() => {
         };
         if (side) { if (!swinging) arm(-0.5, s * 6 - 0.5, 0); }
         else if (back && swinging) toolArm(7);
+        else if (turned) arm(turn * 6.4, s * 3 + 0.6, s * -turn * 1.2); // the far one
 
         const extra = look.armor || look.kin || look.cape || look.fur || look.ruff || look.modern || look.wear === 5;
-        if (extra && !back) WORN.behind(c, look, side, back, pose.idle || 0);
-        if (look.pack && !back) WORN.pack(c, look.pack, side, false);
+        // over shifts what is drawn next by how much of it the turn shows or hides.
+        const over = (by, draw) => { if (!turned) { draw(); return; } c.save(); c.translate(by, 0); draw(); c.restore(); };
+        if (extra && !back) over(-2.6, () => WORN.behind(c, look, side, back, pose.idle || 0));
+        if (look.pack && !back) over(-2.8, () => WORN.pack(c, look.pack, side, false));
         // Body.
         c.beginPath();
         const long = look.dress || skirt, hem = long ? -3 : -8, hw = long ? (side ? 7.6 : 9.2) : side ? 6.6 : 8.2, sw = side ? 5 : 6.8;
@@ -1162,6 +1167,7 @@ window.Art = (() => {
         paint(c, shirt, INK, 1.4);
         c.save(); c.clip();
         c.fillStyle = 'rgba(60,34,60,0.17)'; c.fillRect(side ? 1.6 : 3.4, -26, 12, 26);
+        c.translate(turn * 2.2, 0);
         const second = look.pants;
         // The collar crosses left over right; a sash holds it together.
         const collar = (color) => { if (back) line(c, [-4, -24.6, 0, -23, 4, -24.6], color, 2.4); else if (side) line(c, [2, -26, 6.4, -17], color, 2.2); else { line(c, [4.8, -26, -2.4, -15.4], color, 2.3); line(c, [-4.8, -26, 3.4, -14], shade('#efe6cf', 0.72), 3.1); line(c, [-4.8, -26, 3.4, -14], color, 2.3); } };
@@ -1202,22 +1208,24 @@ window.Art = (() => {
         if (extra) WORN.body(c, look, side, back);
         c.restore();
         // The bow of the sash, seen from behind.
-        if (long && back && wide) { const o = second || look.scarf || '#c9a24a'; box(c, -5, -19.6, 10, 8.6, 1.6, o, INK, 1.2); line(c, [-5, -15.4, 5, -15.4], 'rgba(255,246,228,0.75)', 1.3); for (const d of [-1, 1]) poly(c, [d * 1, -11.4, d * 4.6, -11.4, d * 5.4, -5.6, d * 2, -6.4], o, INK, 1); }
-        if (look.pack && !back) WORN.straps(c, look.pack, side);
+        if (long && back && wide) over(-2.2, () => { const o = second || look.scarf || '#c9a24a'; box(c, -5, -19.6, 10, 8.6, 1.6, o, INK, 1.2); line(c, [-5, -15.4, 5, -15.4], 'rgba(255,246,228,0.75)', 1.3); for (const d of [-1, 1]) poly(c, [d * 1, -11.4, d * 4.6, -11.4, d * 5.4, -5.6, d * 2, -6.4], o, INK, 1); });
+        if (look.pack && !back) over(1.6, () => WORN.straps(c, look.pack, side));
         if (look.scarf) { line(c, [-5, -23, 0, -20.6, 5, -23], INK, 5.2); line(c, [-5, -23, 0, -20.6, 5, -23], look.scarf, 3.2); }
 
         if (side) { swinging ? toolArm(1) : arm(0.5, -s * 6 + 0.5, 0); }
-        else {
+        else if (turned) { // the near one, or the one that works
+            if (!swinging || back) arm(turn * -6.8, -s * 3.4 + 0.6, s * turn * 1.4); else toolArm(-1);
+        } else {
             const fore = back ? -2 : 2;
             arm(-8, -1.4, s * fore);
             if (!swinging) arm(8, 1.4, -s * fore); else if (!back) toolArm(7);
         }
 
-        if (extra) { WORN.shoulders(c, look, side); if (back) WORN.behind(c, look, side, back, pose.idle || 0); }
-        if (look.pack && back) WORN.pack(c, look.pack, side, true);
+        if (extra) { WORN.shoulders(c, look, side); if (back) over(-2.6, () => WORN.behind(c, look, side, back, pose.idle || 0)); }
+        if (look.pack && back) over(-2.8, () => WORN.pack(c, look.pack, side, true));
 
         // Head.
-        c.translate(0, -32.4);
+        c.translate(turned ? 0.6 : 0, -32.4);
         const hair = look.hair, hat = look.hat, accent = look.accent || '#c65b4e';
         const helmet = hat === 'helm' || hat === 'kabuto' || hat === 'hood', special = WORN.hats && WORN.hats[hat], covers = helmet || hat === 'straw' || hat === 'beanie' || special && hat !== 'goggles';
         const st = covers && look.style === 'spiky' || helmet && look.style === 'curly' ? 'short' : look.style || 'short';
@@ -1225,8 +1233,8 @@ window.Art = (() => {
         if (!back) {
             if (st === 'bob') smooth(c, side ? [-11, -7, -2, -11.6, 3, 0, -1, 8.6, -8, 10, -13, 7] : [-12, -7, 0, -12, 12, -7, 13.4, 6, 8, 10, -8, 10, -13.4, 6], hair, INK, 1.4);
             if (st === 'ponytail') {
-                smooth(c, side ? [-6, -8, -13, -10, -19, -3, -18, 9, -14, 12, -13, 3, -9, 0] : [6, -9, 13, -10, 18, -3, 16.6, 9, 12.6, 12, 12, 3, 8, 0], hair, INK, 1.4);
-                ell(c, side ? -11 : 10.8, -7.4, 2.3, 2.3, accent, INK, 1);
+                smooth(c, side || turned ? [-6, -8, -13, -10, -19, -3, -18, 9, -14, 12, -13, 3, -9, 0] : [6, -9, 13, -10, 18, -3, 16.6, 9, 12.6, 12, 12, 3, 8, 0], hair, INK, 1.4);
+                ell(c, side || turned ? -11 : 10.8, -7.4, 2.3, 2.3, accent, INK, 1);
             }
             if (st === 'braids') for (const d of side ? [-1] : [-1, 1]) {
                 const x = side ? -8 : d * 11.4;
@@ -1236,26 +1244,29 @@ window.Art = (() => {
         }
         if (st === 'long' && !back) smooth(c, side ? [-10, -7, 0, -11, 3, 0, -3, 12, -10, 13, -12, 4] : [-12, -6, 0, -12, 12, -6, 12.5, 6, 9, 13, 5, 9, -5, 9, -9, 13, -12.5, 6], hair, INK, 1.4);
         if (st === 'curly' && !back) for (const [x, y, r] of side ? [[-7, -5, 6], [-9, 2, 5], [-5, 6, 4]] : [[-10, -3, 5.5], [10, -3, 5.5], [-9.5, 4, 4.5], [9.5, 4, 4.5]]) ell(c, x, y, r, r, hair, INK, 1.4);
-        if (!side) for (const x of [-9.8, 9.8]) ell(c, x, 1, 2.2, 2.7, look.skin, INK, 1.2);
+        if (!side && !turned) for (const x of [-9.8, 9.8]) ell(c, x, 1, 2.2, 2.7, look.skin, INK, 1.2);
         ell(c, 0, 0, side ? 9.6 : 10.2, 9.7, look.skin, INK, 1.4);
         if (!back && !look.noface) {
-            const ex = side ? [4.4] : [-4, 4];
+            const ex = side ? [4.4] : turned ? [-0.4, 6.8] : [-4, 4];
             const blink = pose.asleep || ((pose.idle || 0) % 3.7) < 0.12;
             for (const x of ex) {
                 if (blink) line(c, [x - 1.6, 1.4, x + 1.6, 1.4], INK, 1.2);
-                else { ell(c, x, 1.2, 1.6, 2.3, '#3b2a2e'); ell(c, x - 0.5, 0.3, 0.6, 0.75, '#fff'); }
+                else { ell(c, x, 1.2, turned && x > 5 ? 1.3 : 1.6, 2.3, '#3b2a2e'); ell(c, x - 0.5, 0.3, 0.6, 0.75, '#fff'); }
                 // Girls have lashes, boys have brows.
                 const o = side || x > 0 ? 1 : -1;
                 if (look.girl) { line(c, [x + o * 1.2, 0, x + o * 3.1, -0.5], INK, 0.95); line(c, [x + o * 1.5, 1.2, x + o * 3.3, 1.2], INK, 0.85); }
                 else if (look.girl === false) line(c, [x - 1.9, -3 - o * 0.25, x + 1.9, -3 + o * 0.25], shade(hair, 0.75), 1.3);
             }
-            for (const x of side ? [3] : [-6.4, 6.4]) ell(c, x, 4.6, 2, 1.2, 'rgba(232,112,96,0.36)');
+            for (const x of side ? [3] : turned ? [-3.4, 7.8] : [-6.4, 6.4]) ell(c, x, 4.6, turned && x > 5 ? 1.2 : 2, 1.2, 'rgba(232,112,96,0.36)');
             if (side) { ell(c, 9.4, 2.4, 1.5, 1.3, look.skin, INK, 1); ell(c, 8.2, 2.4, 1.6, 1.4, look.skin); line(c, [5.4, 6, 7.2, 5.6], INK, 1); }
-            else line(c, [-1.8, 5.6, 0, 6.9, 1.8, 5.6], INK, 1.1);
-            if (look.glasses) { for (const x of ex) ell(c, x, 1.2, 3.2, 3.2, 'rgba(255,255,255,0.25)', '#6b5a50', 1); if (!side) line(c, [-0.9, 1, 0.9, 1], '#6b5a50', 1); }
-            if (look.beard) smooth(c, side ? [1, 4, 9, 4.4, 8, 10, 1, 12, -4, 8] : [-8, 3.6, 0, 4.4, 8, 3.6, 6, 11, 0, 13.6, -6, 11], look.beard, INK, 1.1);
+            else { const m = turn * 3.6; line(c, [m - 1.8, 5.6, m, 6.9, m + 1.8, 5.6], INK, 1.1); if (turned) line(c, [m + 0.4, 2.6, m + 1.5, 3.6, m + 0.4, 3.8], shade(look.skin, 0.66), 1.1); }
+            if (look.glasses) { for (const x of ex) ell(c, x, 1.2, 3.2, 3.2, 'rgba(255,255,255,0.25)', '#6b5a50', 1); if (!side) line(c, [turned ? 2.6 : -0.9, 1, turned ? 3.8 : 0.9, 1], '#6b5a50', 1); }
+            if (look.beard) over(2, () => smooth(c, side ? [1, 4, 9, 4.4, 8, 10, 1, 12, -4, 8] : [-8, 3.6, 0, 4.4, 8, 3.6, 6, 11, 0, 13.6, -6, 11], look.beard, INK, 1.1));
         }
-        // Hair on top.
+        // Hair on top. Halfway to the side, it also covers the near temple; from
+        // behind, it leaves a cheek to be seen.
+        if (turned && !back) { if (st === 'curly') for (const [x, y, k] of [[-9, -3, 5], [-9.4, 3, 4.4]]) ell(c, x, y, k, k, hair, INK, 1.2); else smooth(c, st === 'buzz' ? [-10.6, 2, -10.8, -5, -6, -9, -4.6, -3, -7, 2] : [-10.8, 5.4, -11.4, -5, -5, -10, -3, -3.4, -5, 1.6, -6.6, 6], hair, INK, 1.3); }
+        c.save(); if (turned) c.translate(back ? -2.4 : 1, 0);
         if (back) {
             if (st === 'curly') { for (const [x, y, r] of [[-7, 2, 6], [7, 2, 6], [0, 4, 7], [-6, -6, 6], [6, -6, 6], [0, -8, 6]]) ell(c, x, y, r, r, hair, INK, 1.2); ell(c, 0, -1, 9, 8, hair); }
             else if (st === 'spiky') poly(c, [-10.8, 4, -12.8, -5, -9.4, -7, -10.4, -13, -4.6, -10.6, -1, -15.6, 3, -11, 8, -14, 8.8, -8, 12.8, -5, 10.8, 4, 6, 8, 2, 6.4, -2, 8, -6, 7], hair, INK, 1.4);
@@ -1276,6 +1287,9 @@ window.Art = (() => {
             smooth(c, [-11, 2, -11, -6, -6, -11.6, 4, -12, 11, -6, 11, 2, 9, -1.8, 7, -5, 1, -4, -4, -3, -8, -3.4, -9.4, 0], hair, INK, 1.4);
             line(c, [-6, -8.6, -1, -10, 3, -8.8], 'rgba(255,255,255,0.25)', 1.6);
         }
+        c.restore();
+        if (turned && back && (st === 'short' || st === 'buzz' || st === 'spiky' || st === 'bun' || st === 'ponytail')) ell(c, 6.6, 1.6, 2, 2.6, look.skin, INK, 1.1);
+        if (turned) c.translate(turn, 0); // hats go with the hair
         if (st === 'bun' && !covers) ell(c, side ? -7 : 0, -12.6, 5, 4.4, hair, INK, 1.4);
         if (st === 'bun' && covers && !(side ? false : !back)) ell(c, side ? -10.6 : 0, 5, 4.6, 4.2, hair, INK, 1.4);
         if (helmet || look.kin) WORN.head(c, look, side, back);

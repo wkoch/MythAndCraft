@@ -572,7 +572,7 @@ func TestClanLearnsAndGrows(t *testing.T) {
 	p.X, p.Y = elder.X+20, elder.Y+20
 	here := func() (n int) {
 		for _, n2 := range w.npcs {
-			if n2.Side == tilemap.West && n2.Here {
+			if n2.Side == tilemap.West && n2.Here && n2.Role < RoleBaker {
 				n++
 			}
 		}
@@ -609,7 +609,7 @@ func TestClanLearnsAndGrows(t *testing.T) {
 		}
 		w.tryTell(p, elder.ID, k.ID)
 	}
-	if w.clans[0].era != EraSpace || here() != int(roles) || w.clans[1].era != EraStone {
+	if w.clans[0].era != EraSpace || here() != int(RoleBaker) || w.clans[1].era != EraStone {
 		t.Fatalf("era %d with %d people", w.clans[0].era, here())
 	}
 	if len(w.clans[0].Shelf) == 0 {
@@ -645,6 +645,9 @@ func TestCampsAreOpen(t *testing.T) {
 	}
 	w.settleClans()
 	for _, n := range w.npcs {
+		if !n.Here && n.Role >= RoleBaker { // these come with the buildings
+			continue
+		}
 		if !n.Here {
 			t.Fatal("everybody should have come")
 		}

@@ -156,7 +156,7 @@ func TestHub(t *testing.T) {
 	w := testWorld()
 	a := newcomer(w, "ana")
 	tx, ty := away(w, a)
-	w.raise(&Home{ID: 500, Owner: "ana", TX: tx, TY: ty - 3, Level: 2})
+	w.raise(&Home{ID: 500, Owner: "ana", TX: tx, TY: ty - 3, Level: 2}, nil)
 	a.Inventory = map[ItemID]int{ItemHub: 1, ItemChest: 1}
 	a.Life.Known = []KnowID{KnowRope, KnowKnapping, KnowAxe}
 	powerAt(w, tx-1, ty)
@@ -419,7 +419,7 @@ func TestSmartHome(t *testing.T) {
 	a := newcomer(w, "ana")
 	tx, ty := away(w, a)
 	h := &Home{ID: 500, Owner: "ana", TX: tx, TY: ty - 1, Level: levelSmart}
-	w.raise(h)
+	w.raise(h, nil)
 	if !w.powered(tx, ty) || !w.signal(tx, ty+3) || w.signal(tx+200, ty) {
 		t.Fatal("it has light and network of its own")
 	}

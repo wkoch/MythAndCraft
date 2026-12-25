@@ -269,6 +269,12 @@ const (
 	ItemBigPack       ItemID = 250
 	ItemExpeditionBag ItemID = 251
 
+	// Farm buildings, ready to be put up (farm.go).
+	ItemCoop    ItemID = 252
+	ItemStable  ItemID = 253
+	ItemGranary ItemID = 254
+	ItemLodging ItemID = 255
+
 	// A book teaches one thing: its ID is this plus the KnowID.
 	ItemBooks ItemID = 500
 )
@@ -378,6 +384,9 @@ const (
 // PlaceableItems returns what can be put on the map, by item.
 func PlaceableItems() []PlaceableItem {
 	out := []PlaceableItem{{ItemChicken, GhostChickenTile}, {ItemCow, GhostCowTile}, {ItemTent, GhostTentTile}, {ItemFertilizer, GhostFeedTile}}
+	for _, b := range barnSpecs[1:] {
+		out = append(out, PlaceableItem{b.Item, b.Ghost})
+	}
 	for id := ItemID(0); id < ItemBooks; id++ {
 		if t, ok := placeTable[id]; ok {
 			out = append(out, PlaceableItem{id, t})
@@ -477,6 +486,9 @@ var recipes = []Recipe{
 	mk(47, KnowWeaving, ByHand, ItemClothes, 1, ItemCount{ItemCloth, 4}),
 	mk(206, KnowWeaving, ByHand, ItemSmallPack, 1, ItemCount{ItemCloth, 4}, ItemCount{ItemHide, 2}, ItemCount{ItemRope, 3}),
 	mk(48, KnowRemedies, AtFire, ItemTea, 1, ItemCount{ItemHerb, 3}, ItemCount{ItemPot, 1}),
+	mk(210, KnowRanch, ByHand, ItemCoop, 1, ItemCount{ItemPlank, 12}, ItemCount{ItemWood, 8}, ItemCount{ItemFiber, 16}),
+	mk(211, KnowRanch, ByHand, ItemStable, 1, ItemCount{ItemPlank, 24}, ItemCount{ItemStone, 12}, ItemCount{ItemFiber, 24}),
+	mk(212, KnowRanch, ByHand, ItemGranary, 1, ItemCount{ItemPlank, 24}, ItemCount{ItemStone, 20}, ItemCount{ItemRope, 4}),
 	mk(49, KnowTrade, ByHand, ItemStall, 1, ItemCount{ItemPlank, 8}, ItemCount{ItemRope, 2}),
 	mk(50, KnowRaft, ByHand, ItemRaft, 1, ItemCount{ItemWood, 12}, ItemCount{ItemRope, 6}),
 	mk(51, KnowHouse, AtKiln, ItemBrick, 1, ItemCount{ItemClay, 3}),
@@ -510,6 +522,7 @@ var recipes = []Recipe{
 	mk(85, KnowMill, AtFire, ItemMeatPie, 1, ItemCount{ItemFlour, 2}, ItemCount{ItemMeat, 1}, ItemCount{ItemEgg, 1}),
 	mk(86, KnowPreserves, ByHand, ItemCheese, 2, ItemCount{ItemMilk, 3}),
 	mk(87, KnowPreserves, AtFire, ItemFeast, 1, ItemCount{ItemRoast, 2}, ItemCount{ItemBread, 1}, ItemCount{ItemCheese, 1}),
+	mk(213, KnowHiring, ByHand, ItemLodging, 1, ItemCount{ItemPlank, 30}, ItemCount{ItemBrick, 12}, ItemCount{ItemCloth, 4}, ItemCount{ItemRope, 4}),
 	mk(88, KnowCoin, AtFurnace, ItemCoin, 12, ItemCount{ItemGoldOre, 2}, ItemCount{ItemCoal, 1}),
 	mk(89, KnowSaddle, ByHand, ItemSaddled, 1, ItemCount{ItemHorse, 1}, ItemCount{ItemHide, 4}, ItemCount{ItemIronBar, 3}),
 	mk(208, KnowSaddle, ByHand, ItemBigPack, 1, ItemCount{ItemPack, 1}, ItemCount{ItemCloth, 8}, ItemCount{ItemHide, 8}, ItemCount{ItemIronBar, 3}),

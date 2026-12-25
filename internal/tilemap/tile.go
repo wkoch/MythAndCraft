@@ -218,6 +218,7 @@ const (
 	TileStarTree    Tile = 264
 	TileStarFlower  Tile = 265
 	TileRuinStone   Tile = 266
+	TileNotices     Tile = 267 // where a clan pins its requests; 270 to 273 are the client's ghosts of farm buildings
 
 	// Every crop but wheat (game/plants.go) takes 8 IDs from here on: four
 	// stages dry, then the first three watered. 90 and 91 are taken by the
@@ -402,6 +403,7 @@ var table = map[Tile]props{
 	TileStarTree:       {Solid: true},
 	TileStarFlower:     {},
 	TileRuinStone:      {Solid: true},
+	TileNotices:        {Solid: true},
 
 	TileCave:       {},
 	TileCaveWall:   {Solid: true},

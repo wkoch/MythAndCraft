@@ -317,7 +317,7 @@ func (w *World) sendWire(p *Player, tx, ty int) {
 func (w *World) wirePeople() []proto.WirePerson {
 	var out []proto.WirePerson
 	for _, n := range w.npcs {
-		if n.Here && n.Role.withClan() {
+		if n.Here && n.Role.withClan() && n.Role != RoleKid {
 			out = append(out, proto.WirePerson{NPC: n.ID, Name: n.name(), Role: roleSpecs[n.Role].Name, Side: uint8(n.Side)})
 		}
 	}

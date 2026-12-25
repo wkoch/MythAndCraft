@@ -114,6 +114,15 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
 .window h3 { font-size: 1.2rem; }
 .menu { width: 62rem; }
 .menu .body { height: 38rem; max-height: 76vh; overflow-y: auto; padding: 0.2rem; }
+.menu .page { height: 38rem; max-height: 76vh; display: flex; flex-direction: column; gap: 0.6rem; }
+.menu .page .body { flex: 1; height: auto; max-height: none; min-height: 0; }
+.sieve:empty { display: none; }
+/* One class of things at a time, in long lists */
+.kinds { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.kind { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.2rem; padding: 0.15rem 0.75rem; font-weight: 800; background: var(--paper-2); border-radius: 0.2rem; border: 0.14rem solid var(--wood-light); }
+.kind .icon { width: 1.6rem; height: 1.6rem; margin-left: -0.3rem; }
+.kind:hover { background: #f8f2e2; }
+.kind.on { background: var(--orange); border-color: var(--ink); color: #fff; }
 .tabs, .chead { display: flex; gap: 0.4rem; align-items: center; }
 .chead > :first-child { font-size: 1.35rem; font-weight: 800; }
 .tab { padding: 0.5rem 1.2rem; font-weight: 800; border-radius: 0.2rem; color: var(--soft); }
@@ -153,10 +162,12 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
 .help p b { flex: 0 0 9rem; }
 
 /* Chest and market */
-.cpanel { width: 46rem; }
-.ccol { flex: 1; min-width: 0; }
+/* The two lists give way when the window is short of room; past that it scrolls. */
+.cpanel { width: 46rem; overflow-y: auto; }
+.cpanel > .ccols { min-height: 13rem; }
+.ccol { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .ctitle { font-weight: 800; margin-bottom: 0.4rem; color: var(--soft); }
-.clist { display: flex; flex-direction: column; gap: 0.35rem; height: 27rem; max-height: 60vh; overflow-y: auto; background: var(--paper-2); border-radius: 0.2rem; padding: 0.5rem; }
+.clist { display: flex; flex-direction: column; gap: 0.35rem; flex: 0 1 27rem; max-height: 60vh; overflow-y: auto; background: var(--paper-2); border-radius: 0.2rem; padding: 0.5rem; }
 .citem { display: flex; align-items: center; gap: 0.7rem; padding: 0.3rem 0.7rem; border-radius: 0.2rem; background: var(--paper); font-weight: 700; text-align: left; flex: none; }
 .citem:not(:disabled):hover { background: #f8f3e6; }
 .citem .icon { width: 2.5rem; height: 2.5rem; flex: none; }
@@ -322,6 +333,19 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
 .make .icon { width: 2.4rem; height: 2.4rem; grid-row: span 2; }
 .make span { font-weight: 700; }
 .make small { grid-column: 2; opacity: 0.75; }
+.makes.pair { grid-template-columns: 1fr 1fr; margin: 0.7rem 0; max-height: none; }
+.makes.pair .make { grid-template-columns: 1fr; padding: 0.6rem 0.9rem; }
+.makes.pair .make small { grid-column: 1; }
+.naming input { width: 14rem; }
+.barn .offerset .grow { flex: 1; }
+.barn .person { width: 4.6rem; height: 4.6rem; border-radius: 0.2rem; border: 0.12rem solid var(--wood-dark); flex: none; }
+.handjobs { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.35rem; }
+.seekers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+.seekers .make { display: grid; grid-template-columns: auto 1fr; grid-template-rows: 1fr 1fr; column-gap: 0.7rem; padding: 0.4rem 0.6rem; }
+.seekers .make .person { grid-row: 1 / 3; width: 3.8rem; height: 3.8rem; }
+.seekers .make span { align-self: end; }
+.seekers .make small { grid-column: 2; }
+.main.danger { background: var(--red); color: #fff; }
 .make.on { background: #dfe8c8; box-shadow: 0 0 0 0.14rem var(--green); }
 
 /* Robots and the network */
@@ -332,14 +356,50 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
 .asks { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.45rem; }
 .offerset.name { margin: 0.6rem 0; }
 .offerset.name input { width: 12rem; }
-.android .clist { height: 26vh; }
-.hub .clist { height: 30vh; }
+.android .clist { flex-basis: 26vh; }
+.hub .clist { flex-basis: 30vh; }
+.board { width: 52rem; }
+.board .scroll { max-height: 66vh; }
+.request { align-items: center; }
+.request > .person { width: 4.4rem; height: 4.4rem; border-radius: 0.2rem; border: 0.12rem solid var(--wood-dark); flex: none; }
+.request > .icon { width: 3.4rem; height: 3.4rem; margin: 0 0.5rem; }
+.request.hard { box-shadow: inset 0.3rem 0 0 var(--orange); }
+.request .tag { margin-left: 0.6rem; padding: 0.05rem 0.5rem; border-radius: 0.2rem; background: var(--orange); color: #fff; font-size: 0.8rem; font-weight: 800; }
+.request .says { font-style: italic; }
+.request .pays { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 0.25rem; font-size: 0.92rem; font-weight: 700; color: var(--soft); }
+.request .pays b { font-size: 0.95rem; color: var(--ink); margin-right: 0.5rem; }
+.request .pays .icon { width: 1.7rem; height: 1.7rem; }
+.request .acts { display: flex; flex-direction: column; gap: 0.35rem; align-items: center; min-width: 7rem; }
+.barn > * { flex: none; }
+.barn .clist { flex-basis: 24vh; }
 .hub .orders { max-height: 25vh; margin-bottom: 0.6rem; }
 .hub .orders .main { min-width: 0; padding-left: 0.8rem; padding-right: 0.8rem; }
 .hub .orders input { width: 4rem; padding: 0.35rem 0.4rem; font: inherit; color: var(--ink); background: #f8f3e6; border: 0.12rem solid var(--wood-light); border-radius: 0.2rem; }
 .offer .lack { color: var(--red); }
 
 .net .tab { padding: 0.45rem 0.85rem; }
+
+/* The buildings of a village */
+.shop { width: 54rem; }
+.shop .scroll { max-height: 56vh; }
+.shop .homepic { max-height: 34vh; object-fit: cover; object-position: bottom; }
+.shop > .offer { flex: none; }
+.offer > .emblem { width: 3.6rem; height: 3.6rem; border-radius: 0.2rem; border: 0.12rem solid var(--wood-dark); flex: none; }
+.shop .ccols, .shop .howmany, .town .howmany { flex: none; }
+.shop .clist { flex-basis: 24vh; }
+.shop .howmany, .town .howmany { flex-wrap: wrap; }
+.shop .howmany .choice, .town .howmany .choice { padding: 0.3rem 0.8rem; }
+.shop .bar.xp { height: 1.35rem; }
+.shop .bar.xp span { font-size: 0.85rem; line-height: 1.1rem; }
+.sale input { width: 6.4rem; }
+.sale .grow { flex: 1; }
+.owned { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.2rem 0.6rem 0.7rem 1.4rem; border-left: 0.3rem solid var(--orange); flex: none; }
+.week { display: flex; align-items: flex-end; gap: 0.5rem; padding: 0 0.4rem; flex: none; }
+.week > div { flex: 1; max-width: 5.5rem; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; }
+.week small { font-weight: 700; color: var(--soft); }
+.week span { display: flex; align-items: flex-end; width: 100%; height: 3.6rem; }
+.week i { display: block; width: 100%; min-height: 0.15rem; background: var(--green); border-radius: 0.15rem 0.15rem 0 0; }
+.week i.low { background: var(--red); }
 .mail input { flex: 2; min-width: 0; width: auto; }
 .mail select { flex: 1; }
 .letter p { overflow-wrap: anywhere; }
@@ -399,5 +459,15 @@ canvas.map { touch-action: none; }
 .touch .prompt.tap { pointer-events: auto; touch-action: none; background: #f8f3e6; color: var(--ink); font-size: 1.25rem; padding: 0.85rem 1.8rem; box-shadow: 0 0 0 0.16rem var(--ink), 0 0.3rem 0.9rem rgba(20, 14, 26, 0.45); }
 .touch .prompt.tap:active { background: #ffd98a; }
 .touch .howmany .choice { padding: 0.7rem 1.6rem; }
+.touch .shop .choice, .touch .town .choice { padding: 0.7rem 1.1rem; }
+.touch .shop .main, .touch .town .main { min-height: 2.9rem; }
+.touch .volume input { height: 2.4rem; }
+.touch .kinds { gap: 0.5rem; }
+.touch .kind { min-height: 3.2rem; padding: 0.3rem 1rem; }
+.touch .cpanel .kinds { gap: 0.4rem; }
+.touch .cpanel .kind { min-height: 2.9rem; padding: 0.2rem 0.8rem; }
 .touch .drops .second { padding: 0.6rem 0.4rem; }
 .touch #chatbox { bottom: auto; top: 1rem; left: 50%; width: min(34rem, 70vw); transform: translateX(-50%); }
+
+.volume { display: flex; align-items: center; gap: 0.8rem; font-weight: 700; color: var(--soft); }
+.volume input { flex: 1; accent-color: var(--orange); }

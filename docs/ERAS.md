@@ -85,7 +85,52 @@ terra livre, até cinco por pessoa. São seis níveis, ligados por escadas.
 
 O dia é mais calmo: o que ataca fica longe e quase tudo foge. À noite as feras
 vêm atrás de quem está no escuro. A fogueira ilumina, aquece, cozinha e mantém
-os bichos longe enquanto tiver lenha.
+os bichos longe enquanto tiver lenha. O relógio corre duas vezes mais depressa à
+noite: ela dura uns 4 minutos, e o dia, quase 12.
+
+## A fazenda
+
+- As construções prontas (galinheiro, estábulo, celeiro e alojamento) só ficam no
+  terreno da casa do dono, e a casa não cresce por cima delas.
+- Os **contratados** moram no alojamento e fazem a pé, durante o dia, o que os robôs
+  da era 8 fazem com energia. Custam três moedas ou uma refeição por dia. Sem
+  pagamento param de trabalhar, mas não vão embora.
+- **Cachorros e gatos** têm utilidade própria: um na luta e na caça, o outro contra os
+  ratos da horta. Nada os machuca e eles nunca fogem.
+
+## Os pedidos do clã
+
+O quadro ao lado da fogueira pede o que o clã usaria na era dele, e por isso muda
+sozinho quando o clã evolui. O primeiro da lista é sempre simples, para que quem
+acabou de chegar também possa ajudar. Os pedidos valem para cada pessoa: não há disputa nem prazo. Enquanto
+o clã não conhece a moeda, ele paga em coisas úteis.
+
+## As aldeias
+
+- Os moradores vivem num relógio próprio: trabalham de dia, se encontram no fim da
+  tarde e dormem à noite. Ninguém existe só para esperar o jogador.
+- Um prédio nasce de um **saber do clã**, nunca de uma data: quem ensina o clã faz a
+  aldeia crescer. O que o clã ganha com cada um:
+
+| Prédio | Saber do clã | Horário | Para que serve |
+|---|---|---|---|
+| Padaria | Pão e panelas | 6h às 17h | comida pronta todo dia |
+| Escola | Escrita | 8h às 15h | aulas, leitura de livros; quem sabe pode dar aula |
+| Mercado | Moeda | 8h às 18h | compra quase tudo e vende o que a aldeia faz |
+| Taverna, izakaya ou bar | Queijo e banquetes | 11h às 23h | refeição que dura o dia, e notícias |
+| Casa de banhos | Cantaria | 10h às 21h | devolve a energia e tira o frio |
+| Teatro ou cinema | Música | 18h às 22h30 | praticar vale em dobro até a noite seguinte |
+
+- Todo prédio tem dono, e o **lucro é de quem é dono**. Preço alto rende mais por
+  cliente, afasta gente e chama concorrência; é a aldeia que regula o preço, não uma regra.
+- Cabem até três do mesmo tipo e doze ao todo em cada lado.
+- Comprar para revender não pode dar lucro sozinho: o jogo paga por trabalho e por
+  movimento, não por clique. `TestNoMoneyMachine` vigia isso.
+
+## Os sons
+
+Cada som tem um lugar e um alcance. O servidor só avisa quem poderia ouvir. Um som novo
+entra em `BOOK` ou `CRIES`, com o alcance, e em `LOUD`, com o volume.
 
 ## Como se aprende
 
@@ -98,9 +143,9 @@ Não há pontos para distribuir.
 | Era | O que muda | Moradia | Estado |
 |---|---|---|---|
 | 1. Pedra | fogo, lança, caça, cozinha, couro, remédio de ervas | tenda, cabana | jogável |
-| 2. Campos | plantio, cerâmica, pesca, criação, jangada, tecido | casa simples | jogável |
+| 2. Campos | plantio, cerâmica, pesca, criação, rancho, jangada, tecido | casa simples | jogável |
 | 3. Metais | cobre, bronze, ferro, escrita, livros, cavalo, barco, minas | casa grande | jogável |
-| 4. Reinos | vikings e samurais, ninjas, castelos, moinhos, moeda, navios | casa de pedra, castelo | jogável |
+| 4. Reinos | vikings e samurais, ninjas, castelos, moinhos, moeda, navios, contratados | casa de pedra, castelo | jogável |
 | 5. Impressão | imprensa, pólvora, mosquete, lentes, cirurgia, bibliotecas, carruagem, balão | palácio | jogável |
 | 6. Indústria | vapor, trem, fábricas, telégrafo, rifle, vacina, adubo, luz de gás, bicicleta, navio a vapor | mansão | jogável |
 | 7. Motores | petróleo, eletricidade, carros, asfalto, trator, aviões, geladeira, rádio, ferramentas a motor, metralhadora, antibiótico | prédio | jogável |

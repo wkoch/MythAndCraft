@@ -101,6 +101,16 @@ const (
 	TypeForm       = "form"        // take shape N
 	TypePower      = "power"       // use secret Know, in its way N
 	TypeAccept     = "accept"      // the invitation of To
+	TypeBoard      = "board"       // a clan's requests: NPC is the side, N what is asked (game.BoardAsk...) and Count of which
+	TypeTasks      = "tasks"       // those a player accepted
+	TypeAttended   = "attended"    // one was paid
+	TypeTown       = "town"        // a village's page, of side NPC; or a building NPC of it: N is what is asked (game.TownAsk...)
+	TypeShop       = "shop"        // the window of one of its buildings
+	TypeKnock      = "knock"       // at the home of NPC
+	TypeWhere      = "where"       // points at NPC
+	TypeSaid       = "said"        // someone of a clan said something out loud
+	TypeBarn       = "barn"        // of NPC: N is what is asked, Count and TX of what; also opens its window
+	TypePet        = "pet"         // of NPC: N is what is asked; also opens its window
 	TypeAway       = "away"        // N is 1 when the pause menu opens and 0 when it closes
 )
 
@@ -357,6 +367,8 @@ type Tick struct {
 	GroundItems []GroundItemState `json:"ground_items"`
 	Projectiles []ProjectileState `json:"projectiles,omitempty"`
 	Robots      []RobotState      `json:"robots,omitempty"`
+	Pets        []PetState        `json:"pets,omitempty"`
+	Hands       []HandState       `json:"hands,omitempty"`
 	Charge      int               `json:"charge,omitempty"` // of the electric car, in percent plus 1; 0 without one
 	Patch       bool              `json:"patch,omitempty"`  // a medicine patch is at work
 	Nano        int               `json:"nano,omitempty"`   // hours left of the nanobots
@@ -531,6 +543,7 @@ type Welcome struct {
 	PrintCost      []ItemCount     `json:"print_cost"` // for PrintCopies books
 	PrintCopies    int             `json:"print_copies"`
 	Food           []ItemCount     `json:"food"`     // Count is the energy it gives
+	Worths         map[int]float64 `json:"worths"`   // of each thing, in coins
 	Personal       []uint16        `json:"personal"` // items that take no place in the bag
 	Crops          []Crop          `json:"crops"`
 
@@ -663,6 +676,8 @@ const (
 	BuildHome = 1 // a player's; Level is its size
 	BuildClan = 2 // of the clan; Level is the clan's era
 	BuildFolk = 3 // of another people; Level is the kind of their Landmark
+	BuildFarm = 4 // on the land of a home; Level is its kind (game.Barn...)
+	BuildTown = 5 // of a village; Level is its kind (game.Venue...)
 )
 
 // Build is a home on the map. Zone is the land around a player's.
@@ -678,6 +693,11 @@ type Build struct {
 	H     int    `json:"h"`
 	Zone  *Zone  `json:"zone,omitempty"`
 	Gone  bool   `json:"gone,omitempty"`
+
+	// Those of a village.
+	Name string `json:"name,omitempty"` // on the sign
+	Era  int    `json:"era,omitempty"`
+	Done int    `json:"done,omitempty"` // percent; it is a site until 100
 }
 
 // Know is all that a player knows and has practiced.
@@ -747,6 +767,133 @@ type NPCState struct {
 	Face   uint8   `json:"d,omitempty"`
 	Walks  bool    `json:"w,omitempty"`
 	Inside bool    `json:"in,omitempty"`
+	Do     uint8   `json:"do,omitempty"` // what they are at (game.Do...)
+}
+
+// Said is a line over someone's head.
+type Said struct {
+	T    string `json:"t"`
+	NPC  int    `json:"npc"`
+	Text string `json:"text"`
+}
+
+// Where points a player at someone they were looking for.
+type Where struct {
+	T   string `json:"t"`
+	NPC int    `json:"npc"`
+}
+
+// Need is something a site still takes.
+type Need struct {
+	Item  uint16 `json:"item"`
+	Count int    `json:"count"`
+	Got   int    `json:"got"`
+}
+
+// Good is something a shop sells. Stock is for what its owner put there.
+type Good struct {
+	Item  uint16    `json:"item"`
+	Left  int       `json:"left"`
+	Price ItemCount `json:"price"` // of one
+	Each  float64   `json:"each"`  // the same before rounding: of n, it is n times this, rounded up
+	Stock bool      `json:"stock,omitempty"`
+}
+
+// Service is something done for a player once a day.
+type Service struct {
+	Price ItemCount `json:"price"`
+	Done  bool      `json:"done,omitempty"` // today
+	Know  uint8     `json:"know,omitempty"` // what the class is about
+}
+
+// Shop is the window of a building of a village, or of the site of one.
+type Shop struct {
+	T      string   `json:"t"`
+	ID     int      `json:"id"`
+	Gone   bool     `json:"gone,omitempty"` // close the window: it's ready
+	Kind   uint8    `json:"kind"`
+	Side   uint8    `json:"side"`
+	Era    int      `json:"era"`
+	TX     int      `json:"tx"`
+	TY     int      `json:"ty"`
+	Name   string   `json:"name"` // on the sign
+	What   string   `json:"what"` // with the article
+	Built  bool     `json:"built"`
+	Needs  []Need   `json:"needs,omitempty"`
+	Helped []string `json:"helped,omitempty"`
+
+	NPC   int    `json:"npc,omitempty"` // who keeps it
+	Says  string `json:"says,omitempty"`
+	Open  bool   `json:"open"`
+	Hours string `json:"hours"`
+	Goods []Good `json:"goods,omitempty"`
+
+	Left   int     `json:"left,omitempty"` // coins a market still has for the player today
+	Cap    int     `json:"cap,omitempty"`
+	Resale float64 `json:"resale,omitempty"` // the part of a thing's worth it pays
+
+	Serve *Service `json:"serve,omitempty"`
+	Teach *Service `json:"teach,omitempty"`
+	Round *Service `json:"round,omitempty"`
+	Books []int    `json:"books,omitempty"` // to be read there
+	Read  bool     `json:"read,omitempty"`  // one today already
+
+	Owner string `json:"owner"`
+	Mine  bool   `json:"mine,omitempty"`
+	Price int    `json:"price"`          // percent
+	Asks  int    `json:"asks,omitempty"` // coins, if it can be bought
+	Till  int    `json:"till,omitempty"`
+	Value int    `json:"value,omitempty"`
+	Ask   int    `json:"ask,omitempty"`
+	Week  []int  `json:"week,omitempty"`
+	Today int    `json:"today,omitempty"`
+}
+
+// TownShop is a building in the page of a village.
+type TownShop struct {
+	ID    int    `json:"id"`
+	Kind  uint8  `json:"kind"`
+	Name  string `json:"name"`
+	Owner string `json:"owner"`
+	Mine  bool   `json:"mine,omitempty"`
+	Price int    `json:"price"`
+	Asks  int    `json:"asks,omitempty"`
+	Done  int    `json:"done"`
+	Hours string `json:"hours"`
+	TX    int    `json:"tx"`
+	TY    int    `json:"ty"`
+	Till  int    `json:"till,omitempty"`
+	Value int    `json:"value,omitempty"`
+	Ask   int    `json:"ask,omitempty"`
+	Week  []int  `json:"week,omitempty"`
+	Today int    `json:"today,omitempty"`
+}
+
+// TownPlan is a building someone could open.
+type TownPlan struct {
+	Kind  uint8  `json:"kind"`
+	Name  string `json:"name"`
+	Price int    `json:"price"`
+}
+
+// TownPerson is one of the villagers, and what they are doing.
+type TownPerson struct {
+	NPC  int    `json:"npc"`
+	Name string `json:"name"`
+	Role string `json:"role"`
+	Does string `json:"does"`
+}
+
+// Town is the page of a village.
+type Town struct {
+	T      string       `json:"t"`
+	Side   uint8        `json:"side"`
+	Coin   bool         `json:"coin,omitempty"` // they know money: buildings can be bought
+	Owned  int          `json:"owned"`
+	Most   int          `json:"most"`
+	Shops  []TownShop   `json:"shops,omitempty"`
+	Found  []TownPlan   `json:"found,omitempty"`
+	People []TownPerson `json:"people,omitempty"`
 }
 
 // Talk opens a conversation with someone of a clan.
@@ -872,6 +1019,127 @@ type Ask struct {
 	Offers []StallOffer `json:"offers"`
 	List   []int        `json:"list"`
 	Text   string       `json:"text"`
+}
+
+// How a request stands for a player.
+const (
+	RequestOpen = 0
+	RequestMine = 1
+	RequestDone = 2 // today
+)
+
+// Request is something a clan asks for. Kind is one of the game.Request kinds.
+// What to bring is counted by the client, from the bag.
+type Request struct {
+	ID    int         `json:"id"`
+	Side  uint8       `json:"side"`
+	Who   string      `json:"who"`
+	Kind  uint8       `json:"kind"`
+	Item  uint16      `json:"item,omitempty"`
+	Mob   uint8       `json:"mob,omitempty"`
+	Key   string      `json:"key,omitempty"`
+	N     int         `json:"n"`
+	Have  int         `json:"have,omitempty"`
+	Hard  bool        `json:"hard,omitempty"`
+	Pay   []ItemCount `json:"pay"`
+	State uint8       `json:"state,omitempty"`
+	Says  string      `json:"says,omitempty"`
+}
+
+type Board struct {
+	T      string    `json:"t"`
+	Side   uint8     `json:"side"`
+	Most   int       `json:"most"` // at once
+	Helped int       `json:"helped"`
+	Bonus  int       `json:"bonus"` // how many until the pay is double
+	List   []Request `json:"list"`
+}
+
+type Tasks struct {
+	T    string    `json:"t"`
+	List []Request `json:"list"`
+}
+
+type Attended struct {
+	T   string      `json:"t"`
+	Who string      `json:"who"`
+	Pay []ItemCount `json:"pay"`
+}
+
+// HandState is someone who works on a farm nearby.
+type HandState struct {
+	ID    int     `json:"id"`
+	Barn  int     `json:"barn"` // where they live
+	Name  string  `json:"name"`
+	Look  string  `json:"look"`
+	X     float64 `json:"x"`
+	Y     float64 `json:"y"`
+	Job   uint8   `json:"job,omitempty"`
+	Busy  bool    `json:"busy,omitempty"` // at TX, TY
+	TX    int     `json:"tx,omitempty"`
+	TY    int     `json:"ty,omitempty"`
+	Waits bool    `json:"waits,omitempty"` // to be paid
+	Mine  bool    `json:"mine,omitempty"`
+}
+
+// HandInfo is the same person in the window of a lodging.
+type HandInfo struct {
+	ID    int    `json:"id,omitempty"`
+	Name  string `json:"name"`
+	Look  string `json:"look"`
+	Job   uint8  `json:"job,omitempty"`
+	State uint8  `json:"state,omitempty"` // see game.RobotIdle and game.HandUnpaid
+}
+
+// Barn opens a farm building. What it holds comes in a chest message, unless it
+// is Far.
+type Barn struct {
+	T    string `json:"t"`
+	ID   int    `json:"id"`
+	Kind uint8  `json:"kind"`
+	TX   int    `json:"tx"`
+	TY   int    `json:"ty"`
+	Far  bool   `json:"far,omitempty"`
+
+	Stock int  `json:"stock,omitempty"` // animals
+	Room  int  `json:"room,omitempty"`
+	Meal  int  `json:"meal,omitempty"` // grains a day for all
+	Fed   bool `json:"fed,omitempty"`  // today
+	Brood int  `json:"brood,omitempty"`
+
+	Beds    int        `json:"beds,omitempty"`
+	Coins   int        `json:"coins,omitempty"` // a day's pay
+	Food    int        `json:"food,omitempty"`  // or this much energy
+	Granary bool       `json:"granary,omitempty"`
+	Crew    []HandInfo `json:"crew,omitempty"`
+	Seekers []HandInfo `json:"seekers,omitempty"`
+}
+
+// PetState is someone's dog or cat nearby.
+type PetState struct {
+	ID   int     `json:"id"`
+	Kind uint8   `json:"kind"` // 1 dog, 2 cat
+	Coat uint8   `json:"coat,omitempty"`
+	Name string  `json:"name"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	How  uint8   `json:"how,omitempty"` // 1 sits, 2 sleeps, 3 noticed something
+	Mine bool    `json:"mine,omitempty"`
+}
+
+// Pet opens the window of the player's own pet.
+type Pet struct {
+	T     string   `json:"t"`
+	ID    int      `json:"id"`
+	Kind  uint8    `json:"kind"`
+	Coat  uint8    `json:"coat"`
+	Name  string   `json:"name"`
+	Love  int      `json:"love"` // up to 100
+	Stays bool     `json:"stays,omitempty"`
+	Fed   bool     `json:"fed,omitempty"` // today
+	Bite  int      `json:"bite,omitempty"`
+	Eats  []uint16 `json:"eats"`
+	Says  string   `json:"says,omitempty"`
 }
 
 // RobotState is a robot away from its base, or on it.

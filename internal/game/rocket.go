@@ -163,7 +163,7 @@ func (w *World) countDown(p *Player, d *Pad, tx, ty, cargo int) bool {
 		w.sendSysMsg(p, "Com esta tempestade, nem pensar. Um raio acertaria o foguete.")
 		return false
 	}
-	d.At, d.Cargo = w.clock+countTicks, cargo
+	d.At, d.Cargo = w.after(countTicks), cargo
 	x, y := tileCenter(tx, ty)
 	w.effect("countdown", x, y, 2*effectReach, countTicks*int(w.cfg.TickRate/time.Millisecond))
 	return true

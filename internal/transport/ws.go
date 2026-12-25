@@ -314,7 +314,7 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 		PlayerW: p.W, PlayerH: p.H,
 		SolidTiles: tilemap.SolidTileIDs(),
 		Eras:       game.EraNames(), Books: uint16(game.ItemBooks), BookCost: wireItems(game.BookCost()),
-		PrintCost: wireItems(game.PrintCost()), PrintCopies: game.PrintCopies(), Food: wireItems(game.Consumables()), Personal: game.PersonalItems(),
+		PrintCost: wireItems(game.PrintCost()), PrintCopies: game.PrintCopies(), Food: wireItems(game.Consumables()), Worths: game.Worths(), Personal: game.PersonalItems(),
 		MineRange: game.MineRange, FireRadius: game.FireRadius,
 		Builds: scene.Builds, NPCs: scene.NPCs, Heard: scene.Life.Heard,
 		Overview: s.World.Overview(), MapCell: game.MapCellTiles,

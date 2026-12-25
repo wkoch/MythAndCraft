@@ -299,7 +299,7 @@ func (w *World) shipCount(p *Player, d *Pad, tx, ty int) bool {
 			w.sendSysMsg(q, "Contagem regressiva para a Lua! Quem estiver de traje ao lado da nave vai junto.")
 		}
 	}
-	d.At, d.Cargo = w.clock+countTicks, proto.PadMoon
+	d.At, d.Cargo = w.after(countTicks), proto.PadMoon
 	w.effect("countdown", x, y, 2*effectReach, countTicks*int(w.cfg.TickRate/time.Millisecond))
 	return true
 }
@@ -404,7 +404,7 @@ func (w *World) tryShip(p *Player, tx, ty int) {
 	if d == nil || d.At != 0 || !near(p.X, p.Y, x, y, MineRange+16) || p.Name == "" || d.Owner != p.Name && !slices.Contains(d.Crew, p.Name) {
 		return
 	}
-	d.At, d.Cargo = w.clock+countTicks, proto.PadHome
+	d.At, d.Cargo = w.after(countTicks), proto.PadHome
 	w.effect("countdown", x, y, 2*effectReach, countTicks*int(w.cfg.TickRate/time.Millisecond))
 	for _, q := range w.players {
 		if near(q.X, q.Y, x, y, 3*shipTakes) {

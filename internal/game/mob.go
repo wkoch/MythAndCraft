@@ -37,6 +37,9 @@ const (
 	MobDragon     MobType = 21 // West; see folk.go
 	MobRyu        MobType = 22 // East
 	MobWatcher    MobType = 23 // guards the ruins of the Moon
+	MobPup        MobType = 24 // these two may become pets (pet.go)
+	MobStray      MobType = 25
+	MobRat        MobType = 26 // after the crops
 )
 
 // Mood is how a creature takes people.
@@ -92,6 +95,9 @@ var mobTypes = map[MobType]MobTypeSpec{
 	MobGolem: {Type: MobGolem, MaxHP: 190, Speed: 62, Damage: 24, AttackCD: 1700 * ms, MeleeRange: 42, AggroRange: 200, Size: 38, Bold: true},
 	MobWatcher: {Type: MobWatcher, MaxHP: 240, Speed: 78, Damage: 21, AttackCD: 1500 * ms, MeleeRange: 34, AggroRange: 330, Size: 30,
 		ShootRange: 330, IdealRange: 210, ProjectileSpeed: 300},
+	MobPup:    {Type: MobPup, Mood: Calm, MaxHP: 20, Speed: 120, AggroRange: 1, Size: 16},
+	MobStray:  {Type: MobStray, Mood: Calm, MaxHP: 20, Speed: 115, AggroRange: 1, Size: 14},
+	MobRat:    {Type: MobRat, Mood: Prey, MaxHP: 4, Speed: 140, AggroRange: 62, Size: 10},
 	MobDragon: dragon(MobDragon),
 	MobRyu:    dragon(MobRyu),
 }
@@ -136,6 +142,12 @@ type Mob struct {
 	Stunned time.Time // until then, it can't move
 
 	Helped bool // by someone enlightened (light.go)
+
+	// Of a rat.
+	plant [2]int    // the one it is after
+	last  [2]int    // the one before
+	eatAt time.Time // when it will be done with it
+	eaten int
 }
 
 const (
@@ -366,6 +378,13 @@ func (w *World) tickMobs(dt float64, now time.Time) {
 		if now.Before(m.Stunned) {
 			continue
 		}
+		if m.Type == MobRat {
+			w.tickRat(m, spec, dt, now)
+			continue
+		}
+		if harmless(m.Type) && w.tickStray(m, spec, dt) {
+			continue
+		}
 		if now.Before(m.Spooked) {
 			d := math.Max(1, dist(m.X, m.Y, m.SpookX, m.SpookY))
 			w.flee(m, spec, (m.X-m.SpookX)/d, (m.Y-m.SpookY)/d, dt)
@@ -444,6 +463,7 @@ func (w *World) woundMob(m *Mob, damage int16) bool {
 		return false
 	}
 	delete(w.mobs, m.ID)
+	w.effect("fell", m.X, m.Y, blowReach, int(m.Type))
 	for i, l := range mobLoot[m.Type] {
 		w.dropOnGround(l.Item, l.Count, m.X+float64(i*14-10), m.Y+float64(i%2*8))
 	}
@@ -452,7 +472,7 @@ func (w *World) woundMob(m *Mob, damage int16) bool {
 
 // hurtMob applies a player's blow or arrow.
 func (w *World) hurtMob(p *Player, m *Mob, damage int16, now time.Time) {
-	if p.shines() {
+	if p.shines() || harmless(m.Type) {
 		return
 	}
 	if mobTypes[m.Type].Mood == Prey {
@@ -460,12 +480,20 @@ func (w *World) hurtMob(p *Player, m *Mob, damage int16, now time.Time) {
 	} else {
 		m.Angry = now.Add(12 * time.Second)
 	}
-	if !w.woundMob(m, damage) {
-		return
+	p.quarry, p.quarryUntil = m.ID, now.Add(9*time.Second) // for the dogs
+	if w.woundMob(m, damage) {
+		w.beaten(p, m)
 	}
-	if mobTypes[m.Type].Mood != Hunter {
+}
+
+// beaten gives a player the credit for a creature.
+func (w *World) beaten(p *Player, m *Mob) {
+	w.counts(p, RequestBeat, "", m.Type, 1)
+	switch {
+	case m.Type == MobRat:
+	case mobTypes[m.Type].Mood != Hunter:
 		w.did(p, didPrey, 1)
-	} else {
+	default:
 		w.did(p, didBeast, 1)
 	}
 	if m.Type == MobDragon || m.Type == MobRyu {
@@ -489,6 +517,9 @@ var tamed = map[MobType]struct {
 // tryFeed offers food to a wild animal on a tile. Reports whether there was
 // one.
 func (w *World) tryFeed(p *Player, tx, ty int, now time.Time) bool {
+	if w.feedStray(p, tx, ty, now) {
+		return true
+	}
 	cx, cy := tileCenter(tx, ty)
 	for id, m := range w.mobs {
 		t, ok := tamed[m.Type]

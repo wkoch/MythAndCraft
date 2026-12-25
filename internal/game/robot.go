@@ -66,6 +66,8 @@ type Robot struct {
 	scanAt time.Time
 	hitAt  time.Time
 	told   bool // that it got everything it was asked for
+
+	toldDay int // last day its owner heard a complaint (hands.go)
 }
 
 func (w *World) robotsOf(name string, smart bool) int {
@@ -205,7 +207,7 @@ func (w *World) robotCan(r *Robot, job uint8, c *Container, tx, ty int, now time
 
 func (w *World) readyAnimal(owner string, tx, ty int, now time.Time) *Animal {
 	for _, a := range w.animals {
-		if x, y := a.tileOf(); x == tx && y == ty && a.Owner == owner && a.ready(now) {
+		if x, y := a.tileOf(); x == tx && y == ty && a.Owner == owner && !a.in && a.ready(now) {
 			return a
 		}
 	}

@@ -15,7 +15,6 @@ import (
 	"github.com/wkoch/MythAndCraft/internal/auth"
 	"github.com/wkoch/MythAndCraft/internal/game"
 	"github.com/wkoch/MythAndCraft/internal/store"
-	"github.com/wkoch/MythAndCraft/internal/tilemap"
 	"github.com/wkoch/MythAndCraft/internal/transport"
 )
 
@@ -87,88 +86,8 @@ func main() {
 		MapCH:    wcfg.MapCH,
 	})
 
-	// Homes, campfires, what the clans know, what will grow back. The mines come
-	// first: the tile edits inside them need them.
-	things, err := st.LoadThings()
-	if err != nil {
-		log.Fatalf("store: load things: %v", err)
-	}
-	restore := func(mines bool) {
-		for _, t := range things {
-			if (t.Kind == "mine") != mines {
-				continue
-			}
-			if err := world.Restore(t.Kind, t.ID, t.Data); err != nil {
-				log.Printf("server: skipping %s %s: %v", t.Kind, t.ID, err)
-			}
-		}
-	}
-	restore(true)
-
-	// Apply persisted tile edits before anything that depends on them.
-	overrides, err := st.LoadTileOverrides()
-	if err != nil {
-		log.Fatalf("store: load tile overrides: %v", err)
-	}
-	for _, o := range overrides {
-		world.Map().AddOverride(o.CX, o.CY, o.LX, o.LY, tilemap.Tile(o.Tile))
-	}
-	if len(overrides) > 0 {
-		log.Printf("server: loaded %d tile overrides", len(overrides))
-	}
-
-	// Restore chest contents AFTER overrides so the chest tiles exist.
-	containers, err := st.LoadContainers()
-	if err != nil {
-		log.Fatalf("store: load containers: %v", err)
-	}
-	for _, c := range containers {
-		world.AddContainer(c.TX, c.TY, game.UnmarshalInventory(c.Inventory))
-	}
-	if len(containers) > 0 {
-		log.Printf("server: loaded %d containers", len(containers))
-	}
-
-	restore(false)
-	world.Open()
-
-	// The date and weather continue where they stopped.
-	if clock, ok, err := st.GetClock(); err != nil {
-		log.Fatalf("store: load clock: %v", err)
-	} else if ok {
-		world.RestoreClock(clock)
-	}
-
-	// Restore planted crops at the stage they had reached.
-	crops, err := st.LoadCrops()
-	if err != nil {
-		log.Fatalf("store: load crops: %v", err)
-	}
-	for _, c := range crops {
-		world.AddCrop(c.TX, c.TY, game.CropKind(c.Kind), time.Duration(c.Grown)*time.Second, c.Wet)
-	}
-	if len(crops) > 0 {
-		log.Printf("server: loaded %d crops", len(crops))
-	}
-
-	// Restore placed livestock; AddAnimal rebuilds each animal's produce
-	// timer from its last-produce time so they keep producing across boots.
-	animals, err := st.LoadAnimals()
-	if err != nil {
-		log.Fatalf("store: load animals: %v", err)
-	}
-	for _, a := range animals {
-		world.AddAnimal(a.ID, game.AnimalType(a.Type), a.X, a.Y, a.Owner, time.Unix(a.LastProduce, 0))
-	}
-	if len(animals) > 0 {
-		log.Printf("server: loaded %d animals", len(animals))
-	}
-
-	persister := game.NewPersister(st)
-	world.SetPersister(persister)
-
+	persister := wake(ctx, st, world)
 	go world.Run(ctx)
-	go persister.Run(ctx)
 
 	sessions := auth.NewSessions()
 	wsSrv := transport.NewServer(world, st, sessions)

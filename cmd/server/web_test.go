@@ -3,8 +3,11 @@ package main
 import (
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/wkoch/MythAndCraft/internal/game"
 )
 
 // Each age adds its drawings to the same place, in this order. A name used twice
@@ -42,5 +45,85 @@ func TestDrawingsKeepTheirNames(t *testing.T) {
 	}
 	if len(owner) < 100 {
 		t.Fatalf("found only %d drawings: did the files change shape?", len(owner))
+	}
+}
+
+// Long lists can show one class of things at a time. A new item has to be put in
+// one of them, or it would only turn up under "Outros".
+func TestEveryItemHasAClass(t *testing.T) {
+	src, err := os.ReadFile("../../web/js/ui.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	part := func(from, to string) string {
+		_, rest, ok := strings.Cut(string(src), from)
+		body, _, end := strings.Cut(rest, to)
+		if !ok || !end {
+			t.Fatalf("%q is not in ui.js any more", from)
+		}
+		return body
+	}
+	names := map[string]bool{}
+	for _, m := range regexp.MustCompile(`(\d+): '`).FindAllStringSubmatch(part("const ITEM_NAME = {", "\n    };"), -1) {
+		names[m[1]] = true
+	}
+	class := map[string]string{}
+	for _, m := range regexp.MustCompile(`\['([^']+)', \w+, \[([^\]]*)\]\]`).FindAllStringSubmatch(part("const CLASSES = [", "\n    ];"), -1) {
+		for _, id := range strings.Split(m[2], ", ") {
+			if id == "COIN" {
+				id = "142"
+			}
+			if class[id] != "" {
+				t.Errorf("item %s is in %s and in %s", id, class[id], m[1])
+			}
+			if !names[id] {
+				t.Errorf("%s has item %s, which has no name", m[1], id)
+			}
+			class[id] = m[1]
+		}
+	}
+	if len(names) < 200 {
+		t.Fatalf("found only %d items: did the file change shape?", len(names))
+	}
+	for id := range names {
+		if class[id] == "" {
+			t.Errorf("item %s has no class", id)
+		}
+	}
+}
+
+// The client draws each building of a village by its plan and lights it by its
+// hours. They have to be the ones of the server.
+func TestVillageBuildingsMatch(t *testing.T) {
+	src, err := os.ReadFile("../../web/js/town.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := regexp.MustCompile(`(?s)const PLANS = \[null,(.*?)\n    \];`).FindSubmatch(src)
+	hours := regexp.MustCompile(`const HOURS = \[null, (.*)\];`).FindSubmatch(src)
+	if block == nil || hours == nil {
+		t.Fatal("no plans or hours in town.js")
+	}
+	plans := regexp.MustCompile(`\[(.*?)\]`).FindAllSubmatch(block[1], -1)
+	times := regexp.MustCompile(`\[([\d.]+), ([\d.]+)\]`).FindAllSubmatch(hours[1], -1)
+	if len(plans) != 6 || len(times) != 6 {
+		t.Fatalf("%d plans and %d hours", len(plans), len(times))
+	}
+	for i := range plans {
+		kind := uint8(i + 1)
+		var rows []string
+		for _, row := range regexp.MustCompile(`'([^']*)'`).FindAllSubmatch(plans[i][1], -1) {
+			rows = append(rows, string(row[1]))
+		}
+		plan := game.VenuePlan(kind)
+		if strings.Join(rows, "\n") != strings.Join(plan[:], "\n") {
+			t.Errorf("building %d: the client has\n%s\nand the server\n%s", kind, strings.Join(rows, "\n"), strings.Join(plan[:], "\n"))
+		}
+		opens, shuts := game.VenueHours(kind)
+		from, _ := strconv.ParseFloat(string(times[i][1]), 64)
+		to, _ := strconv.ParseFloat(string(times[i][2]), 64)
+		if from != opens || to != shuts {
+			t.Errorf("building %d opens %v-%v in the client, %v-%v in the server", kind, from, to, opens, shuts)
+		}
 	}
 }

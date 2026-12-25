@@ -185,7 +185,6 @@ func inTongue(text string, s tilemap.Side, knows float64) string {
 // tickTongues: whoever is among people of the other side picks up words. Runs
 // once a second.
 func (w *World) tickTongues() {
-	const daySeconds = DayLengthTicks / 20
 	for _, p := range w.players {
 		if !p.Life.Began || p.Away || p.Life.Tongue.Knows >= fluent {
 			continue
@@ -198,8 +197,8 @@ func (w *World) tickTongues() {
 			among = among || q.Life.Began && !q.Away && q.Life.Side != p.Life.Side && near(q.X, q.Y, p.X, p.Y, earshot)
 		}
 		if t := w.tongueToday(p); among && t.Lived < perDay {
-			t.Lived += perDay / daySeconds
-			w.learnWords(p, perDay/daySeconds)
+			t.Lived += perDay / realDay
+			w.learnWords(p, perDay/realDay)
 		}
 	}
 }

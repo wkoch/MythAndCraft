@@ -68,7 +68,7 @@ func TestModernHouseHasPower(t *testing.T) {
 	a := newcomer(w, "ana")
 	tx, ty := away(w, a)
 	h := &Home{ID: 500, Owner: "ana", TX: tx, TY: ty - 1, Level: levelModern}
-	w.raise(h)
+	w.raise(h, nil)
 	if !w.powered(tx, ty) || !w.powered(tx, ty+5) || w.powered(tx, ty+modernReach+4) || !w.openBed(h.bed()) {
 		t.Error("the roof should feed the house")
 	}

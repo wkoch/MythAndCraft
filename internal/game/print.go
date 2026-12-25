@@ -33,6 +33,22 @@ func (w *World) effectTo(kind string, x, y, x2, y2 float64) {
 
 const effectReach = 1700.0
 
+// How far blows and cries are told about. The client makes them fainter with
+// distance (see sound.js).
+const blowReach = 1500.0
+
+// handles is what a player strikes with, for the ears: 0 fists, 1 something
+// blunt or of stone, 2 a blade.
+func (p *Player) handles() int {
+	switch bonus := bestTool(p, ToolSword).DamageBonus; {
+	case bonus <= 0:
+		return 0
+	case bonus < 16: // before metal
+		return 1
+	}
+	return 2
+}
+
 // --- Powder ---
 
 const (
@@ -61,7 +77,7 @@ func (w *World) lightKeg(p *Player, tx, ty int) {
 	if _, lit := w.fuses[at]; lit {
 		return
 	}
-	w.fuses[at] = fuse{w.clock + fuseTicks, p.ID}
+	w.fuses[at] = fuse{w.after(fuseTicks), p.ID}
 	x, y := tileCenter(tx, ty)
 	w.effect("fuse", x, y, effectReach, fuseTicks*int(w.cfg.TickRate/time.Millisecond))
 	w.sendSysMsg(p, "O pavio está queimando. Corra!")
@@ -206,7 +222,7 @@ func (w *World) tryUseTool(p *Player, item ItemID, now time.Time) bool {
 		if p.PlayUntil > w.clock {
 			p.PlayUntil = 0
 		} else if !p.aboard() && p.Fishing == nil && p.Sleep == Awake {
-			p.PlayUntil = w.clock + songTicks
+			p.PlayUntil = w.after(songTicks)
 		}
 		return true
 	case ItemAntibiotic:
@@ -219,7 +235,7 @@ func (w *World) tryUseTool(p *Player, item ItemID, now time.Time) bool {
 			w.sendSysMsg(p, "O outro adesivo ainda está fazendo efeito.")
 			return true
 		}
-		p.PatchUntil = w.clock + patchTicks
+		p.PatchUntil = w.after(patchTicks)
 		w.effect("heal", p.X, p.Y, effectReach, 0)
 		w.sendSysMsg(p, "O adesivo vai soltando o remédio. A sua energia volta aos poucos por duas horas.")
 		p.take(item, 1)
@@ -355,6 +371,9 @@ const (
 // 40 ticks.
 func (w *World) tickMusic() {
 	for _, q := range w.players {
+		if w.playing(q) {
+			w.tickTips(q)
+		}
 		if q.HP <= 0 || q.Away {
 			continue
 		}

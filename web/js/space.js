@@ -418,10 +418,10 @@
         faces.set(key, look); return look;
     }
     const formTop = (form) => (isPerson(form) ? 44 : form === 101 ? 24 : form === 102 ? 38 : Art.MOB_TOP[form] || 40);
-    // creature draws a form that isn't a person, facing right.
-    function creature(c, form, t, moving, sd) {
-        if (form > 100) { Art.ANIMALS[form - 100](c, t * (moving ? 1 : 0.6), moving); return; }
-        const art = (!sd && West.MOBS[form]) || Art.MOBS[form]; if (art) art(c, t, moving);
+    // creature draws a form that isn't a person, facing right, or as dir says.
+    function creature(c, form, t, moving, sd, dir) {
+        if (form > 100) { Art.ANIMALS[form - 100](c, t * (moving ? 1 : 0.6), moving, dir); return; }
+        const art = (!sd && West.MOBS[form]) || Art.MOBS[form]; if (art) art(c, t, moving, dir);
     }
 
     // =====================================================================

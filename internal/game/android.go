@@ -110,7 +110,7 @@ func wildTile(t tilemap.Tile) bool {
 }
 
 // huntable leaves the dragons to people.
-func huntable(t MobType) bool { return t != MobDragon && t != MobRyu }
+func huntable(t MobType) bool { return t != MobDragon && t != MobRyu && !harmless(t) }
 
 // fly moves a robot towards a point. Reports whether it is there.
 func (r *Robot) fly(x, y, speed, dt float64) bool {
@@ -322,7 +322,7 @@ func (w *World) threat(at [2]int, r *Robot, owner *Player) *Mob {
 // It isn't angry at anyone for it.
 func (w *World) zap(x, y float64, owner string, m *Mob, damage int16, stun time.Duration, now time.Time) {
 	w.effectTo("arc", x, y, m.X, m.Y)
-	kind, mx, my := m.Type, m.X, m.Y
+	mx, my := m.X, m.Y
 	if stun > 0 {
 		m.Stunned = now.Add(stun)
 		w.effect("zapped", mx, my, effectReach, int(stun/time.Millisecond))
@@ -331,11 +331,7 @@ func (w *World) zap(x, y float64, owner string, m *Mob, damage int16, stun time.
 		return
 	}
 	if p := w.byName(owner); p != nil {
-		key := didBeast
-		if mobTypes[kind].Mood != Hunter {
-			key = didPrey
-		}
-		w.did(p, key, 1)
+		w.beaten(p, m)
 	}
 }
 

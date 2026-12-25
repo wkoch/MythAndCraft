@@ -29,7 +29,7 @@ window.UI = (() => {
         210: 'Chip', 211: 'Bateria', 212: 'Painel solar', 213: 'Computador', 214: 'Antena', 215: 'Celular', 216: 'Robô', 217: 'Plataforma de lançamento', 218: 'Foguete de carga', 219: 'Satélite', 220: 'Carro elétrico',
         221: 'Arma de choque', 222: 'Micro-ondas', 223: 'Pizza', 224: 'Pipoca', 225: 'Adesivo de remédio',
         226: 'Cérebro artificial', 227: 'Androide', 228: 'Central de automação', 229: 'Sentinela', 230: 'Rifle inteligente', 231: 'Nanorrobôs', 232: 'Drone de passageiros', 233: 'Horta vertical', 234: 'Cozinha robótica', 235: 'Prato do chef', 236: 'Vitamina',
-        237: 'Nave espacial', 238: 'Traje espacial', 239: 'Cilindro de ar', 240: 'Jipe lunar', 241: 'Rifle de plasma', 242: 'Comida de astronauta', 243: 'Câmara de cura', 247: 'Bolsa de couro', 248: 'Mochila pequena', 249: 'Mochila média', 250: 'Mochila grande', 251: 'Mochila de expedição', 244: 'Módulo lunar', 245: 'Rocha lunar', 246: 'Cristal lunar',
+        237: 'Nave espacial', 238: 'Traje espacial', 239: 'Cilindro de ar', 240: 'Jipe lunar', 241: 'Rifle de plasma', 242: 'Comida de astronauta', 243: 'Câmara de cura', 247: 'Bolsa de couro', 248: 'Mochila pequena', 249: 'Mochila média', 250: 'Mochila grande', 251: 'Mochila de expedição', 252: 'Galinheiro', 253: 'Estábulo', 254: 'Celeiro', 255: 'Alojamento', 244: 'Módulo lunar', 245: 'Rocha lunar', 246: 'Cristal lunar',
         188: 'Petróleo', 189: 'Poço de petróleo', 190: 'Gasolina', 191: 'Motor a gasolina', 192: 'Automóvel', 193: 'Asfalto', 194: 'Trator', 195: 'Avião', 196: 'Gerador', 197: 'Luz elétrica', 198: 'Geladeira', 199: 'Sorvete', 200: 'Rádio', 201: 'Motosserra', 202: 'Britadeira', 203: 'Metralhadora', 204: 'Antibiótico',
     };
     const ITEM_INFO = {
@@ -84,10 +84,30 @@ window.UI = (() => {
         242: 'Uma refeição inteira num pacotinho.', 243: 'Coloque perto da energia. Uma vez por dia, devolve toda a energia, e até o dia seguinte nem fome nem frio gastam nada.', 244: 'Coloque na Lua, longe das ruínas. Tem ar em volta, energia e uma cama.',
         247: 'Basta ter uma: a bolsa ganha 6 lugares. Soma com o cesto e com a mochila.', 248: 'Vai nas costas: a bolsa ganha 12 lugares. Com bronze, vira uma mochila média.', 249: 'Vai nas costas: a bolsa ganha 24 lugares. Com ferro, vira uma mochila grande.',
         250: 'Vai nas costas: a bolsa ganha 36 lugares. Com aço, vira uma mochila de expedição.', 251: 'Vai nas costas, numa armação de aço: a bolsa ganha 54 lugares. A maior de todas.',
+        252: 'Pronto para montar no terreno da sua casa. Oito galinhas dormem protegidas e põem os ovos no ninho. Com trigo ou milho, põem em dobro e nascem pintinhos.', 253: 'Pronto para montar no terreno da sua casa. Seis vacas dormem protegidas e dão leite sozinhas. Com trigo ou milho, dão em dobro e nascem bezerros.',
+        254: 'Pronto para montar no terreno da sua casa. Guarda noventa tipos de coisas. Quem trabalha na fazenda leva a colheita para lá.', 255: 'Pronto para montar no terreno da sua casa. Duas pessoas podem morar nele e trabalhar para você, por três moedas ou um prato de comida por dia.',
         245: 'Das pedras cinzentas da Lua. Para jipes, módulos e bases. Pede uma picareta de bronze.', 246: 'Brilha no fundo das crateras. Pede uma picareta de ferro.',
         208: 'Uma lição por dia. Também se aprende com o ancião de lá, conversando ou vivendo entre eles.', 209: 'Uma lição por dia. Também se aprende com o ancião de lá, conversando ou vivendo entre eles.',
     };
     const COIN = 142; // weighs nothing
+    // What long lists can be narrowed to: a name, the item that stands for it and
+    // the items in it. Books of the players are added by classOf.
+    const CLASSES = [
+        ['Alimentos', 32, [17, 20, 21, 31, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 86, 87, 88, 89, 96, 97, 117, 128, 133, 141, 143, 144, 156, 172, 173, 181, 199, 223, 224, 235, 236, 242]],
+        ['Remédios', 6, [6, 108, 129, 149, 168, 182, 204, 225, 231]],
+        ['Cultivo', 61, [16, 18, 19, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 183]],
+        ['Materiais', 1, [1, 2, 3, 4, 7, 8, 43, 44, 45, 46, 47, 48, 50, 93, 94, 95, 100, 103, 104, 118, 119, 123, 124, 126, 130, 134, 135, 150, 154, 158, 159, 160, 161, 162, 175, 188, 190, 191, 206, 210, 211, 226, 245, 246]],
+        ['Ferramentas', 27, [27, 28, 30, 33, 52, 53, 55, 56, 98, 101, 109, 120, 121, 136, 137, 152, 167, 174, 201, 202, 207, 215]],
+        ['Armas', 122, [54, 57, 99, 105, 106, 122, 138, 148, 151, 163, 164, 165, 166, 180, 203, 221, 230, 241]],
+        ['Roupas e bolsas', 127, [102, 107, 127, 139, 147, 153, 238, 239, 247, 248, 249, 250, 251]],
+        ['Construção', 113, [13, 14, 15, 112, 113, 114, 115, 116, 125, 132, 140, 155, 157, 169, 176, 177, 185, 186, 187, 189, 193, 196, 197, 198, 200, 205, 212, 213, 214, 216, 217, 222, 227, 228, 229, 233, 234, 243, 244, 252, 253, 254, 255]],
+        ['Transportes', 131, [24, 110, 111, 131, 145, 146, 170, 171, 178, 179, 184, 192, 194, 195, 218, 219, 220, 232, 237, 240]],
+        ['Livros', 208, [208, 209]],
+        ['Outros', COIN, [COIN]],
+    ];
+    const CLASS_OF = new Map(CLASSES.flatMap(([, , ids], i) => ids.map((id) => [id, i])));
+    const classOf = (id) => (id > W.bookBase ? CLASSES.length - 2 : CLASS_OF.get(id) ?? CLASSES.length - 1);
+    const MANY = 8; // shorter lists are easy to read whole
     const GADGETS = { 166: 'Soltar', 167: 'Olhar longe', 168: 'Cuidar de todos', 174: 'Tocar', 182: 'Vacinar', 204: 'Tomar', 215: 'Abrir a internet', 225: 'Colar', 231: 'Injetar', 238: 'Olhar o visor', 239: 'Trocar o ar' };
     const GUNS = new Set([105, 148, 163, 180, 203, 221, 230, 241]); // used, but not eaten
     const RIDES = new Set([24, 110, 111, 145, 146, 170, 171, 178, 179, 184, 192, 194, 195, 220, 232, 240]); // what M gets on
@@ -139,6 +159,7 @@ window.UI = (() => {
             ['Botões de baixo', 'aparecem quando dá para comer, dormir, montar, reformar a casa ou fechar uma porta'],
         ]],
         ['Atalhos', [
+            ['Classes', 'na bolsa, nos baús, em Criar e ao dar coisas, os botões Alimentos, Materiais, Ferramentas e outros mostram só aquilo. Aparecem quando a lista é longa'],
             ['R', 'reformar a casa, ou desmontar para mudar de lugar. Vale dentro dela ou perto da porta'],
             ['T', 'fechar a porta aberta que estiver perto'],
             ['H', 'comer algo ou usar um emplastro'],
@@ -146,10 +167,11 @@ window.UI = (() => {
             ['B', 'subir no drone, no avião ou no balão, e pousar'],
             ['F', 'usar de novo o último objeto usado: fogos, luneta, estojo, vacina, antibiótico, celular ou rabeca'],
             ['Z', 'dormir onde estiver, à noite'],
+            ['P', 'cuidar do seu bichinho que estiver perto: comida, nome e onde ele fica'],
             ['Esc', 'fecha a janela aberta ou abre o menu. No menu você fica transparente: nada vê nem machuca você'],
         ]],
         ['Noite e frio', [
-            ['Das 20h às 6h', 'as feras saem e vêm atrás de quem está no escuro'],
+            ['Das 20h às 6h', 'as feras saem e vêm atrás de quem está no escuro. O relógio corre duas vezes mais depressa que de dia'],
             ['Fogueira', 'clareia, aquece e afasta as feras enquanto tiver lenha; ponha mais com E'],
             ['Tocha', 'acende sozinha à noite; as feras pensam duas vezes'],
             ['Chuva e inverno', 'dão um pouco de frio. Fogo, casa ou roupa de peles resolvem'],
@@ -184,6 +206,45 @@ window.UI = (() => {
             ['Plantar', 'pegue a enxada na barra e abra canteiros no seu terreno; depois pegue as sementes e plante; regue todo dia'],
             ['L', 'todas as plantas: estação e tempo de cada uma'],
             ['Amansar', 'quem sabe criar animais oferece grãos ou trigo até o bicho confiar'],
+        ]],
+        ['Pedidos do clã', [
+            ['O quadro', 'fica ao lado da fogueira de cada clã. E ou clique abre. Toda manhã há cinco pedidos novos, do que o clã precisa na era dele'],
+            ['Tipos', 'trazer coisas, caçar ou vencer feras, e tarefas como colher e pescar. O desafio é mais difícil e dá um prêmio a mais'],
+            ['Aceitar', 'até três de uma vez, sem prazo. O que falta aparece no canto da tela; clique ali para a seta mostrar o quadro'],
+            ['Receber', 'volte ao mesmo quadro. O pagamento é em coisas úteis ou, quando o clã conhece a moeda, em moedas. A cada dez pedidos, vem em dobro'],
+        ]],
+        ['Bichinhos', [
+            ['Adotar', 'de dia, às vezes aparece um filhote de cachorro ou um gato sem dono. Dê comida três vezes: carne para o cachorro, peixe ou carne para o gato'],
+            ['Carinho', 'E ou clique. Carinho e comida aumentam a amizade, e um bicho que gosta muito de você traz presentes de manhã'],
+            ['Cachorro', 'acompanha você, avisa quando há fera por perto, ajuda na caça e na luta. Em casa, guarda o terreno'],
+            ['Gato', 'em casa, não deixa os ratos chegarem à plantação. Eles aparecem em hortas com cinco plantas ou mais'],
+        ]],
+        ['Fazenda e contratados', [
+            ['Construções', 'galinheiro, estábulo e celeiro vêm com o saber Rancho; o alojamento, com Contratar gente. Faça em Criar, pegue na barra e monte no terreno da sua casa'],
+            ['Galinheiro e estábulo', 'os bichos dormem dentro e deixam os ovos e o leite lá. Com trigo ou milho guardado, dão em dobro e têm filhotes'],
+            ['Contratar', 'abra o alojamento: todo dia há três pessoas procurando trabalho. Cabem duas em cada um'],
+            ['Trabalho', 'horta, lenha, pedra, coleta ou bichos, das 6h às 18h, só no seu terreno. Sementes e colheita ficam no celeiro ou, sem ele, no baú do alojamento'],
+            ['Pagamento', 'três moedas por dia, ou comida, no baú do alojamento. Sem pagamento, a pessoa espera; ninguém vai embora'],
+            ['Dar ordens', 'E ou clique em quem trabalha para você'],
+        ]],
+        ['A aldeia', [
+            ['O dia deles', 'cada morador tem casa, trabalho, hora de comer, de passear, de conversar e de dormir. À noite só a guarda fica acordada'],
+            ['Bater à porta', 'E ou clique na casa de alguém. De noite você acorda a pessoa, e ela diz a que horas volta'],
+            ['Prédios', 'quando o clã aprende o saber certo, levanta padaria, escola, mercado, taverna, casa de banhos e teatro. Leva uns quatro dias; quem traz material apressa a obra e é pago por isso'],
+            ['Entrar', 'ande pela porta ou clique no prédio, dentro do horário. Fale com quem atende, ou clique no balcão'],
+            ['Para que servem', 'a padaria vende pão, a escola ensina e deixa ler, o mercado compra e vende quase tudo, a taverna e os banhos devolvem energia, e o teatro faz você praticar em dobro até a noite seguinte'],
+            ['Quem é quem', 'o botão A aldeia, no quadro de pedidos, mostra os negócios e onde está cada pessoa. A seta leva até ela'],
+        ]],
+        ['Seu próprio negócio', [
+            ['Comprar', 'converse com quem atende: se o dono quer vender, o preço aparece ali. Cada pessoa pode ter três. Também dá para pagar a obra de um novo em A aldeia'],
+            ['Preços', 'o dono escolhe quanto cobrar, de 70% a 200% do preço justo. Barato enche a casa; caro rende mais por cliente, mas afasta gente'],
+            ['Lucro', 'fica no caixa, e só o dono recolhe. No mercado e na padaria você também pode pôr as suas coisas para vender'],
+            ['Concorrência', 'acima de 115%, a cada dia pode aparecer alguém disposto a abrir outro igual, mais barato. Quanto mais caro, mais provável. Vale para os moradores também'],
+            ['Vender', 'diga o preço, e um jogador ou um morador pode comprar. Os moradores também compram e vendem entre eles'],
+        ]],
+        ['Sons', [
+            ['Distância', 'perto se ouve alto, longe quase nada, e muito longe nada. Um tiro ou um uivo vai muito mais longe que um passo, e o lado de onde vem também se ouve'],
+            ['Volume', 'no menu do Esc: um para os sons e outro para o ambiente e a música'],
         ]],
         ['O mundo', [
             ['Dois lados', 'Oeste e Leste, com um mar no meio. Dá para ir a pé pelo gelo do norte, ou de barco a vela'],
@@ -288,7 +349,7 @@ window.UI = (() => {
     const knowIcon = (id) => itemIcon(Art.KNOW_ICON[id] || 95);
     // counted: an icon with how many, red when there aren't enough.
     function counted(it, have) {
-        const n = el('span', 'need' + (have === undefined || have >= it.count ? '' : ' miss'), [itemIcon(it.item), have === undefined ? '×' + it.count : Math.min(have, 999) + '/' + it.count]);
+        const n = el('span', 'need' + (have === undefined || have >= it.count ? '' : ' miss'), [itemIcon(it.item), have === undefined ? '×' + it.count : Math.min(have, Math.max(999, it.count)) + '/' + it.count]);
         n.title = itemName(it.item);
         return n;
     }
@@ -356,6 +417,7 @@ window.UI = (() => {
         const clock = el('div', 'panel clock', [hud.sky, hud.time, el('div', 'date', [hud.date, hud.weather])]);
 
         hud.goal = button('panel goal', [], () => openMenu('know'), 'Próximas descobertas');
+        hud.tasks = button('panel goal tasks', [], () => { const q = S.tasks.find(taskDone) || S.tasks[0]; if (q) { on.toBoard(q.side); toast('A seta mostra', 'O quadro do ' + SIDE_NAMES[q.side]); } }, 'Pedidos do clã: mostrar o caminho até o quadro');
         hud.toast = el('div', 'toast');
         hud.prompt = el('div', 'prompt');
         // On a touch screen it is a button, to be tapped or held.
@@ -368,7 +430,7 @@ window.UI = (() => {
             button('dockbtn fingers', ['Falar'], () => { closePopup(); closeMenu(); on.chat(); }, 'Falar com todos'),
             button('dockbtn', ['Menu', el('kbd', '', ['Esc'])], () => { closePopup(); closeMenu(); on.pause(); })]);
         hud.actions = el('div', 'actions');
-        hud.root = el('div', '', [el('div', 'topleft', [status, hud.goal]), hud.toast, clock, hud.cold, el('div', 'bottom', [hud.prompt, hud.actions, hud.hotbar]), dock]);
+        hud.root = el('div', '', [el('div', 'topleft', [status, hud.tasks, hud.goal]), hud.toast, clock, hud.cold, el('div', 'bottom', [hud.prompt, hud.actions, hud.hotbar]), dock]);
         hud.root.id = 'hud';
         // Clicks here don't take the keyboard away from the game.
         hud.root.addEventListener('mousedown', (e) => e.preventDefault());
@@ -417,6 +479,7 @@ window.UI = (() => {
         if (changed('cold', s.chill >= 1)) hud.cold.classList.toggle('show', s.chill >= 1);
         if (changed('slots', s.slots.map((x) => x.item + ':' + (s.bag.get(x.item) || 0)).join() + '|' + s.active + s.held)) drawHotbar(s);
         if (changed('actions', s.actions.join('|'))) hud.actions.replaceChildren(...s.actions.map(([key, label]) => button('dockbtn', [label, el('kbd', '', [key])], () => on.action(key))));
+        if (changed('tasks', s.tasks.map((q) => q.id + ':' + taskHas(q)).join())) { drawTasks(); drawGoal(); }
         if (know !== s.know) { know = s.know; drawGoal(); }
         if (tab === 'craft' && performance.now() > nearAt) {
             nearAt = performance.now() + 300;
@@ -433,10 +496,51 @@ window.UI = (() => {
     // nextIdeas lists what can be learned now, the closest first.
     const nextIdeas = () => W.tree.filter((k) => !S.know.known.has(k.id) && !k.from && !lacks(k).length).sort((a, b) => done(b) - done(a) || a.era - b.era || a.id - b.id);
     function drawGoal() {
-        const kids = nextIdeas().slice(0, 3).map((k) => el('div', 'idea', [knowIcon(k.id), el('div', 'grow', [el('b', '', [k.name]),
+        const kids = nextIdeas().slice(0, S.tasks.length > 1 ? 1 : 3 - S.tasks.length).map((k) => el('div', 'idea', [knowIcon(k.id), el('div', 'grow', [el('b', '', [k.name]),
             ...k.practice.map((p) => { const have = Math.min(p.n, S.know.did[p.key] || 0); return el('p', have >= p.n ? 'ok' : '', [p.text, el('em', '', [have + '/' + p.n])]); })])]));
         hud.goal.replaceChildren(...(kids.length ? [el('small', '', ['Próximas descobertas']), ...kids] : []));
         hud.goal.classList.toggle('show', kids.length > 0);
+    }
+
+    // --- The clans' requests ---
+    const SIDE_NAMES = ['Oeste', 'Leste'];
+    const DEEDS = { feed: ['Pôr lenha numa fogueira', 112], prey: ['Caçar animais', 31], beast: ['Vencer feras', 57], harvest: ['Colher o que plantou', 75], fish: ['Pescar', 33], tame: ['Ganhar a confiança de um animal', 18] };
+    const LIVES = { 2: 'em quase toda parte, mais à noite', 3: 'na pedreira e na montanha, à noite', 4: 'nas matas e na montanha, à noite', 5: 'na neve, à noite', 6: 'no pântano, à noite', 7: 'no pântano e na grande floresta, à noite', 8: 'nas matas e no pântano',
+        9: 'nas matas e na montanha', 10: 'nos campos, nas matas e no pântano, à noite', 11: 'nas minas', 12: 'nas minas, do quarto nível para baixo', 13: 'nos campos', 14: 'nos campos e nas matas', 15: 'na neve e, às vezes, nos campos', 16: 'nos campos e nas matas, à noite', 17: 'nos campos e nas matas, à noite', 20: 'nos campos e na praia', 23: 'na Lua, perto das ruínas' };
+    const taskHas = (q) => Math.min(q.n, q.kind === 1 ? has(q.item) : q.have || 0);
+    const taskDone = (q) => taskHas(q) >= q.n;
+    const isPrey = (n) => [8, 13, 14, 15, 18, 19, 20].includes(n);
+    const taskIcon = (q) => (q.kind === 1 ? q.item : q.kind === 2 ? DEEDS[isPrey(q.mob) ? 'prey' : 'beast'][1] : DEEDS[q.key][1]);
+    const taskName = (q) => (q.kind === 1 ? itemName(q.item) : q.kind === 2 ? BEAST[q.mob] : DEEDS[q.key][0]);
+    let wereDone = null; // those that were ready when last drawn
+    function drawTasks() {
+        const now = new Set(S.tasks.filter(taskDone).map((q) => q.id));
+        if (wereDone && !(popup && popup.kind === 'board')) for (const q of S.tasks) if (now.has(q.id) && !wereDone.has(q.id)) toast('Pedido pronto: ' + taskName(q), 'Volte ao quadro do ' + SIDE_NAMES[q.side], taskIcon(q));
+        wereDone = now;
+        hud.tasks.replaceChildren(el('small', '', ['Pedidos do clã']), ...S.tasks.map((q) => el('div', 'idea', [itemIcon(taskIcon(q)), el('div', 'grow', [el('b', '', [taskName(q)]),
+            el('p', taskDone(q) ? 'ok' : '', [taskDone(q) ? 'Pronto! Volte ao quadro do ' + SIDE_NAMES[q.side] : q.kind === 1 ? 'Levar ao quadro do ' + SIDE_NAMES[q.side] : q.kind === 2 ? (isPrey(q.mob) ? 'Caçar' : 'Vencer') : 'Fazer', el('em', '', [taskHas(q) + '/' + q.n])])])])));
+        hud.tasks.classList.toggle('show', S.tasks.length > 0);
+        if (popup && popup.kind === 'board') popup.render();
+    }
+    // showBoard returns whether it only updated a window that was open.
+    function showBoard(m) {
+        if (popup && popup.kind === 'board') { popup.data = m; popup.render(); return true; }
+        const does = (n, id) => on.ask('board', { npc: m.side, n, count: id });
+        const beast = (n) => { const art = (!m.side && West.MOBS[n]) || Art.MOBS[n], k = { 13: 7, 20: 6, 11: 6, 15: 2.1, 4: 3.1, 5: 3.2, 9: 3.2, 12: 3.8, 14: 3.7, 16: 4.1, 17: 4, 23: 4 }[n] || 4.6; return scene((c) => { c.translate(0, -30 / k); art(c, 0.4, false, 'right'); }, 40, 300, k); };
+        openPopup('board', 'cpanel board', m, (m) => {
+            const mine = S.tasks.length;
+            return [el('div', 'chead', [el('span', '', ['Pedidos do clã do ' + SIDE_NAMES[m.side]]), button('', ['A aldeia'], () => on.ask('town', { npc: m.side, n: 12 })), button('', ['Fechar'], closePopup)]), el('p', 'chint', ['Toda manhã há pedidos novos. ' + (m.helped ? 'Você já atendeu ' + m.helped + '. ' : '') + (m.bonus > 1 ? 'Daqui a ' + m.bonus + ', a recompensa vem em dobro.' : 'O próximo paga em dobro!')]),
+                el('div', 'scroll', m.list.map((q) => {
+                    const ready = q.state === 1 && taskDone(q), title = (q.kind === 1 ? 'Trazer ' : q.kind === 2 ? (isPrey(q.mob) ? 'Caçar ' : 'Vencer ') : '') + (q.kind === 3 ? taskName(q) + ': ' + q.n + (q.n > 1 ? ' vezes' : ' vez') : q.n + ' × ' + taskName(q));
+                    const accept = button('main', ['Aceitar'], () => does(2, q.id)); accept.disabled = mine >= m.most;
+                    const acts = q.state === 2 ? [el('b', 'ok', ['Feito hoje'])] : q.state === 1 ? [button('main second', ['Desistir'], () => does(4, q.id)), Object.assign(button('main', [q.kind === 1 ? 'Entregar' : 'Receber'], () => does(3, q.id)), { disabled: !ready })] : [accept];
+                    return el('div', 'offer request' + (q.state === 2 ? ' no' : '') + (q.hard ? ' hard' : ''), [q.kind === 2 ? beast(q.mob) : itemIcon(taskIcon(q)), el('div', 'grow', [el('b', '', [title + (q.state === 1 ? ' (' + taskHas(q) + ' de ' + q.n + ')' : '')]), ...(q.hard ? [el('span', 'tag', ['Desafio'])] : []),
+                        ...(q.kind === 2 && LIVES[q.mob] ? [el('p', 'small', ['Vive ' + LIVES[q.mob] + '.'])] : []), ...(q.says ? [el('p', 'small says', ['“' + q.says + '” — ' + q.who])] : []),
+                        el('div', 'pays', ['Recebe', ...q.pay.flatMap((p) => [itemIcon(p.item), el('b', '', [p.count + ' × ' + itemName(p.item)])])])]), el('div', 'acts', acts)]);
+                })),
+                ...(mine >= m.most ? [el('p', 'chint', ['Você já tem ' + mine + ' pedidos, o máximo de uma vez. Termine ou desista de um para aceitar outro.'])] : [el('p', 'chint', ['Sem prazo: o que você aceitar espera por você.'])])];
+        });
+        return false;
     }
 
     // toast shows a short title in the middle of the screen for a moment. When
@@ -497,9 +601,9 @@ window.UI = (() => {
         bench = at || 0;
         if (!menu) {
             const tabs = TABS.map(([id, label]) => button('tab', [label], () => openMenu(id)));
-            const body = el('div', 'body');
-            menu = { tabs, body, root: el('div', 'overlay', [el('div', 'panel window menu', [
-                el('div', 'tabs', [...tabs, button('close', ['Fechar'], closeMenu)]), body])]) };
+            const body = el('div', 'body'), sieve = el('div', 'sieve');
+            menu = { tabs, body, sieve, root: el('div', 'overlay', [el('div', 'panel window menu', [
+                el('div', 'tabs', [...tabs, button('close', ['Fechar'], closeMenu)]), el('div', 'page', [sieve, body])])]) };
             menu.root.addEventListener('mousedown', (e) => { if (e.target === menu.root) closeMenu(); });
             document.body.append(menu.root);
         }
@@ -508,6 +612,7 @@ window.UI = (() => {
         TABS.forEach(([id], i) => menu.tabs[i].classList.toggle('on', id === name));
         stopCreator();
         menu.root.classList.add('show');
+        menu.only = -1;
         menu.body.scrollTop = 0;
         render();
     }
@@ -528,24 +633,50 @@ window.UI = (() => {
 
     const VIEW = { bag: bagTab, craft: craftTab, know: knowTab, map: mapTab, plants: plantsTab, help: helpTab };
     function render() {
-        const top = menu.body.scrollTop, back = keepFocus(menu.body);
+        const top = menu.body.scrollTop, back = keepFocus(menu.root);
+        menu.sieve.replaceChildren();
         if (tab === 'look') {
             creator = buildCreator(S.look, 'Salvar', (code) => { on.look(code); closeMenu(); });
             menu.body.replaceChildren(creator.root);
         } else menu.body.replaceChildren(VIEW[tab]());
         if (tab === 'map') paintMap();
         back();
-        menu.body.scrollTop = top;
+        menu.body.scrollTop = menu.shown === menu.only ? top : 0;
+        menu.shown = menu.only;
     }
+
+    // sift lets a long list show one class of things at a time. win is the window,
+    // which remembers the choice until it closes; ids is all that could be listed.
+    // It gives the buttons and what tells whether an item is to be shown.
+    function sift(win, ids, redraw) {
+        const now = win.only ?? -1, there = CLASSES.map((_, i) => i).filter((i) => i === now || ids.some((id) => classOf(id) === i));
+        if (now < 0 && (ids.length <= MANY || there.length < 2)) return { bar: [], fits: () => true };
+        const pick = (i, kids) => {
+            const b = button('kind' + (i === now ? ' on' : ''), kids, () => { win.only = i; redraw(); });
+            b.setAttribute('aria-pressed', String(i === now));
+            return b;
+        };
+        return { bar: [el('div', 'kinds', [pick(-1, ['Todos']), ...there.map((i) => pick(i, [itemIcon(CLASSES[i][1]), CLASSES[i][0]]))])], fits: (id) => now < 0 || classOf(id) === now };
+    }
+    // sorted groups the options of a long list by class, each in order of name.
+    const sorted = (ids) => CLASSES.flatMap(([name], i) => {
+        const mine = ids.filter((id) => id && classOf(id) === i).sort((a, b) => itemName(a).localeCompare(itemName(b), 'pt-BR'));
+        if (!mine.length) return [];
+        const g = el('optgroup', '', mine.map((id) => { const o = el('option', '', [itemName(id)]); o.value = id; return o; }));
+        g.label = name;
+        return [g];
+    });
 
     const bagItems = () => [...S.bag].filter(([, n]) => n > 0).sort((a, b) => a[0] - b[0]);
     function bagTab() {
         // Each kind of thing takes a place, but for what is at hand.
-        const s = S, items = bagItems(), atHand = ([id]) => id === COIN || W.personal.has(id), packed = items.filter((i) => !atHand(i)), hand = items.filter(atHand), used = packed.length;
+        const s = S, all = bagItems(), atHand = ([id]) => id === COIN || W.personal.has(id), used = all.filter((i) => !atHand(i)).length;
+        const { bar, fits } = sift(menu, all.map(([id]) => id), render), items = all.filter(([id]) => fits(id)), packed = items.filter((i) => !atHand(i)), hand = items.filter(atHand);
+        menu.sieve.replaceChildren(...bar);
         if (!items.some(([id]) => id === picked)) picked = items.length ? items[0][0] : 0;
         const cell = ([id, n]) => button('slot' + (id === picked ? ' on' : ''), [itemIcon(id), el('em', '', [String(n)])], () => { picked = id; render(); }, itemName(id)), cells = packed.map(cell);
         // Some empty places are enough to look at; the bar tells how many there are.
-        const shown = Math.min(s.cap, Math.max(27, Math.ceil(used / 9) * 9 + 9));
+        const shown = items.length < all.length ? 0 : Math.min(s.cap, Math.max(27, Math.ceil(used / 9) * 9 + 9));
         while (cells.length < shown) cells.push(el('span', 'slot blank'));
         const full = used >= s.cap * 0.9;
         const left = el('div', 'grow', [meter('cap' + (full ? ' low' : ''), used, s.cap, used + ' de ' + s.cap + ' lugares'), el('div', 'grid bag', cells),
@@ -570,7 +701,7 @@ window.UI = (() => {
             if (GUNS.has(picked)) card.append(button('main', ['Preferir esta'], () => { on.use(picked); closeMenu(); }, 'Atira com esta enquanto houver munição'));
             const slot = s.slots.findIndex((x) => x.item === picked);
             if (slot >= 0) card.append(button('main', ['Segurar'], () => { on.slot(slot, true); closeMenu(); }));
-        } else card.append(el('p', '', ['Sua bolsa está vazia. Procure pedras, galhos e frutinhas pelo chão.']));
+        } else card.append(el('p', '', [all.length ? 'Você não tem mais nada desta classe.' : 'Sua bolsa está vazia. Procure pedras, galhos e frutinhas pelo chão.']));
         if (picked) {
             const drop = (n) => () => on.ask('drop', { item: picked, n });
             card.append(el('div', 'drops', [...(has(picked) > 1 ? [button('second', ['Largar um'], drop(1))] : []), button('second', [has(picked) > 1 ? 'Largar tudo' : 'Largar no chão'], drop(has(picked)))]));
@@ -599,7 +730,9 @@ window.UI = (() => {
     // --- Making things ---
     const PLACE = ['Com as mãos', 'Perto do fogo', 'No forno de barro', 'Na fornalha', 'Na mesa de escrita', 'No moinho', 'Na prensa', 'Com uma geladeira ligada', 'Com um micro-ondas ligado', 'Com uma cozinha robótica ligada'];
     function craftTab() {
-        const near = S.stations(), kids = [];
+        const near = S.stations(), kids = [], can = W.recipes.filter((r) => S.know.known.has(r.know)).map((r) => r.out.item);
+        const { bar, fits } = sift(menu, S.know.known.has(45) ? [...can, W.bookBase + 1] : can, render);
+        menu.sieve.replaceChildren(...bar);
         nearNow = [...near].sort().join();
         const card = (r) => {
             const can = near.has(r.at || 0) && r.in.every((i) => has(i.item) >= i.count);
@@ -610,7 +743,7 @@ window.UI = (() => {
         };
         // What can be made here comes first.
         for (const at of PLACE.map((_, i) => i).sort((a, b) => (b === bench) - (a === bench) || near.has(b) - near.has(a) || a - b)) {
-            const list = W.recipes.filter((r) => (r.at || 0) === at && S.know.known.has(r.know)), books = S.know.known.has(45) && (at === 4 || at === 6 && S.know.known.has(80));
+            const list = W.recipes.filter((r) => (r.at || 0) === at && S.know.known.has(r.know) && fits(r.out.item)), books = S.know.known.has(45) && fits(W.bookBase + 1) && (at === 4 || at === 6 && S.know.known.has(80));
             if (!list.length && !books) continue;
             kids.push(el('h3', 'group' + (near.has(at) ? '' : ' far'), [PLACE[at] + (near.has(at) ? '' : ' (chegue perto)')]));
             if (list.length) kids.push(el('div', 'recipes', list.map(card)));
@@ -689,6 +822,8 @@ window.UI = (() => {
         if (world === S.realm) on.goTo([tx * 32, ty * 32]);
         mapAt = 0;
     }
+    // The + button goes from the whole world to where one is.
+    const closer = () => { if (view.z === 1 && world === S.realm) { const [x, y] = surface(S.me); view.x = x / 32; view.y = y / 32; } zoomStep(1); };
     function toWorld(n) { world = n; view.z = 1; aim = null; if (tab === 'map') { render(); if (!n && !S.realm) centerOnMe(); } }
     // showRealm answers a request for the map of another world.
     function showRealm(n) { if (tab === 'map' && world !== n) toWorld(n); else mapAt = 0; }
@@ -776,15 +911,15 @@ window.UI = (() => {
         if (world) {
             const marks = boxOf().marks || [], here = world === S.realm;
             const list = here ? marks.map((q) => go('Ir: ' + (q.kind === 20 ? 'campo de pouso' : q.kind === 21 ? 'tábua de pedra' : q.kind === 22 ? 'portal' : RUINS[q.kind]), [(q.tx + 0.5) * 32, (q.ty + (q.kind < 8 ? 0.5 : 1.5)) * 32])) : [];
-            return el('div', 'mapbox', [...worlds, el('div', 'maptools', [tool('−', 'Afastar', () => zoomStep(-1)), tool('+', 'Aproximar', () => zoomStep(1)), tool('Onde estou', 'Aproximar de você', centerOnMe), tool('Mundo inteiro', 'Ver tudo', () => zoomTo(1)), ...jumpTo,
+            return el('div', 'mapbox', [...worlds, el('div', 'maptools', [tool('−', 'Afastar', () => zoomStep(-1)), tool('+', 'Aproximar', closer), tool('Onde estou', 'Aproximar de você', centerOnMe), tool('Mundo inteiro', 'Ver tudo', () => zoomTo(1)), ...jumpTo,
                 el('span', 'chint', [here || S.light ? 'Roda do mouse ou + e − aproximam. Clique para marcar um lugar.' : 'Roda do mouse ou + e − aproximam.'])]),
             mapCanvas, el('div', 'legend', [...list, ...(here && S.guide ? [button('main second', ['Tirar a seta'], () => { on.goTo(null); mapAt = 0; })] : [])]),
                 el('div', 'legend', [key('#e23f35', 'Você'), key('#3f7fd0', 'Outros jogadores'), ...(world === 1 ? [key('#8f86ac', 'Ruína'), key('#ffd98a', 'Ruína resolvida'), key('#e0913c', 'Campo de pouso')] : [key('#8fe6ff', 'Portal')]), key('#ffcf4d', 'Para onde ir')])]);
         }
-        return el('div', 'mapbox', [...worlds, el('div', 'maptools', [tool('−', 'Afastar', () => zoomStep(-1)), tool('+', 'Aproximar', () => zoomStep(1)), tool('Onde estou', 'Aproximar de você', centerOnMe), tool('Mundo inteiro', 'Ver tudo', () => zoomTo(1)), ...jumpTo,
+        return el('div', 'mapbox', [...worlds, el('div', 'maptools', [tool('−', 'Afastar', () => zoomStep(-1)), tool('+', 'Aproximar', closer), tool('Onde estou', 'Aproximar de você', centerOnMe), tool('Mundo inteiro', 'Ver tudo', () => zoomTo(1)), ...jumpTo,
             el('span', 'chint', ['Roda do mouse ou + e − aproximam. Arraste para mover, clique para marcar.'])]),
         mapCanvas, el('div', 'legend', [...(S.realm ? [] : ways), el('span', 'chint', ['O mapa clareia por onde você passa.'])]),
-            el('div', 'legend', [key('#e23f35', 'Você'), key('#3f7fd0', 'Outros jogadores'), key('#e8873a', 'Fogueiras dos clãs'), key('#7fdc5a', 'Sua casa'), key('#c9826b', 'Outras casas'), ...(S.map.mines.length ? [key('#3a3038', 'Minas')] : []), ...(S.map.heard.length ? [key('#8a5fc0', 'Outros povos')] : []), key('#ffcf4d', 'Para onde ir')])]);
+            el('div', 'legend', [key('#e23f35', 'Você'), key('#3f7fd0', 'Outros jogadores'), key('#e8873a', 'Fogueiras dos clãs'), key('#7fdc5a', 'Sua casa'), key('#c9826b', 'Outras casas'), key('#d9a441', 'Negócios'), ...(S.map.mines.length ? [key('#3a3038', 'Minas')] : []), ...(S.map.heard.length ? [key('#8a5fc0', 'Outros povos')] : []), key('#ffcf4d', 'Para onde ir')])]);
     }
     const seenAt = (tx, ty) => { const m = S.map, i = Math.floor(ty / m.chunk) * m.cw + Math.floor(tx / m.chunk); return !!(m.seen[i >> 3] & (1 << (i & 7))); };
 
@@ -905,6 +1040,15 @@ window.UI = (() => {
             dot(b.tx + b.w / 2, b.ty + b.h / 2, mine ? 11 : 7, mine ? '#7fdc5a' : '#c9826b');
             if (view.z >= NEAR) text(mine ? 'Sua casa' : b.owner, sx(b.tx + b.w / 2), sy(b.ty + b.h / 2) - 24, 19);
         }
+        // The shops: a small sign each once they fit, and just a dot before that.
+        for (const b of m.builds.values()) {
+            const side = b.tx > m.w / 2 ? 1 : 0;
+            if (b.kind !== 5 || !(b.done > 99) || side !== S.side && !seenAt(b.tx, b.ty)) continue;
+            const x = sx(b.tx + b.w / 2), y = sy(b.ty + b.h / 2), mine = S.name && b.owner === S.name;
+            if (view.z < NEAR) { dot(b.tx + b.w / 2, b.ty + b.h / 2, mine ? 8 : 5, mine ? '#7fdc5a' : '#d9a441'); continue; }
+            c.beginPath(); c.arc(x, y, 20, 0, 7); c.fillStyle = b.level === 5 ? '#5f93ad' : '#fbf1d8'; c.fill(); c.strokeStyle = mine ? '#5fae3d' : '#6d4a30'; c.lineWidth = 4; c.stroke();
+            c.lineCap = 'round'; Art.emblem(c, b.level, side, x, y, 1.35);
+        }
         for (const b of m.mines) {
             const mine = S.name && b.owner === S.name;
             if (!mine && !seenAt(b.tx, b.ty)) continue;
@@ -955,11 +1099,12 @@ window.UI = (() => {
         const body = el('div', 'panel window ' + cls), root = el('div', 'overlay show', [body]);
         root.addEventListener('mousedown', (e) => { if (e.target === root) closePopup(); });
         popup = { kind, root, body, data, render() {
-            const list = body.querySelector('.scroll'), top = list ? list.scrollTop : 0, back = keepFocus(body);
+            // Every list stays where it was, unless another class was chosen.
+            const lists = () => [body, ...body.querySelectorAll('.scroll, .clist, .gifts, .makes')], tops = lists().map((l) => l.scrollTop), same = popup.shown === popup.only, back = keepFocus(body);
             body.replaceChildren(...build(popup.data));
+            popup.shown = popup.only;
             back();
-            const now = body.querySelector('.scroll');
-            if (now) now.scrollTop = top;
+            if (same) lists().forEach((l, i) => { l.scrollTop = tops[i] || 0; });
         } };
         popup.render();
         document.body.append(root);
@@ -1001,6 +1146,11 @@ window.UI = (() => {
     }
 
     // --- The pause menu ---
+    function volume(which, name) {
+        const r = el('input'); r.type = 'range'; r.min = 0; r.max = 150; r.step = 10; r.value = Math.round(Sound.vol[which] * 100); r.setAttribute('aria-label', 'Volume: ' + name);
+        r.oninput = () => Sound.setVolume(which, r.value / 100); r.onchange = () => Sound.play(which === 'fx' ? 'blade' : 'learn');
+        return el('label', 'volume', [name, r]);
+    }
     function showPause() {
         openPopup('pause', 'pausebox', { view: '' }, (m) => {
             const go = (view) => () => { m.view = view; stopCreator(); popup.root.firstChild.classList.toggle('menu', !!view); popup.render(); };
@@ -1012,7 +1162,7 @@ window.UI = (() => {
             }
             return [el('h2', '', ['Pausa']), el('p', 'chint', ['Você está fora do mundo: as feras não veem você e nada machuca. Para os outros, o tempo continua.']),
                 button('main big', ['Continuar'], closePopup), button('main second', ['Controles e ajuda'], go('help')), button('main second', ['Mudar o personagem'], go('look')),
-                button('main second', [on.soundOn() ? 'Som: ligado' : 'Som: desligado'], () => { on.sound(); popup.render(); }), button('main quit', ['Sair do jogo'], on.leave)];
+                button('main second', [on.soundOn() ? 'Som: ligado' : 'Som: desligado'], () => { on.sound(); popup.render(); }), ...(on.soundOn() ? [volume('fx', 'Sons'), volume('air', 'Ambiente')] : []), button('main quit', ['Sair do jogo'], on.leave)];
         });
         popup.root.classList.add('light');
         popup.root.querySelector('.main').focus();
@@ -1065,7 +1215,7 @@ window.UI = (() => {
                 const mine = rows.filter((r) => r[0] === kind).map((r) => r[1]);
                 if (mine.length) list.push(el('h3', 'group', [TITLE[kind]]), ...mine);
             }
-            return [el('div', 'talkhead', [person(Art.folkLook(npc ? npc.side : 0, npc ? npc.role : 0, m.era), 'head', 300), el('div', 'grow', [el('div', 'chead', [el('span', '', [m.name, el('small', '', [m.role])]), button('', ['Fechar'], closePopup)]), el('p', 'dlgline', [m.says])])]),
+            return [el('div', 'talkhead', [person(Art.folkLook(npc ? npc.side : 0, npc ? npc.role : 0, m.era, npc ? npc.nth : 0), 'head', 300), el('div', 'grow', [el('div', 'chead', [el('span', '', [m.name, el('small', '', [m.role])]), button('', ['Fechar'], closePopup)]), el('p', 'dlgline', [m.says])])]),
                 ...(m.tongue ? [tongueRow(m)] : []),
                 ...(list.length ? [el('div', 'scroll', list)] : [])];
         });
@@ -1081,11 +1231,12 @@ window.UI = (() => {
                 return el('div', 'offer' + (ok ? '' : ' no'), [knowIcon(t.know), el('div', 'grow', [el('b', '', [k.name]), el('p', 'small', [t.book ? 'Só com um livro' : t.ready ? k.text : 'Ainda falta aprender o que vem antes: ' + k.needs.map(knowName).join(', ')])]), b]);
             });
             const heal = S.light ? [button('main', ['Curar'], () => on.ask('heal', { to: m.id }))] : [];
-            const give = bagItems().map(([id, n]) => button('slot', [itemIcon(id), el('em', '', [String(n)])], (e) => on.ask('give', { to: m.id, item: id, n: e.shiftKey !== giveAll ? n : 1 }), 'Dar ' + itemName(id)));
+            const all = bagItems(), { bar, fits } = sift(popup, all.map(([id]) => id), popup.render);
+            const give = all.filter(([id]) => fits(id)).map(([id, n]) => button('slot', [itemIcon(id), el('em', '', [String(n)])], (e) => on.ask('give', { to: m.id, item: id, n: e.shiftKey !== giveAll ? n : 1 }), 'Dar ' + itemName(id)));
             return [el('div', 'talkhead', [person(other.light && other.form > 110 ? Art.formLook(other.form, other.look) : Art.dressed(other.look || '000000000', other.wear || 0, other.side || 0), 'head', 300), el('div', 'grow', [el('div', 'chead', [el('span', '', [who, el('small', '', [W.eras[m.era] || ''])]), button('', ['Fechar'], closePopup)]),
                 el('p', 'dlgline', [m.apart ? 'Vocês não falam a mesma língua. Dá para dar coisas; para ensinar, um dos dois precisa entender metade da língua do outro.' : teach.length ? 'O que você quer ensinar ou dar?' : who + ' já sabe tudo o que você sabe.']), ...heal])]),
             el('div', 'scroll', [...(teach.length ? [el('h3', 'group', ['Ensinar']), ...teach] : []),
-                el('h3', 'group', ['Dar']), give.length ? el('div', 'gifts', give) : el('p', 'chint', ['Sua bolsa está vazia.']), howMany('Dar', giveAll, (v) => { giveAll = v; })])];
+                el('h3', 'group', ['Dar']), ...bar, give.length ? el('div', 'gifts', give) : el('p', 'chint', [all.length ? 'Você não tem mais nada desta classe.' : 'Sua bolsa está vazia.']), howMany('Dar', giveAll, (v) => { giveAll = v; })])];
         });
     }
 
@@ -1118,12 +1269,13 @@ window.UI = (() => {
     function store(m) {
         const xfer = (toChest) => (item, count) => on.ask('chest_xfer', { tx: m.tx, ty: m.ty, item, count, to_chest: toChest });
         const items = (m.items || []).map((i) => [i.id, i.count]), total = items.reduce((t, i) => t + (i[0] === COIN ? 0 : m.kinds ? 1 : i[1]), 0);
-        return [el('div', 'ccols', [el('div', 'ccol', [el('div', 'ctitle', ['Guardado (' + total + ' de ' + m.cap + (m.kinds ? ' lugares)' : ')')]), moving(items, xfer(false))]), el('div', 'ccol', [el('div', 'ctitle', ['Você']), moving(bagItems(), xfer(true))])]),
+        const mine = bagItems(), { bar, fits } = sift(popup, [...new Set([...items, ...mine].map(([id]) => id))], popup.render), some = (list) => list.filter(([id]) => fits(id));
+        return [...bar, el('div', 'ccols', [el('div', 'ccol', [el('div', 'ctitle', ['Guardado (' + total + ' de ' + m.cap + (m.kinds ? ' lugares)' : ')')]), moving(some(items), xfer(false))]), el('div', 'ccol', [el('div', 'ctitle', ['Você']), moving(some(mine), xfer(true))])]),
             howMany('Mover', moveAll, (v) => { moveAll = v; })];
     }
     // showChest returns whether it only updated a window that was open.
     function showChest(m) {
-        if (popup && ['stall', 'factory', 'robot', 'hub', 'grower'].includes(popup.kind) && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data.stock = m; popup.render(); return true; }
+        if (popup && ['stall', 'factory', 'robot', 'hub', 'grower', 'barn', 'shop'].includes(popup.kind) && popup.data.tx === m.tx && popup.data.ty === m.ty) { if (popup.kind === 'barn' || popup.kind === 'shop') popup.data.chest = m; else popup.data.stock = m; popup.render(); return true; }
         if (popup && popup.kind === 'chest' && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data = m; popup.render(); return true; }
         if (m.update) return false;
         openPopup('chest', 'cpanel', m, (m) => [head(m.cold ? 'Geladeira' : 'Baú'), ...store(m)]);
@@ -1141,7 +1293,7 @@ window.UI = (() => {
             const mine = new Set([...bagItems().map(([id]) => id), ...((m.stock || {}).items || []).map((i) => i.id), ...d.map((x) => x[0])]);
             const all = [...Object.keys(ITEM_NAME).map(Number), ...W.tree.map((k) => W.bookBase + k.id)];
             const pick = (row, at, ids) => {
-                const sel = el('select', '', [el('option', '', ['(nada)']), ...ids.filter((id) => id).sort((a, b) => itemName(a).localeCompare(itemName(b), 'pt-BR')).map((id) => { const o = el('option', '', [itemName(id)]); o.value = id; return o; })]);
+                const sel = el('select', '', [el('option', '', ['(nada)']), ...sorted(ids)]);
                 sel.options[0].value = 0; sel.value = row[at]; sel.onchange = () => { row[at] = Number(sel.value); popup.render(); };
                 const n = el('input'); n.type = 'number'; n.min = 1; n.max = 99; n.value = row[at + 1]; n.setAttribute('aria-label', 'Quantos'); n.onchange = () => { row[at + 1] = Math.max(1, Math.min(99, Math.floor(Number(n.value) || 1))); n.value = row[at + 1]; };
                 return [row[at] ? itemIcon(row[at]) : el('span', 'icon'), n, sel];
@@ -1195,7 +1347,7 @@ window.UI = (() => {
     // choices: a list to pick an item from, by name; and a number.
     const byName = (ids) => [...new Set(ids)].sort((a, b) => itemName(a).localeCompare(itemName(b), 'pt-BR'));
     function choices(ids, now, label, change) {
-        const sel = el('select', '', byName(ids).map((id) => { const o = el('option', '', [itemName(id)]); o.value = id; return o; }));
+        const sel = el('select', '', sorted([...new Set(ids)]));
         sel.value = now; sel.setAttribute('aria-label', label); sel.onchange = () => change(Number(sel.value));
         return sel;
     }
@@ -1239,6 +1391,162 @@ window.UI = (() => {
         openPopup('robot', 'cpanel factory' + (m.name ? ' android' : ''), m, (m) => m.name ? androidWindow(m) : [head('Seu robô'), el('p', 'doing' + (m.state === 1 || m.state === 2 ? ' on' : ''), [ROBOT_SAYS[m.state]]), jobPicker(m.tx, m.ty, m.job),
             ...(m.job === 1 ? [el('p', 'chint', ['Deixe sementes na base: ele planta a que tiver mais, nos canteiros vazios.'])] : []), ...(m.stock ? store(m.stock) : [])]);
         return false;
+    }
+
+    // Farm buildings: who lives in them, what they hold and, in a lodging, who
+    // works for you. Returns whether it only updated a window that was open.
+    const BARN = [null, ['Galinheiro', 'galinha', 'galinhas', 'pintinho', 18], ['Estábulo', 'vaca', 'vacas', 'bezerro', 19], ['Celeiro'], ['Alojamento']];
+    const HAND_SAYS = ['De folga: escolha um trabalho.', 'Trabalhando.', 'Descansando: não há nada para fazer agora.', 'Parado: não há mais onde guardar.', 'Esperando o pagamento de hoje.', 'Dormindo. Começa às 6h.'];
+    const HAND_JOBS = [...JOBS.slice(0, 5).map((j) => [j[0], j[1], j[2]]), ['Bichos', 'recolhe ovos e leite, leva grão ao galinheiro e ao estábulo e dá comida aos bichinhos que ficam em casa', 20]];
+    HAND_JOBS[0] = ['Folga', 'não trabalha e não recebe', 72];
+    function showBarn(m, side) {
+        if (popup && popup.kind === 'barn' && popup.data.id === m.id) { m.chest = popup.data.chest; popup.data = m; popup.render(); return true; }
+        const does = (n, count, tx) => on.ask('barn', { npc: m.id, n, count, tx });
+        let sure = 0; // whose dismissal, or -1 for the building, was asked once
+        const twice = (key, label, act) => button('main second' + (sure === key ? ' danger' : ''), [sure === key ? 'Tem certeza?' : label], () => { if (sure !== key) { sure = key; popup.render(); return; } sure = 0; act(); });
+        const face = (look) => scene((c) => Art.human(c, Art.dressed(look, 2, side), { dir: 'down', idle: 1 }), 24, 300, 6.1);
+        openPopup('barn', 'cpanel barn', m, (m) => {
+            const [title, one, many, baby, item] = BARN[m.kind], rows = [];
+            if (m.room) {
+                const n = m.stock || 0, put = button('main', ['Pôr ' + one], () => does(2)), take = button('main second', ['Tirar ' + one], () => does(3));
+                put.disabled = !has(item) || n >= m.room; take.disabled = !n;
+                rows.push(el('div', 'offer', [itemIcon(item), el('div', 'grow', [el('b', '', [n ? n + ' ' + (n > 1 ? many : one) + ', de ' + m.room : 'Vazio: cabem ' + m.room + ' ' + many]),
+                    el('p', 'small', [!n ? 'Ponha as que estão na sua bolsa. As que andam soltas no terreno entram quando ele é montado.' : m.fed ? 'De barriga cheia: hoje dão em dobro.' + (n > 1 && n < m.room ? ' Falta' + (m.brood > 1 ? 'm ' + m.brood + ' dias' : ' um dia') + ' de comida para nascer um ' + baby + '.' : '') : 'Com ' + m.meal + ' de trigo ou milho por dia aqui dentro, dão em dobro' + (n > 1 && n < m.room ? ', e a família cresce.' : '.')])]), put, take]));
+            }
+            if (m.beds) {
+                for (const d of m.crew || []) rows.push(el('div', 'offer hand', [face(d.look), el('div', 'grow', [el('div', 'offerset', [el('b', 'grow', [d.name]), twice(d.id, 'Dispensar', () => does(5, d.id))]),
+                    el('p', 'small' + (d.state === 3 || d.state === 4 ? ' lack' : ''), [HAND_SAYS[d.state || 0]]),
+                    el('div', 'handjobs', HAND_JOBS.map(([name, text], i) => { const b = button('choice' + ((d.job || 0) === i ? ' on' : ''), [name], () => does(6, d.id, i)); b.title = text; b.setAttribute('aria-pressed', String((d.job || 0) === i)); return b; }))])]));
+                if ((m.crew || []).length < m.beds && m.seekers) {
+                    rows.push(el('div', 'ctitle', ['Procurando trabalho hoje']), el('div', 'seekers', m.seekers.map((d, i) => { const b = button('make', [face(d.look), el('span', '', [d.name]), el('small', '', ['Contratar'])], () => does(4, i)); b.setAttribute('aria-label', 'Contratar ' + d.name); return b; })));
+                }
+                rows.push(el('p', 'chint', ['Cada pessoa trabalha das 6h às 18h por ' + m.coins + ' moedas ou comida que dê ' + m.food + ' de energia, tiradas do baú daqui. ' + (m.granary ? 'As sementes saem do celeiro, e tudo o que colhem vai para lá.' : 'As sementes saem deste baú, e a colheita vem para ele. Com um celeiro, vai tudo para lá.')]));
+            }
+            const x = popup && popup.data.chest;
+            return [head(title), ...rows, ...(m.far ? [] : [...(x ? store(x) : []), el('div', 'offerset', [el('span', 'grow'), twice(-1, 'Desmontar o ' + title.toLowerCase(), () => { does(7); if (!(m.crew || []).length) closePopup(); })])])];
+        });
+        return false;
+    }
+
+    // --- The buildings of a village ---
+    const VENUE = [null, ['Padaria', 'Pães, bolos e tortas saem do forno todo dia.'], ['Escola', 'Aulas para as crianças e para quem mais quiser entrar.'], ['Mercado', 'Compra quase tudo e vende o que a aldeia faz.'], ['Taverna', 'Comida quente, conversa e notícias.'], ['Casa de banhos', 'Água quente para quem chega com frio e cansaço.'], ['Teatro', 'Peças e música, toda noite.']];
+    const ROUGH = [70, 80, 90, 100, 110, 120, 135, 150, 175, 200]; // the prices an owner can choose, in percent
+    const whose = (name) => (name.startsWith('o clã') ? 'D' + name : 'De ' + name);
+    const priceWord = (n) => (n < 95 ? 'Preços bons' : n <= 115 ? 'Preços justos' : n <= 140 ? 'Preços altos' : 'Preços muito altos');
+    const emblemOf = (kind, side) => { const pic = el('canvas', 'person emblem'), c = pic.getContext('2d'); pic.width = pic.height = 160; c.lineCap = c.lineJoin = 'round'; c.fillStyle = kind === 5 ? Art.venue.COLOR[5] : '#f0e4c8'; c.fillRect(0, 0, 160, 160); c.translate(80, 80); c.scale(5.4, 5.4); Art.emblem(c, kind, side, 0, 0, 1); return pic; };
+    let lot = 1; // how many are bought or sold with a click
+    const lots = (verb) => el('div', 'howmany', [verb + ':', ...[1, 5, 20, 999].map((n) => button('choice' + (lot === n ? ' on' : ''), [n === 999 ? 'Tudo' : String(n)], () => { lot = n; popup.render(); }))]);
+    const week = (list, today) => { const all = [...(list || []), today || 0], top = Math.max(1, ...all.map(Math.abs)); return el('div', 'week', all.map((n, i) => { const last = i === all.length - 1, bar = el('i'); bar.style.height = Math.round(Math.abs(n) / top * 100) + '%'; if (n < 0) bar.className = 'low'; const col = el('div', '', [el('small', '', [String(n)]), el('span', '', [bar]), el('small', '', [last ? 'hoje' : 'há ' + (all.length - 1 - i) + 'd'])]); return col; })); };
+    // owning is what the owner of a building can do; q is one of its messages, and
+    // does sends an order. sure asks twice before giving something up.
+    function owning(q, does) {
+        const till = button('main', [q.till ? 'Recolher ' + q.till : 'Nada para recolher'], () => does(9)); till.disabled = !q.till;
+        const price = el('div', 'howmany', ['Preços:', ...ROUGH.map((n) => { const b = button('choice' + (q.price === n ? ' on' : ''), [n + '%'], () => does(6, n)); b.setAttribute('aria-pressed', String(q.price === n)); return b; })]);
+        const sum = el('input'); sum.type = 'number'; sum.min = 0; sum.max = 99999; sum.value = q.ask || q.value; sum.setAttribute('aria-label', 'Preço de venda');
+        return [el('div', 'offer', [itemIcon(COIN), el('div', 'grow', [el('b', '', ['Lucro no caixa: ' + (q.till || 0) + (q.till === 1 ? ' moeda' : ' moedas')]), el('p', 'small', ['O caixa enche com o que os moradores e os jogadores gastam, menos o custo e o salário de quem atende.'])]), till]),
+            week(q.week, q.today), price, el('p', 'small' + (q.price > 115 ? ' lack' : ''), [q.price > 140 ? 'Muita gente deixa de vir, e é bem provável que alguém abra um concorrente mais barato.' : q.price > 115 ? 'Dá mais por cliente, mas alguns deixam de vir, e pode aparecer concorrência.' : q.price < 95 ? 'Atrai a clientela dos outros, com um lucro menor em cada venda.' : 'Ninguém reclama, e não há por que abrirem outro.']),
+            el('div', 'offerset sale', [el('span', 'grow', [q.ask ? 'À venda por ' + q.ask + ' moedas' : 'Vale umas ' + q.value + ' moedas. Quer vender?']), sum, button('main second', [q.ask ? 'Mudar' : 'Pôr à venda'], () => does(7, Math.max(1, Math.floor(Number(sum.value) || 0)))), ...(q.ask ? [button('main second', ['Não vender'], () => does(7, 0))] : [])])];
+    }
+    // showShop returns whether it only updated a window that was open.
+    function showShop(m) {
+        const same = popup && popup.kind === 'shop' && popup.data.id === m.id;
+        if (m.gone) { if (same) closePopup(); return true; }
+        if (same) { m.chest = popup.data.chest; m.page = popup.data.page; popup.data = m; popup.render(); return true; }
+        let sure = false;
+        openPopup('shop', 'talkbox shop', m, (m) => {
+            const does = (n, count, more) => on.ask('town', { npc: m.id, n, count, ...more }), modern = m.era > 6, [, about] = VENUE[m.kind];
+            if (!m.built) {
+                const pic = el('canvas', 'homepic'); pic.width = 720; pic.height = 440;
+                const c = pic.getContext('2d'); c.lineCap = c.lineJoin = 'round'; c.fillStyle = '#8fa86a'; c.fillRect(0, 0, 720, 440); c.translate(360, 420); c.scale(1.5, 1.5); Art.town(c, m.kind, m.era, m.side, m.name, false, true);
+                const rows = (m.needs || []).map((q) => {
+                    const left = q.count - (q.got || 0), n = Math.min(left, has(q.item)), b = button('main', [left <= 0 ? 'Pronto' : 'Levar ' + (n || left)], () => does(10, n, { item: q.item })); b.disabled = n < 1;
+                    return el('div', 'offer' + (left > 0 && !n ? ' no' : ''), [itemIcon(q.item), el('div', 'grow', [meter('xp', q.got || 0, q.count, itemName(q.item) + ': ' + (q.got || 0) + ' de ' + q.count), ...(left > 0 ? [el('p', 'small', ['Você tem ' + has(q.item)])] : [])]), b]);
+                });
+                return [head('Em obras: ' + m.what.slice(2)), pic, el('p', 'chint', [about + ' Os moradores trazem um pouco todo dia e terminam sozinhos. Com a sua ajuda abre bem antes, e quem ajuda ganha um presente.' + ((m.helped || []).length ? ' Já ajudaram: ' + m.helped.join(', ') + '.' : '')]), ...rows];
+            }
+            const npc = m.npc && on.npc(m.npc), pays = (q) => has(q.item) >= q.count, out = [];
+            const pages = [['', 'Balcão'], ['own', m.mine ? 'O seu negócio' : 'O negócio']], page = m.page || '';
+            const tabs = el('div', 'howmany', pages.map(([key, name]) => { const b = button('choice' + (page === key ? ' on' : ''), [name], () => { m.page = key; popup.only = undefined; popup.render(); }); b.setAttribute('aria-pressed', String(page === key)); return b; }));
+            const deed = (icon, title, text, q, label, act, ok = true) => { const b = button('main', [q && q.done ? 'Amanhã tem mais' : label], act); b.disabled = !ok || !m.open || q && (q.done || !pays(q.price)); return el('div', 'offer' + (b.disabled ? ' no' : ''), [icon, el('div', 'grow', [el('b', '', [title]), el('p', 'small', [text])]), ...(q && q.price.count ? [counted(q.price, has(q.price.item))] : []), b]); };
+            if (page === 'own') {
+                if (m.mine) out.push(...owning(m, does), el('div', 'ctitle', ['A sua mercadoria']), el('p', 'chint', [m.kind === 3 ? 'O que você guardar aqui é vendido no mercado, e o dinheiro é todo seu.' : m.kind === 1 || m.kind === 4 ? 'A comida que você guardar aqui é vendida no balcão, e o dinheiro é todo seu.' : 'Aqui não se vende nada, mas o depósito é seu.']), ...(m.chest ? store(m.chest) : []));
+                else {
+                    out.push(el('div', 'offer', [emblemOf(m.kind, m.side), el('div', 'grow', [el('b', '', [m.owner ? 'Dono: ' + m.owner : 'É da aldeia']), el('p', 'small', [priceWord(m.price) + ' (' + m.price + '% do normal). O lucro fica com quem é dono.'])])]));
+                    if (m.asks) { const b = button('main' + (sure ? ' quit' : ''), [sure ? 'Comprar mesmo' : 'Comprar'], () => { if (!sure) { sure = true; popup.render(); return; } sure = false; does(8, m.asks); }); b.disabled = has(COIN) < m.asks; out.push(el('div', 'offer' + (b.disabled ? ' no' : ''), [itemIcon(COIN), el('div', 'grow', [el('b', '', ['À venda por ' + m.asks + ' moedas']), el('p', 'small', ['Quem compra escolhe os preços, vende a própria mercadoria e fica com os lucros. Quem atende continua o mesmo.'])]), counted({ item: COIN, count: m.asks }, has(COIN)), b])); }
+                    else out.push(el('p', 'chint', ['Não está à venda agora. Os donos mudam de ideia: volte outro dia.']));
+                }
+            } else {
+                const s = m.serve;
+                if (s && m.kind === 4) out.push(deed(emblemOf(4, m.side), 'Refeição da casa', 'Devolve mais da metade da energia, e a fome não gasta nada até amanhecer.', s, 'Comer', () => does(4)));
+                if (s && m.kind === 5) out.push(deed(emblemOf(5, m.side), 'Banho quente', 'Devolve toda a energia, e o frio não pega você até amanhecer.', s, 'Entrar na água', () => does(4)));
+                if (s && m.kind === 6) out.push(deed(emblemOf(6, m.side), modern ? 'Ver o filme' : 'Ver a peça', 'Você sai de cabeça cheia de ideias: até a próxima noite, tudo o que praticar vale em dobro.', s, 'Assistir', () => does(4)));
+                if (s && m.kind === 2) out.push(deed(s.know ? knowIcon(s.know) : emblemOf(2, m.side), s.know ? 'A aula de hoje: ' + knowName(s.know) : 'A aula de hoje', s.know ? 'Vale por metade da prática que isto pede.' : 'Você já sabe, ou já ouviu, tudo o que ensinam aqui.', s, 'Assistir', () => does(4), !!s.know));
+                if (m.teach) out.push(deed(itemIcon(COIN), 'Dar uma aula', 'As crianças aprendem com você, e a escola paga ' + m.teach.price.count + ' × ' + itemName(m.teach.price.item).toLowerCase() + '.', { done: m.teach.done, price: { item: COIN, count: 0 } }, 'Ensinar', () => does(5)));
+                if (m.round) out.push(deed(emblemOf(4, m.side), 'Pagar uma rodada', 'Para todos os que estão aqui. Anima a casa inteira, e sempre alguém conta uma novidade.', m.round, 'Pagar', () => does(13)));
+                if ((m.books || []).length) out.push(el('h3', 'group', ['Ler aqui, sem comprar o livro (um por dia)']), ...m.books.map((id) => { const b = button('main', [m.read ? 'Amanhã tem mais' : 'Ler'], () => does(14, 0, { know: id })); b.disabled = m.read || !m.open; return el('div', 'offer', [itemIcon(W.bookBase + id), el('div', 'grow', [el('b', '', [knowName(id)]), el('p', 'small', [knowOf(id).text])]), b]); }));
+                const goods = m.goods || [], sells = m.kind === 3 ? bagItems().filter(([id]) => id !== COIN && (W.worth.get(id) || 0) > 0) : [], { bar, fits } = sift(popup, [...new Set([...goods.map((g) => g.item), ...sells.map(([id]) => id)])], popup.render);
+                out.push(...bar);
+                if (goods.length || sells.length) out.push(lots(sells.length ? 'De cada vez' : 'Comprar'));
+                if (goods.length) out.push(el('h3', 'group', ['À venda']), ...goods.filter((g) => fits(g.item)).map((g) => {
+                    const most = Math.max(1, Math.floor(has(g.price.item) / g.each + 0.001)), n = Math.min(lot, g.left, lot === 999 ? most : 999), cost = { item: g.price.item, count: m.mine && g.stock ? 0 : Math.max(1, Math.ceil(g.each * n - 0.001)) }, b = button('main', [n > 1 ? 'Comprar ' + n : 'Comprar'], () => does(2, n, { item: g.item, tx: g.stock ? 1 : 0 }));
+                    b.disabled = !m.open || n < 1 || has(cost.item) < cost.count;
+                    return el('div', 'offer' + (b.disabled ? ' no' : ''), [itemIcon(g.item), el('div', 'grow', [el('b', '', [itemName(g.item)]), el('p', 'small', [(g.left ? 'Há ' + g.left : 'Acabou por hoje') + (g.stock ? ' · de ' + m.owner : '') + (W.food.has(g.item) ? ' · ' + W.food.get(g.item) + ' de energia' : '')])]), counted(cost, has(cost.item)), b]);
+                }));
+                if (sells.length) out.push(el('h3', 'group', ['Vender (hoje ainda compram ' + (m.left || 0) + ' de ' + m.cap + ' moedas)']), ...sells.filter(([id]) => fits(id)).map(([id, have]) => {
+                    const each = W.worth.get(id) * m.resale, most = Math.floor((m.left || 0) / each + 0.999), min = Math.ceil(1 / each - 0.001), n = Math.min(Math.max(lot, min), have, Math.max(min, most)), gets = Math.min(m.left || 0, Math.floor(each * n + 0.001)), b = button('main', ['Vender ' + n], () => does(3, n, { item: id }));
+                    b.disabled = !m.open || gets < 1;
+                    return el('div', 'offer' + (b.disabled ? ' no' : ''), [itemIcon(id), el('div', 'grow', [el('b', '', [itemName(id)]), el('p', 'small', ['Você tem ' + have + (min > have ? ' · só a partir de ' + min : '')])]), el('div', 'need', [itemIcon(COIN), el('span', '', ['+' + gets])]), b]);
+                }));
+            }
+            const look = npc ? Art.folkLook(npc.side, npc.role, m.era, npc.nth) : null;
+            return [el('div', 'talkhead', [...(look ? [person(look, 'head', 300)] : []), el('div', 'grow', [el('div', 'chead', [el('span', '', [m.name, el('small', '', ['Aberto ' + m.hours + ' · ' + priceWord(m.price).toLowerCase()])]), button('', ['Fechar'], closePopup)]), el('p', 'dlgline', [m.says || about]), ...(m.open ? [] : [el('p', 'lack', ['Fechado agora.'])])])]), tabs, el('div', 'scroll', out)];
+        });
+        return false;
+    }
+    // showTown: every building of a village and everyone who lives there.
+    function showTown(m) {
+        if (popup && popup.kind === 'town' && popup.data.side === m.side) { m.page = popup.data.page; popup.data = m; popup.render(); return true; }
+        let sure = '';
+        openPopup('town', 'cpanel board town', m, (m) => {
+            const page = m.page || 'shops', does = (id) => (n, count) => on.ask('town', { npc: id, n, count, tx: 1 }), twice = (key, label, act, off) => { const b = button('main' + (sure === key ? ' quit' : ' second'), [sure === key ? 'Tem certeza?' : label], () => { if (sure !== key) { sure = key; popup.render(); return; } sure = ''; act(); }); b.disabled = !!off; return b; };
+            const tabs = el('div', 'howmany', [['shops', 'Negócios'], ['folk', 'Pessoas']].map(([key, name]) => { const b = button('choice' + (page === key ? ' on' : ''), [name], () => { m.page = key; popup.render(); }); b.setAttribute('aria-pressed', String(page === key)); return b; })), out = [];
+            if (page === 'folk') for (const q of m.people || []) { const n = on.npc(q.npc); out.push(el('div', 'offer request', [...(n ? [person(Art.folkLook(n.side, n.role, m.era || on.era(m.side), n.nth), 'head', 300)] : []), el('div', 'grow', [el('b', '', [q.name]), el('p', 'small', [q.role + ' · agora: ' + q.does])]), button('main second', ['Onde está?'], () => { closePopup(); on.ask('knock', { npc: q.npc }); })])); }
+            else {
+                for (const q of m.shops || []) {
+                    const acts = [button('main second', ['Ir até lá'], () => { closePopup(); on.goTo([(q.tx + 0.5) * 32, (q.ty + 1.5) * 32]); })];
+                    if (q.asks && !q.mine) acts.push(twice('b' + q.id, 'Comprar', () => does(q.id)(8, q.asks), has(COIN) < q.asks || m.owned >= m.most));
+                    out.push(el('div', 'offer request', [emblemOf(q.kind, m.side), el('div', 'grow', [el('b', '', [q.name]), ...(q.mine ? [el('span', 'tag', ['Seu'])] : []), el('p', 'small', [!(q.done > 99) ? 'Em obras: ' + (q.done || 0) + '%. Ajude levando material.' : whose(q.owner || 'o clã') + ' · ' + q.hours + ' · ' + priceWord(q.price).toLowerCase() + ' (' + q.price + '%)']), ...(q.asks && !q.mine ? [el('div', 'pays', ['À venda por', itemIcon(COIN), el('b', '', [String(q.asks)])])] : [])]), el('div', 'acts', acts)]));
+                    if (q.mine && q.done > 99) out.push(el('div', 'owned', owning(q, does(q.id))));
+                }
+                if (!(m.shops || []).length) out.push(el('p', 'chint', ['Ainda não há nenhum. Quando o clã aprende a assar pão, a escrever, a usar moedas e outras coisas, os moradores começam a construir. Ensine ao ancião o que você sabe.']));
+                if ((m.found || []).length) out.push(el('h3', 'group', ['Abrir um negócio novo']), el('p', 'chint', ['Você paga o terreno e a obra, os moradores levantam o prédio e alguém vem atender. Os lucros são seus. Cada pessoa pode ter até ' + m.most + ' negócios; você tem ' + (m.owned || 0) + '.']), ...m.found.map((q) => el('div', 'offer request', [emblemOf(q.kind, m.side), el('div', 'grow', [el('b', '', [q.name[2].toUpperCase() + q.name.slice(3)]), el('p', 'small', [VENUE[q.kind][1]])]), counted({ item: COIN, count: q.price }, has(COIN)), twice('f' + q.kind, 'Abrir', () => on.ask('town', { npc: m.side, n: 11, count: q.kind }), has(COIN) < q.price || m.owned >= m.most)])));
+                else if (m.coin && (m.shops || []).some((q) => !(q.done > 99))) out.push(el('p', 'chint', ['Quando a obra de agora terminar, você poderá abrir um negócio novo.']));
+                else if (!m.coin) out.push(el('p', 'chint', ['Quando o clã conhecer as moedas, os negócios poderão ser comprados e vendidos, e você poderá abrir o seu.']));
+            }
+            return [el('div', 'chead', [el('span', '', ['A aldeia do ' + SIDE_NAMES[m.side]]), button('', ['Fechar'], closePopup)]), tabs, el('div', 'scroll', out)];
+        });
+        return false;
+    }
+
+    // Pets. Caresses, food, a name, and where to be.
+    function showPet(m) {
+        if (popup && popup.kind === 'pet' && popup.data.id === m.id) { popup.data = m; popup.render(); return; }
+        openPopup('pet', 'talkbox', m, (m) => {
+            const dog = m.kind === 1, does = (n, count) => on.ask('pet', { npc: m.id, n, count });
+            const box = el('input'); box.type = 'text'; box.maxLength = 14; box.value = m.name; box.setAttribute('aria-label', 'Nome');
+            const rename = () => { if (box.value.trim() && box.value.trim() !== m.name) on.ask('pet', { npc: m.id, n: 5, text: box.value }); };
+            box.onkeydown = (e) => { if (e.key === 'Enter') rename(); };
+            const treat = m.eats.find((id) => has(id) > 0), feed = button('main', ['Dar comida'], () => does(3));
+            feed.disabled = m.fed || !treat;
+            const bond = m.love < 25 ? 'Ainda está conhecendo você.' : m.love < 40 ? 'Gosta de você.' : m.love < 75 ? 'Gosta muito de você. Às vezes traz um presente de manhã.' : 'Não troca você por ninguém.';
+            const place = (stays, title, text) => { const b = button('make' + (!!m.stays === stays ? ' on' : ''), [el('span', '', [title]), el('small', '', [text])], () => does(4, stays ? 1 : 0)); b.setAttribute('aria-pressed', String(!!m.stays === stays)); return b; };
+            return [el('div', 'talkhead', [scene((c) => Art.pet(c, m.kind, 0, false, 'down', m.coat, 'sit'), 26, 300, 8.4), el('div', 'grow', [el('div', 'chead', [el('span', '', [m.name]), button('', ['Fechar'], closePopup)]),
+                el('p', 'dlgline', [m.says ? '“' + m.says + '”' : bond]), meter('hp', m.love, 100, 'Amizade: ' + m.love + ' de 100')])]),
+            el('div', 'offerset', [button('main', ['Fazer carinho'], () => does(1)), feed, el('span', 'for', [m.fed ? 'Já comeu hoje.' : 'Gosta de ' + m.eats.slice(0, 3).map((id) => itemName(id).toLowerCase()).join(', ') + '.'])]),
+            el('div', 'makes jobs pair', [place(false, 'Vem comigo', dog ? 'avisa, caça e luta ao seu lado' : 'faz companhia'), place(true, 'Fica em casa', dog ? 'guarda a sua terra das feras' : 'não deixa rato chegar à plantação')]),
+            el('div', 'offerset naming', [el('span', 'for', ['Nome']), box, button('main second', ['Trocar'], rename)]),
+            el('p', 'chint', [dog ? 'Cada mordida tira ' + m.bite + ' da fera. ' + (m.fed ? 'De barriga cheia ele morde mais forte.' : 'Se comer hoje, morde mais forte.') + ' Nada machuca os bichinhos.' : 'Carinho e comida aumentam a amizade. Nada machuca os bichinhos, e eles nunca vão embora.'])];
+        });
     }
 
     // The hub: what should never run out.
@@ -1463,7 +1771,7 @@ window.UI = (() => {
     // It answers from what the client already knows; only where things are is
     // asked of the server.
     const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/ +/g, ' ').trim();
-    const BEAST = { 2: 'Lobo', 3: 'Esqueleto', 4: 'Ogro', 5: 'Yeti', 6: 'Vampiro', 7: 'Fantasma', 8: 'Javali', 9: 'Urso', 10: 'Onça', 11: 'Morcego', 12: 'Golem', 13: 'Coelho', 14: 'Veado', 15: 'Mamute', 16: 'Dente-de-sabre', 17: 'Tigre', 18: 'Auroque', 19: 'Cavalo selvagem', 20: 'Galinha-do-mato', 21: 'Dragão', 22: 'Dragão', 23: 'Vigia' };
+    const BEAST = { 2: 'Lobo', 3: 'Esqueleto', 4: 'Ogro', 5: 'Yeti', 6: 'Vampiro', 7: 'Fantasma', 8: 'Javali', 9: 'Urso', 10: 'Onça', 11: 'Morcego', 12: 'Golem', 13: 'Coelho', 14: 'Veado', 15: 'Mamute', 16: 'Dente-de-sabre', 17: 'Tigre', 18: 'Auroque', 19: 'Cavalo selvagem', 20: 'Galinha-do-mato', 21: 'Dragão', 22: 'Dragão', 23: 'Vigia', 24: 'Filhote', 25: 'Gato sem dono', 26: 'Rato' };
     const QUESTIONS = [['learn', 'O que aprendo agora?'], ['needs', 'O que precisa de mim?'], ['sky', 'Como fica o tempo?'], ['people', 'Onde estão os outros?']];
     let helper = { about: '', text: '', item: 0, like: [], spots: null };
     function about(item, like) {
@@ -1806,7 +2114,7 @@ window.UI = (() => {
 
     return {
         el, button, itemIcon, itemName, folkName, seasonsOf, person, start, update, refresh, begin, titleScene, toast, learned,
-        showTalk, showMeet, showHome, showChest, showStall, showShelf, showFactory, showWire, showRobot, showHub, showGrower, found, showPad, showNet, showRealm, showShip, showRuin, showSoul, showLight, lightChanged, dawned, showSecret, showInvite, beastName, fainted, GADGETS, showPause, pauseBack, move, mapKey, survey, closePopup, openMenu, closeMenu, toggleMenu,
+        showTalk, showMeet, showHome, showChest, showStall, showShelf, showFactory, showWire, showRobot, showPet, showBarn, showBoard, showShop, showTown, taskDone, showHub, showGrower, found, showPad, showNet, showRealm, showShip, showRuin, showSoul, showLight, lightChanged, dawned, showSecret, showInvite, beastName, fainted, GADGETS, showPause, pauseBack, move, mapKey, survey, closePopup, openMenu, closeMenu, toggleMenu,
         get menuOpen() { return !!tab; },
         get popup() { return popup ? popup.kind : ''; },
         get creating() { return !!first; },

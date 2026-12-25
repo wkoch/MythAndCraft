@@ -45,6 +45,16 @@ const (
 	RoleRobotist
 	RoleAndroid
 	RoleAstronaut
+
+	// They keep the buildings of the village (town.go).
+	RoleBaker
+	RoleTeacher
+	RoleMerchant
+	RoleHost
+	RoleBather
+	RoleArtist
+
+	RoleKid
 	roles
 )
 
@@ -137,9 +147,30 @@ var roleSpecs = [roles]roleSpec{
 	{"É um androide curioso", EraMind, [2]int{-15, 11}, [2]string{"Aurora", "Nozomi"}, [2][]string{
 		{"Bom dia. Eu contei as estrelas esta noite. Depois contei de novo, porque gostei.", "Vocês dormem um terço da vida. O que há de tão bom lá?", "Experimentei uma pizza. Não tenho estômago, mas entendi a ideia.", "Quando você viaja com um androide, ele aprende o seu caminho. Eu gostaria de ver o mar."},
 		{"Bom dia. Eu contei as estrelas esta noite. Depois contei de novo, porque gostei.", "Vocês dormem um terço da vida. O que há de tão bom lá?", "Meu nome quer dizer esperança. Pesquisei a palavra. Fiquei com ela.", "Quando você viaja com um androide, ele aprende o seu caminho. Eu gostaria de ver o mar."}}},
-	{"Já foi à Lua", EraSpace, [2]int{2, 11}, [2]string{"Astrid", "Kaguya"}, [2][]string{
+	{"Já foi à Lua", EraSpace, [2]int{2, 11}, [2]string{"Solveig", "Kaguya"}, [2][]string{
 		{"Lá em cima não há vento. A minha pegada ainda está lá.", "Vi umas paredes no meio da poeira. Ninguém daqui construiu aquilo.", "Leve um cilindro de ar a mais. Sempre um a mais.", "Da Lua não se vê a linha entre o Oeste e o Leste. Eu procurei.", "Numa das ruínas eu fiquei parada um tempão, sem fazer nada. Senti que era isso que ela queria. Mas eu tinha pressa."},
 		{"Meu nome é o da princesa que voltou para a Lua. Eu só fui visitar.", "Vi umas paredes no meio da poeira. Ninguém daqui construiu aquilo.", "Leve um cilindro de ar a mais. Sempre um a mais.", "O coelho da Lua? Procurei. Achei pegadas, mas eram minhas.", "Numa das ruínas eu fiquei parada um tempão, sem fazer nada. Senti que era isso que ela queria. Mas eu tinha pressa."}}},
+	{Name: "Faz o pão", Since: EraFields, Names: [2]string{"Berta", "Momo"}, Says: [2][]string{
+		{"Saiu agora do forno! Cuidado com os dedos.", "Pão de ontem também é pão. Mas o de hoje é melhor.", "Acordo antes do sol. Alguém tem que acordar o forno."},
+		{"Saiu agora do forno! Cuidado com os dedos.", "Hoje tem pãozinho recheado. Ontem também tinha, mas acabou cedo.", "Acordo antes do sol. Alguém tem que acordar o forno."}}},
+	{Name: "Ensina na escola", Since: EraMetal, Names: [2]string{"Halvar", "Haruki"}, Says: [2][]string{
+		{"Entre, sente, abra os ouvidos. Os olhos vêm depois.", "Quem ensina aprende duas vezes. Já pensou em dar uma aula?", "As crianças perguntam por quê. É a melhor pergunta que existe."},
+		{"Entre, sente, abra os ouvidos. Os olhos vêm depois.", "Quem ensina aprende duas vezes. Já pensou em dar uma aula?", "Um pincel, uma folha, um traço por vez."}}},
+	{Name: "Cuida do mercado", Since: EraKingdoms, Names: [2]string{"Torsten", "Daigo"}, Says: [2][]string{
+		{"Compro de tudo um pouco. Mostre o que sobra na sua bolsa.", "Hoje chegou mercadoria nova. Amanhã chega outra.", "Preço bom é aquele em que os dois saem sorrindo."},
+		{"Compro de tudo um pouco. Mostre o que sobra na sua bolsa.", "Hoje chegou mercadoria nova. Amanhã chega outra.", "Preço bom é aquele em que os dois saem sorrindo."}}},
+	{Name: "Atende quem tem sede", Since: EraKingdoms, Names: [2]string{"Gudrun", "Nana"}, Says: [2][]string{
+		{"Pendure o casaco e a pressa. O que vai ser?", "Aqui se ouve de tudo. Eu só confirmo metade.", "Quem sabe tocar alguma coisa nunca sai daqui sem umas moedas."},
+		{"Bem-vindo! Tem lugar no balcão. O que vai ser?", "Aqui se ouve de tudo. Eu só confirmo metade.", "Quem sabe tocar alguma coisa nunca sai daqui sem umas moedas."}}},
+	{Name: "Cuida dos banhos", Since: EraKingdoms, Names: [2]string{"Ebba", "Umi"}, Says: [2][]string{
+		{"Primeiro o vapor, depois a água fria. Coragem!", "A lama fica na porta. As preocupações também.", "Um bom banho e o inverno passa mais depressa."},
+		{"Lave-se primeiro, entre na água depois. E devagar.", "A lama fica na porta. As preocupações também.", "A água vem quente lá de baixo da terra. Quem sabe quem a esquenta?"}}},
+	{Name: "Vive de contar histórias", Since: EraPrint, Names: [2]string{"Leif", "Ren"}, Says: [2][]string{
+		{"Hoje faço três papéis. Um deles é uma árvore.", "Se o público chora, eu janto bem. Se ri, janto melhor.", "Sente na frente. Atrás só se vê chapéu."},
+		{"Hoje faço três papéis. Um deles é uma raposa.", "Se o público chora, eu janto bem. Se ri, janto melhor.", "Sente na frente. Atrás só se vê chapéu."}}},
+	{Name: "É criança", Since: EraStone, Names: [2]string{"Pim", "Kota"}, Says: [2][]string{
+		{"Eu já sei contar até muito.", "Se você achar uma pena bem grande, me mostra?", "A minha sombra corre mais do que eu, mas só de tarde."},
+		{"Eu já sei contar até muito.", "Se você achar uma pena bem grande, me mostra?", "A minha sombra corre mais do que eu, mas só de tarde."}}},
 }
 
 // swap is a trade the clan always accepts.
@@ -313,14 +344,16 @@ func coins(n int) ItemCount { return ItemCount{ItemCoin, n} }
 
 // Clan is saved as JSON.
 type Clan struct {
-	Known []KnowID
-	Shelf map[KnowID]int // books for sale
+	Known   []KnowID
+	Shelf   map[KnowID]int // books for sale
+	Settled bool           `json:",omitempty"` // its village has what it should (town.go)
 
-	side     tilemap.Side
-	era      int
-	cx, cy   int        // the bonfire's tile
-	fire     [2]float64 // and its middle, in pixels
-	taughtBy map[string]int
+	side   tilemap.Side
+	era    int
+	cx, cy int        // the bonfire's tile
+	fire   [2]float64 // and its middle, in pixels
+	land   *hamlet
+	news   []string // what people talk about
 }
 
 func (c *Clan) knows(k KnowID) bool { return slices.Contains(c.Known, k) }
@@ -336,6 +369,7 @@ type NPC struct {
 	ID     int
 	Side   tilemap.Side
 	Role   Role
+	Nth    int // among those of a role
 	X, Y   float64
 	Face   uint8
 	Inside bool
@@ -343,13 +377,24 @@ type NPC struct {
 	Home   [2]int     // top-left tile
 	Fire   [2]float64 // where they gather, in pixels
 
-	pause   int
-	tx, ty  float64
+	around  *hamlet
+	shop    *Venue // that they keep
+	aim     aim
+	way     [][2]float64
 	walking bool
-	sent    proto.NPCState
+	arrived bool
+
+	chat    *chat
+	rested  uint64 // tick when they feel like talking again
+	greeted uint64
 }
 
-func (n *NPC) name() string { return roleSpecs[n.Role].Names[n.Side] }
+func (n *NPC) name() string {
+	if of, ok := keeperNames[n.Role]; ok {
+		return of[n.Side][n.Nth]
+	}
+	return roleSpecs[n.Role].Names[n.Side]
+}
 
 // setupClans lays out both camps. Call before any chunk exists.
 func (w *World) setupClans() {
@@ -379,10 +424,11 @@ func (w *World) setupClans() {
 			}
 		}
 		plan.Put(cx, cy, tilemap.TileBonfire)
+		plan.Put(cx+boardAt[0], cy+boardAt[1], tilemap.TileNotices)
 		w.tmap.AddPlan(plan)
 		w.zones = append(w.zones, &Zone{Type: ZoneSafe, MinTX: cx - campHalf, MinTY: cy - campHalf, MaxTX: cx + campHalf, MaxTY: cy + campHalf})
 		for r := Role(0); r < roles; r++ {
-			if !r.withClan() {
+			if !r.withClan() || r >= RoleBaker {
 				continue
 			}
 			lot := roleSpecs[r].Lot
@@ -406,7 +452,11 @@ func (w *World) settleClans() {
 	}
 	for _, n := range w.npcs {
 		c := &w.clans[n.Side]
-		if n.Here || roleSpecs[n.Role].Since > c.era {
+		if n.Role == RoleKid { // with their parents
+			n.Here = n.Nth == 0 || c.era >= EraFields
+			continue
+		}
+		if n.Here || n.Role >= RoleBaker || roleSpecs[n.Role].Since > c.era {
 			continue
 		}
 		n.Here = true
@@ -424,6 +474,9 @@ func (w *World) settleClans() {
 			p.X, p.Y = w.freeSpotNear(p.X, p.Y)
 		}
 	}
+	for i := range w.clans {
+		w.openWays(w.clans[i].land)
+	}
 }
 
 func (n *NPC) front() (float64, float64) {
@@ -440,7 +493,7 @@ func (w *World) campSpot(s tilemap.Side) (float64, float64) {
 func (w *World) clanBuilds() []proto.Build {
 	var out []proto.Build
 	for _, n := range w.npcs {
-		if n.Here {
+		if n.Here && n.Role < RoleBaker {
 			out = append(out, w.clanBuild(n))
 		}
 	}
@@ -453,88 +506,6 @@ func (w *World) clanBuild(n *NPC) proto.Build {
 		b.Kind, b.Level = proto.BuildFolk, int(kind)
 	}
 	return b
-}
-
-// --- Everyday life ---
-
-const npcSpeed = 46.0
-
-// npcGoal is where someone should be: by their home in the day, by the fire
-// in the evening, inside late at night.
-func (w *World) npcGoal(n *NPC) (x, y float64, inside bool) {
-	fx, fy := n.front()
-	switch h := w.hour(); {
-	case h >= 23 || h < DawnHour:
-		return fx, fy, true
-	case h >= 18:
-		seat := float64(n.Role)
-		if n.Role >= RoleDoctor {
-			seat = [...]float64{2.5, 7.5, 0.5, 5.5, 4.5, 8.5, 1.5, 6.5, 3.5, 9.5, 0.25}[n.Role-RoleDoctor] // between the others
-		}
-		a := math.Pi*0.15 + seat*2*math.Pi/float64(clanRoles)
-		return n.Fire[0] + math.Cos(a)*78, n.Fire[1] + math.Sin(a)*62, false
-	}
-	return fx, fy, false
-}
-
-func (w *World) tickNPCs(dt float64) {
-	for _, n := range w.npcs {
-		if !n.Here {
-			continue
-		}
-		gx, gy, inside := w.npcGoal(n)
-		atWork := !near(n.X, n.Y, gx, gy, 60)
-		switch {
-		case atWork || inside:
-			n.tx, n.ty = gx, gy
-		case w.hour() >= 18:
-			n.tx, n.ty = gx, gy
-		case n.pause > 0:
-			n.pause--
-		case near(n.X, n.Y, n.tx, n.ty, 2) || n.tx == 0:
-			n.pause = 60 + mobRNG.Intn(200)
-			n.tx, n.ty = gx+float64(mobRNG.Intn(90)-45), gy+float64(mobRNG.Intn(34))
-		}
-		dx, dy := n.tx-n.X, n.ty-n.Y
-		d := math.Hypot(dx, dy)
-		n.walking = d > 2 && (n.pause == 0 || atWork)
-		n.Inside = inside && d <= 2
-		if !n.walking {
-			if w.hour() >= 18 && !inside { // facing the fire
-				n.Face = faceTo(n.Fire[0]-n.X, n.Fire[1]-n.Y)
-			}
-			continue
-		}
-		step := math.Min(npcSpeed*dt, d)
-		n.X += dx / d * step
-		n.Y += dy / d * step
-		n.Face = faceTo(dx, dy)
-	}
-}
-
-// faceTo: 0 down, 1 up, 2 left, 3 right.
-func faceTo(dx, dy float64) uint8 {
-	if math.Abs(dx) > math.Abs(dy) {
-		if dx < 0 {
-			return 2
-		}
-		return 3
-	}
-	if dy < 0 {
-		return 1
-	}
-	return 0
-}
-
-// npcsFor lists the clan people around a player, when they matter.
-func (w *World) npcsFor(p *Player) []proto.NPCState {
-	var out []proto.NPCState
-	for _, n := range w.npcs {
-		if n.Here && near(n.X, n.Y, p.X, p.Y, 1800) {
-			out = append(out, proto.NPCState{ID: n.ID, X: math.Round(n.X*10) / 10, Y: math.Round(n.Y*10) / 10, Face: n.Face, Inside: n.Inside, Walks: n.walking})
-		}
-	}
-	return out
 }
 
 func (w *World) npcNear(p *Player, id int) *NPC {
@@ -783,7 +754,12 @@ func (w *World) tryTell(p *Player, npc int, id KnowID) {
 	w.settleClans()
 	w.saveClan(c)
 	w.broadcastSys(fmt.Sprintf("%s ensinou %s ao clã do %s.", who(p), k.Name, sideNames[n.Side]))
+	w.tell(n.Side, fmt.Sprintf("%s ensinou %s para nós!", who(p), k.Name))
+	w.nextWork(n.Side)
 	if c.era > before {
+		for _, v := range w.venuesOf(n.Side, 0) {
+			w.broadcastBuild(w.venueBuild(v))
+		}
 		w.broadcastSys(fmt.Sprintf("O clã do %s chegou à %s! A aldeia mudou, e gente nova veio morar nela.", sideNames[n.Side], eraNames[c.era]))
 		for _, b := range w.clanBuilds() {
 			w.broadcastBuild(b)

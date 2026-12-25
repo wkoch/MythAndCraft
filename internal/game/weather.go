@@ -173,7 +173,7 @@ func (w *World) tickStorm() {
 			if w.inSafeZone(x, y) || w.boltNear(x, y) {
 				continue
 			}
-			w.bolts = append(w.bolts, bolt{X: x, Y: y, At: w.clock + boltWarningTicks})
+			w.bolts = append(w.bolts, bolt{X: x, Y: y, At: w.after(boltWarningTicks)})
 			msg := proto.Bolt{T: proto.TypeBolt, X: x, Y: y, R: boltRadius,
 				MS: boltWarningTicks * int(w.cfg.TickRate.Milliseconds())}
 			for _, q := range w.players {
@@ -281,7 +281,8 @@ func near(ax, ay, bx, by, r float64) bool {
 	return dx*dx+dy*dy <= r*r
 }
 
-// indoors reports whether a pixel position is inside someone's home.
+// indoors reports whether a pixel position is inside someone's home or a
+// building of a village.
 func (w *World) indoors(x, y float64) bool {
 	tx, ty := int(x)/tilemap.TileSize, int(y)/tilemap.TileSize
 	for _, h := range w.homes {
@@ -289,7 +290,8 @@ func (w *World) indoors(x, y float64) bool {
 			return true
 		}
 	}
-	return false
+	v := w.venueAt(tx, ty)
+	return v != nil && v.Built
 }
 
 // skyMsg tells a client the date and the weather.

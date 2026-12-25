@@ -92,6 +92,16 @@ type World struct {
 
 	web Web
 
+	pets    map[int]*Pet // pet.go
+	nextPet int
+
+	barns    map[int]*Barn // farm.go
+	nextBarn int
+	nextHand int
+
+	venues    map[int]*Venue // town.go
+	nextVenue int
+
 	overview func() string
 }
 
@@ -131,10 +141,14 @@ func NewWorld(cfg Config) *World {
 		sentinels:    make(map[[2]int]time.Time),
 		web:          Web{Books: map[KnowID]string{}, Mail: map[string][]Letter{}},
 		nextMine:     1,
+		pets:         make(map[int]*Pet),
+		barns:        make(map[int]*Barn),
+		venues:       make(map[int]*Venue),
 	}
 	w.overview = sync.OnceValue(w.drawOverview)
 	w.setupClans()
 	w.setupPlaces()
+	w.setupTown()
 	w.setupRealms()
 	w.settleClans()
 	return w
@@ -208,6 +222,33 @@ func (w *World) Restore(kind, id, data string) error {
 			g.Has, g.Kind = false, 0
 		}
 		w.growers[at] = g
+	case "barn":
+		b := &Barn{}
+		if err := read(b); err != nil {
+			return err
+		}
+		if b.ID != at[0] || int(b.Kind) >= len(barnSpecs) || b.Kind == 0 {
+			return fmt.Errorf("bad barn %q", id)
+		}
+		w.barns[b.ID] = b
+		w.nextBarn = max(w.nextBarn, b.ID)
+	case "venue":
+		v := &Venue{}
+		if err := read(v); err != nil {
+			return err
+		}
+		return w.restoreVenue(at[0], v)
+	case "pet":
+		a := &Pet{}
+		if err := read(a); err != nil {
+			return err
+		}
+		if a.ID != at[0] || int(a.Kind) >= len(petKinds) || a.Kind == 0 {
+			return fmt.Errorf("bad pet %q", id)
+		}
+		a.Coat %= petCoats
+		w.pets[a.ID] = a
+		w.nextPet = max(w.nextPet, a.ID)
 	case "pad":
 		d := &Pad{}
 		w.pads[at] = d
@@ -258,7 +299,7 @@ func (w *World) Restore(kind, id, data string) error {
 		if _, err := fmt.Sscan(id, &s); err != nil || s < 0 || s >= len(w.clans) {
 			return fmt.Errorf("bad clan %q", id)
 		}
-		w.clans[s].Known = realOnes(saved.Known)
+		w.clans[s].Known, w.clans[s].Settled = realOnes(saved.Known), saved.Settled
 		if saved.Shelf != nil {
 			w.clans[s].Shelf = saved.Shelf
 		}
@@ -267,7 +308,12 @@ func (w *World) Restore(kind, id, data string) error {
 }
 
 // Open finishes the setup, once everything saved is back. Call before Run.
-func (w *World) Open() { w.settleClans() }
+func (w *World) Open() {
+	w.settleClans()
+	w.findFurniture()
+	w.openBarns()
+	w.openTown()
+}
 
 // JoinParams describes the identity and restored state for a new player.
 type JoinParams struct {
@@ -364,10 +410,12 @@ func (c joinCmd) apply(w *World) {
 	w.sendInventory(p)
 	w.send(p, w.skyMsg())
 	w.sendKnow(p)
+	w.sendTasks(p)
 	w.send(p, w.minesMsg())
 	w.sendFloor(p)
 	w.sendLight(p, false)
 	w.tellMail(p)
+	w.settleDues(p)
 	c.resp <- p
 }
 
@@ -406,10 +454,13 @@ func (w *World) tick() {
 		w.tickMusic()
 	}
 	if w.tickCount%CropTickInterval == 0 {
-		w.tickCrops(CropTickInterval * w.cfg.TickRate)
+		// Plants follow the clock, so that a day of care is worth the same.
+		w.tickCrops(CropTickInterval * w.cfg.TickRate * time.Duration(paceAt(w.clock)))
 	}
 	w.tickAnimals(dt, now)
 	w.tickRobots(dt, now)
+	w.tickPets(dt, now)
+	w.tickHands(dt, now)
 	w.tickPads(now)
 	if w.tickCount%5 == 0 {
 		w.tickSentinels(now)
@@ -421,6 +472,7 @@ func (w *World) tick() {
 	w.tickNPCs(dt)
 	if w.tickCount%20 == 0 {
 		w.tickFires()
+		w.tickBarns()
 		w.tickPatches()
 		w.tickCare()
 		w.warnStorm()
@@ -448,6 +500,9 @@ func (w *World) tick() {
 		if p.knowDirty && w.tickCount%10 == 0 {
 			w.sendKnow(p)
 		}
+		if p.tasksDirty {
+			w.sendTasks(p)
+		}
 		w.sendTick(p)
 		w.shipChunks(p)
 	}
@@ -455,6 +510,8 @@ func (w *World) tick() {
 		w.tickLairs()
 		w.tickFinds()
 		w.trySpawnMobs()
+		w.tickStrays()
+		w.tickRats()
 		w.tickMines()
 		w.tickWatchers()
 		w.tickPhones()
@@ -685,6 +742,9 @@ func (w *World) breakTile(p *Player, tx, ty int, tile tilemap.Tile) {
 	if tile == tilemap.TileDerrick {
 		under = w.tmap.GeneratedAt(tx, ty)
 	}
+	if w.indoors(tileCenter(tx, ty)) {
+		under = tilemap.TileFloor
+	}
 	w.put(tx, ty, under)
 	if tile == tilemap.TileRailBridge { // nobody is left standing in the water
 		for _, q := range w.players {
@@ -723,7 +783,7 @@ func (w *World) processCombat(p *Player, now time.Time) bool {
 	var target *Mob
 	for _, m := range w.mobs {
 		r := mobTypes[m.Type].Size/2 + half
-		if math.Abs(m.X-cx) < r && math.Abs(m.Y-cy) < r {
+		if !harmless(m.Type) && math.Abs(m.X-cx) < r && math.Abs(m.Y-cy) < r {
 			target = m
 			break
 		}
@@ -767,6 +827,7 @@ func (w *World) processCombat(p *Player, now time.Time) bool {
 		return true
 	}
 	p.NextAttackAt = now.Add(AttackCooldown)
+	w.effect("blow", target.X, target.Y, blowReach, p.handles())
 	w.hurtMob(p, target, p.AttackDamage(), now)
 	if item, spec := bestToolItem(p, ToolSword); spec.DamageBonus > 0 {
 		w.wearTool(p, item)
@@ -782,7 +843,7 @@ func (w *World) arrowHits(pr *Projectile, now time.Time) {
 		if pr.Type == ShotShock { // it jumps the last bit
 			r += 8
 		}
-		if math.Abs(m.X-pr.X) < r && math.Abs(m.Y-pr.Y) < r {
+		if !harmless(m.Type) && math.Abs(m.X-pr.X) < r && math.Abs(m.Y-pr.Y) < r {
 			if pr.Type == ShotPlasma {
 				if p := w.players[pr.OwnerPlayer]; p != nil && !pr.through[m.ID] {
 					if pr.through == nil {
@@ -849,6 +910,10 @@ func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
 		if tx == h.TX && (ty == h.TY || ty == h.TY+1) {
 			return
 		}
+	}
+	if kind := barnKit(item); kind != 0 {
+		w.tryRaiseBarn(p, tx, ty, kind)
+		return
 	}
 	if kind, ok := CropForSeed(item); ok {
 		if !p.knows(KnowFarming) {
@@ -1000,7 +1065,7 @@ func (w *World) tryUse(p *Player, item ItemID) {
 		return
 	}
 	if item == ItemElixir {
-		p.BraveUntil = w.clock + braveTicks
+		p.BraveUntil = w.after(braveTicks)
 		w.sendSysMsg(p, "Uma coragem enorme toma conta de você. Vai durar algumas horas.")
 	}
 	p.HP = min(p.MaxHP(), p.HP+n)
@@ -1022,6 +1087,10 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 		return
 	}
 	if w.tryCollectAnimal(p, tx, ty) || w.tryFeed(p, tx, ty, time.Now()) {
+		return
+	}
+	if b := w.barnAt(tx, ty); b != nil {
+		w.askBarn(p, proto.Ask{NPC: b.ID, N: BarnAskOpen})
 		return
 	}
 	t := w.tmap.GetTile(tx, ty)
@@ -1115,6 +1184,8 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 		if !w.tileOccupied(tx, ty) {
 			w.put(tx, ty, tilemap.TileDoorClosed)
 		}
+	case tilemap.TileNotices:
+		w.askBoard(p, BoardAskOpen, int(w.tmap.SideOf(tx)), 0)
 	case tilemap.TileBed:
 		if !w.canEditTile(p, tx, ty) && !w.openBed(tx, ty) {
 			w.sendSysMsg(p, "Esta cama é de outra pessoa.")
@@ -1158,7 +1229,7 @@ func (w *World) sendTick(p *Player) {
 		NPCs: w.npcsFor(p), GroundItems: w.visibleGroundItems(p), Projectiles: w.visibleProjectiles(p),
 		Robots: w.visibleRobots(p), Charge: p.charge(), Patch: p.PatchUntil > w.clock,
 		Nano: w.nanoHours(p), Auto: p.Vehicle == VehicleDrone && p.FlyTo != nil, Translated: p.translated,
-		Air: w.airLeft(p),
+		Air: w.airLeft(p), Pets: w.visiblePets(p), Hands: w.visibleHands(p),
 	}
 	w.send(p, msg)
 }
@@ -1265,6 +1336,12 @@ func (c sceneCmd) apply(w *World) {
 	for _, h := range w.homes {
 		s.Builds = append(s.Builds, w.homeBuild(h))
 	}
+	for _, b := range w.barns {
+		s.Builds = append(s.Builds, w.barnBuild(b))
+	}
+	for _, v := range w.venues {
+		s.Builds = append(s.Builds, w.venueBuild(v))
+	}
 	for _, n := range w.npcs {
 		s.NPCs = append(s.NPCs, proto.NPCInfo{ID: n.ID, Name: n.name(), Role: uint8(n.Role), Side: uint8(n.Side)})
 	}
@@ -1305,9 +1382,11 @@ func (c askCmd) apply(w *World) {
 			w.tryBegin(p, tilemap.Side(a.N))
 		}
 	case proto.TypeTalk:
-		if n := w.npcNear(p, a.NPC); n != nil {
-			w.sendTalk(p, n, "")
-		}
+		w.tryTalk(p, a.NPC)
+	case proto.TypeKnock:
+		w.knock(p, a.NPC)
+	case proto.TypeTown:
+		w.askTown(p, a)
 	case proto.TypeSwap:
 		w.trySwap(p, a.NPC, a.N, ItemID(a.Item))
 	case proto.TypeSellBook:
@@ -1365,6 +1444,12 @@ func (c askCmd) apply(w *World) {
 		default:
 			w.tryGive(p, q, ItemID(a.Item), a.N)
 		}
+	case proto.TypeBarn:
+		w.askBarn(p, a)
+	case proto.TypeBoard:
+		w.askBoard(p, a.N, a.NPC, a.Count)
+	case proto.TypePet:
+		w.askPet(p, a.NPC, a.N, a.Count, a.Text)
 	case proto.TypeGrowHome:
 		w.tryGrowHome(p)
 	case proto.TypeMindHome:

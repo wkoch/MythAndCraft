@@ -205,6 +205,7 @@ var soulNames = map[MobType]string{
 	MobRabbit: "Coelho", MobFowl: "Galinha-do-mato", MobDeer: "Veado", MobWildHorse: "Cavalo selvagem", MobAurochs: "Auroque", MobMammoth: "Mamute", MobBoar: "Javali",
 	MobWolf: "Lobo", MobBear: "Urso", MobJaguar: "Onça", MobSabertooth: "Dentes-de-sabre", MobTiger: "Tigre", MobYeti: "Yeti", MobOgre: "Ogro", MobVampire: "Vampiro",
 	MobSkeleton: "Esqueleto", MobGhost: "Fantasma", MobBat: "Morcego", MobGolem: "Golem", MobDragon: "Dragão", MobRyu: "Ryū", MobWatcher: "Vigia",
+	MobPup: "Filhote", MobStray: "Gato sem dono", MobRat: "Rato",
 }
 
 var soulSays = map[MobType][]string{
@@ -230,6 +231,9 @@ var soulSays = map[MobType][]string{
 	MobDragon:     {"Pequena luz. Você cheira ao lugar de onde eu vim.", "O ouro não me interessa. Só é quentinho para dormir.", "Já vi três luas. Só esta ficou."},
 	MobRyu:        {"Eu sou o rio que resolveu subir.", "Seu povo faz pipas parecidas comigo. Acho gentil.", "Chove quando eu sonho."},
 	MobWatcher:    {"IDENTIDADE RECONHECIDA. BEM-VINDO DE VOLTA.", "TURNO DE GUARDA: 41.208 ANOS. NENHUMA FOLGA.", "ELES DISSERAM QUE VOLTAVAM LOGO."},
+	MobPup:        {"Oi! Oi! Você tem cheiro de comida! Oi!", "Eu sei correr, latir e gostar de você.", "Você me leva? Eu ocupo pouco lugar."},
+	MobStray:      {"Estou só passando. Não que eu esteja com fome.", "Você pode olhar. Tocar é outra conversa.", "Ouvi um rato. Dois. Você deveria se preocupar."},
+	MobRat:        {"Só um grãozinho. Ninguém vai notar.", "Tem gato? Diga que não tem gato.", "Minha família é grande. Grande mesmo."},
 }
 
 var treeSays = []string{

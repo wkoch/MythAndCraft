@@ -99,6 +99,12 @@ type Animal struct {
 	WanderTX      float64
 	WanderTY      float64
 	WanderUntil   time.Time
+
+	// Of one that lives in a building (farm.go).
+	barn *Barn
+	in   bool      // out of the night and of storms
+	fed  bool      // today: gives twice as much
+	late time.Time // when it goes in from wherever it is
 }
 
 // newAnimal constructs a freshly placed animal of the given kind at (x, y),
@@ -118,8 +124,11 @@ func newAnimal(id uint32, t AnimalType, x, y float64, owner string, now time.Tim
 
 // ready reports whether the animal has produce waiting to be harvested.
 func (a *Animal) ready(now time.Time) bool {
-	spec := animalTypes[a.Type]
-	return now.Sub(a.LastProduceAt) >= spec.ProduceInterval
+	every := animalTypes[a.Type].ProduceInterval
+	if a.fed {
+		every /= 2
+	}
+	return now.Sub(a.LastProduceAt) >= every
 }
 
 // pickWanderTarget chooses a new idle destination within 24-72 px of the

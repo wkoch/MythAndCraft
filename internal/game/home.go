@@ -164,6 +164,12 @@ func (w *World) homeFits(h, old *Home) (string, bool) {
 		}
 	}
 	x, y := h.corner()
+	for _, b := range w.barnsOf(h.Owner, 0) {
+		bx, by := b.corner()
+		if bx < x+h.spec().W && bx+b.spec().W > x && by <= h.TY+1 && b.TY >= y {
+			return "A casa maior não cabe: " + b.spec().Name + " está no caminho. Desmonte e monte mais longe.", false
+		}
+	}
 	for ty := y; ty <= h.TY+1; ty++ { // and the tile in front of the door
 		for tx := x; tx < x+h.spec().W; tx++ {
 			if old != nil && old.contains(tx, ty) {
@@ -214,12 +220,31 @@ func (w *World) tryPitch(p *Player, tx, ty int) {
 	w.nextHome++
 	p.take(ItemTent, 1)
 	w.sendInventory(p)
-	w.raise(h)
+	w.raise(h, nil)
 	w.sendSysMsg(p, "Sua tenda está de pé. O terreno em volta agora é seu.")
 }
 
-// raise builds a home on the map and tells everyone.
-func (w *World) raise(h *Home) {
+// furniture lists what people put inside a home: everything but the door, the
+// bed and the chest that come with it.
+func (w *World) furniture(h *Home) map[[2]int]tilemap.Tile {
+	out := map[[2]int]tilemap.Tile{}
+	x, y := h.corner()
+	bx, by := h.bed()
+	cx, cy, chest := h.chest()
+	for ty := y + 1; ty < h.TY; ty++ {
+		for tx := x + 1; tx < x+h.spec().W-1; tx++ {
+			t := w.tmap.GetTile(tx, ty)
+			if placed(t) && !(tx == bx && ty == by) && !(chest && tx == cx && ty == cy) {
+				out[[2]int{tx, ty}] = t
+			}
+		}
+	}
+	return out
+}
+
+// raise builds a home on the map and tells everyone. What is in keep stays
+// where it was: a home grows around its furniture.
+func (w *World) raise(h *Home, keep map[[2]int]tilemap.Tile) {
 	w.homes[h.ID] = h
 	w.claim(h)
 	x, y := h.corner()
@@ -229,6 +254,8 @@ func (w *World) raise(h *Home) {
 			t := tilemap.TileFloor
 			if edge := tx == x || tx == x+s.W-1 || ty == y || ty == h.TY; edge && !(ty == h.TY && tx == h.TX) {
 				t = tilemap.TileBuilding
+			} else if k, ok := keep[[2]int{tx, ty}]; ok {
+				t = k
 			}
 			delete(w.regrow, [2]int{tx, ty})
 			w.put(tx, ty, t)
@@ -249,9 +276,17 @@ func (w *World) raise(h *Home) {
 	}
 	w.save("home", fmt.Sprint(h.ID), h)
 	w.broadcastBuild(w.homeBuild(h))
+	inX, inY := tileCenter(h.TX, h.TY)
+	w.makeWay(x, y, s.W, s.H, inX, inY)
+}
+
+// makeWay moves whoever is where something was just built to a free spot, even
+// those who only touched the edge: they would be stuck in the wall.
+func (w *World) makeWay(tx, ty, width, height int, x, y float64) {
+	const ts, r = tilemap.TileSize, PlayerSize / 2
 	for _, q := range w.players {
-		if h.contains(q.tile()) {
-			q.X, q.Y = tileCenter(h.TX, h.TY)
+		if q.X+r > float64(tx*ts) && q.X-r < float64((tx+width)*ts) && q.Y+r > float64(ty*ts) && q.Y-r < float64((ty+height)*ts) {
+			q.X, q.Y = x, y
 		}
 	}
 }
@@ -283,6 +318,44 @@ func (w *World) raze(h *Home) map[ItemID]int {
 	}
 	delete(w.homes, h.ID)
 	return kept
+}
+
+// findFurniture puts back what homes lost when they used to grow over their
+// furniture: the things were still kept, but not on the map any more.
+func (w *World) findFurniture() {
+	back := func(tx, ty int, t tilemap.Tile) {
+		if w.tmap.GetTile(tx, ty) != tilemap.TileFloor || !w.indoors(tileCenter(tx, ty)) {
+			return
+		}
+		for _, h := range w.homes {
+			if ty == h.TY && tx == h.TX {
+				return
+			}
+		}
+		w.put(tx, ty, t)
+	}
+	for at, t := range w.posts {
+		back(at[0], at[1], t)
+	}
+	for at := range w.shelves {
+		back(at[0], at[1], tilemap.TileBookcase)
+	}
+	for at := range w.stalls {
+		back(at[0], at[1], tilemap.TileStall)
+	}
+	for at := range w.factories {
+		back(at[0], at[1], tilemap.TileFactory)
+	}
+	for at := range w.robots {
+		back(at[0], at[1], tilemap.TileRobotBase)
+	}
+	for at, c := range w.containers {
+		back(at.TX, at.TY, tilemap.TileChest)
+		// Out of doors, only what had something inside.
+		if t := w.tmap.GetTile(at.TX, at.TY); len(c.Inventory) > 0 && t == w.tmap.GroundAt(at.TX, at.TY) && !t.IsSolid() {
+			w.put(at.TX, at.TY, tilemap.TileChest)
+		}
+	}
 }
 
 // tryMindHome opens the window of someone's own home. It has a command of its
@@ -352,8 +425,9 @@ func (w *World) tryGrowHome(p *Player) {
 			delete(stored, c.Item)
 		}
 	}
+	keep := w.furniture(h)
 	kept := w.raze(h)
-	w.raise(&next)
+	w.raise(&next, keep)
 	if cx, cy, ok := next.chest(); ok && kept != nil {
 		key := ContainerKey{cx, cy}
 		w.containers[key] = newContainer(kept)
@@ -365,12 +439,19 @@ func (w *World) tryGrowHome(p *Player) {
 	w.savePlayer(p)
 }
 
-// tryLeaveHome takes the home down, giving back the tent and half of the
-// material.
+// tryLeaveHome takes the home down, giving back the furniture, the tent and half
+// of the material.
 func (w *World) tryLeaveHome(p *Player) {
 	h := w.homeOf(p.Name)
 	if h == nil || !w.byDoor(p, h) {
 		return
+	}
+	if list := w.barnsOf(p.Name, 0); len(list) > 0 {
+		w.sendSysMsg(p, "Antes de mudar de lugar, desmonte as construções da fazenda. A primeira é "+list[0].spec().Name+".")
+		return
+	}
+	for at, t := range w.furniture(h) {
+		w.breakTile(p, at[0], at[1], t)
 	}
 	x, y := tileCenter(h.TX, h.TY)
 	gone := w.homeBuild(h) // the client has to know which one, and where
@@ -391,7 +472,7 @@ func (w *World) tryLeaveHome(p *Player) {
 	w.save("home", fmt.Sprint(h.ID), nil)
 	w.broadcastBuild(gone)
 	w.sendInventory(p)
-	w.sendSysMsg(p, "Você desmontou a casa. A tenda voltou para a bolsa e o resto está no chão.")
+	w.sendSysMsg(p, "Você desmontou a casa. A tenda e os móveis voltaram para a bolsa, e o resto está no chão.")
 	w.savePlayer(p)
 }
 

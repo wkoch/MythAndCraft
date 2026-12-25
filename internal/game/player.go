@@ -43,6 +43,19 @@ type Life struct {
 	Pod   int    `json:",omitempty"` // last day in a healing chamber
 	Ruins *Ruins `json:",omitempty"`
 	Light *Light `json:",omitempty"` // of someone enlightened
+
+	// board.go
+	Requests []*Request `json:",omitempty"` // accepted
+	Attended []int      `json:",omitempty"` // those of today
+	Helped   int        `json:",omitempty"` // how many ever
+
+	// trade.go
+	Treats  map[int]int `json:",omitempty"` // the last day of each thing done once a day
+	SoldDay int         `json:",omitempty"`
+	Sold    int         `json:",omitempty"` // coins made from the markets that day
+	Full    int         `json:",omitempty"` // last day without hunger
+	Cozy    int         `json:",omitempty"` // last day without cold
+	Muse    int         `json:",omitempty"` // last day of practicing twice as fast
 }
 
 // Player is a connected, in-world entity.
@@ -90,7 +103,9 @@ type Player struct {
 	Life      Life
 	charging  bool // the electric car's battery was low
 	knowDirty bool // practice changed since the last Know message
-	metNPCs   bool // the client knows where the clans' people are
+
+	tasksDirty bool // what they accepted moved on since the last Tasks message
+	metNPCs    bool // the client knows where the clans' people are
 
 	// Drain is energy lost bit by bit, to hunger and cold; Chill is what the
 	// cold takes per second right now.
@@ -115,6 +130,12 @@ type Player struct {
 	translated bool        // the assistant is translating the other tongue
 
 	Away bool // has the pause menu open (away.go)
+
+	// What they hit last, for their dogs to go after, and the last day they were
+	// told of rats (pet.go).
+	quarry      uint32
+	quarryUntil time.Time
+	ratDay      int
 
 	Fishing *Fishing // the line in the water, or nil (fish.go)
 

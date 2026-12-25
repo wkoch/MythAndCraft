@@ -18,6 +18,14 @@ sem nada, no tempo das cavernas, e pode chegar à Lua.
   acampamento.
 - **Viver nele.** Caçar, pescar, plantar, criar animais, cozinhar, construir, abrir
   minas onde quiser e melhorar a casa, da tenda à base espacial.
+- **Fazenda.** Galinheiro, estábulo, celeiro e gente contratada para plantar e cuidar
+  dos bichos. Cachorros que ajudam na caça e gatos que espantam os ratos.
+- **Pedidos do clã.** Um quadro com tarefas, caçadas e desafios novos todo dia.
+- **Aldeias vivas.** Os moradores trabalham, conversam, passeiam e dormem. Conforme
+  aprendem, abrem padaria, escola, mercado, taverna, casa de banhos e teatro. Você pode
+  comprar um negócio, escolher os preços e ficar com o lucro, mas quem cobra caro ganha
+  concorrentes.
+- **Sons com distância.** Perto é alto, longe quase não se ouve.
 - **Outros povos.** Anões e elfos no Oeste, tengu e kitsune no Leste, e um dragão de
   cada lado.
 - **A Lua** guarda ruínas de uma civilização antiga. Quem resolve todos os segredos
@@ -60,6 +68,7 @@ Dá para jogar só com o teclado ou só com o mouse.
 | `H` | comer ou usar um remédio |
 | `M` | montar, embarcar e descer |
 | `Z` | dormir onde estiver, à noite |
+| `P` | cuidar do seu bichinho que estiver perto |
 | `R` | reformar ou desmontar a casa, dentro dela ou perto da porta |
 | `T` | fechar a porta aberta que estiver perto |
 | `Esc` | menu: enquanto ele está aberto, nada vê nem machuca você |

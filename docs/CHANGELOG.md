@@ -1046,3 +1046,97 @@ dos Campos e dos Metais.
   frente da pessoa e faz ao tocar. Botões maiores, sem nomes de teclas, e um para falar.
 - Nos baús e ao dar coisas dá para escolher **Um** ou **Tudo**, sem precisar do Shift.
 - **Corrigido:** a janela de outro jogador não abria quando os dois sabiam o mesmo.
+
+### Noite, casa e desenhos em oito direções (eras-v1.2.0)
+- **A noite passa duas vezes mais rápido que o dia**: cerca de 4 minutos, contra quase
+  12 do dia. O que depende do relógio (plantas, produção) acompanha.
+- **Corrigido:** melhorar a casa apagava os móveis colocados dentro dela. Agora eles
+  ficam onde estavam; os que não cabem vão para a bolsa ou para o chão, e desmontar a
+  casa também devolve tudo. Um baú apagado antes disso reaparece com o que tinha, porque o conteúdo
+  continuava salvo. Outros móveis não deixaram registro. Teste: `farm_test.go`.
+- **Oito direções** para tudo o que anda: pessoas, animais, montarias, feras e robôs têm
+  desenho de frente, de costas, de lado e nas diagonais (`beasts.js`, `fiends.js`). O boi
+  ganhou os dois olhos. Barcos, carros, trens e aviões continuam como eram.
+- **Corrigido:** quem encostava no lugar de uma obra podia ficar preso na parede.
+
+### Bichinhos (eras-v1.2.0)
+- Cachorros e gatos sem dono aparecem de dia; três refeições e eles adotam você. Até
+  quatro por pessoa, com nome, amizade, carinho e comida.
+- O **cachorro** acompanha, avisa das feras, ajuda na caça e na luta; em casa, guarda o
+  terreno. O **gato** pega os ratos, que são novos: roem hortas com cinco plantas ou mais.
+- Com amizade alta, trazem presentes de manhã. Nada os machuca.
+
+### Construções da fazenda e contratados (eras-v1.2.0)
+- Saber novo na Idade dos Campos, **Rancho**: galinheiro (8 galinhas), estábulo (6 vacas)
+  e celeiro (90 lugares), prontos para montar no terreno da casa. Os animais dormem
+  dentro, deixam ovos e leite no ninho e, alimentados, dão em dobro e se reproduzem.
+- Saber novo na Idade dos Reinos, **Contratar gente**: o alojamento, com duas camas.
+  Quem mora nele planta, colhe, rega, corta lenha, quebra pedra, junta o que nasce no chão ou cuida
+  dos bichos, das 6h às 18h, por três moedas ou comida por dia. Sem pagamento, espera.
+- Testes: `barn_test.go`.
+
+### Quadro de pedidos (eras-v1.2.0)
+- Ao lado da fogueira de cada clã. Cinco pedidos por dia, conforme a era do clã: coisas
+  para trazer, caça ou feras, uma tarefa e um **desafio** com prêmio.
+- São os mesmos para todos, e cada pessoa pode atender a todos: ninguém perde um pedido
+  para quem foi mais rápido. Três de cada vez, sem prazo; a cada dez, pagamento em dobro.
+- O acompanhamento fica no canto da tela. Testes: `board_test.go`.
+
+### Listas longas por classe (eras-v1.2.0)
+- Botões de classe (Todos, Alimentos, Remédios, Cultivo, Materiais, Ferramentas, Armas,
+  Roupas e bolsas, Construção, Transportes, Livros, Outros) na bolsa, em Criar, ao dar
+  coisas a alguém e em tudo o que guarda: baús, geladeira, barraca, construções da
+  fazenda, fábrica, robôs. Só aparecem com mais de oito tipos, e só as classes que há ali.
+- As listas de escolher um item (barraca, androides, central) vêm separadas por classe.
+- **Corrigido:** ao mover um item, a lista do baú voltava para o começo.
+- Um item novo precisa entrar em uma classe de `CLASSES`, em `ui.js`. Teste:
+  `TestEveryItemHasAClass`.
+
+### A vida nas aldeias (eras-v1.2.0)
+- **Cada morador tem um dia**: acorda, come, trabalha, resolve coisas, passeia, conversa
+  e dorme em casa, cada um no seu horário. Na chuva procura abrigo. À noite todos dormem,
+  menos a guarda, que faz a ronda com uma tocha. As crianças vão à escola e brincam.
+- Os moradores **falam entre si** em balões que quem está perto ouve: o tempo, os
+  negócios, o que os jogadores fizeram, quem cobra caro.
+- **Bater à porta** (`E` ou clique na casa) diz onde a pessoa está ou que está dormindo.
+- Nada disso é salvo: a agenda sai do relógio, do tempo e do que há na aldeia
+  (`routine.go`, `chatter.go`).
+
+### Prédios da aldeia (eras-v1.2.0)
+- Seis, cada um quando o clã aprende o saber certo: **padaria**, **escola**, **mercado**,
+  **taverna** (izakaya no Leste, bar nas eras modernas), **casa de banhos** e **teatro**
+  (depois, cinema). Uma obra leva uns quatro dias, ou menos se alguém levar material, e
+  esse material é pago. Quando fica pronta, chega gente nova para atender.
+- Todos têm interior, horário e serventia: comprar e vender, aula e leitura, refeição que
+  dura o dia, banho que devolve a energia e tira o frio, e uma peça que faz praticar valer
+  em dobro.
+- Ficam em volta do acampamento, longe do terreno dos jogadores e do que eles puseram no
+  chão. Nos mundos que já existem, aparecem na primeira vez que o servidor abre.
+- Quem conhece a **aldeia inteira** é o botão novo do quadro de pedidos: negócios, donos,
+  preços e onde está cada pessoa. O mapa mostra um símbolo em cada negócio.
+
+### Donos, preços e concorrência (eras-v1.2.0)
+- Todo prédio tem **dono**: o clã, um morador ou um jogador (até três cada um). Dá para
+  comprar, vender e pagar a obra de um novo. Os moradores também compram e vendem.
+- O dono escolhe o preço, de 70% a 200% do justo, põe mercadoria sua no mercado e na
+  padaria e recolhe o lucro do caixa.
+- Os moradores vão aonde é mais barato e, se tudo está caro, ficam em casa. Acima de 115%,
+  todo dia há uma chance de alguém abrir **um concorrente mais barato**, e ela cresce com o
+  preço. Quem fica dias sem cliente fecha. Os moradores donos também mexem nos preços.
+- Testes: `town_test.go` (rotina, obras, lojas, donos, concorrência e que não dá para
+  fabricar dinheiro comprando e vendendo), `wake_test.go`, `TestVillageBuildingsMatch`.
+
+### Sons com distância (eras-v1.2.0)
+- **Tudo tem um lugar.** Alto ao lado, mais baixo no meio, quase nada longe e nada depois
+  do alcance, que muda com o som: um passo vai a 7 tiles, um golpe a uns 16, um tiro a 53.
+  De longe o som também fica abafado, e vem da esquerda ou da direita.
+- **Golpes** de punho, clava e lâmina, mordidas e garras de cada fera, gritos de dor e
+  quedas. Cada bicho tem voz própria, parado, atacando e ferido.
+- **Trabalho e passos**: machado, picareta, enxada, martelo, bigorna, portas, máquinas,
+  montarias e veículos, e um passo para cada chão. Os outros jogadores e os moradores
+  também fazem barulho.
+- **Ambiente**: vento, folhas, pássaros, corujas, grilos, cigarras, sapos, riacho, mar,
+  chuva no telhado, trovão que demora a chegar, eco nas minas, e o fogo que estala.
+- Dois volumes no menu do `Esc`, Sons e Ambiente. Sem arquivos de áudio: tudo é feito na
+  hora, em `sound.js`. Os volumes de cada som (`LOUD`) saíram de medições. Teste do que o
+  servidor avisa: `ears_test.go`.

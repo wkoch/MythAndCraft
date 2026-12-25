@@ -9,6 +9,8 @@ const (
 	ChestKinds = 24
 	BigKinds   = 60 // a fridge and the chest of a mansion
 
+	GranaryKinds = 90
+
 	ChestCap = 64  // of a vertical garden
 	BigCap   = 160 // of a factory, a robot and a hub
 )
@@ -23,6 +25,12 @@ func (w *World) chestCap(tx, ty int) (n int, kinds bool) {
 	case w.growers[at] != nil:
 		return ChestCap, false
 	case w.posts[at] == tilemap.TileFridge:
+		return BigKinds, true
+	}
+	if b := w.barnAt(tx, ty); b != nil && b.Kind == BarnGranary {
+		return GranaryKinds, true
+	}
+	if w.venueAt(tx, ty) != nil {
 		return BigKinds, true
 	}
 	for _, h := range w.homes {

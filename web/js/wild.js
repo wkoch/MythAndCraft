@@ -114,7 +114,7 @@
     }
     // heldTorch: what a torch adds over the person holding it.
     function heldTorch(c, dir, t) {
-        const x = dir === 'right' ? 6.5 : dir === 'left' ? -6.5 : dir === 'up' ? 10 : -10, lean = x > 0 ? 3 : -3;
+        const x = { right: 6.5, left: -6.5, up: 10, down: -10, 'down-right': -7.6, 'up-right': 7.6, 'down-left': 7.6, 'up-left': -7.6 }[dir] || -10, lean = x > 0 ? 3 : -3;
         limb(c, x, -11, x + lean, -27, 2.4, '#7a5638'); smooth(c, [x + lean - 3, -25, x + lean - 3, -30, x + lean + 3, -30, x + lean + 3, -25], '#4a3a34', INK, 1);
         c.save(); c.translate(x + lean, -25); flame(c, t, 0.52); c.restore();
     }

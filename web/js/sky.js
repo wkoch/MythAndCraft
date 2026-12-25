@@ -52,7 +52,7 @@ window.Sky = (() => {
         for (let i = bolts.length - 1; i >= 0; i--) {
             const b = bolts[i];
             if (now < b.lands) continue;
-            if (!b.done) { b.done = true; flashUntil = now + 160; onThunder(true); }
+            if (!b.done) { b.done = true; flashUntil = now + 160; onThunder(true, b.x, b.y); }
             const k = (now - b.lands) / 260;
             if (k >= 1) { bolts.splice(i, 1); continue; }
             c.save();

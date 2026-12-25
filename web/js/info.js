@@ -95,16 +95,18 @@
         for (const x of [-16, 16]) { box(c, x - 2, -20, 4, 13, 1.4, '#f0a83c', INK, 1.2); ell(c, x, -21, 2, 2, '#9cf07a', INK, 0.8); }
     }
     const JOB = ['#9aa3b0', '#7fbf5a', '#c98a4e', '#a59fae', '#e0b84a', '#f3d6c0']; // by job
-    // robot hovers over its place with a small propeller.
-    function robot(c, t, job, busy, off, moving) {
+    // robot hovers over its place with a small propeller. Its face turns to where it goes.
+    const FACING = { down: [0, 1], 'down-right': [3.4, 0.8], 'up-right': [9.4, 0.3], '': [6.6, 0.5] };
+    function robot(c, t, job, busy, off, moving, way = 'down') {
         const y = off ? -11 : -24 + Math.sin(t * 3) * 1.6, dip = busy ? Math.sin(t * 13) * 2.4 : 0;
         ell(c, 0, 0, off ? 13 : 10, off ? 4.6 : 3.6, 'rgba(24,22,36,0.26)');
-        c.save(); c.translate(0, y + Math.max(0, dip)); if (moving) c.rotate(0.12);
+        c.save(); c.translate(0, y + Math.max(0, dip)); if (moving) c.rotate(way === 'up' || way === 'down' ? 0 : 0.12);
         const arm = (d) => { const k = busy ? 10 + dip : 6; line(c, [d * 10, 0, d * 14, 4, d * 9, k], INK, 4); line(c, [d * 10, 0, d * 14, 4, d * 9, k], STEEL, 2); ell(c, d * 9, k + 1, 2.6, 2.2, '#f0a83c', INK, 1); };
         line(c, [0, -13, 0, -20], INK, 3.6); line(c, [0, -13, 0, -20], STEEL, 1.6);
         if (off) line(c, [-13, -20.6, 13, -20.6], INK, 2.6); else { ell(c, 0, -20.6, 16, 3, 'rgba(236,242,248,0.5)', 'rgba(255,255,255,0.6)', 0.8); const a = Math.cos(t * 40) * 15; line(c, [-a, -20.6, a, -20.6], 'rgba(43,39,48,0.6)', 1.8); }
         c.beginPath(); c.roundRect(-12, -13, 24, 22, 9); c.fillStyle = vgrad(c, -13, 9, '#ffffff', '#cdd3dc'); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.8; c.stroke();
-        box(c, -9, -8.6, 18, 9, 4.4, DARK, INK, 1.2); for (const x of [-4, 4]) if (off) line(c, [x - 1.8, -4, x + 1.8, -4], '#6f7a8a', 1.5); else if (Math.sin(t * 0.9 + 1) > 0.985) line(c, [x - 2, -4, x + 2, -4], GLOW, 1.5); else { ell(c, x, -4.2, 2, 2.5, GLOW); ell(c, x - 0.6, -5, 0.7, 0.7, '#fff'); }
+        const face = FACING[way]; c.save(); c.beginPath(); c.roundRect(-12, -13, 24, 22, 9); c.clip(); c.translate(face ? face[0] : 0, 0); c.scale(face ? face[1] : 1, 1);
+        if (!face) for (const y of [-7, -4.4, -1.8]) line(c, [-5, y, 5, y], '#8a94a4', 1.3); else { box(c, -9, -8.6, 18, 9, 4.4, DARK, INK, 1.2); for (const x of [-4, 4]) if (off) line(c, [x - 1.8, -4, x + 1.8, -4], '#6f7a8a', 1.5); else if (Math.sin(t * 0.9 + 1) > 0.985) line(c, [x - 2, -4, x + 2, -4], GLOW, 1.5); else { ell(c, x, -4.2, 2, 2.5, GLOW); ell(c, x - 0.6, -5, 0.7, 0.7, '#fff'); } } c.restore();
         box(c, -9, 2.4, 18, 3.6, 1.6, JOB[job] || JOB[0], INK, 0.9); arm(-1); arm(1); c.restore();
     }
 

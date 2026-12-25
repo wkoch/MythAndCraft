@@ -17,7 +17,8 @@ const (
 	torchBurns = 4 * HourTicks
 )
 
-// Campfire is a fire someone lit. Fuel is in clock ticks.
+// Campfire is a fire someone lit. Fuel is in ticks: by night, when time runs, a
+// log lasts more hours.
 type Campfire struct{ Fuel int }
 
 func (w *World) lightFire(tx, ty, fuel int) {
@@ -212,8 +213,11 @@ func (w *World) tickNeeds(dt float64) {
 			continue
 		}
 		p.Chill = w.chill(p)
+		if p.Life.Cozy == w.Day() {
+			p.Chill = 0
+		}
 		p.Drain += p.Chill * dt
-		if p.Sleep == Awake {
+		if p.Sleep == Awake && p.Life.Full != w.Day() {
 			p.Drain += hungerPerSecond * dt
 		}
 		if n := int16(p.Drain); n > 0 {

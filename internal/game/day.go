@@ -15,9 +15,12 @@ import (
 // their fire or at home, and part of what they carried stays behind.
 
 const (
-	// HourTicks is one in-game hour: 50 s at 20 Hz, so a day takes 20 min.
+	// HourTicks is one in-game hour. By day it takes 50 s at 20 Hz, so the
+	// light lasts almost 12 min; at night time runs NightPace times as fast, and
+	// the dark is over in some 4 min.
 	HourTicks      = 1000
 	DayLengthTicks = 24 * HourTicks
+	NightPace      = 2
 
 	DawnHour  = 6  // the date changes here
 	DuskHour  = 19 // warning that the night is coming
@@ -25,6 +28,9 @@ const (
 	SleepHour = 18 // earliest hour to fall asleep
 
 	SeasonDays = 7
+
+	// realDay is how many seconds go by from one dawn to the next.
+	realDay = (NightHour - DawnHour + (24.0-NightHour+DawnHour)/NightPace) * HourTicks / 20
 )
 
 // Season is a stable wire identifier.
@@ -88,7 +94,25 @@ func (w *World) Day() int {
 func (w *World) SeasonNow() Season { return Season((w.Day() - 1) / SeasonDays % 4) }
 
 // isNight reports whether the beasts are out.
-func (w *World) isNight() bool { h := w.hour(); return h >= NightHour || h < DawnHour }
+func (w *World) isNight() bool { return paceAt(w.clock) > 1 }
+
+// paceAt is how much the clock advances in a tick at some point of time.
+func paceAt(clock uint64) uint64 {
+	if h := clock % DayLengthTicks / HourTicks; h >= NightHour || h < DawnHour {
+		return NightPace
+	}
+	return 1
+}
+
+// after is what the clock will show some ticks from now. What people watch
+// happen, like a fuse or a countdown, takes as long by night as by day.
+func (w *World) after(ticks int) uint64 {
+	at := w.clock
+	for range ticks {
+		at += paceAt(at)
+	}
+	return at
+}
 
 func (w *World) canSleepNow() bool { h := w.hour(); return h >= SleepHour || h < DawnHour }
 
@@ -97,14 +121,24 @@ func (w *World) nightFactor() float64 {
 	return (math.Cos(2*math.Pi*w.TimeOfDay()) + 1) / 2
 }
 
-// tickClock advances time by one tick and runs what happens at given hours.
+// tickClock advances time, faster at night, and runs what happens at given hours.
 func (w *World) tickClock() {
+	for range paceAt(w.clock) {
+		w.passTime()
+	}
+}
+
+// passTime moves the clock by one. No hour is ever skipped.
+func (w *World) passTime() {
 	w.clock++
 	switch w.clock % DayLengthTicks {
 	case DuskHour * HourTicks:
 		w.broadcastSys("Está anoitecendo. As feras saem à noite e têm medo do fogo: fique perto de uma fogueira ou em casa.")
 	case DawnHour * HourTicks:
 		w.newDay()
+	}
+	if w.clock%HourTicks == 0 {
+		w.tickSites()
 	}
 	if w.clock >= w.weatherUntil {
 		w.changeWeather()
@@ -134,6 +168,8 @@ func (w *World) newDay() {
 	}
 	w.dryCrops()
 	w.tickSatellites()
+	w.petMorning()
+	w.tradeDay()
 	w.broadcastSky()
 }
 

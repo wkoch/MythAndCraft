@@ -151,6 +151,9 @@ const (
 	KnowHealPod     KnowID = 164
 	KnowModule      KnowID = 165
 	KnowSpaceBase   KnowID = 166
+
+	KnowRanch  KnowID = 167 // of the age of fields
+	KnowHiring KnowID = 168 // of the kingdoms
 )
 
 // Eras. Stable on the wire.
@@ -247,6 +250,8 @@ var knowledge = []Knowledge{
 		[]Practice{{got(ItemWood), 45, "Cortar madeira"}}},
 	{KnowTaming, EraFields, "Criação", false, "Com comida e paciência, galinhas-do-mato e auroques passam a viver com você.", []KnowID{KnowFarming},
 		[]Practice{{didHarvest, 6, "Colher o que plantou"}, {didPrey, 6, "Caçar animais"}}},
+	{KnowRanch, EraFields, "Rancho", false, "Um teto para os bichos: eles dormem protegidos, põem os ovos no ninho e, bem alimentados, aumentam a família. Permite montar galinheiro, estábulo e celeiro.", []KnowID{KnowTaming, KnowCarpentry},
+		[]Practice{{didTame, 2, "Amansar animais"}, {made(ItemPlank), 10, "Serrar tábuas"}}},
 	{KnowBaking, EraFields, "Pão e panelas", false, "Moer, misturar e assar: pão, sopas e tortas.", []KnowID{KnowFarming, KnowCooking, KnowPottery},
 		[]Practice{{didHarvest, 10, "Colher o que plantou"}, {made(ItemPot), 2, "Fazer potes"}}},
 	{KnowWeaving, EraFields, "Tecelagem", false, "Fios cruzados viram tecido, para roupas e velas.", []KnowID{KnowFarming, KnowRope},
@@ -291,6 +296,8 @@ var knowledge = []Knowledge{
 		[]Practice{{didHarvest, 50, "Colher o que plantou"}, {made(ItemBread), 6, "Assar pães"}}},
 	{KnowPreserves, EraKingdoms, "Queijo e banquetes", false, "Leite que não estraga e uma mesa farta para receber os amigos.", []KnowID{KnowBaking, KnowTaming},
 		[]Practice{{got(ItemMilk), 4, "Tirar leite"}, {made(ItemPot), 8, "Fazer potes"}}},
+	{KnowHiring, EraKingdoms, "Contratar gente", false, "Com um teto, comida e um pagamento justo, outras pessoas vêm trabalhar na sua fazenda. Permite montar o alojamento.", []KnowID{KnowHouse, KnowTrade, KnowRanch},
+		[]Practice{{didHarvest, 40, "Colher o que plantou"}, {didTrade, 8, "Trocar com o clã ou com barracas"}}},
 	{KnowCoin, EraKingdoms, "Moeda", false, "Um pedacinho de ouro que todos aceitam. Com moedas, as aldeias compram e vendem de tudo.", []KnowID{KnowTrade, KnowCopper},
 		[]Practice{{didTrade, 20, "Trocar com o clã ou com barracas"}, {got(ItemGoldOre), 2, "Conseguir ouro"}}},
 	{KnowSaddle, EraKingdoms, "Sela e ferraduras", false, "Um cavalo ferrado e selado corre muito mais.", []KnowID{KnowRiding, KnowIron, KnowLeather},
@@ -540,7 +547,16 @@ func (w *World) did(p *Player, key string, n int) {
 		p.Life.Did = map[string]int{}
 	}
 	p.Life.Did[key] += n
+	if p.Life.Muse >= w.Day() { // full of ideas
+		p.Life.Did[key] += n
+	}
 	p.knowDirty = true
+	w.counts(p, RequestDo, key, MobNone, n)
+	w.ideas(p)
+}
+
+// ideas gives a player whatever they have practiced enough for.
+func (w *World) ideas(p *Player) {
 	for more := true; more; {
 		more = false
 		for i := range knowledge {

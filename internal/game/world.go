@@ -352,14 +352,13 @@ func (w *World) tryDeployAnimal(p *Player, tx, ty int, item ItemID, at AnimalTyp
 	if p.Inventory[item] == 0 {
 		delete(p.Inventory, item)
 	}
-	now := time.Now()
-	id := w.nextAnimalID
-	w.nextAnimalID++
-	a := newAnimal(id, at, cx, cy, p.Name, now)
-	w.animals[id] = a
+	a := w.addAnimal(at, cx, cy, p.Name)
 	w.sendInventory(p)
-	if w.persister != nil {
-		w.persister.RecordAnimal(id, uint8(at), a.X, a.Y, a.Owner, now, false)
+	for _, b := range w.barnsOf(p.Name, 0) {
+		if w.settle(b, a) {
+			w.saveBarn(b)
+			break
+		}
 	}
 }
 
@@ -368,6 +367,9 @@ func (w *World) tryDeployAnimal(p *Player, tx, ty int, item ItemID, at AnimalTyp
 // so no per-tick produce bookkeeping is needed here.
 func (w *World) tickAnimals(dt float64, now time.Time) {
 	for _, a := range w.animals {
+		if a.barn != nil && w.tickHoused(a, dt, now) {
+			continue
+		}
 		spec := animalTypes[a.Type]
 		if a.WanderUntil.IsZero() || now.After(a.WanderUntil) {
 			a.pickWanderTarget(now)
@@ -395,7 +397,7 @@ func (w *World) tryCollectAnimal(p *Player, tx, ty int) bool {
 	foreign := false
 	for _, a := range w.animals {
 		atx, aty := a.tileOf()
-		if atx != tx || aty != ty {
+		if atx != tx || aty != ty || a.in {
 			continue
 		}
 		if a.Owner != "" && a.Owner != p.Name {
@@ -430,6 +432,9 @@ func (w *World) visibleAnimals(p *Player) []proto.AnimalState {
 	now := time.Now()
 	out := make([]proto.AnimalState, 0, len(w.animals))
 	for _, a := range w.animals {
+		if a.in {
+			continue
+		}
 		acx := int(a.X) / chunkPx
 		acy := int(a.Y) / chunkPx
 		if acx < pcx-rr || acx > pcx+rr || acy < pcy-rr || acy > pcy+rr {
@@ -525,6 +530,7 @@ func (w *World) tickMeleeMob(m *Mob, spec MobTypeSpec, target *Player, dx, dy, d
 	}
 	if now.After(m.NextAttackAt) {
 		w.applyMobHit(target, spec.Damage)
+		w.effect("claw", m.X, m.Y, blowReach, int(m.Type))
 		m.NextAttackAt = now.Add(spec.AttackCD)
 	}
 }
@@ -554,6 +560,7 @@ func (w *World) tickRangedMob(m *Mob, spec MobTypeSpec, target *Player, dx, dy, 
 	// Melee bite when the player has closed the gap.
 	if d > 0 && d <= spec.MeleeRange {
 		w.applyMobHit(target, spec.Damage)
+		w.effect("claw", m.X, m.Y, blowReach, int(m.Type))
 		m.NextAttackAt = now.Add(spec.AttackCD)
 		return
 	}
@@ -874,6 +881,12 @@ func (w *World) mayStore(p *Player, tx, ty int) bool {
 	}
 	if g := w.growers[at]; g != nil {
 		return g.Owner == p.Name && p.Name != ""
+	}
+	if b := w.barnAt(tx, ty); b != nil {
+		return b.Owner == p.Name && p.Name != ""
+	}
+	if v := w.venueAt(tx, ty); v != nil {
+		return v.Built && v.Owner == p.Name && p.Name != ""
 	}
 	return w.canEditTile(p, tx, ty)
 }

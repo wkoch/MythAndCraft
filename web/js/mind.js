@@ -75,7 +75,7 @@
         ell(c, 0, 0, 11 - up * 0.15, 4 - up * 0.06, 'rgba(24,22,36,0.28)');
         c.save(); c.translate(0, -up);
         if (up) for (const x of [-3.6, 3.6]) { const l = 6 + Math.sin(t * 34 + x) * 1.6 + (how.moving ? 3 : 0); smooth(c, [x - 2.4, 0, x + 2.4, 0, x + 1, l * 0.6, x, l, x - 1, l * 0.6], 'rgba(127,227,224,0.75)'); smooth(c, [x - 1.1, 0, x + 1.1, 0, x, l * 0.6], '#ffffff'); }
-        if (how.moving) c.rotate(how.dir === 'left' ? -0.12 : how.dir === 'right' ? 0.12 : 0);
+        if (how.moving) c.rotate(/left$/.test(how.dir) ? -0.12 : /right$/.test(how.dir) ? 0.12 : 0);
         const pose = { dir: how.dir || 'down', asleep: true, idle: t };
         if (how.busy || how.fights) Object.assign(pose, { swing: how.fights ? 0.35 : (t * 2.2) % 1, tool: how.fights ? 'shockgun' : 'hand', tier: 'steel' });
         Art.human(c, SUITS[i][how.off ? 1 : how.fights ? 2 : 0], pose);
