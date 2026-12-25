@@ -210,8 +210,8 @@
         box(c, -8, -27, 16, 24, 7, '#dfe5ec', INK, 1.6); box(c, -5, -23, 10, 9, 4, '#ffe3a0', INK, 1.2); for (const d of [-1, 1]) { ell(c, d * 17, -21, 4.6, 5, '#ffe3a0', INK, 1.4); ell(c, d * 17 - 1.4, -22.6, 1.5, 1.5, '#fff'); }
         line(c, [9, -38, 9, -52], INK, 3); ell(c, 9, -53, 2.2, 2.2, '#8ff0a8', INK, 0.9); poly(c, [-20, -41, -5, -46, -2, -39, -17, -34], '#4f76b8', INK, 1.3); line(c, [-18.6, -38, -3.6, -42.6], '#a8c4ee', 1); line(c, [-12, -44, -9.4, -36], '#a8c4ee', 1);
     }
-    // bubble is the air it holds, up to r away.
-    function bubble(c, t, r) { c.globalAlpha = 0.5 + Math.sin(t * 1.3) * 0.1; ring(c, 0, -8, r, r * 0.92, 'rgba(180,230,255,0.75)', 1.8); halo(c, 0, -8, r, '180,225,255', 0.16); c.globalAlpha = 1; c.beginPath(); c.arc(0, -8, r - 7, Math.PI * 1.1, Math.PI * 1.32); c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 3; c.stroke(); }
+    // airBubble is the air it holds, up to r away.
+    function airBubble(c, t, r) { c.globalAlpha = 0.5 + Math.sin(t * 1.3) * 0.1; ring(c, 0, -8, r, r * 0.92, 'rgba(180,230,255,0.75)', 1.8); halo(c, 0, -8, r, '180,225,255', 0.16); c.globalAlpha = 1; c.beginPath(); c.arc(0, -8, r - 7, Math.PI * 1.1, Math.PI * 1.32); c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 3; c.stroke(); }
     function pod(c, sd, on) {
         shadow(c, 25, 7, 0, 0); box(c, -25, -13, 50, 14, 5, '#dfe4ea', INK, 1.8); box(c, -22, -7, 44, 4, 2, sd ? '#c9604f' : '#3f8f94', INK, 1);
         box(c, -21, -20, 42, 8, 3, '#f4e6ec', INK, 1.3); box(c, 9, -23, 11, 7, 3, '#ffffff', INK, 1.2); c.beginPath(); c.ellipse(0, -14, 24, 20, 0, Math.PI, 0); c.closePath(); c.fillStyle = on ? 'rgba(160,236,255,0.5)' : 'rgba(170,186,200,0.45)'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.8; c.stroke();
@@ -489,7 +489,7 @@
 
     Object.assign(Art, {
         VOID, FLOORS, LAVA, earth, moonRock, crystal, glint, cliff, ruinWall, sign, glyph, pillar, pillarLit, mural, muralGlow, lampTable, lampsGlow, tablet, altar, seat, seatHum, standing, ruinDoor, doorLights, heartBase, heartLight, guardian, guardianLife,
-        ship, shipLights, padShip, capsule, beacon, module, bubble, pod, podGlow, dressed, folkLook, plasma, ray, home, clanHome, inside, abyssWall, heartWall, coral, starTree, starFlower, portal, portalOpen, secretBase, secretLight, spirit, realmAir,
+        ship, shipLights, padShip, capsule, beacon, module, airBubble, pod, podGlow, dressed, folkLook, plasma, ray, home, clanHome, inside, abyssWall, heartWall, coral, starTree, starFlower, portal, portalOpen, secretBase, secretLight, spirit, realmAir,
         aura, motes, isPerson, formLook, formTop, creature, chime, solved, dawn, form: morph, blink, power, liftoff, voyage,
     });
 })();

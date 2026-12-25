@@ -1015,3 +1015,6 @@ dos Campos e dos Metais.
   aberto de outro lugar, respondia só "404" e criava um mundo vazio ali.
 - Com a porta 8080 ocupada, usa a próxima livre e mostra o endereço no terminal.
 - O mesmo mundo não abre em dois servidores ao mesmo tempo.
+- O jogo parava de desenhar quando uma poça de petróleo aparecia na tela: a bolha de
+  ar do módulo lunar tinha o mesmo nome das bolhas do petróleo. Agora um desenho que
+  falha também não para mais o resto. Teste: `TestDrawingsKeepTheirNames`.

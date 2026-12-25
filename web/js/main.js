@@ -1971,7 +1971,7 @@
         248: spot(30, 56, (c) => Art.capsule(c), (c, t) => Art.beacon(c, t)),
         249: spot(38, 130, (c) => Art.ship(c), (c, t) => Art.shipLights(c, t)),
         250: spot(46, 134, (c) => Art.padShip(c), (c, t) => Art.venting(c, t)),
-        251: spot(36, 62, (c, v, k, s) => Art.module(c, s), (c, t) => { if (realm === 1) Art.bubble(c, t, 5.5 * tileSize); }),
+        251: spot(36, 62, (c, v, k, s) => Art.module(c, s), (c, t) => { if (realm === 1) Art.airBubble(c, t, 5.5 * tileSize); }),
         252: spot(40, 56, (c, v, k, s) => Art.pod(c, s, false)),
         253: spot(40, 56, (c, v, k, s) => Art.pod(c, s, true), (c, t) => Art.podGlow(c, t)),
         254: spot(30, 64, (c) => Art.portal(c)),
@@ -2542,7 +2542,7 @@
         speech.push(() => drawSpeech(me, self.x - camX, self.y - (myVehicle === PLANE ? 150 : myVehicle === DRONE || (hostOf(me) || {}).vehicle === DRONE && myVehicle === GUEST_ABOARD ? 130 : flying() ? 250 : myVehicle ? 62 : topOf(me) + 2) - camY, now));
 
         list.sort((a, b) => a.z - b.z);
-        for (const e of list) e.draw();
+        for (const e of list) try { e.draw(); } catch (err) { complain(err); ctx.restore(); ctx.globalAlpha = 1; }
         for (const draw of names.concat(speech)) draw();
     }
     // roofed: is this tile inside a home seen from outside?
@@ -2751,7 +2751,23 @@
         });
     }
 
+    // One picture that fails must not stop the game: the rest is still drawn, and
+    // the reason goes to the console, once.
+    const complaints = new Set();
+    let broken = false;
+    function complain(err) {
+        broken = true;
+        const what = String(err && err.message || err);
+        if (complaints.has(what)) return;
+        complaints.add(what);
+        console.error('drawing:', err);
+    }
     function render() {
+        requestAnimationFrame(render);
+        if (broken) { broken = false; canvas.width = canvas.width; } // forgets clips and transforms left behind
+        try { paint(); } catch (err) { complain(err); }
+    }
+    function paint() {
         setLayer(zoom);
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, VW, VH);
@@ -2820,8 +2836,6 @@
             ctx.textAlign = 'center';
             ctx.fillText('Conectando…', VW / 2, VH / 2);
         }
-
-        requestAnimationFrame(render);
     }
     requestAnimationFrame(render);
 })();
