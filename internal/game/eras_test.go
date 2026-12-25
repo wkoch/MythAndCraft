@@ -449,7 +449,7 @@ func TestHomeGrows(t *testing.T) {
 	if w.homeOf("ana").Level != 1 {
 		t.Fatal("grew without knowing how")
 	}
-	p.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace, KnowMansion, KnowTower, KnowModern, KnowSmartHome}
+	p.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace, KnowMansion, KnowTower, KnowModern, KnowSmartHome, KnowSpaceBase}
 	for l := 2; l < len(homeSpecs); l++ {
 		for _, c := range homeSpecs[l].Cost {
 			p.Inventory[c.Item] = c.Count
@@ -503,7 +503,7 @@ func TestNeighborsLeaveRoom(t *testing.T) {
 	tx, ty := away(w, p)
 	for i, r := range []*Player{p, q} {
 		r.X, r.Y = tileCenter(tx+11*i, ty+1)
-		r.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace, KnowMansion, KnowTower, KnowModern, KnowSmartHome}
+		r.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace, KnowMansion, KnowTower, KnowModern, KnowSmartHome, KnowSpaceBase}
 		r.Inventory[ItemTent] = 1
 		w.tryPlace(r, tx+11*i, ty, ItemTent)
 	}
@@ -609,7 +609,7 @@ func TestClanLearnsAndGrows(t *testing.T) {
 		}
 		w.tryTell(p, elder.ID, k.ID)
 	}
-	if w.clans[0].era != EraMind || here() != int(roles) || w.clans[1].era != EraStone {
+	if w.clans[0].era != EraSpace || here() != int(roles) || w.clans[1].era != EraStone {
 		t.Fatalf("era %d with %d people", w.clans[0].era, here())
 	}
 	if len(w.clans[0].Shelf) == 0 {

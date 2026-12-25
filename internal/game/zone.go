@@ -37,6 +37,9 @@ func (w *World) zoneAt(tx, ty int) *Zone {
 
 // canEditTile reports whether a player may build, dig or pick things there.
 func (w *World) canEditTile(p *Player, tx, ty int) bool {
+	if k := w.realmAt(tx, ty); k != RealmEarth {
+		return k == RealmMoon && w.zoneAt(tx, ty) == nil
+	}
 	if w.tmap.Under(ty) {
 		m, _ := w.mineAt(tx, ty)
 		return m != nil && (!m.Home || p.Name != "" && m.Owner == p.Name)

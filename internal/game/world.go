@@ -251,7 +251,7 @@ func (w *World) canMine(p *Player, tx, ty int) bool {
 	if g := w.growers[[2]int{tx, ty}]; g != nil && g.Owner != p.Name {
 		return false
 	}
-	if d := w.pads[[2]int{tx, ty}]; d != nil && (d.Owner != p.Name || d.At != 0) {
+	if d := w.pads[[2]int{tx, ty}]; d != nil && (d.Owner != p.Name || d.At != 0 || d.Berth > 0) {
 		return false
 	}
 	if m := w.mineByDoor(tx, ty); m != nil && m.Owner != p.Name {
@@ -286,7 +286,7 @@ func (w *World) tryPlant(p *Player, tx, ty int, item ItemID, kind CropKind) {
 	if p.Inventory[item] <= 0 {
 		return
 	}
-	if t := cropTypes[kind]; !t.growsIn(w.SeasonNow()) {
+	if t := &cropTypes[kind]; !w.inSeason(t, tx, ty) {
 		w.sendSysMsg(p, t.Name+" só cresce "+t.seasonsText()+".")
 		return
 	}
@@ -320,7 +320,7 @@ func (w *World) tryHarvest(p *Player, tx, ty int) {
 		w.sendSysMsg(p, "Esta plantação não é sua.")
 	case c.ripe():
 		w.harvest(p, key, c)
-	case !c.kind().growsIn(w.SeasonNow()):
+	case !w.inSeason(c.kind(), tx, ty):
 		w.uproot(p, key, c)
 	default:
 		w.tryWater(p, key, c)

@@ -36,6 +36,13 @@ type Life struct {
 
 	Charge float64 `json:",omitempty"` // tiles left in the battery of the electric car and the drone
 	Nano   uint64  `json:",omitempty"` // clock tick when the nanobots stop (mind.go)
+
+	// moon.go, ruins.go and light.go
+	Moon  bool   `json:",omitempty"` // has been there
+	Air   int    `json:",omitempty"` // ticks left in the suit
+	Pod   int    `json:",omitempty"` // last day in a healing chamber
+	Ruins *Ruins `json:",omitempty"`
+	Light *Light `json:",omitempty"` // of someone enlightened
 }
 
 // Player is a connected, in-world entity.
@@ -122,6 +129,19 @@ type Player struct {
 
 	vaccinated bool // Life.Vaccine still works today
 
+	// Other worlds (moon.go) and the enlightened (light.go).
+	realm      RealmKind // the last one the client was told
+	mapped     [realmKinds]bool
+	capsule    time.Time   // until then, using the rescue capsule again goes
+	news       map[int]int // the last day each of the elves told something
+	toldAt     time.Time
+	blinkAt    time.Time
+	powerAt    [secretsAll]time.Time
+	asked      string // who invited them, and until when it stands
+	askedUntil time.Time
+	with       string // whose hand they are holding
+	withUntil  time.Time
+
 	// Sent tracks chunks already shipped so we don't re-send them.
 	Sent map[tilemap.ChunkKey]struct{}
 }
@@ -176,11 +196,14 @@ const (
 	WearArmor = 3
 	WearMoon  = 4
 	WearCloak = 5
+	WearSuit  = 6
 )
 
 func (w *World) wear(p *Player) uint8 {
 	switch {
-	case p.Inventory[ItemCloak] > 0 && w.dark(p.Y):
+	case p.Inventory[ItemSuit] > 0 && w.realmOf(p) == RealmMoon && !p.shines():
+		return WearSuit
+	case p.Inventory[ItemCloak] > 0 && w.dark(p.X, p.Y):
 		return WearCloak
 	case p.Inventory[ItemMoonArmor] > 0:
 		return WearMoon
@@ -233,11 +256,15 @@ const ShotShock MobType = 254
 // ShotSeek marks the bullet of a smart rifle, which goes after its target.
 const ShotSeek MobType = 253
 
+// ShotPlasma goes through everything alive in its way.
+const ShotPlasma MobType = 252
+
 // guns goes from the best to the simplest.
 var guns = []struct {
 	Item ItemID
 	shot
 }{
+	{ItemPlasma, shot{ItemBattery, ShotPlasma, 160, 1100, 600 * ms, 640 * ms}},
 	{ItemSmartRifle, shot{ItemCartridge, ShotSeek, 125, 820, 560 * ms, 1150 * ms}},
 	{ItemMachineGun, shot{ItemCartridge, ShotBall, 42, 950, 140 * ms, 660 * ms}},
 	{ItemShockGun, shot{ItemBattery, ShotShock, shockDamage, 1000, 800 * ms, 520 * ms}},

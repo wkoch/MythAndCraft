@@ -405,6 +405,9 @@ func (w *World) tickSentinels(now time.Time) {
 			if z := w.zoneAt(at[0], at[1]); z != nil {
 				owner = z.Owner
 			}
+			if o := w.byName(owner); o != nil && o.shines() {
+				continue
+			}
 			w.zap(x, y-46, owner, m, sentinelDamage, sentinelStuns, now)
 		}
 	}
@@ -584,8 +587,8 @@ func (w *World) flyTo(p *Player, tx, ty int) {
 // boardDrone takes off, if this is a place for it.
 func (w *World) boardDrone(p *Player) bool {
 	switch {
-	case w.under(p.Y):
-		w.sendSysMsg(p, "Aqui embaixo só dá para andar a pé.")
+	case w.offMap(p.Y):
+		w.sendSysMsg(p, w.onFoot(p))
 	case w.indoors(p.X, p.Y):
 		w.sendSysMsg(p, "O drone não passa pelo teto. Saia primeiro.")
 	case p.Life.Charge <= 0:
@@ -730,7 +733,7 @@ func (w *World) sawAt(p *Player, x, y float64) bool {
 // findWild looks for an item in the nature a player has seen, from close to
 // far.
 func (w *World) findWild(p *Player, item ItemID) (x, y float64, ok bool) {
-	if w.under(p.Y) {
+	if w.offMap(p.Y) {
 		return 0, 0, false
 	}
 	const chunkPx = tilemap.ChunkSize * tilemap.TileSize

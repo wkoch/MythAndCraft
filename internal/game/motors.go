@@ -73,6 +73,8 @@ var needsPower = map[tilemap.Tile]tilemap.Tile{
 	tilemap.TileSentinel: tilemap.TileSentinelOn,
 	tilemap.TileGrower:   tilemap.TileGrowerOn,
 	tilemap.TileKitchen:  tilemap.TileKitchenOn,
+
+	tilemap.TileHealPod: tilemap.TileHealPodOn,
 }
 
 // powered reports whether a tile has electricity: from a running generator, a
@@ -240,11 +242,11 @@ func (w *World) plow(p *Player) {
 				}
 			}
 			if w.tmap.GetTile(tx, ty) == tilemap.TileSoil {
-				if kind, ok := w.seedAtHand(p); ok {
+				if kind, ok := w.seedAtHand(p, tx, ty); ok {
 					w.tryPlant(p, tx, ty, cropTypes[kind].Seed, kind)
 				}
 			}
-			if c := w.crops[key]; c != nil && !c.Wet && !c.ripe() && c.kind().growsIn(w.SeasonNow()) {
+			if c := w.crops[key]; c != nil && !c.Wet && !c.ripe() && w.inSeason(c.kind(), tx, ty) {
 				c.Wet = true
 				w.showCrop(key, c)
 			}
@@ -254,10 +256,11 @@ func (w *World) plow(p *Player) {
 
 // seedAtHand picks what to sow: the kind of which there are more seeds, among
 // those that grow now.
-func (w *World) seedAtHand(p *Player) (CropKind, bool) {
+func (w *World) seedAtHand(p *Player, tx, ty int) (CropKind, bool) {
 	best, most := CropKind(0), 0
-	for k, t := range cropTypes {
-		if n := p.Inventory[t.Seed]; n > most && t.growsIn(w.SeasonNow()) {
+	for k := range cropTypes {
+		t := &cropTypes[k]
+		if n := p.Inventory[t.Seed]; n > most && w.inSeason(t, tx, ty) {
 			best, most = CropKind(k), n
 		}
 	}

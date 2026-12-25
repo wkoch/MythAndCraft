@@ -27,6 +27,7 @@ const (
 
 	VehicleElectric VehicleType = 17 // a car that needs no gasoline (information.go)
 	VehicleDrone    VehicleType = 18 // flies by itself to where it is told (mind.go)
+	VehicleRover    VehicleType = 19 // only on the Moon
 )
 
 // Where a vehicle goes. Stable on the wire.
@@ -55,6 +56,7 @@ var vehicleTypes = []VehicleSpec{
 	{VehicleBicycle, ItemBicycle, 2.7, OnLand, 0},
 	{VehicleCar, ItemCar, 3.2, OnLand, 3},
 	{VehicleElectric, ItemElectricCar, 3.7, OnLand, 3},
+	{VehicleRover, ItemRover, 3.4, OnLand, 0},
 	{VehicleTrain, ItemLocomotive, 3.8, OnRails, 6},
 	{VehicleRaft, ItemRaft, 0.8, OnShallow, 0},
 	{VehicleBoat, ItemBoat, 2.1, OnSea, 0},
@@ -85,6 +87,10 @@ func speedMultFor(t VehicleType) float64 { return vehicleSpec(t).SpeedMult }
 // solidFor says what stops a player: land stops a boat.
 func (w *World) solidFor(p *Player) tilemap.Blocks {
 	switch vehicleSpec(p.Vehicle).Goes {
+	case OnLand:
+		if p.shines() { // the water holds them
+			return w.treads
+		}
 	case OnShallow:
 		return w.tmap.Floats(false)
 	case OnSea:
@@ -95,6 +101,11 @@ func (w *World) solidFor(p *Player) tilemap.Blocks {
 		return func(tx, ty int) bool { return !w.tmap.InBounds(tx, ty) }
 	}
 	return w.tmap.IsSolid
+}
+
+func (w *World) treads(tx, ty int) bool {
+	t := w.tmap.GetTile(tx, ty)
+	return t.IsSolid() && !t.IsWater()
 }
 
 // aboard reports whether a player is on a boat, a train or in the air, or is carried by
@@ -156,6 +167,9 @@ const (
 // speedOf is how fast a player goes right where they are.
 func (w *World) speedOf(p *Player) float64 {
 	v := p.EffectiveSpeed()
+	if p.Vehicle == VehicleNone && w.realmOf(p) == RealmMoon {
+		return v * moonLeap
+	}
 	if !p.aboard() && w.tmap.GetTile(p.tile()) == tilemap.TileAsphalt {
 		if p.Vehicle.isCar() {
 			return v * roadHelpsCar
@@ -257,8 +271,16 @@ func (w *World) tryToggleMount(p *Player, air bool) {
 		return
 	}
 	p.PlayUntil = 0
-	if w.under(p.Y) {
-		w.sendSysMsg(p, "Aqui embaixo só dá para andar a pé.")
+	if w.offMap(p.Y) {
+		switch {
+		case p.Vehicle != VehicleNone:
+			p.Vehicle = VehicleNone
+		case w.realmOf(p) == RealmMoon && p.Inventory[ItemRover] > 0:
+			p.Vehicle, p.Sailed = VehicleRover, 0
+			w.effect("hum", p.X, p.Y, effectReach, 0)
+		default:
+			w.sendSysMsg(p, w.onFoot(p))
+		}
 		return
 	}
 	if p.aboard() {
@@ -318,7 +340,7 @@ func (w *World) tryToggleMount(p *Player, air bool) {
 	}
 	var boat, mount VehicleSpec
 	for _, v := range vehicleTypes {
-		if v.Item == ItemNone || p.Inventory[v.Item] == 0 {
+		if v.Item == ItemNone || v.Type == VehicleRover || p.Inventory[v.Item] == 0 {
 			continue
 		}
 		if f, ok := fuels[v.Type]; ok && p.Inventory[f.Item] == 0 {
@@ -402,11 +424,32 @@ func vehicleOf(item ItemID) (VehicleSpec, bool) {
 	return VehicleSpec{}, false
 }
 
+// onFoot says why nothing can be ridden off the map.
+func (w *World) onFoot(p *Player) string {
+	switch w.realmOf(p) {
+	case RealmEarth:
+		return "Aqui embaixo só dá para andar a pé."
+	case RealmMoon:
+		return "Na Lua não há ar para asas nem para motores. Só o jipe lunar anda aqui."
+	}
+	return "Aqui se anda devagar, a pé."
+}
+
 // ride gets on a vehicle picked from the bag, now and from then on.
 func (w *World) ride(p *Player, v VehicleSpec) {
 	p.Ride = v.Item
-	if w.under(p.Y) {
-		w.sendSysMsg(p, "Aqui embaixo só dá para andar a pé.")
+	if w.offMap(p.Y) {
+		if v.Type == VehicleRover && w.realmOf(p) == RealmMoon {
+			if p.Vehicle == VehicleNone && p.Sleep == Awake {
+				w.tryToggleMount(p, false)
+			}
+			return
+		}
+		w.sendSysMsg(p, w.onFoot(p))
+		return
+	}
+	if v.Type == VehicleRover {
+		w.sendSysMsg(p, "O jipe lunar foi feito para a poeira da Lua. Aqui ele só atola.")
 		return
 	}
 	if p.Vehicle != VehicleNone {

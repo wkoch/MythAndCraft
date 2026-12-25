@@ -44,6 +44,7 @@ const (
 	RoleAstronomer
 	RoleRobotist
 	RoleAndroid
+	RoleAstronaut
 	roles
 )
 
@@ -136,6 +137,9 @@ var roleSpecs = [roles]roleSpec{
 	{"É um androide curioso", EraMind, [2]int{-15, 11}, [2]string{"Aurora", "Nozomi"}, [2][]string{
 		{"Bom dia. Eu contei as estrelas esta noite. Depois contei de novo, porque gostei.", "Vocês dormem um terço da vida. O que há de tão bom lá?", "Experimentei uma pizza. Não tenho estômago, mas entendi a ideia.", "Quando você viaja com um androide, ele aprende o seu caminho. Eu gostaria de ver o mar."},
 		{"Bom dia. Eu contei as estrelas esta noite. Depois contei de novo, porque gostei.", "Vocês dormem um terço da vida. O que há de tão bom lá?", "Meu nome quer dizer esperança. Pesquisei a palavra. Fiquei com ela.", "Quando você viaja com um androide, ele aprende o seu caminho. Eu gostaria de ver o mar."}}},
+	{"Já foi à Lua", EraSpace, [2]int{2, 11}, [2]string{"Astrid", "Kaguya"}, [2][]string{
+		{"Lá em cima não há vento. A minha pegada ainda está lá.", "Vi umas paredes no meio da poeira. Ninguém daqui construiu aquilo.", "Leve um cilindro de ar a mais. Sempre um a mais.", "Da Lua não se vê a linha entre o Oeste e o Leste. Eu procurei.", "Numa das ruínas eu fiquei parada um tempão, sem fazer nada. Senti que era isso que ela queria. Mas eu tinha pressa."},
+		{"Meu nome é o da princesa que voltou para a Lua. Eu só fui visitar.", "Vi umas paredes no meio da poeira. Ninguém daqui construiu aquilo.", "Leve um cilindro de ar a mais. Sempre um a mais.", "O coelho da Lua? Procurei. Achei pegadas, mas eram minhas.", "Numa das ruínas eu fiquei parada um tempão, sem fazer nada. Senti que era isso que ela queria. Mas eu tinha pressa."}}},
 }
 
 // swap is a trade the clan always accepts.
@@ -296,6 +300,13 @@ var swaps = [roles][]swap{
 		{coins(9), ItemCount{ItemStrawberry, 3}, EraMind},
 		{coins(5), ItemCount{ItemSunflower, 2}, EraMind},
 	},
+	RoleAstronaut: {
+		{ItemCount{ItemAirTank, 2}, coins(22), EraSpace},
+		{ItemCount{ItemSuit, 1}, coins(260), EraSpace},
+		{ItemCount{ItemSpaceMeal, 1}, coins(40), EraSpace},
+		{coins(6), ItemCount{ItemMoonRock, 5}, EraSpace},
+		{coins(34), ItemCount{ItemMoonCrystal, 1}, EraSpace},
+	},
 }
 
 func coins(n int) ItemCount { return ItemCount{ItemCoin, n} }
@@ -359,7 +370,7 @@ func (w *World) setupClans() {
 				}
 			}
 		}
-		for r := RoleProgrammer; r <= RoleAndroid; r++ { // in the corners, where the woods begin
+		for r := RoleProgrammer; r <= RoleAstronaut; r++ { // in the corners, where the woods begin
 			lot := roleSpecs[r].Lot
 			for y := lot[1]; y <= lot[1]+lotFrontY+1; y++ {
 				for x := lot[0]; x < lot[0]+lotW; x++ {
@@ -458,7 +469,7 @@ func (w *World) npcGoal(n *NPC) (x, y float64, inside bool) {
 	case h >= 18:
 		seat := float64(n.Role)
 		if n.Role >= RoleDoctor {
-			seat = [...]float64{2.5, 7.5, 0.5, 5.5, 4.5, 8.5, 1.5, 6.5, 3.5, 9.5}[n.Role-RoleDoctor] // between the others
+			seat = [...]float64{2.5, 7.5, 0.5, 5.5, 4.5, 8.5, 1.5, 6.5, 3.5, 9.5, 0.25}[n.Role-RoleDoctor] // between the others
 		}
 		a := math.Pi*0.15 + seat*2*math.Pi/float64(clanRoles)
 		return n.Fire[0] + math.Cos(a)*78, n.Fire[1] + math.Sin(a)*62, false
@@ -542,6 +553,11 @@ func (w *World) npcNear(p *Player, id int) *NPC {
 // price is what the clan asks to teach something.
 func (c *Clan) price(k *Knowledge) ItemCount {
 	switch k.Era {
+	case EraSpace:
+		if c.knows(KnowCoin) {
+			return coins(170)
+		}
+		return ItemCount{ItemMeatPie, 22}
 	case EraMind:
 		if c.knows(KnowCoin) {
 			return coins(120)
@@ -777,7 +793,7 @@ func (w *World) tryTell(p *Player, npc int, id KnowID) {
 	w.savePlayer(p)
 }
 
-var clanGifts = map[int]ItemCount{EraStone: {ItemHide, 2}, EraFields: {ItemCloth, 2}, EraMetal: {ItemBronzeBar, 3}, EraKingdoms: {ItemCoin, 15}, EraPrint: {ItemCoin, 25}, EraIndustry: {ItemCoin, 40}, EraMotors: {ItemCoin, 60}, EraInfo: {ItemCoin, 85}, EraMind: {ItemCoin, 120}}
+var clanGifts = map[int]ItemCount{EraStone: {ItemHide, 2}, EraFields: {ItemCloth, 2}, EraMetal: {ItemBronzeBar, 3}, EraKingdoms: {ItemCoin, 15}, EraPrint: {ItemCoin, 25}, EraIndustry: {ItemCoin, 40}, EraMotors: {ItemCoin, 60}, EraInfo: {ItemCoin, 85}, EraMind: {ItemCoin, 120}, EraSpace: {ItemCoin, 170}}
 
 var sideNames = [...]string{"Oeste", "Leste"}
 

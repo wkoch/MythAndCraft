@@ -250,6 +250,18 @@ const (
 	ItemMeal       ItemID = 235
 	ItemSmoothie   ItemID = 236
 
+	// The age of space.
+	ItemSpaceship   ItemID = 237
+	ItemSuit        ItemID = 238
+	ItemAirTank     ItemID = 239
+	ItemRover       ItemID = 240
+	ItemPlasma      ItemID = 241
+	ItemSpaceMeal   ItemID = 242
+	ItemHealPod     ItemID = 243
+	ItemModule      ItemID = 244
+	ItemMoonRock    ItemID = 245
+	ItemMoonCrystal ItemID = 246
+
 	// A book teaches one thing: its ID is this plus the KnowID.
 	ItemBooks ItemID = 500
 )
@@ -300,7 +312,7 @@ var consumables = map[ItemID]int16{
 	ItemSoup: 55, ItemJam: 30, ItemCornCake: 65, ItemPumpkinPie: 100, ItemStuffedEggplant: 60, ItemStew: 70,
 	ItemCheese: 40, ItemMeatPie: 110, ItemFeast: 160, ItemElixir: 200,
 	ItemPasta: 130, ItemCake: 110, ItemCanned: 120, ItemIceCream: 170, ItemPizza: 240, ItemPopcorn: 45,
-	ItemMeal: 330, ItemSmoothie: 150,
+	ItemMeal: 330, ItemSmoothie: 150, ItemSpaceMeal: 450,
 }
 
 // ItemCount is some of an item.
@@ -344,12 +356,14 @@ var dropTable = map[tilemap.Tile]ItemID{
 	tilemap.TileGrower: ItemGrower, tilemap.TileGrowerOn: ItemGrower, tilemap.TileKitchen: ItemKitchen, tilemap.TileKitchenOn: ItemKitchen,
 	tilemap.TileGoldOre: ItemGoldOre, tilemap.TileTinOre: ItemTinOre, tilemap.TileAmethyst: ItemAmethyst,
 	tilemap.TileMineDoor: ItemMine, tilemap.TileDiamond: ItemDiamond,
+	tilemap.TileMoonRock: ItemMoonRock, tilemap.TileMoonCrystal: ItemMoonCrystal, tilemap.TilePadShip: ItemPad,
+	tilemap.TileModule: ItemModule, tilemap.TileHealPod: ItemHealPod, tilemap.TileHealPodOn: ItemHealPod,
 }
 
 // yieldOf is how many of them come out.
 func yieldOf(t tilemap.Tile) int {
 	switch {
-	case t == tilemap.TileTree, t == tilemap.TileRock:
+	case t == tilemap.TileTree, t == tilemap.TileRock, t == tilemap.TileMoonRock:
 		return 3
 	case t.IsOre() && t != tilemap.TileDiamond:
 		return 2
@@ -373,6 +387,7 @@ var placeTable = map[ItemID]tilemap.Tile{
 	ItemSolar: tilemap.TileSolar, ItemComputer: tilemap.TileComputer, ItemAntenna: tilemap.TileAntenna, ItemMicrowave: tilemap.TileMicrowave,
 	ItemRobot: tilemap.TileRobotBase, ItemPad: tilemap.TilePad,
 	ItemAndroid: tilemap.TileAndroidBase, ItemHub: tilemap.TileHub, ItemSentinel: tilemap.TileSentinel, ItemGrower: tilemap.TileGrower, ItemKitchen: tilemap.TileKitchen,
+	ItemModule: tilemap.TileModule, ItemHealPod: tilemap.TileHealPod,
 }
 
 // PlaceableItem is an item and the tile it becomes.
@@ -615,6 +630,16 @@ var recipes = []Recipe{
 	mk(194, KnowKitchen, ByHand, ItemKitchen, 1, ItemCount{ItemCore, 1}, ItemCount{ItemMicrowave, 1}, ItemCount{ItemFridge, 1}, ItemCount{ItemSteelBar, 6}),
 	mk(195, KnowKitchen, AtKitchen, ItemMeal, 1, ItemCount{ItemMeat, 2}, ItemCount{ItemPotato, 1}, ItemCount{ItemTomato, 1}, ItemCount{ItemCheese, 1}),
 	mk(196, KnowKitchen, AtKitchen, ItemSmoothie, 2, ItemCount{ItemStrawberry, 2}, ItemCount{ItemMilk, 1}, ItemCount{ItemKale, 1}),
+
+	mk(197, KnowSpaceflight, ByHand, ItemSpaceship, 1, ItemCount{ItemRocket, 2}, ItemCount{ItemCore, 4}, ItemCount{ItemSteelBar, 30}, ItemCount{ItemGlass, 10}, ItemCount{ItemBattery, 20}),
+	mk(198, KnowSuit, ByHand, ItemSuit, 1, ItemCount{ItemCloth, 12}, ItemCount{ItemGlass, 2}, ItemCount{ItemSteelBar, 2}, ItemCount{ItemChip, 4}, ItemCount{ItemBattery, 4}),
+	mk(199, KnowSuit, ByHand, ItemAirTank, 2, ItemCount{ItemSteelBar, 1}, ItemCount{ItemBattery, 1}),
+	mk(200, KnowRover, ByHand, ItemRover, 1, ItemCount{ItemMoonRock, 10}, ItemCount{ItemSteelBar, 12}, ItemCount{ItemBattery, 12}, ItemCount{ItemChip, 4}),
+	mk(201, KnowPlasma, AtFurnace, ItemPlasma, 1, ItemCount{ItemMoonCrystal, 4}, ItemCount{ItemSmartRifle, 1}, ItemCount{ItemCore, 1}, ItemCount{ItemBattery, 6}),
+	mk(202, KnowSpaceFood, AtKitchen, ItemSpaceMeal, 2, ItemCount{ItemMeal, 1}, ItemCount{ItemCanned, 1}, ItemCount{ItemStrawberry, 2}),
+	mk(203, KnowHealPod, ByHand, ItemHealPod, 1, ItemCount{ItemMoonCrystal, 4}, ItemCount{ItemCore, 2}, ItemCount{ItemNanobots, 1}, ItemCount{ItemGlass, 10}, ItemCount{ItemSteelBar, 8}),
+	mk(204, KnowModule, ByHand, ItemModule, 1, ItemCount{ItemMoonRock, 20}, ItemCount{ItemSteelBar, 10}, ItemCount{ItemGlass, 8}, ItemCount{ItemSolar, 1}, ItemCount{ItemBattery, 8}),
+
 	mk(166, KnowMining, ByHand, ItemMine, 1, ItemCount{ItemPlank, 16}, ItemCount{ItemStone, 30}, ItemCount{ItemRope, 4}, ItemCount{ItemCopperBar, 3}, ItemCount{ItemTorch, 2}),
 	mk(167, KnowSteel, AtFurnace, ItemDiamondPickaxe, 1, ItemCount{ItemDiamond, 3}, ItemCount{ItemSteelBar, 4}, ItemCount{ItemPlank, 2}),
 	mk(168, KnowBooks, AtDesk, ItemWestPrimer, 1, ItemCount{ItemSheet, 6}, ItemCount{ItemInk, 1}, ItemCount{ItemHide, 1}),

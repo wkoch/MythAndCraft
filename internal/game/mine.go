@@ -47,10 +47,20 @@ type floor struct {
 }
 
 // under reports whether a height on the map, in pixels, is that of the mines.
-func (w *World) under(y float64) bool { return w.tmap.Under(int(y) / tilemap.TileSize) }
+func (w *World) under(x, y float64) bool {
+	return w.offMap(y) && w.realmAt(int(x)/tilemap.TileSize, int(y)/tilemap.TileSize) == RealmEarth
+}
+
+// offMap reports whether a point is in a mine or in another world.
+func (w *World) offMap(y float64) bool { return w.tmap.Under(int(y) / tilemap.TileSize) }
 
 // dark reports whether it is as dark as night there.
-func (w *World) dark(y float64) bool { return w.isNight() || w.under(y) }
+func (w *World) dark(x, y float64) bool {
+	if w.offMap(y) {
+		return w.under(x, y)
+	}
+	return w.isNight()
+}
 
 // --- What is down there ---
 
@@ -512,6 +522,10 @@ func (w *World) sendFloor(p *Player) {
 		msg.ID, msg.Owner, msg.Level, msg.Levels, msg.Danger, msg.Says = m.ID, m.Owner, level, mineLevels, d, dangerName(d)
 	}
 	w.send(p, msg)
+	if k := w.realmOf(p); k != p.realm {
+		p.realm = k
+		w.sendRealm(p, k, false)
+	}
 }
 
 func (w *World) minesMsg() proto.Mines {

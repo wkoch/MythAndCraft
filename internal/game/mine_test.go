@@ -144,7 +144,7 @@ func TestOpenAndCloseMine(t *testing.T) {
 		a.X, a.Y = tileCenter(f.up[0], f.up[1]+1)
 		w.tryInteract(a, f.up[0], f.up[1])
 	}
-	if w.under(a.Y) {
+	if w.under(a.X, a.Y) {
 		t.Fatal("still below")
 	}
 	if w.canMine(b, m.TX, m.TY) || !w.canMine(a, m.TX, m.TY) {
@@ -230,7 +230,7 @@ func TestMineDangers(t *testing.T) {
 	if len(w.mobs) < n {
 		t.Error("the day drove away what lives below")
 	}
-	if w.chill(a) != 0 || !w.dark(a.Y) {
+	if w.chill(a) != 0 || !w.dark(a.X, a.Y) {
 		t.Error("it should be dark and sheltered below")
 	}
 }
@@ -374,7 +374,7 @@ func TestFaintingInAMine(t *testing.T) {
 	said(a, "mine")
 	a.HP = 0
 	w.wakeFainted()
-	if w.under(a.Y) {
+	if w.under(a.X, a.Y) {
 		t.Fatal("woke up in the mine")
 	}
 	if got := said(a, "mine"); len(got) == 0 || got[len(got)-1]["level"] != 0.0 {

@@ -104,10 +104,10 @@ Não há pontos para distribuir.
 | 7. Motores | petróleo, eletricidade, carros, asfalto, trator, aviões, geladeira, rádio, ferramentas a motor, metralhadora, antibiótico | prédio | jogável |
 | 8. Informação | computadores, internet, celular, energia solar, carro elétrico, robôs simples, foguetes de carga pequena, satélites, arma de choque, micro-ondas, adesivo de remédio | casa moderna | jogável |
 | 9. Inteligência | IA, assistente que responde e traduz, androides, central de automação, sentinela, rifle inteligente, nanorrobôs, drone de passageiros, horta vertical, cozinha robótica | casa inteligente | jogável |
-| 10. Espaço | foguetes tripulados, estação, a Lua e suas ruínas, seres iluminados, outros mundos | base espacial | planejada |
+| 10. Espaço | nave tripulada, traje e ar, a Lua e suas ruínas, jipe lunar, rifle de plasma, comida de astronauta, câmara de cura, módulo lunar, seres iluminados, outros mundos | base espacial | jogável |
 
 Os foguetes chegam em dois passos: na era 8 levam só carga pequena, o bastante
-para pôr satélites em órbita; levar gente fica para a era 10. Os robôs também: na
+para pôr satélites em órbita; levar gente só na era 10. Os robôs também: na
 8 repetem o que alguém programou, na 9 entendem o que precisa ser feito.
 
 Os outros povos aparecem na era 4, quando há armas e barcos para chegar até eles:
@@ -133,10 +133,44 @@ iluminado**:
   descobrir os segredos do universo.
 
 Só elfos e seres iluminados falam com os animais e a natureza. Os kitsune, que
-são o povo da floresta no Leste, devem ter o mesmo dom, para os dois lados
-continuarem iguais: **a confirmar**.
+são o povo da floresta no Leste, têm o mesmo dom, para os dois lados continuarem
+iguais.
 
-Depende dos foguetes tripulados. Até lá, nada disto está no jogo.
+### A viagem
+
+A nave sobe da mesma plataforma dos foguetes, com quarenta de gasolina, e leva quem
+estiver ao lado, de traje. Quem pilota precisa ter estudado voo espacial; quem só
+viaja junto, não. A nave espera no campo de pouso e volta com quem quiser. Sem ela, a
+cápsula de resgate traz qualquer pessoa de graça, então ninguém fica preso na Lua.
+
+O traje tem oito minutos de ar, e cada cilindro dá mais quatro. O ar enche no campo de
+pouso, perto de um módulo lunar ou de alguém iluminado. Quando acaba, a energia cai
+depressa e a pessoa acorda no acampamento, como em qualquer outro lugar.
+
+### As sete ruínas
+
+Cada pessoa resolve as suas, e as respostas mudam de pessoa para pessoa.
+
+| Ruína | O que pede |
+|---|---|
+| Templo da Memória | acender cinco colunas na ordem que o mural conta |
+| Templo da Luz | acender nove lamparinas que mexem umas nas outras |
+| Templo da Palavra | ler quatro tábuas espalhadas e traduzir uma frase |
+| Templo do Peso | uma coisa feita em cada uma das nove idades |
+| Círculo do Silêncio | uma hora do jogo no centro, sem fazer nada |
+| Jardim do Guardião | cuidar de uma máquina ferida, em vez de roubar a joia dela |
+| Grande Templo | abre com as outras seis; lá se aceita, ou não, a luz |
+
+Aceitar a luz não tem volta: a pessoa deixa de caçar, pescar, lutar e derrubar árvores.
+
+### Depois da luz
+
+Atender o pedido de um ser vivo conta como ajuda. A cada três ajudas, a natureza conta
+onde fica o portal de um mundo escondido: o **Abismo**, no fundo do mar; o **Coração da
+Terra**, sob as montanhas do Leste; e o **Jardim das Estrelas**, que se abre na Lua.
+Neles estão os sete segredos do universo, e cada um também é um poder: falar com o céu,
+acalmar as feras, acender fogueiras, fazer crescer, curar todos em volta, levar amigos
+na viagem e proteger quem está perto.
 
 ## Regras para as próximas eras
 

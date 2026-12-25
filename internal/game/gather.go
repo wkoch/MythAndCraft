@@ -38,6 +38,10 @@ func regrowDays(t tilemap.Tile) int {
 		return 6
 	case t.IsOre():
 		return 8
+	case t == tilemap.TileMoonRock:
+		return 4
+	case t == tilemap.TileMoonCrystal:
+		return 6
 	}
 	return 0
 }

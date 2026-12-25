@@ -142,6 +142,15 @@ const (
 	KnowGrower     KnowID = 156
 	KnowKitchen    KnowID = 157
 	KnowSmartHome  KnowID = 158
+
+	KnowSpaceflight KnowID = 159
+	KnowSuit        KnowID = 160
+	KnowRover       KnowID = 161
+	KnowPlasma      KnowID = 162
+	KnowSpaceFood   KnowID = 163
+	KnowHealPod     KnowID = 164
+	KnowModule      KnowID = 165
+	KnowSpaceBase   KnowID = 166
 )
 
 // Eras. Stable on the wire.
@@ -155,9 +164,10 @@ const (
 	EraMotors   = 7
 	EraInfo     = 8
 	EraMind     = 9
+	EraSpace    = 10
 )
 
-var eraNames = [...]string{"", "Idade da Pedra", "Idade dos Campos", "Idade dos Metais", "Idade dos Reinos", "Idade da Impressão", "Idade da Indústria", "Idade dos Motores", "Idade da Informação", "Idade da Inteligência"}
+var eraNames = [...]string{"", "Idade da Pedra", "Idade dos Campos", "Idade dos Metais", "Idade dos Reinos", "Idade da Impressão", "Idade da Indústria", "Idade dos Motores", "Idade da Informação", "Idade da Inteligência", "Idade do Espaço"}
 
 // Things done, for practice. Items use got and made.
 const (
@@ -435,6 +445,23 @@ var knowledge = []Knowledge{
 		[]Practice{{made(ItemPizza), 10, "Fazer pizza"}, {made(ItemPopcorn), 18, "Fazer pipoca"}}},
 	{KnowSmartHome, EraMind, "Casa inteligente", true, "Ela rega a horta, guarda o que ficou no chão, afasta as feras, tem internet própria e cuida de quem está dentro.", []KnowID{KnowModern, KnowAI},
 		[]Practice{{made(ItemCore), 12, "Fazer cérebros artificiais"}, {made(ItemSolar), 8, "Fazer painéis solares"}}},
+
+	{KnowSpaceflight, EraSpace, "Voo espacial", true, "Um foguete com cadeiras, janela e um computador que não se assusta. A Lua fica a uma contagem regressiva daqui.", []KnowID{KnowRocket, KnowAI},
+		[]Practice{{didLaunch, 5, "Lançar foguetes"}, {made(ItemCore), 14, "Fazer cérebros artificiais"}}},
+	{KnowSuit, EraSpace, "Traje espacial", false, "Uma roupa com ar dentro. Na Lua não há nada para respirar: sem ela, ninguém dá dez passos.", []KnowID{KnowSpaceflight, KnowPatch},
+		[]Practice{{made(ItemPatch), 10, "Fazer adesivos de remédio"}, {made(ItemGlass), 300, "Fazer vidro"}}},
+	{KnowRover, EraSpace, "Jipe lunar", false, "Quatro rodas de metal e nenhum teto. O sol de lá nunca se põe, então a bateria nunca acaba.", []KnowID{KnowSuit, KnowElectricCar},
+		[]Practice{{got(ItemMoonRock), 30, "Conseguir rocha lunar"}, {didRide, 6000, "Andar sobre rodas, trilhos ou a cavalo"}}},
+	{KnowPlasma, EraSpace, "Rifle de plasma", true, "Um pedaço de sol preso por um cristal lunar. O tiro atravessa tudo o que estiver na linha.", []KnowID{KnowSmartRifle, KnowSuit},
+		[]Practice{{got(ItemMoonCrystal), 8, "Conseguir cristal lunar"}, {didBeast, 200, "Vencer feras"}}},
+	{KnowSpaceFood, EraSpace, "Comida de astronauta", false, "Um banquete espremido num pacotinho. Não faz migalhas e não sai voando.", []KnowID{KnowSuit, KnowKitchen, KnowCanning},
+		[]Practice{{made(ItemMeal), 8, "Fazer refeições na cozinha robótica"}, {made(ItemCanned), 30, "Fazer comida enlatada"}}},
+	{KnowHealPod, EraSpace, "Câmara de cura", true, "Deite, feche a tampa e respire fundo. A luz do cristal conserta tudo de uma vez, e o corpo não sente fome nem frio até o dia seguinte.", []KnowID{KnowNanobots, KnowSpaceflight},
+		[]Practice{{made(ItemNanobots), 5, "Fazer nanorrobôs"}, {got(ItemMoonCrystal), 5, "Conseguir cristal lunar"}}},
+	{KnowModule, EraSpace, "Módulo lunar", true, "Uma casinha redonda para montar na Lua. Tem ar, luz e uma cama.", []KnowID{KnowSuit, KnowModern},
+		[]Practice{{got(ItemMoonRock), 60, "Conseguir rocha lunar"}, {made(ItemSolar), 9, "Fazer painéis solares"}}},
+	{KnowSpaceBase, EraSpace, "Base espacial", true, "Uma casa sob cúpulas. No terreno dela tudo cresce em qualquer estação, e as naves e os foguetes se abastecem sozinhos.", []KnowID{KnowSmartHome, KnowModule},
+		[]Practice{{made(ItemModule), 2, "Fazer módulos lunares"}, {made(ItemCore), 18, "Fazer cérebros artificiais"}}},
 }
 
 var knowByID = func() map[KnowID]*Knowledge {
@@ -454,7 +481,7 @@ func realOnes(list []KnowID) []KnowID {
 	return slices.DeleteFunc(list, func(k KnowID) bool { return knowByID[k] == nil })
 }
 
-func (p *Player) knows(k KnowID) bool { return slices.Contains(p.Life.Known, k) }
+func (p *Player) knows(k KnowID) bool { return p.shines() || slices.Contains(p.Life.Known, k) }
 
 // missing returns what someone still has to learn before k.
 func missing(k *Knowledge, knows func(KnowID) bool) []KnowID {
@@ -587,6 +614,9 @@ func (w *World) tryTeach(p, q *Player, id KnowID) {
 	w.drain(p, EnergyTeach)
 	w.learn(q, id, proto.LearnedFromSomeone, who(p))
 	w.sendSysMsg(p, fmt.Sprintf("Você ensinou %s para %s.", k.Name, who(q)))
+	if p.shines() {
+		w.helped(p, "p"+who(q))
+	}
 	w.sendMeet(p, q)
 }
 

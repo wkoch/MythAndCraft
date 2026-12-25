@@ -179,6 +179,46 @@ const (
 	TileKitchen     Tile = 225 // every kitchen in one
 	TileKitchenOn   Tile = 226
 
+	// The age of space. Those of the ruins and of the hidden realms are only
+	// where the world put them (game/moon.go, game/light.go).
+	TileMoonDust    Tile = 227
+	TileMoonDark    Tile = 228 // old lava, just another ground
+	TileMoonRock    Tile = 229
+	TileMoonCrystal Tile = 230
+	TileMoonCliff   Tile = 231
+	TileVoid        Tile = 232 // nothing but stars
+	TileRuinFloor   Tile = 233
+	TileRuinWall    Tile = 234
+	TileRuinPillar  Tile = 235 // five of them, each with its own sign
+	RuinPillars          = 5
+	TileRuinMural   Tile = 240
+	TileRuinLights  Tile = 241
+	TileRuinTablet  Tile = 242
+	TileRuinAltar   Tile = 243
+	TileRuinSeat    Tile = 244
+	TileGuardian    Tile = 245
+	TileRuinDoor    Tile = 246
+	TileRuinHeart   Tile = 247
+	TileCapsule     Tile = 248 // takes anyone back to Earth
+	TileShip        Tile = 249 // a spaceship that landed
+	TilePadShip     Tile = 250 // a launch pad with a spaceship on it
+	TileModule      Tile = 251 // shelter with air
+	TileHealPod     Tile = 252
+	TileHealPodOn   Tile = 253
+	TilePortal      Tile = 254
+	TileSecret      Tile = 255
+	TileSpirit      Tile = 256
+	TileAbyssFloor  Tile = 257
+	TileAbyssWall   Tile = 258
+	TileAbyssPlant  Tile = 259
+	TileHeartFloor  Tile = 260
+	TileHeartWall   Tile = 261
+	TileMagma       Tile = 262
+	TileGardenFloor Tile = 263
+	TileStarTree    Tile = 264
+	TileStarFlower  Tile = 265
+	TileRuinStone   Tile = 266
+
 	// Every crop but wheat (game/plants.go) takes 8 IDs from here on: four
 	// stages dry, then the first three watered. 90 and 91 are taken by the
 	// client's animal ghosts.
@@ -321,6 +361,47 @@ var table = map[Tile]props{
 	TileGrowerOn:    {Solid: true, HP: 90},
 	TileKitchen:     {Solid: true, HP: 60},
 	TileKitchenOn:   {Solid: true, HP: 60},
+
+	TileMoonDust:       {},
+	TileMoonDark:       {},
+	TileMoonRock:       {Solid: true, HP: 130},
+	TileMoonCrystal:    {Solid: true, HP: 260},
+	TileMoonCliff:      {Solid: true},
+	TileVoid:           {Solid: true},
+	TileRuinFloor:      {},
+	TileRuinWall:       {Solid: true},
+	TileRuinPillar:     {Solid: true},
+	TileRuinPillar + 1: {Solid: true},
+	TileRuinPillar + 2: {Solid: true},
+	TileRuinPillar + 3: {Solid: true},
+	TileRuinPillar + 4: {Solid: true},
+	TileRuinMural:      {Solid: true},
+	TileRuinLights:     {Solid: true},
+	TileRuinTablet:     {Solid: true},
+	TileRuinAltar:      {Solid: true},
+	TileRuinSeat:       {},
+	TileGuardian:       {Solid: true},
+	TileRuinDoor:       {Solid: true},
+	TileRuinHeart:      {Solid: true},
+	TileCapsule:        {Solid: true},
+	TileShip:           {Solid: true},
+	TilePadShip:        {Solid: true, HP: 240},
+	TileModule:         {Solid: true, HP: 120},
+	TileHealPod:        {Solid: true, HP: 90},
+	TileHealPodOn:      {Solid: true, HP: 90},
+	TilePortal:         {Solid: true},
+	TileSecret:         {Solid: true},
+	TileSpirit:         {Solid: true},
+	TileAbyssFloor:     {},
+	TileAbyssWall:      {Solid: true},
+	TileAbyssPlant:     {Solid: true},
+	TileHeartFloor:     {},
+	TileHeartWall:      {Solid: true},
+	TileMagma:          {Solid: true},
+	TileGardenFloor:    {},
+	TileStarTree:       {Solid: true},
+	TileStarFlower:     {},
+	TileRuinStone:      {Solid: true},
 
 	TileCave:       {},
 	TileCaveWall:   {Solid: true},

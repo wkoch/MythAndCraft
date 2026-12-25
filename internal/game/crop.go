@@ -67,10 +67,10 @@ func (w *World) tickCrops(dt time.Duration) {
 	}
 	season := w.SeasonNow()
 	for key, c := range w.crops {
-		if !c.Wet || c.ripe() || !c.kind().growsIn(season) {
+		if !c.Wet || c.ripe() || !w.inSeason(c.kind(), key.TX, key.TY) {
 			continue
 		}
-		if c.Kind == CropWheat && season == Winter {
+		if c.Kind == CropWheat && season == Winter && !w.onBase(key.TX, key.TY) {
 			c.Grown += dt / 2
 		} else {
 			c.Grown += dt

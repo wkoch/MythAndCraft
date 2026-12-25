@@ -129,6 +129,9 @@ func (w *World) pickFish(tx, ty int) fishSpec {
 
 // tryFish casts the line at a water tile.
 func (w *World) tryFish(p *Player, tx, ty int) {
+	if w.gentle(p, "Um peixe olha para você e sorri. Você não consegue.") {
+		return
+	}
 	if p.Inventory[ItemRod] <= 0 {
 		w.sendSysMsg(p, "Para pescar você precisa de uma vara.")
 		return

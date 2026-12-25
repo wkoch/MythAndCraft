@@ -45,6 +45,7 @@ var homeSpecs = [...]homeSpec{
 	{"prédio", 11, 10, 30, KnowTower, []ItemCount{{ItemBlock, 120}, {ItemBrick, 80}, {ItemSteelBar, 40}, {ItemGlass, 60}, {ItemCopperBar, 20}, {ItemMotor, 1}}},
 	{"casa moderna", 11, 10, 30, KnowModern, []ItemCount{{ItemBlock, 80}, {ItemGlass, 80}, {ItemSteelBar, 40}, {ItemChip, 12}, {ItemSolar, 4}, {ItemBattery, 12}}},
 	{"casa inteligente", 11, 10, 30, KnowSmartHome, []ItemCount{{ItemBlock, 60}, {ItemGlass, 60}, {ItemSteelBar, 40}, {ItemCore, 6}, {ItemSolar, 4}, {ItemBattery, 20}}},
+	{"base espacial", 11, 10, 30, KnowSpaceBase, []ItemCount{{ItemMoonRock, 60}, {ItemMoonCrystal, 8}, {ItemGlass, 60}, {ItemSteelBar, 40}, {ItemCore, 8}, {ItemSolar, 6}}},
 }
 
 func (h *Home) spec() *homeSpec { return &homeSpecs[h.Level] }
@@ -192,7 +193,7 @@ func placed(t tilemap.Tile) bool {
 			return true
 		}
 	}
-	return t == tilemap.TileGeneratorOn || t == tilemap.TilePadRocket || t == tilemap.TileFactoryOn || t == tilemap.TileRailBridge || t == tilemap.TileDoorOpen || t == tilemap.TileCampfireOut || t == tilemap.TileBundle
+	return t == tilemap.TileGeneratorOn || t == tilemap.TilePadRocket || t == tilemap.TilePadShip || t == tilemap.TileFactoryOn || t == tilemap.TileRailBridge || t == tilemap.TileDoorOpen || t == tilemap.TileCampfireOut || t == tilemap.TileBundle
 }
 
 // tryPitch puts up a tent with its door at a tile.

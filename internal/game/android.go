@@ -129,6 +129,9 @@ func (r *Robot) drop() { r.has, r.prey, r.loot = false, 0, 0 }
 // tickAndroid moves one android and does what it decided to do.
 func (w *World) tickAndroid(at [2]int, r *Robot, c *Container, dt float64, now time.Time) {
 	owner := w.byName(r.Owner)
+	if owner != nil && owner.shines() {
+		r.Gentle = true
+	}
 	if owner != nil && owner.Away {
 		owner = nil
 	}
@@ -277,6 +280,9 @@ func (w *World) handOver(p *Player, item ItemID, n int, practice bool) {
 // threat finds a beast to keep away: close to whoever the android is with, or
 // around its base close to anyone or to the base itself.
 func (w *World) threat(at [2]int, r *Robot, owner *Player) *Mob {
+	if r.Gentle {
+		return nil
+	}
 	if m := w.mobs[r.prey]; m != nil && mobTypes[m.Type].Mood == Hunter {
 		return m // one at a time
 	}
@@ -442,7 +448,7 @@ func (w *World) androidChore(at [2]int, r *Robot, c *Container, now time.Time) b
 			try(rank, g.X, g.Y, func() { r.drop(); r.loot = g.ID })
 		}
 	}
-	if len(wants) > 0 {
+	if len(wants) > 0 && !r.Gentle {
 		for _, m := range w.mobs {
 			if !huntable(m.Type) || !near(m.X, m.Y, bx, by, far) || w.zoneAt(int(m.X)/tilemap.TileSize, int(m.Y)/tilemap.TileSize) != nil {
 				continue
@@ -463,7 +469,7 @@ const looseAfter = 4 * time.Second
 // tidied up for someone: anything on their land, and in the wild what nobody
 // had in their hands before.
 func (w *World) isLoose(g *GroundItem, owner string, now time.Time) bool {
-	if now.Sub(g.SpawnedAt) < looseAfter || w.under(g.Y) {
+	if now.Sub(g.SpawnedAt) < looseAfter || w.offMap(g.Y) {
 		return false
 	}
 	switch z := w.zoneAt(int(g.X)/tilemap.TileSize, int(g.Y)/tilemap.TileSize); {

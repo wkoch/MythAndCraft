@@ -13,7 +13,8 @@ type Projectile struct {
 	VX, VY      float64
 	Damage      int16
 	ExpiresAt   time.Time
-	Target      uint32 // the creature a ShotSeek goes after
+	Target      uint32          // the creature a ShotSeek goes after
+	through     map[uint32]bool // whom a ShotPlasma already hit
 }
 
 // ProjectileHitbox is the half-side of the projectile AABB used for

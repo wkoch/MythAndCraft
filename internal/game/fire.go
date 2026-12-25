@@ -87,7 +87,7 @@ func (w *World) tickFires() {
 		}
 	}
 	for _, p := range w.players {
-		if !w.dark(p.Y) || p.Away || p.Sleep != Awake || w.indoors(p.X, p.Y) || p.Inventory[ItemTorch] == 0 {
+		if !w.dark(p.X, p.Y) || p.Away || p.Sleep != Awake || w.indoors(p.X, p.Y) || p.Inventory[ItemTorch] == 0 {
 			continue
 		}
 		if p.TorchTicks -= 20; p.TorchTicks <= 0 {
@@ -106,12 +106,14 @@ func (w *World) tickFires() {
 
 // torch reports whether a player is holding a burning torch.
 func (w *World) torch(p *Player) bool {
-	return w.dark(p.Y) && p.Inventory[ItemTorch] > 0 && p.Sleep == Awake && p.Fishing == nil
+	return w.dark(p.X, p.Y) && p.Inventory[ItemTorch] > 0 && p.Sleep == Awake && p.Fishing == nil
 }
 
 // lit reports whether a point is where beasts don't go: by a fire or under a
-// gas or electric lamp.
-func (w *World) lit(x, y float64) bool { return w.byFire(x, y) || w.byGasLamp(x, y) || w.byBulb(x, y) }
+// gas or electric lamp, by a lunar module or someone whose light keeps guard.
+func (w *World) lit(x, y float64) bool {
+	return w.byFire(x, y) || w.byGasLamp(x, y) || w.byBulb(x, y) || w.byModule(x, y) || w.guarding(x, y)
+}
 
 // byFire reports whether a point is in the light of a fire.
 func (w *World) byFire(x, y float64) bool {
@@ -169,7 +171,7 @@ const (
 
 // chill is the energy per second the cold takes from a player right now.
 func (w *World) chill(p *Player) float64 {
-	if p.Sleep == SleepBed || w.indoors(p.X, p.Y) || w.under(p.Y) || w.byFire(p.X, p.Y) {
+	if p.Sleep == SleepBed || w.indoors(p.X, p.Y) || w.offMap(p.Y) || w.byFire(p.X, p.Y) {
 		return 0
 	}
 	tx, ty := p.tile()
@@ -202,10 +204,10 @@ func (w *World) chill(p *Player) float64 {
 // tickNeeds takes the energy that hunger and cold cost.
 func (w *World) tickNeeds(dt float64) {
 	for _, p := range w.players {
-		if !p.Life.Began || p.Away {
+		if !p.Life.Began || p.Away || p.shines() {
 			continue
 		}
-		if w.brave(p) {
+		if w.brave(p) || p.Life.Pod == w.Day() {
 			p.Chill = 0
 			continue
 		}

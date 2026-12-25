@@ -36,6 +36,7 @@ const (
 	MobFowl       MobType = 20 // becomes a chicken
 	MobDragon     MobType = 21 // West; see folk.go
 	MobRyu        MobType = 22 // East
+	MobWatcher    MobType = 23 // guards the ruins of the Moon
 )
 
 // Mood is how a creature takes people.
@@ -87,8 +88,10 @@ var mobTypes = map[MobType]MobTypeSpec{
 		ShootRange: 320, IdealRange: 200, ProjectileSpeed: 260},
 	MobGhost: {Type: MobGhost, MaxHP: 40, Speed: 80, Damage: 8, AttackCD: 1400 * ms, MeleeRange: 28, AggroRange: 300, Size: 24, Night: true,
 		ShootRange: 300, IdealRange: 180, ProjectileSpeed: 220},
-	MobBat:    {Type: MobBat, MaxHP: 14, Speed: 150, Damage: 5, AttackCD: 1000 * ms, MeleeRange: 26, AggroRange: 190, Size: 16},
-	MobGolem:  {Type: MobGolem, MaxHP: 190, Speed: 62, Damage: 24, AttackCD: 1700 * ms, MeleeRange: 42, AggroRange: 200, Size: 38, Bold: true},
+	MobBat:   {Type: MobBat, MaxHP: 14, Speed: 150, Damage: 5, AttackCD: 1000 * ms, MeleeRange: 26, AggroRange: 190, Size: 16},
+	MobGolem: {Type: MobGolem, MaxHP: 190, Speed: 62, Damage: 24, AttackCD: 1700 * ms, MeleeRange: 42, AggroRange: 200, Size: 38, Bold: true},
+	MobWatcher: {Type: MobWatcher, MaxHP: 240, Speed: 78, Damage: 21, AttackCD: 1500 * ms, MeleeRange: 34, AggroRange: 330, Size: 30,
+		ShootRange: 330, IdealRange: 210, ProjectileSpeed: 300},
 	MobDragon: dragon(MobDragon),
 	MobRyu:    dragon(MobRyu),
 }
@@ -131,6 +134,8 @@ type Mob struct {
 	SpookX, SpookY float64
 
 	Stunned time.Time // until then, it can't move
+
+	Helped bool // by someone enlightened (light.go)
 }
 
 const (
@@ -167,6 +172,7 @@ var mobLoot = map[MobType][]ItemCount{
 	MobGhost:      {{ItemCloth, 1}},
 	MobBat:        {{ItemHide, 1}},
 	MobGolem:      {{ItemStone, 6}, {ItemIronOre, 3}, {ItemAmethyst, 1}},
+	MobWatcher:    {{ItemMoonCrystal, 1}, {ItemChip, 2}, {ItemSteelBar, 1}},
 	MobDragon:     {{ItemScale, 4}, {ItemGoldOre, 8}, {ItemAmethyst, 3}},
 	MobRyu:        {{ItemScale, 4}, {ItemGoldOre, 8}, {ItemAmethyst, 3}},
 }
@@ -251,8 +257,8 @@ func (w *World) trySpawnMobs() {
 	const chunkPx = tilemap.ChunkSize * tilemap.TileSize
 	active := map[tilemap.ChunkKey]bool{}
 	for _, p := range w.players {
-		if w.under(p.Y) {
-			continue // see tickMines
+		if w.offMap(p.Y) {
+			continue // see tickMines and tickWatchers
 		}
 		pcx, pcy := int(p.X)/chunkPx, int(p.Y)/chunkPx
 		for cy := pcy - VisRadius; cy <= pcy+VisRadius; cy++ {
@@ -273,7 +279,7 @@ func (w *World) trySpawnMobs() {
 			gone = gone && !near(p.X, p.Y, m.X, m.Y, mobForgetRange)
 			seen = seen || near(p.X, p.Y, m.X, m.Y, 700)
 		}
-		if gone || !night && mobTypes[m.Type].Night && !seen && !w.under(m.Y) {
+		if gone || !night && mobTypes[m.Type].Night && !seen && !w.offMap(m.Y) {
 			delete(w.mobs, id)
 			continue
 		}
@@ -309,7 +315,7 @@ func (w *World) trySpawnMobs() {
 // to run from, depending on its mood.
 func (w *World) targetOf(m *Mob, spec *MobTypeSpec, now time.Time) *Player {
 	reach := spec.AggroRange
-	night := w.dark(m.Y)
+	night := w.dark(m.X, m.Y)
 	switch {
 	case now.Before(m.Angry), now.Before(m.Scared):
 		reach = 480
@@ -322,7 +328,7 @@ func (w *World) targetOf(m *Mob, spec *MobTypeSpec, now time.Time) *Player {
 	}
 	var found *Player
 	for _, p := range w.players {
-		if p.HP <= 0 || p.Away || p.Sleep == SleepBed || p.aboard() {
+		if p.HP <= 0 || p.Away || p.Sleep == SleepBed || p.aboard() || p.shines() {
 			continue
 		}
 		r := reach
@@ -354,7 +360,7 @@ func (w *World) tickMobs(dt float64, now time.Time) {
 	night := w.isNight()
 	for _, m := range w.mobs {
 		spec := mobTypes[m.Type]
-		if (night || w.under(m.Y)) && spec.Mood == Hunter {
+		if (night || w.under(m.X, m.Y)) && spec.Mood == Hunter {
 			spec.Damage += spec.Damage / 5
 		}
 		if now.Before(m.Stunned) {
@@ -446,6 +452,9 @@ func (w *World) woundMob(m *Mob, damage int16) bool {
 
 // hurtMob applies a player's blow or arrow.
 func (w *World) hurtMob(p *Player, m *Mob, damage int16, now time.Time) {
+	if p.shines() {
+		return
+	}
 	if mobTypes[m.Type].Mood == Prey {
 		m.Scared = now.Add(5 * time.Second)
 	} else {

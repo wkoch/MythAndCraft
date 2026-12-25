@@ -54,6 +54,9 @@ func (w *World) lightKeg(p *Player, tx, ty int) {
 		w.sendSysMsg(p, "Este terreno é de outra pessoa.")
 		return
 	}
+	if w.gentle(p, "Isso machucaria alguém. Você não faz mais essas coisas.") {
+		return
+	}
 	at := [2]int{tx, ty}
 	if _, lit := w.fuses[at]; lit {
 		return
@@ -131,7 +134,7 @@ const noiseReach = 520.0
 
 // noise is what powder makes: prey runs, and at night the beasts come to see.
 func (w *World) noise(x, y float64, now time.Time) {
-	night := w.dark(y)
+	night := w.dark(x, y)
 	for _, m := range w.mobs {
 		if !near(m.X, m.Y, x, y, noiseReach) {
 			continue
@@ -228,6 +231,21 @@ func (w *World) tryUseTool(p *Player, item ItemID, now time.Time) bool {
 	case ItemPhone:
 		w.usePhone(p)
 		return true
+	case ItemAirTank:
+		if !w.useTank(p) {
+			return true
+		}
+		p.take(item, 1)
+	case ItemSuit:
+		says := "O traje se veste sozinho quando você pisa na Lua. Leve também uns cilindros de ar."
+		if w.realmOf(p) == RealmMoon {
+			says = "O traje está bem fechado."
+			if hint := w.moonHint(p); hint != "" {
+				says += " O visor marca um ponto: " + hint
+			}
+		}
+		w.sendSysMsg(p, says)
+		return true
 	case ItemVaccine:
 		if !w.vaccinate(p) {
 			return true
@@ -238,6 +256,9 @@ func (w *World) tryUseTool(p *Player, item ItemID, now time.Time) bool {
 			return true
 		}
 		if isGun(item) {
+			if w.gentle(p, "Você não precisa mais de armas.") {
+				return true
+			}
 			p.Arm = item
 			return true
 		}
@@ -273,7 +294,18 @@ func (w *World) startMap(p *Player) {
 
 // spy looks far away: the map clears, and what is worth finding is found.
 func (w *World) spy(p *Player) {
-	if w.under(p.Y) {
+	if k := w.realmOf(p); k != RealmEarth {
+		says := "Tudo aqui brilha um pouco. Não é preciso luneta."
+		if k == RealmMoon {
+			says = "A Terra inteira cabe atrás do seu polegar."
+			if hint := w.moonHint(p); hint != "" {
+				says += " " + hint
+			}
+		}
+		w.sendSysMsg(p, says)
+		return
+	}
+	if w.offMap(p.Y) {
 		w.sendSysMsg(p, "Daqui só se vê pedra.")
 		return
 	}

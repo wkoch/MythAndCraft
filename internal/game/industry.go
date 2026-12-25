@@ -234,7 +234,7 @@ func (w *World) tryFertilize(p *Player, tx, ty int) {
 	case c == nil:
 	case c.ripe():
 		w.sendSysMsg(p, "Esta já pode ser colhida.")
-	case !c.kind().growsIn(w.SeasonNow()):
+	case !w.inSeason(c.kind(), tx, ty):
 		w.sendSysMsg(p, c.kind().Name+" só cresce "+c.kind().seasonsText()+".")
 	case !c.Wet:
 		w.sendSysMsg(p, "Regue antes: na terra seca o adubo se perde.")

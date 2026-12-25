@@ -143,6 +143,15 @@
         seek: () => { tone(980, 0.16, 'sine', 0.09, 1900); noise(0.04, 0.05); },
         hum: () => { tone(98, 0.9, 'triangle', 0.12, 220); tone(196, 0.9, 'sine', 0.06, 440); },
         tidy: () => { tone(988, 0.07, 'sine', 0.04); setTimeout(() => tone(1319, 0.09, 'sine', 0.04), 70); },
+        chime: (n) => (n < 0 ? [330, 311, 294] : [[0, 523, 587, 659, 784, 880, 1047, 1175, 1319, 1568][Math.min(9, n)] || 1568]).forEach((f, i) => setTimeout(() => { tone(f, 1.4, 'sine', 0.09); tone(f * 2.01, 0.9, 'sine', 0.03); }, i * 150)),
+        solved: () => [392, 494, 587, 784, 988, 1175].forEach((f, i) => setTimeout(() => { tone(f, 1.6, 'sine', 0.08); tone(f * 1.5, 1, 'triangle', 0.02); }, i * 140)),
+        dawn: () => { [131, 196, 262, 330, 392, 523, 659, 784, 1047].forEach((f, i) => setTimeout(() => { tone(f, 3.4 - i * 0.2, 'sine', 0.08); tone(f * 2, 1.6, 'triangle', 0.02); }, i * 330)); noise(3, 0.03); },
+        form: () => [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => tone(f, 0.35, 'sine', 0.06), i * 60)),
+        blink: () => { tone(330, 0.5, 'sine', 0.09, 1760); setTimeout(() => tone(1568, 0.5, 'sine', 0.05), 260); },
+        power: () => { tone(196, 1.4, 'sine', 0.1, 392); [587, 784, 1175].forEach((f, i) => setTimeout(() => tone(f, 0.9, 'sine', 0.05), 120 + i * 130)); },
+        voyage: () => { noise(3.6, 0.16); tone(60, 3.4, 'triangle', 0.18, 150); [392, 523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 1.8, 'sine', 0.05), 900 + i * 420)); },
+        plasma: () => { tone(1400, 0.22, 'sawtooth', 0.05, 160); tone(700, 0.3, 'sine', 0.1, 90); noise(0.08, 0.06); },
+        soul: () => [659, 880, 784].forEach((f, i) => setTimeout(() => tone(f, 0.4, 'sine', 0.05), i * 110)),
         howl: () => { tone(294, 1.5, 'sine', 0.035, 440); setTimeout(() => tone(440, 1.4, 'sine', 0.03, 247), 900); },
     };
 
@@ -168,8 +177,10 @@
     // A few plucked notes now and then, on a scale for each side of the world;
     // at night a slow drum, and something howling far away.
     const SCALES = [[196, 220, 262, 294, 330, 392, 440, 523], [220, 233, 294, 330, 349, 440, 466, 587]];
+    // The other worlds have their own, slower: the Moon, the sea, the fire, the stars.
+    const FAR_SCALES = [null, [131, 196, 247, 294, 370, 392, 494, 587], [147, 165, 220, 247, 294, 330, 440, 494], [98, 110, 131, 147, 165, 196, 220, 262], [330, 370, 415, 494, 554, 659, 740, 831]];
     let nextPhrase = 0;
-    function ambience(now, night, side) {
+    function ambience(now, night, side, world) {
         if (!audioCtx || now < nextPhrase) return;
         const first = !nextPhrase;
         nextPhrase = now + 11000 + Math.random() * 13000;
@@ -179,12 +190,12 @@
             if (Math.random() < 0.35) setTimeout(() => sfx('howl'), 2600);
             return;
         }
-        const scale = SCALES[side];
+        const scale = FAR_SCALES[world] || SCALES[side], slow = world ? 2 : 1;
         let i = Math.random() * scale.length | 0, at = 0;
         for (let n = 3 + (Math.random() * 3 | 0); n > 0; n--) {
             const f = scale[i];
-            setTimeout(() => { tone(f, 1.1, 'triangle', 0.028); tone(f * 2, 0.4, 'sine', 0.01); }, at);
-            at += [260, 390, 520, 780][Math.random() * 4 | 0];
+            setTimeout(() => { tone(f, 1.1 * slow, world ? 'sine' : 'triangle', world ? 0.045 : 0.028); tone(f * 2, 0.4 * slow, 'sine', 0.01); }, at);
+            at += [260, 390, 520, 780][Math.random() * 4 | 0] * slow;
             i = Math.max(0, Math.min(scale.length - 1, i + [-2, -1, 1, 1, 2][Math.random() * 5 | 0]));
         }
     }
@@ -212,9 +223,9 @@
         nextNote = now + (long ? 560 : 280); noteNo++;
     }
 
-    function sfx(name) {
+    function sfx(name, n) {
         const f = SFX[name];
-        if (f) { try { f(); } catch (e) { /* audio is best-effort */ } }
+        if (f) { try { f(n); } catch (e) { /* audio is best-effort */ } }
     }
 
     let mineSfxTick = 0; // throttle the mining tick sound
@@ -287,7 +298,7 @@
         else if (key === 'enter') openChat();
         else if (key === 'j') toggleSound();
         else if (/^[0-9]$/.test(key)) { usingMouse = false; pickSlot(Math.floor(activeSlot / 10) * 10 + (parseInt(key, 10) + 9) % 10); }
-        else if (key === 'h' || key === 'z' || key === 'm' || key === 'b' || key === 'f') quickAction(key);
+        else if (key === 'h' || key === 'z' || key === 'm' || key === 'b' || key === 'f' || key === 'g') quickAction(key);
         else if (key === 'e' || key === ' ') {
             if (fishing) { if (!e.repeat) reel(true); }
             else if (!e.repeat) pressKey(key === ' ');
@@ -305,7 +316,7 @@
         audioMuted = !audioMuted;
         log('sys', audioMuted ? 'Som desligado' : 'Som ligado');
     }
-    // quickAction does what the B, F, H, M and Z keys and their buttons do.
+    // quickAction does what the B, F, G, H, M and Z keys and their buttons do.
     function quickAction(key) {
         if (key === 'z') ask('sleep');
         else if (key === 'm') ask('mount');
@@ -315,6 +326,7 @@
             else if (wings && !myVehicle) ask('mount', { n: 1 });
             else if (!wings) log('sys', 'Você não tem um balão, um avião nem um drone.');
         } else if (key === 'f') { const g = gadget(); if (g) tryUse(g); }
+        else if (key === 'g') { if (shine) { UI.closeMenu(); popSpot = null; UI.showLight(shine); } }
         else {
             const best = bestFood();
             if (best) tryUse(best); else log('sys', 'Você não tem nada para comer.');
@@ -422,6 +434,7 @@
     const robots = new Map();
     let nano = 0, auto = false; // hours left of the nanobots; is the drone flying by itself?
     let charge = 0, patched = false; // battery of the electric car, as in proto.Tick; a patch at work
+    let airLeft = 0;            // in the suit, in percent plus 1; 0 where it doesn't matter
     let arm = 0;                // the gun picked from the bag
     let gps = { at: 0, people: [] };
     let bundleAt = null;        // [x, y] of what was left behind when passing out
@@ -441,7 +454,9 @@
     const ELECTRIC = 17, ELECTRIC_ITEM = 220, SHOCK_GUN = 221, BATTERY = 211, PHONE = 215, PATCH = 225;
     const ANDROID_BASE = 218, HUB = 219, HUB_ON = 220, SENTINEL = 221, SENTINEL_ON = 222, GROWER = 223, GROWER_ON = 224, KITCHEN = 225, KITCHEN_ON = 226;
     const DRONE = 18, DRONE_ITEM = 232, SMART_RIFLE = 230, NANOBOTS = 231;
-    const MODERN = [SOLAR, COMPUTER, COMPUTER_ON, ANTENNA, ANTENNA_ON, MICROWAVE, MICROWAVE_ON, ROBOT_BASE, PAD, PAD_READY, ANDROID_BASE, HUB, HUB_ON, SENTINEL, SENTINEL_ON, GROWER, GROWER_ON, KITCHEN, KITCHEN_ON];
+    const PAD_SHIP = 250, MODULE = 251, HEAL_POD = 252, HEAL_POD_ON = 253, ROVER = 19, ROVER_ITEM = 240, PLASMA_RIFLE = 241;
+    const MOON_ROCK = 229, MOON_CRYSTAL = 230, PILLAR = 235, RUIN_LIGHTS = 241, RUIN_DOOR = 246, GUARDIAN = 245, PORTAL = 254, SECRET = 255, SPIRIT = 256, STAR_TREE = 264; // see tilemap/tile.go
+    const MODERN = [SOLAR, COMPUTER, COMPUTER_ON, ANTENNA, ANTENNA_ON, MICROWAVE, MICROWAVE_ON, ROBOT_BASE, PAD, PAD_READY, ANDROID_BASE, HUB, HUB_ON, SENTINEL, SENTINEL_ON, GROWER, GROWER_ON, KITCHEN, KITCHEN_ON, PAD_SHIP, MODULE, HEAL_POD, HEAL_POD_ON];
     const inAir = (vehicle) => vehicle === BALLOON || vehicle === PLANE || vehicle === DRONE;
     const isRoad = (t) => isRail(t) || t === ASPHALT; // what one walks on, and nobody takes apart by accident
     const isCar = (vehicle) => vehicle === CAR || vehicle === ELECTRIC;
@@ -451,7 +466,7 @@
     const KNOW_FARMING = 20, KNOW_TAMING = 24, KNOW_RIDING = 46;
     const GATHER = new Map([[70, 'as pedras'], [71, 'os galhos'], [72, 'as fibras do capim'], [73, 'as frutinhas'], [75, 'o sílex'], [76, 'o barro'], [77, 'as ervas'], [78, 'os cogumelos'], [79, 'os grãos'], [OIL_SEEP, 'o petróleo']]);
     const isWater = (t) => t === 5 || t === 89;
-    const sideOf = (x) => (x < worldW / 2 ? 0 : 1);
+    const sideOf = (x) => (x >= worldW && me ? me.side : x < worldW / 2 ? 0 : 1); // other worlds are to the right: what is built there is ours
 
     // --- Tilemap (client copy) ---
     const chunks = new Map();
@@ -463,9 +478,33 @@
     let mine = { level: 0 }, mines = [], underRow = 1e9;
     const isUnder = (y) => y >= underRow * chunkSize * tileSize;
     const mineOf = (x, y) => mines.find((m) => { const tx = x / tileSize, ty = y / tileSize; return tx >= m.x && tx < m.x + m.w && ty >= m.y && ty < m.y + m.h; });
+    // --- Other worlds ---
+    // They are to the right of the mines: see game/moon.go. realm is the one we
+    // are in, 0 for the Earth; realms are those we know about.
+    let realm = 0, voyage = null; // voyage: {from, to, at}, on the way
+    const realms = new Map();     // kind -> {kind, name, x, y, w, h, cells, marks}
+    const VOYAGE_MS = 5200;
+    let shine = null;             // the last 'light' message, for who is enlightened
+    let ruinBits = { lamps: 0, step: [] }; // what we did in the ruins, to draw them
+    function realmAt(x, y) {
+        if (x < worldW || !isUnder(y)) return 0;
+        const tx = x / tileSize, ty = y / tileSize;
+        for (const r of realms.values()) if (r.w && tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h) return r.kind;
+        return realm;
+    }
+    const markOf = (world, kind) => ((realms.get(world) || {}).marks || []).find((m) => m.kind === kind);
+    const solvedRuin = (n) => !!(markOf(1, n) || {}).done;
+    // What a portal leads to: a world, or null while it sleeps.
+    function portalTo(tx, ty) {
+        if (realm > 1) return realm === 4 ? 1 : 0;
+        const p = shine && (shine.portals || []).find((q) => q.tx === tx && q.ty === ty);
+        return p ? p.realm : null;
+    }
     const levelAt = (m, y) => Math.floor((y / tileSize - m.y) / (2 * chunkSize)) + 1;
     // floorBox is the part of the world the camera may show, in pixels.
     function floorBox(x, y) {
+        const r = realms.get(realmAt(x, y));
+        if (r && r.w) return [r.x * tileSize, r.y * tileSize, r.w * tileSize, r.h * tileSize];
         const m = isUnder(y) && mineOf(x, y);
         if (!m) return [0, 0, worldW, worldH];
         return [m.x * tileSize, (m.y + (levelAt(m, y) - 1) * 2 * chunkSize) * tileSize, m.w * tileSize, chunkSize * tileSize];
@@ -483,6 +522,9 @@
     }
     // wayTo is the next place to walk to on the way to another.
     function wayTo(g) {
+        const from = realmAt(me.x, me.y), to = realmAt(g[0], g[1]);
+        if (from !== to) { const out = from > 1 && markOf(from, 22); return out ? [(out.tx + 0.5) * tileSize, (out.ty + 0.5) * tileSize] : null; }
+        if (from) return g;
         if (!isUnder(me.y)) return above(g);
         const here = mineOf(me.x, me.y), there = isUnder(g[1]) && mineOf(g[0], g[1]);
         if (here && here === there) { const d = levelAt(here, g[1]) - levelAt(here, me.y); return d === 0 ? g : ladder(d > 0 ? LADDER_DOWN : LADDER_UP) || g; }
@@ -490,7 +532,7 @@
     }
 
     function getTile(tx, ty) {
-        if (tx < 0 || ty < 0 || tx >= mapCW * chunkSize || (ty >= mapCH * chunkSize && ty < underRow * chunkSize)) return 12;
+        if (tx < 0 || ty < 0 || ty < underRow * chunkSize && (tx >= mapCW * chunkSize || ty >= mapCH * chunkSize)) return 12;
         const cx = Math.floor(tx / chunkSize), cy = Math.floor(ty / chunkSize);
         const c = chunks.get(chunkKey(cx, cy));
         return c ? c[(ty - cy * chunkSize) * chunkSize + tx - cx * chunkSize] : -1;
@@ -502,7 +544,7 @@
         if (t === -1) return true;
         if (v && v.goes === 4) return !isRail(t);
         if (v && v.goes) return t !== 5 && t !== RAIL_BRIDGE && !(v.goes > 1 && t === 89);
-        return solidSet.has(t);
+        return solidSet.has(t) && !(shine && isWater(t)); // the water holds the enlightened
     }
 
     // --- Physics (mirrors server/tilemap.Move) ---
@@ -621,6 +663,8 @@
     // editBlocked mirrors the server: a camp is nobody's to change, and a home's
     // land is its owner's.
     function editBlocked(tx, ty) {
+        if (realm === 1) { const f = markOf(1, 20); return getTile(tx, ty) === 233 || !!f && Math.abs(tx - f.tx) <= 9 && Math.abs(ty - f.ty) <= 9; }
+        if (realm) return true;
         if (ty >= underRow * chunkSize) return !!mine.locked;
         const z = zoneAt(tx, ty);
         return !!z && (z.type === 1 || !(myName && z.owner === myName));
@@ -754,7 +798,7 @@
         const slot = slots[activeSlot];
         if (!slot || !inventory.get(slot.item)) return;
         const z = zoneAt(tx, ty), crop = cropOfSeed(slot.item), tile = getTile(tx, ty);
-        if (editBlocked(tx, ty)) log('sys', z.folk ? 'Aqui é a aldeia dos ' + z.folk + '. Construa mais longe.' : z.type === 1 ? 'O acampamento é de todos. Construa um pouco mais longe da fogueira do clã.' : 'Este terreno é de ' + z.owner + '.');
+        if (editBlocked(tx, ty)) log('sys', !z ? (realm === 1 ? 'Aqui não. Monte as suas coisas mais longe, na poeira.' : realm ? 'Este lugar já é perfeito. Você não tem coragem de mudar nada.' : 'Esta mina é de outra pessoa.') : z.folk ? 'Aqui é a aldeia dos ' + z.folk + '. Construa mais longe.' : z.type === 1 ? 'O acampamento é de todos. Construa um pouco mais longe da fogueira do clã.' : 'Este terreno é de ' + z.owner + '.');
         else if ((crop || slot.item === HOE) && !knows(KNOW_FARMING)) log('sys', 'Você ainda não sabe plantar.' + (crop ? ' Guarde estes grãos.' : ''));
         else if (slot.tile === MINE_DOOR) log('sys', mine.level ? 'Você já está debaixo da terra. Desça pelas escadas.' : 'A entrada precisa de chão livre, com um passo livre na frente.');
         else if (slot.item === FERTILIZER) log('sys', cropAt(tx, ty) ? (cropAt(tx, ty).stage === RIPE ? 'Esta já pode ser colhida.' : cropAt(tx, ty).wet ? 'Ela não cresce nesta estação.' : 'Regue antes: na terra seca o adubo se perde.') : 'O adubo vai em cima de uma planta regada.');
@@ -796,6 +840,7 @@
     // gun is what we would shoot with, like Player.gun on the server. reach is
     // how far it goes.
     const GUNS = [
+        { item: PLASMA_RIFLE, ammo: BATTERY, tool: 'plasma', tier: 'steel', reach: 700, close: true, name: 'o rifle de plasma' },
         { item: SMART_RIFLE, ammo: CARTRIDGE, tool: 'smartrifle', tier: 'steel', reach: 940, close: true, name: 'o rifle inteligente' },
         { item: MACHINE_GUN, ammo: CARTRIDGE, tool: 'machinegun', tier: 'steel', reach: 615, close: true, name: 'a metralhadora' },
         { item: SHOCK_GUN, ammo: BATTERY, tool: 'shockgun', tier: 'steel', reach: 510, close: true, name: 'a arma de choque' },
@@ -805,12 +850,13 @@
         { item: BOW, ammo: ARROW, tool: 'bow', tier: 'wood', reach: 430, name: 'o arco' },
     ];
     function gun() {
+        if (shine) return null; // they hurt nobody
         const have = GUNS.filter((g) => inventory.get(g.item) > 0 && inventory.get(g.ammo) > 0);
         return have.find((g) => g.item === arm) || have[0] || null;
     }
     // What each tile gives when it breaks. These grow back or are dug out; the
     // others were built by someone.
-    const NATURAL = new Map([[10, 'cortar a árvore'], [11, 'quebrar a rocha'], [38, 'tirar carvão'], [39, 'tirar cobre'], [40, 'tirar ferro'], [41, 'tirar ouro'], [42, 'tirar ametista'], [43, 'tirar diamante'], [88, 'tirar estanho'], [99, 'tirar enxofre'], [190, 'tirar salitre']]);
+    const NATURAL = new Map([[10, 'cortar a árvore'], [11, 'quebrar a rocha'], [38, 'tirar carvão'], [39, 'tirar cobre'], [40, 'tirar ferro'], [41, 'tirar ouro'], [42, 'tirar ametista'], [43, 'tirar diamante'], [88, 'tirar estanho'], [99, 'tirar enxofre'], [190, 'tirar salitre'], [MOON_ROCK, 'quebrar a rocha lunar'], [MOON_CRYSTAL, 'tirar o cristal lunar']]);
     // canShoot: is there something to shoot with, and nothing solid between us and that point?
     function canShoot(x, y) {
         const d = Math.hypot(x - me.x, y - me.y), g = gun();
@@ -821,6 +867,7 @@
     const afloat = () => !!(vehicles.get(myVehicle) || {}).goes;
     const flying = () => inAir(myVehicle) || (myVehicle === GUEST_ABOARD && inAir((hostOf(me) || {}).vehicle));
     const TAME = { 18: [17, KNOW_TAMING], 19: [17, KNOW_RIDING], 20: [16, KNOW_TAMING] }; // creature -> [food, what to know]
+    const SIGNS = ['do Sol', 'da Lua', 'da Estrela', 'da Árvore', 'da Onda'];
     const TOOL_NAME = (power, axe) => (axe ? 'um machado' : 'uma picareta' + (power > 6 ? ' de bronze' : power > 1 ? ' de cobre' : ''));
 
     // describe says what can be done with a tile, or null. Mirrors tryInteract
@@ -828,8 +875,8 @@
     function describe(tx, ty) {
         const t = getTile(tx, ty), mine = !editBlocked(tx, ty);
         const use = (text, chore) => ({ act: 'use', tx, ty, text, chore: chore || '' }), say = (text) => ({ act: '', tx, ty, text });
-        const station = (text) => ({ act: 'station', tx, ty, text, chore: '', station: STATION[t] });
-        for (const a of animals.values()) if (a.ready && Math.floor(a.x / tileSize) === tx && Math.floor(a.y / tileSize) === ty) return use('coletar', 'collect');
+        const station = (text) => ({ act: 'station', tx, ty, text, chore: '', station: STATION[t] }), speak = (text) => ({ act: 'speak', tx, ty, text, chore: '' });
+        for (const a of animals.values()) if ((a.ready || shine) && Math.floor(a.x / tileSize) === tx && Math.floor(a.y / tileSize) === ty) return a.ready ? use('coletar', 'collect') : speak('conversar com a ' + (a.type === 1 ? 'galinha' : 'vaca'));
         const home = homeDoorAt(tx, ty);
         if (home) return home.owner === myName ? use('cuidar da sua casa') : say('Casa de ' + home.owner);
         if (t === OIL_SEEP && holding && placeAt(tx, ty)) return placeAt(tx, ty);
@@ -871,6 +918,26 @@
             case PAD: return use('preparar um foguete');
             case PAD_READY: return use('cuidar do foguete');
             case RAIL: case RAIL_BRIDGE: case ASPHALT: return null;
+            case PAD_SHIP: return use('cuidar da nave');
+            case 249: return use('entrar na nave');
+            case 248: return use('usar a cápsula de resgate');
+            case MODULE: return use(canSleep() ? 'dormir no módulo' : 'entrar no módulo');
+            case HEAL_POD: return say('Câmara de cura sem energia. Precisa de um gerador ou de um painel solar por perto');
+            case HEAL_POD_ON: return use('deitar na câmara de cura');
+            case 235: case 236: case 237: case 238: case 239: return solvedRuin(1) ? say('A coluna ' + SIGNS[t - PILLAR] + ', acesa') : use('tocar a coluna ' + SIGNS[t - PILLAR]);
+            case 240: return use('ler o mural');
+            case RUIN_LIGHTS: return use('mexer nas lamparinas');
+            case 242: return use('ler a tábua de pedra');
+            case 243: return use('olhar a balança');
+            case 244: return use('ficar no centro do círculo');
+            case GUARDIAN: return use(solvedRuin(6) ? 'visitar o guardião' : 'chegar perto do guardião');
+            case RUIN_DOOR: return use([1, 2, 3, 4, 5, 6].every(solvedRuin) || shine ? 'passar pela porta' : 'olhar a porta');
+            case 247: return use('chegar perto da luz');
+            case PORTAL: { const to = portalTo(tx, ty); return use(to === null ? 'tocar a pedra antiga' : to === 0 ? 'voltar para a Terra' : to === 1 ? 'voltar para a Lua' : 'entrar em: ' + ((shine.portals.find((p) => p.realm === to) || {}).name || 'outro mundo')); }
+            case SECRET: return use('tocar a luz');
+            case SPIRIT: return use('conversar com ' + ['', '', 'a Baleia Antiga', 'o Coração', 'a Jardineira'][realm]);
+            case STAR_TREE: return shine ? speak('conversar com a árvore') : null;
+            case 10: if (shine) return speak('conversar com a árvore'); break;
             case KEG: return mine ? use('acender o pavio e correr') : null;
             case 86: return use('ver a barraca');
             case BUNDLE: return use('pegar a trouxa');
@@ -888,6 +955,7 @@
             if (!mine) return null;
             if (plant.stage === RIPE) return use('colher (' + name + ')', 'pick');
             if (!inSeason(crop)) return use('arrancar (' + name + ' só cresce ' + UI.seasonsOf(crop) + ')');
+            if (shine && (plant.wet || !inventory.get(CAN))) return speak('conversar com a planta (' + name + ')');
             if (plant.wet) return say(name + ': já regada, crescendo');
             return inventory.get(CAN) ? use('regar (' + name + ')', 'water') : say(name + ' está seca: precisa de uma moringa com água');
         }
@@ -897,13 +965,15 @@
     // describeHit is the same for breaking it.
     function describeHit(tx, ty) {
         const t = getTile(tx, ty), info = mineable.get(t);
-        if (!info || editBlocked(tx, ty)) return null;
+        if (!info || editBlocked(tx, ty) || shine && t === 10) return null;
         if (t === MINE_DOOR && !mines.some((m) => m.tx === tx && m.ty === ty && myName && m.owner === myName)) return null;
         if (info.need && !miningPower(t)) return { act: '', tx, ty, text: 'Aqui precisa de ' + TOOL_NAME(info.need, info.need_kind === 2) };
         return { act: 'hit', tx, ty, tile: t, hp: info.hp, natural: NATURAL.has(t), space: !NATURAL.has(t), text: NATURAL.get(t) || 'desmontar', chore: 'hit' };
     }
     function describeMob(m, hitOnly) {
-        const at = { mob: m, tx: Math.floor(m.x / tileSize), ty: Math.floor(m.y / tileSize) }, tame = TAME[m.type], eats = tame && knows(tame[1]) && (tame[0] === 16 ? 'grãos' : 'trigo');
+        const at = { mob: m, tx: Math.floor(m.x / tileSize), ty: Math.floor(m.y / tileSize) };
+        if (shine) return Object.assign(at, { act: 'speak', chore: '', text: 'conversar (' + UI.beastName(m.type) + ')' });
+        const tame = TAME[m.type], eats = tame && knows(tame[1]) && (tame[0] === 16 ? 'grãos' : 'trigo');
         if (eats && !hitOnly && inventory.get(tame[0])) return Object.assign(at, { act: 'use', text: 'oferecer ' + eats, chore: '' });
         return Object.assign(at, { act: 'hit', chore: 'hunt', text: ((mobTypes.get(m.type) || {}).mood === 0 ? 'atacar' : 'caçar') + (eats ? ' (com ' + eats + ', daria para amansar)' : '') });
     }
@@ -951,7 +1021,7 @@
         // Trees and rocks are drawn taller than the tile they stand on.
         for (let up = 1; up <= 2; up++) {
             const t = getTile(tx, ty + up);
-            if (t === 10 || up === 1 && (NATURAL.has(t) || t === 73 || t === 83 || t === 84 || t === 86 || t > 94 && t < 99 || TALL.has(t))) { const d = describe(tx, ty + up); if (d) return d; }
+            if (t === 10 || t === 247 || t === 249 || t === SPIRIT || t === STAR_TREE || t === PORTAL || t === SECRET || up === 1 && (NATURAL.has(t) || t === 73 || t === 83 || t === 84 || t === 86 || t > 94 && t < 99 || TALL.has(t))) { const d = describe(tx, ty + up); if (d) return d; }
         }
         return goTo(w);
     }
@@ -974,7 +1044,7 @@
             const at = frontTile(), p = placeAt(...at);
             if (p && (p.tile === 93 || p.tile === DERRICK || !GATHER.has(getTile(...at)))) return p;
         }
-        for (const m of mobs.values()) {
+        if (!(shine && hitOnly)) for (const m of mobs.values()) {
             const t = describeMob(m, hitOnly), mood = (mobTypes.get(m.type) || {}).mood;
             if (!inReach(t)) {
                 // Far away, but in front and with something to shoot.
@@ -985,7 +1055,7 @@
             // A beast comes before anything else. Those that mind their own
             // business are only hit on purpose.
             if (t.act === 'hit' && mood === 2 && !hitOnly) { t.space = true; offer(t, 150 + front(m.x, m.y)); }
-            else offer(t, front(m.x, m.y) - (mood === 0 ? 120 : 30));
+            else offer(t, front(m.x, m.y) - (mood === 0 && !shine ? 120 : 30));
         }
         if (!hitOnly && !afloat()) {
             for (const n of npcs) if (npcSeen(n) && Math.hypot(n.x - me.x, n.y - me.y) < 74) offer({ act: 'talk', npc: n, text: 'falar com ' + n.name, chore: '' }, front(n.x, n.y) - 24);
@@ -1007,6 +1077,7 @@
         else if (t.act === 'meet') ask('meet', { to: t.id });
         else if (t.act === 'station') UI.openMenu('craft', t.station);
         else if (t.act === 'place') ask('place', { tx: t.tx, ty: t.ty, item: t.item });
+        else if (t.act === 'speak') ask('speak', t.mob ? { npc: [...mobs].find(([, m]) => m === t.mob)[0] } : { tx: t.tx, ty: t.ty });
         else if (t.act === 'use') ask('interact', { tx: t.tx, ty: t.ty });
     }
 
@@ -1137,7 +1208,7 @@
     // route finds a way (A*) to within reach of a point, or to the closest place
     // to it. Returns the middles of the tiles to go through.
     function route(gx, gy, reach) {
-        const W = mapCW * chunkSize, mid = (v) => (v + 0.5) * tileSize;
+        const W = 1 << 16, mid = (v) => (v + 0.5) * tileSize;
         const far = (x, y) => Math.max(0, Math.hypot(mid(x) - gx, mid(y) - gy) - reach) / tileSize;
         const sx = Math.floor(me.x / tileSize), sy = Math.floor(me.y / tileSize), start = sy * W + sx;
         const from = new Map([[start, -1]]), cost = new Map([[start, 0]]), closed = new Set(), heap = [[far(sx, sy), start]];
@@ -1291,7 +1362,7 @@
         rec.work = o.m ? { tx: o.mx || 0, ty: o.my || 0 } : null;
         rec.vehicle = o.vehicle || 0;
         rec.sleep = o.sleep || 0;
-        rec.away = !!o.away;
+        rec.away = !!o.away; rec.light = !!o.li; rec.form = o.form || 0;
         rec.fish = o.f ? { state: o.f, tx: o.fx, ty: o.fy } : null;
         moveTo(rec, o.x, o.y, performance.now());
     }
@@ -1360,6 +1431,8 @@
                 leave: () => { sessionStorage.removeItem('mc_token'); location.reload(); },
                 use: tryUse,
                 goTo: (spot) => { seeking = spot; },
+                blink: (tx, ty) => { UI.closeMenu(); UI.closePopup(); job = null; ask('blink', { tx, ty }); },
+                realm: (n) => ask('realm', { n }),
                 fly: (spot) => { const [x, y] = above(spot); ask('fly_to', { tx: Math.floor(x / tileSize), ty: Math.floor(y / tileSize) }); },
                 closed: () => { popSpot = null; if (paused) setPaused(false); },
                 look: (code) => { me.look = code; ask('set_look', { look: code }); },
@@ -1418,10 +1491,11 @@
                 moveTo(rec, m.x, m.y, now);
             });
             sync(robots, msg.robots, (rec, r) => { rec.job = r.job || 0; rec.busy = !!r.busy; rec.off = !!r.off; rec.name = r.name || ''; moveTo(rec, r.x, r.y, now); });
+            airLeft = msg.air || 0;
             charge = msg.charge || 0; patched = !!msg.patch;
             sync(animals, msg.animals, (rec, a) => { rec.type = a.type; rec.ready = a.ready; moveTo(rec, a.x, a.y, now); });
             sync(projectiles, msg.projectiles, (rec, p) => {
-                if (rec.x === undefined && p.type !== BALL && p.type !== BOLT && p.type !== SEEKER) sfx('shoot');
+                if (rec.x === undefined && p.type !== BALL && p.type !== BOLT && p.type !== SEEKER && p.type !== PLASMA) sfx('shoot');
                 rec.vx = p.vx; rec.vy = p.vy; rec.type = p.type;
                 moveTo(rec, p.x, p.y, now);
             });
@@ -1474,6 +1548,43 @@
         hub(msg) { if (!UI.showHub(msg) && !msg.update) openPopup(tileSpot(msg.tx, msg.ty)); },
         grower(msg) { if (!UI.showGrower(msg) && !msg.update) openPopup(tileSpot(msg.tx, msg.ty)); },
         find(msg) { UI.found(msg); },
+        // Other worlds.
+        voyage(msg) {
+            voyage = { from: realm, to: msg.to, at: performance.now() };
+            letGo(); job = null; effects = [];
+            UI.closePopup(); UI.closeMenu(); sfx('voyage');
+        },
+        realm(msg) {
+            const old = realms.get(msg.kind) || {};
+            if (msg.kind) realms.set(msg.kind, { kind: msg.kind, name: msg.name, x: msg.x, y: msg.y, w: msg.w, h: msg.h, cells: msg.cells || old.cells, marks: msg.marks || [] });
+            if (msg.show) UI.showRealm(msg.kind);
+            else if (realm !== msg.kind) { realm = msg.kind; job = null; seeking = null; }
+            UI.refresh();
+        },
+        ship(msg) { sfx('talk'); openPopup(tileSpot(msg.tx, msg.ty)); UI.showShip(msg); },
+        ruin(msg) {
+            if (msg.kind === 1) ruinBits.step = msg.marks || [];
+            if (msg.kind === 2) ruinBits.lamps = (msg.marks || []).reduce((s, on, i) => s | (on ? 1 << i : 0), 0);
+            const x = me.x, y = me.y;
+            if (!UI.showRuin(msg) && !msg.quiet) { openPopup(() => [x, y, 110]); UI.showRuin(msg, true); }
+        },
+        // The enlightened.
+        light(msg) {
+            shine = msg; me.light = true; me.form = msg.form || 0;
+            if (msg.new) { popSpot = null; UI.closeMenu(); setTimeout(() => { if (!paused) UI.dawned(); }, 4200); } else UI.lightChanged();
+            UI.refresh();
+        },
+        secret(msg) { popSpot = null; job = null; UI.closeMenu(); setTimeout(() => { if (!paused) UI.showSecret(msg); }, 1300); },
+        soul(msg) {
+            const m = msg.mob && mobs.get(msg.mob);
+            if (UI.popup !== 'soul') sfx('soul');
+            openPopup(m ? () => (mobs.has(msg.mob) ? [m.x, m.y, 230] : null) : tileSpot(msg.tx || 0, msg.ty || 0));
+            const t = getTile(msg.tx || 0, msg.ty || 0), o = OBJECTS[t], form = msg.form || 0;
+            if (msg.kind >= 200) UI.showSoul(msg, (c) => Art.spirit(c, realm, 1), 70);
+            else if (form) UI.showSoul(msg, (c) => Art.creature(c, form, 1, false, sideOf(me.x)), Art.formTop(form));
+            else UI.showSoul(msg, (c) => { if (o) o.draw(c, o.varied ? Art.hash(msg.tx, msg.ty, 9) * 10 | 0 : 1, o.crop ? 0 : groundKind(msg.tx, msg.ty), sideOf(msg.tx * tileSize)); }, o ? Math.min(o.up, 76) : 40);
+        },
+        invite(msg) { sfx('gift'); popSpot = null; job = null; UI.closeMenu(); UI.showInvite(msg); },
         pad(msg) { if (!UI.showPad(msg)) openPopup(tileSpot(msg.tx, msg.ty)); },
         net(msg) {
             const x = me.x, y = me.y;
@@ -1483,7 +1594,7 @@
         effect(msg) {
             const far = me ? Math.hypot(msg.x - me.x, msg.y - me.y) : 0, life = EFFECTS[msg.kind];
             if (!life) return;
-            if (msg.kind === 'shot' && msg.n) { if (far < 1300) sfx('seek'); return; } // a smart rifle makes no smoke
+            if (msg.kind === 'shot' && msg.n) { if (far < 1300) sfx(msg.n === 2 ? 'plasma' : 'seek'); return; } // a smart rifle makes no smoke
             // A machine gun would hide who holds it in its own smoke.
             if (msg.kind === 'shot' && effects.some((e) => e.kind === 'shot' && performance.now() - e.at < 450 && Math.hypot(e.x - msg.x, e.y - msg.y) < 80)) { if (far < 1300) sfx('burst'); return; }
             // Lightning leaves from the head of a sentinel, or from an android's hand.
@@ -1494,7 +1605,7 @@
                 shake = Math.max(0, 1 - far / 900);
             }
             if (msg.kind === 'liftoff') { effects = effects.filter((e) => e.kind !== 'countdown'); shake = Math.max(0, 1.6 - far / 900); sfx('liftoff'); return; }
-            if (far < 1300) sfx({ firework: 'rocket' }[msg.kind] || msg.kind);
+            if (far < 1300) sfx({ firework: 'rocket' }[msg.kind] || msg.kind, msg.n);
         },
         seen(msg) {
             landMap.seen.set(Uint8Array.from(atob(msg.seen), (c) => c.charCodeAt(0)).subarray(0, landMap.seen.length));
@@ -1548,7 +1659,7 @@
         let msg;
         try { msg = JSON.parse(ev.data); } catch { return; }
         // A window that was asked for just before the pause menu opened.
-        if (paused && ['meet', 'talk', 'home', 'stall', 'shelf', 'chest', 'factory', 'wire', 'robot', 'pad', 'net', 'hub', 'grower'].includes(msg.t)) return;
+        if (paused && ['meet', 'talk', 'home', 'stall', 'shelf', 'chest', 'factory', 'wire', 'robot', 'pad', 'net', 'hub', 'grower', 'ship', 'soul', 'invite'].includes(msg.t) || paused && msg.t === 'ruin' && !msg.quiet) return;
         if (Object.hasOwn(ON, msg.t)) ON[msg.t](msg);
     });
 
@@ -1559,7 +1670,7 @@
     }
 
     // miningPower mirrors mineDamageFor and tileNeeds on the server.
-    const FOR_PICKAXE = new Set([11, 12, 38, 39, 40, 41, 42, 43, 83, 84, 88, 33, 94, 99, 190, MINE_DOOR, FACTORY, FACTORY_ON, RAIL, RAIL_BRIDGE, GAS_LAMP, PUMP, DERRICK, ASPHALT, GENERATOR, GENERATOR_ON, BULB, BULB_ON, FRIDGE, FRIDGE_ON, ...MODERN]), FOR_AXE = new Set([10, 13, 31, 95, 96, 97, 98, TELEGRAPH, RADIO, RADIO_ON]);
+    const FOR_PICKAXE = new Set([MOON_ROCK, MOON_CRYSTAL, 11, 12, 38, 39, 40, 41, 42, 43, 83, 84, 88, 33, 94, 99, 190, MINE_DOOR, FACTORY, FACTORY_ON, RAIL, RAIL_BRIDGE, GAS_LAMP, PUMP, DERRICK, ASPHALT, GENERATOR, GENERATOR_ON, BULB, BULB_ON, FRIDGE, FRIDGE_ON, ...MODERN]), FOR_AXE = new Set([10, 13, 31, 95, 96, 97, 98, TELEGRAPH, RADIO, RADIO_ON]);
     function miningPower(tile) {
         const tool = FOR_PICKAXE.has(tile) ? bestTool(1) : FOR_AXE.has(tile) ? bestTool(2) : null;
         const need = (mineable.get(tile) || {}).need || 0;
@@ -1577,13 +1688,13 @@
 
             if (windowOpen() || mySleep) { using = press = null; hitting = false; pulse = 0; if (windowOpen()) { keys.u = keys.d = keys.l = keys.r = false; job = null; } }
             // Nobody walks in the middle of a fight with a fish.
-            const still = paused || (fishing && fishing.state === 3);
+            const still = paused || voyage || (fishing && fishing.state === 3);
             let move = still ? {} : keys;
             const walking = !!(move.u || move.d || move.l || move.r);
             // Facing follows the keys even against a tree.
             if (walking) me.dir = move.l !== move.r ? (move.l ? 'left' : 'right') : move.u !== move.d ? (move.u ? 'up' : 'down') : me.dir;
             let target = null;
-            if (!fishing && !paused) {
+            if (!fishing && !paused && !voyage) {
                 if (press) mouseWork();
                 if (job) {
                     const r = runJob(walking);
@@ -1636,7 +1747,9 @@
         20: Art.GRASS, 21: Art.GRASS, 22: Art.GRASS, 23: Art.GRASS,
         24: Art.SNOW, 25: Art.SWAMP, 26: Art.GRASS, 27: Art.GRASS,
         28: Art.PATH, 29: Art.FLOOR, 34: Art.CAVE, 35: Art.CAVE, 36: Art.CAVE, 37: Art.CAVE, 192: Art.WATER,
+        ...Art.FLOORS,
     };
+    const REALM_GROUND = [0, Art.VOID, Art.FLOORS[258], Art.FLOORS[261], Art.VOID]; // where nothing is known yet
     const GUESS_RADIUS = 4;
 
     function groundKind(tx, ty) {
@@ -1645,7 +1758,8 @@
         const tile = getTile(tx, ty), home = (tile === 29 || tile === 16 || tile === 17) && homeAt((tx + 0.5) * tileSize, (ty + 0.5) * tileSize), kind = GROUND_KIND[tile];
         if (kind !== undefined && !(home && ty < doorOf(home)[1])) return kind;
         if (cropOf(tile)) return Art.GRASS;
-        if (ty >= underRow * chunkSize) return Art.CAVE;
+        if (ty >= underRow * chunkSize && !realm) return Art.CAVE;
+        if (realm && tile === -1) return REALM_GROUND[realm];
         // The map only says "tree here": take the commonest land nearby. Only
         // what is inside a house stands on its floor.
         const indoors = !home && (tile === 16 || tile === 17);
@@ -1655,13 +1769,13 @@
             for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
                 if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
                 const k = GROUND_KIND[getTile(tx + dx, ty + dy)];
-                if (k === undefined || k === Art.WATER || k === Art.DEEP || (k === Art.FLOOR && !indoors) || (k === Art.PATH && tile !== 30)) continue;
+                if (k === undefined || k === Art.WATER || k === Art.DEEP || k === Art.VOID || k === Art.LAVA || (k === Art.FLOOR && !indoors) || (k === Art.PATH && tile !== 30)) continue;
                 votes[k] = (votes[k] || 0) + 1;
                 if (best < 0 || votes[k] > votes[best]) best = k;
             }
             if (best >= 0) return best;
         }
-        return Art.GRASS;
+        return realm ? REALM_GROUND[realm] : Art.GRASS;
     }
     // isSoil: 0 no, 1 dry, 2 watered.
     const isSoil = (tx, ty) => { const t = getTile(tx, ty); const c = cropOf(t); return c ? (c.wet ? 2 : 1) : t === 20 ? 1 : 0; };
@@ -1702,7 +1816,7 @@
         const x0 = Math.floor(camX / px), x1 = Math.floor((camX + VW) / px);
         const y0 = Math.floor(camY / px), y1 = Math.floor((camY + VH) / px);
         let budget = BLOCK_BUDGET;
-        ctx.fillStyle = Art.GROUND[Art.GRASS].base;
+        ctx.fillStyle = Art.GROUND[realm ? REALM_GROUND[realm] : Art.GRASS].base;
         ctx.fillRect(0, 0, VW, VH);
         const visit = (bx, by, visible) => {
             const key = bx + ',' + by;
@@ -1837,7 +1951,41 @@
         217: { half: 42, up: 106, z: 28, foot: 28, draw: (c) => Art.launchPad(c, true), moving: (c, t) => Art.venting(c, t) },
         207: { half: 18, up: 52, z: 28, foot: 30, draw: (c, v, k, s) => Art.radio(c, s, true), moving: (c, t) => Art.notes(c, t) },
     };
-    const TALL = new Set([FACTORY, FACTORY_ON, GAS_LAMP, PUMP, TELEGRAPH, DERRICK, BULB, BULB_ON, FRIDGE, FRIDGE_ON, RADIO, RADIO_ON, ...MODERN]); // drawn higher than their tile
+    // Of the other worlds. What a drawing needs to know about us comes from ruinBits.
+    const mass = (t) => (n) => n === t || n === -1;
+    const walls = (t) => t === 234 || t === RUIN_DOOR || t === 240;
+    const spot = (half, up, draw, moving, more) => Object.assign({ half, up, z: 28, foot: 29, draw, moving }, more);
+    Object.assign(OBJECTS, {
+        229: spot(22, 32, (c, v) => Art.moonRock(c, v), null, { varied: true }),
+        230: spot(30, 42, (c, v) => Art.crystal(c, v), (c, t) => Art.glint(c, t), { varied: true }),
+        231: spot(24, 40, (c, v) => Art.cliff(c, v), null, { varied: true }),
+        234: { half: 17, up: 54, z: 32, foot: 32, joins: walls, draw: (c, v) => Art.ruinWall(c, v) },
+        240: { half: 17, up: 54, z: 32, foot: 32, draw: (c) => Art.mural(c), moving: (c, t, s, tx) => { const m = markOf(1, 1), first = m && Math.abs(tx - m.tx) < 12; if (first || solvedRuin(3)) Art.muralGlow(c, t); } },
+        241: spot(24, 30, (c) => Art.lampTable(c), (c, t) => Art.lampsGlow(c, t, solvedRuin(2) ? 511 : ruinBits.lamps)),
+        242: spot(18, 44, (c) => Art.tablet(c)),
+        243: spot(34, 62, (c) => Art.altar(c)),
+        244: { half: 18, up: 32, z: 0, foot: 32, draw: (c) => Art.seat(c), moving: (c, t) => Art.seatHum(c, t) },
+        245: spot(34, 62, (c) => Art.guardian(c), (c, t) => Art.guardianLife(c, t, solvedRuin(6))),
+        246: { half: 50, up: 66, z: 33, foot: 32, draw: (c) => Art.ruinDoor(c), moving: (c, t) => Art.doorLights(c, t, [1, 2, 3, 4, 5, 6].reduce((s, n) => s | (solvedRuin(n) || shine ? 1 << n - 1 : 0), 0)) },
+        247: spot(24, 24, (c) => Art.heartBase(c), (c, t) => Art.heartLight(c, t)),
+        248: spot(30, 56, (c) => Art.capsule(c), (c, t) => Art.beacon(c, t)),
+        249: spot(38, 130, (c) => Art.ship(c), (c, t) => Art.shipLights(c, t)),
+        250: spot(46, 134, (c) => Art.padShip(c), (c, t) => Art.venting(c, t)),
+        251: spot(36, 62, (c, v, k, s) => Art.module(c, s), (c, t) => { if (realm === 1) Art.bubble(c, t, 5.5 * tileSize); }),
+        252: spot(40, 56, (c, v, k, s) => Art.pod(c, s, false)),
+        253: spot(40, 56, (c, v, k, s) => Art.pod(c, s, true), (c, t) => Art.podGlow(c, t)),
+        254: spot(30, 64, (c) => Art.portal(c)),
+        255: spot(16, 14, (c) => Art.secretBase(c)),
+        256: spot(1, 1, () => {}, (c, t) => Art.spirit(c, realm, t)),
+        258: { half: 17, up: 54, z: 32, foot: 32, joins: mass(258), draw: (c, v) => Art.abyssWall(c, v) },
+        261: { half: 17, up: 54, z: 32, foot: 32, joins: mass(261), draw: (c, v) => Art.heartWall(c, v) },
+        259: spot(26, 44, (c, v) => Art.coral(c, v), null, { varied: true, wind: 0.02 }),
+        264: spot(40, 90, (c, v) => Art.starTree(c, v), null, { varied: true, wind: 0.015 }),
+        265: spot(18, 32, (c, v) => Art.starFlower(c, v), null, { varied: true, wind: 0.05, z: 20 }),
+        266: spot(18, 54, (c, v) => Art.standing(c, v), null, { varied: true }),
+    });
+    for (let n = 0; n < 5; n++) OBJECTS[PILLAR + n] = spot(18, 68, (c) => Art.pillar(c, n), (c, t) => { if (solvedRuin(1) || ruinBits.step.includes(n)) Art.pillarLit(c, n, t); });
+    const TALL = new Set([PILLAR, PILLAR + 1, PILLAR + 2, PILLAR + 3, PILLAR + 4, 234, 240, 242, 243, GUARDIAN, RUIN_DOOR, 248, 249, 254, 264, FACTORY, FACTORY_ON, GAS_LAMP, PUMP, TELEGRAPH, DERRICK, BULB, BULB_ON, FRIDGE, FRIDGE_ON, RADIO, RADIO_ON, ...MODERN]); // drawn higher than their tile
     for (const t of [38, 39, 40, 41, 42, 43, 88, 99, 190]) OBJECTS[t] = { half: 20, up: 36, z: 27, foot: 27, draw: (c, v) => Art.ore(c, t, v), varied: true };
     // Down in a mine the rocks and ores are one mass, not boulders.
     const IN_ROCK = 1000, rocky = (t) => t === 35 || t === -1 || !!OBJECTS[IN_ROCK + t];
@@ -1858,7 +2006,9 @@
             : o.crop && o.crop.stage < RIPE && crops[o.crop.kind] && !inSeason(crops[o.crop.kind]) ? 1 : 0;
         const x = tx * tileSize + 16 - camX, y = ty * tileSize + (o.foot || 32) - camY;
         Art.stamp(ctx, zoom, t + '.' + v + '.' + k + '.' + side, o.half, o.up, o.down || 10, (c) => o.draw(c, v, k, side), x, y, skew);
-        if (o.moving && now) at(x, y, (c) => o.moving(c, now / 1000 + tx, side));
+        if (o.moving && now) at(x, y, (c) => o.moving(c, now / 1000 + tx % 60, side, tx, ty));
+        if (t === PORTAL && now) { const to = portalTo(tx, ty); if (to !== null) at(x, y, (c) => Art.portalOpen(c, now / 1000, to)); }
+        if (t === SECRET && now) at(x, y, (c) => Art.secretLight(c, now / 1000, false));
     }
 
     function drawObject(t, tx, ty, now, self) {
@@ -1935,10 +2085,27 @@
         ctx.beginPath(); ctx.roundRect(sx - w / 2, sy, Math.max(3, w * pct), 3, 1.5); ctx.fill();
     }
 
+    // lookOf is what someone looks like: the enlightened choose.
+    const lookOf = (p) => (p.light && p.form && Art.isPerson(p.form) ? Art.formLook(p.form, p.look) : Art.dressed(p.look, p.wear || 0, p.side || 0));
+    const topOf = (p) => (p.light ? Art.formTop(p.form || 0) : 44); // how high they reach
     // drawSleeper draws someone lying down, with floating Zs.
     function drawSleeper(rec, v, how, now) {
+        if (how === 1 && realm) { // inside a module: only its Zs come out
+            const tx = Math.floor(v.x / tileSize), ty = Math.floor(v.y / tileSize);
+            for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
+                if (getTile(tx + x, ty + y) !== 251) continue;
+                at((tx + x + 0.5) * tileSize - camX, (ty + y + 1) * tileSize - camY, (c) => {
+                    for (let i = 0; i < 3; i++) {
+                        const k = (now / 2600 + i / 3) % 1;
+                        c.globalAlpha = Math.sin(k * Math.PI); c.font = '700 ' + (8 + k * 7) + 'px Georgia, serif'; c.lineWidth = 3; c.strokeStyle = Art.INK; c.fillStyle = '#fff6e4';
+                        c.strokeText('Z', 14 + k * 13, -40 - k * 24); c.fillText('Z', 14 + k * 13, -40 - k * 24);
+                    }
+                });
+                return;
+            }
+        }
         const feet = v.y + playerH / 2 - camY + (how === 1 ? 4 : 0), x = v.x - camX;
-        at(x, feet, (c) => Art.sleeper(c, Art.dressed(rec.look, rec.wear || 0, rec.side || 0), how === 1, now / 1000));
+        at(x, feet, (c) => Art.sleeper(c, lookOf(rec), how === 1, now / 1000));
         ctx.textAlign = 'center';
         ctx.textBaseline = 'alphabetic';
         for (let i = 0; i < 3; i++) {
@@ -1982,12 +2149,22 @@
     // drawPerson draws a player, on foot, riding or on the water.
     // action: {dir, swing, tool, tier}.
     function drawPerson(rec, v, vehicle, now, action) {
-        const moving = animate(rec, v, now), look = Art.dressed(rec.look, rec.wear || 0, rec.side || 0), idle = now / 1000;
+        const moving = animate(rec, v, now), look = lookOf(rec), idle = now / 1000;
         if (rec.brave) { // an elixir at work
             const x = v.x - camX, y = v.y - 6 - camY, r = 34 + Math.sin(now / 260) * 3, g = ctx.createRadialGradient(x, y, 6, x, y, r);
             g.addColorStop(0, 'rgba(255,170,205,0.55)'); g.addColorStop(1, 'rgba(255,170,205,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
         }
-        (rec.away ? ghostAt : at)(v.x - camX, v.y + playerH / 2 - camY, (c) => {
+        const px = v.x - camX, py = v.y + playerH / 2 - camY;
+        // On the Moon every step is a leap.
+        const hop = realm === 1 && !vehicle && moving && !action ? Math.abs(Math.sin((rec.walk || 0) * 0.45)) * 8 : 0;
+        if (rec.light) at(px, py, (c) => Art.aura(c, idle, vehicle ? 60 : topOf(rec)));
+        if (hop > 0.5) { ctx.fillStyle = 'rgba(24,22,36,0.28)'; ctx.beginPath(); ctx.ellipse(px, py, 9, 3, 0, 0, Math.PI * 2); ctx.fill(); }
+        (rec.away ? ghostAt : at)(px, py - hop, (c) => {
+            if (!vehicle && rec.light && !Art.isPerson(rec.form)) { // in the shape of some creature
+                c.scale(rec.face || 1, 1);
+                Art.creature(c, rec.form, moving ? (rec.walk || 0) * 1.4 : now / 250, moving, rec.side || 0);
+                return;
+            }
             if (!vehicle || !(isCar(vehicle) || vehicle === TRACTOR || Art.MOUNTS[vehicle] || Art.RIDES[vehicle])) {
                 const dir = (action && action.dir) || rec.dir || 'down';
                 Art.human(c, look, Object.assign({ dir, t: rec.walk || 0, moving, idle }, action));
@@ -1996,7 +2173,7 @@
                 return;
             }
             if (isCar(vehicle) || vehicle === TRACTOR) {
-                const dir = rec.dir || 'right', turn = rec.walk || 0, ride = (p, i) => (k, to) => Art.human(k, Art.dressed(p.look, p.wear || 0, p.side || 0), { dir: to, seated: true, idle: idle + i });
+                const dir = rec.dir || 'right', turn = rec.walk || 0, ride = (p, i) => (k, to) => Art.human(k, lookOf(p), { dir: to, seated: true, idle: idle + i });
                 if (dir === 'left') c.scale(-1, 1);
                 if (isCar(vehicle)) (vehicle === CAR ? Art.car : Art.electric)(c, paintOf(rec), dir, idle, turn, moving, [rec, ...guestsOf(rec)].map(ride));
                 else Art.tractor(c, dir, idle, turn, moving, ride(rec, 0));
@@ -2004,18 +2181,19 @@
             }
             c.scale(rec.face || 1, 1);
             if (Art.RIDES[vehicle]) { // it draws its own passengers, where they sit
-                const sit = (p, i) => (k) => { Art.human(k, Art.dressed(p.look, p.wear || 0, p.side || 0), { dir: 'right', seated: true, idle: idle + i }); if (p.torch && vehicle === BALLOON) Art.heldTorch(k, 'right', idle); };
+                const sit = (p, i) => (k) => { Art.human(k, lookOf(p), { dir: 'right', seated: true, idle: idle + i }); if (p.torch && vehicle === BALLOON) Art.heldTorch(k, 'right', idle); };
                 Art.RIDES[vehicle](c, inAir(vehicle) ? idle : rec.walk || 0, moving, [rec, ...guestsOf(rec)].map(sit));
                 return;
             }
             if (vehicle === SHIP || vehicle === STEAMER) for (const [i, g] of guestsOf(rec).entries()) { // friends sit along the deck, facing the way it goes
-                c.save(); c.translate([-22, 20, -40, 38, -56, 56, -66, 66][i] || 0, vehicle === SHIP ? -10 : -24); Art.human(c, Art.dressed(g.look, g.wear || 0, g.side || 0), { dir: 'right', seated: true, idle: idle + i }); c.restore();
+                c.save(); c.translate([-22, 20, -40, 38, -56, 56, -66, 66][i] || 0, vehicle === SHIP ? -10 : -24); Art.human(c, lookOf(g), { dir: 'right', seated: true, idle: idle + i }); c.restore();
             }
             Art.MOUNTS[vehicle](c, vehicle > 3 && vehicle < 7 || vehicle === STEAMER ? idle * 1.6 : rec.walk || 0, moving, look);
             c.translate(0, -Art.SEAT[vehicle]);
             Art.human(c, look, vehicle === 4 ? { dir: 'right', idle } : { dir: 'right', seated: true, idle });
             if (rec.torch) Art.heldTorch(c, 'right', idle);
         });
+        if (rec.light) at(px, py, (c) => Art.motes(c, idle, vehicle ? 60 : topOf(rec)));
     }
 
     // paintOf is the color of someone's car or plane: that of their clothes.
@@ -2039,7 +2217,7 @@
         if (Math.hypot(dx, dy) > 0.6) rec.moved = now;
         rec.high += ((now - (rec.moved || 0) < 400 ? 1 : 0) - rec.high) * (1 - Math.exp(-dt * 3));
         rec.px = v.x; rec.py = v.y; rec.pt = now;
-        const looks = [rec, ...guestsOf(rec)].map((p) => Art.dressed(p.look, p.wear || 0, p.side || 0));
+        const looks = [rec, ...guestsOf(rec)].map((p) => lookOf(p));
         (rec.away ? ghostAt : at)(v.x - camX, v.y + playerH / 2 - camY, (c) => Art.plane(c, paintOf(rec), rec.heading, rec.bank, now / 1000, looks, rec.high));
     }
 
@@ -2076,7 +2254,7 @@
     // drawTrain adds the two parts of a train to what stands on the ground.
     function drawTrain(rec, v, now, add) {
         const moving = animate(rec, v, now), [wx, wy, wdir] = wagonSpot(rec, v), dir = rec.dir || 'right', t = now / 1000;
-        const sit = (p, i) => (k, to) => Art.human(k, Art.dressed(p.look, p.wear || 0, p.side || 0), { dir: to, seated: true, idle: t + i });
+        const sit = (p, i) => (k, to) => Art.human(k, lookOf(p), { dir: to, seated: true, idle: t + i });
         const part = (x, y, way, draw) => add(y + playerH / 2, () => (rec.away ? ghostAt : at)(x - camX, y + playerH / 2 - camY, (c) => { if (way === 'left') c.scale(-1, 1); draw(c); }));
         part(wx, wy, wdir, (c) => Art.wagon(c, wdir, rec.walk || 0, moving, guestsOf(rec).map(sit)));
         part(v.x, v.y, dir, (c) => Art.locomotive(c, dir, t, rec.walk || 0, moving, sit(rec, 0)));
@@ -2126,10 +2304,10 @@
     }
 
     // --- Moments: shots, blasts, fireworks ---
-    const BALL = 255, BOLT = 254, SEEKER = 253; // the types of what a musket, a shock gun and a smart rifle throw
-    const EFFECTS = { fuse: 3500, boom: 1300, firework: 3600, shot: 700, heal: 1300, whistle: 1100, feed: 900, engine: 1000, burn: 2200, zap: 700, fall: 1100, countdown: 10000, liftoff: 6000, shock: 350, zapped: 3500, arc: 300, hum: 1000, tidy: 800 }; // how long each lasts, in ms
+    const BALL = 255, BOLT = 254, SEEKER = 253, PLASMA = 252, WATCHER = 23; // the types of what a musket, a shock gun and a smart rifle throw
+    const EFFECTS = { fuse: 3500, boom: 1300, firework: 3600, shot: 700, heal: 1300, whistle: 1100, feed: 900, engine: 1000, burn: 2200, zap: 700, fall: 1100, countdown: 10000, liftoff: 6000, shock: 350, zapped: 3500, arc: 300, hum: 1000, tidy: 800, solved: 2800, chime: 1000, dawn: 5000, form: 700, blink: 750, power: 1600 }; // how long each lasts, in ms
     let effects = [], shake = 0;
-    const EFFECT_ART = { boom: Art.boom, firework: Art.firework, shot: Art.gunSmoke, heal: Art.healing, whistle: Art.whistle, feed: Art.feed, engine: Art.engine, burn: Art.burn, zap: Art.zap, fall: Art.rockfall, countdown: Art.countdown, liftoff: Art.liftoff, shock: Art.shock, zapped: Art.zapped, arc: Art.arc, hum: Art.hum, tidy: Art.tidy };
+    const EFFECT_ART = { boom: Art.boom, firework: Art.firework, shot: Art.gunSmoke, heal: Art.healing, whistle: Art.whistle, feed: Art.feed, engine: Art.engine, burn: Art.burn, zap: Art.zap, fall: Art.rockfall, countdown: Art.countdown, liftoff: Art.liftoff, shock: Art.shock, zapped: Art.zapped, arc: Art.arc, hum: Art.hum, tidy: Art.tidy, solved: Art.solved, chime: Art.chime, dawn: Art.dawn, form: Art.form, blink: Art.blink, power: Art.power };
     function drawEffects(now) {
         effects = effects.filter((e) => now - e.at < e.ms);
         for (const e of effects) {
@@ -2144,7 +2322,7 @@
             const v = viewPos(p, now);
             ctx.fillStyle = 'rgba(38,34,62,0.22)';
             ctx.beginPath(); ctx.ellipse(v.x - camX, v.y - camY + 12, 8, 2.4, 0, 0, Math.PI * 2); ctx.fill();
-            at(v.x - camX, v.y - camY, (c) => { c.rotate(Math.atan2(p.vy, p.vx)); if (p.type === BALL) Art.ball(c); else if (p.type === BOLT) Art.bolt(c, now / 1000); else if (p.type === SEEKER) Art.seeker(c, now / 1000); else if (p.type > 20) { c.scale(1.5, 1.5); Art.fireball(c, now / 1000); } else Art.arrow(c); });
+            at(v.x - camX, v.y - camY, (c) => { c.rotate(Math.atan2(p.vy, p.vx)); if (p.type === BALL) Art.ball(c); else if (p.type === BOLT) Art.bolt(c, now / 1000); else if (p.type === SEEKER) Art.seeker(c, now / 1000); else if (p.type === PLASMA) Art.plasma(c, now / 1000); else if (p.type === WATCHER) Art.ray(c, now / 1000); else if (p.type > 20) { c.scale(1.5, 1.5); Art.fireball(c, now / 1000); } else Art.arrow(c); });
         }
     }
 
@@ -2284,7 +2462,7 @@
         const y0 = Math.floor(camY / tileSize) - 1, y1 = Math.floor((camY + VH) / tileSize) + 3;
         const room = homeAt(self.x, self.y);
         for (let ty = Math.max(0, y0); ty <= y1; ty++) {
-            for (let tx = Math.max(0, x0); tx <= Math.min(x1, mapCW * chunkSize - 1); tx++) {
+            for (let tx = Math.max(0, x0); tx <= (realm ? x1 : Math.min(x1, mapCW * chunkSize - 1)); tx++) {
                 const at = getTile(tx, ty), t = isUnder(ty * tileSize) && OBJECTS[IN_ROCK + at] ? IN_ROCK + at : at, o = OBJECTS[t];
                 if (!o || ((t === 16 || t === 17) && roofed(tx, ty, room))) continue;
                 add(ty * tileSize + o.z, () => drawObject(t, tx, ty, now, self));
@@ -2345,7 +2523,7 @@
             const house = homeAt(v.x, v.y);
             if (house && house !== room) continue; // under the roof
             const on = aboard ? (aboard === me ? myVehicle : aboard.vehicle) : o.vehicle;
-            const top = v.y - (on === BALLOON ? 186 : on === DRONE ? 56 : on === PLANE ? 90 * ((aboard || o).high || 0) : 0) - (aboard ? 76 + Math.max(0, guestsOf(aboard).filter((g) => g !== me).indexOf(o)) * 16 : o.vehicle === CARRIAGE || o.vehicle === TRAIN ? 86 : o.vehicle ? 60 : 44) - camY;
+            const top = v.y - (on === BALLOON ? 186 : on === DRONE ? 56 : on === PLANE ? 90 * ((aboard || o).high || 0) : 0) - (aboard ? 76 + Math.max(0, guestsOf(aboard).filter((g) => g !== me).indexOf(o)) * 16 : o.vehicle === CARRIAGE || o.vehicle === TRAIN ? 86 : o.vehicle ? 60 : topOf(o)) - camY;
             names.push(() => drawLabel(o.name + (o.away ? ' · no menu' : ''), v.x - camX, top));
             speech.push(() => drawSpeech(o, v.x - camX, top - 12, now));
         }
@@ -2361,7 +2539,7 @@
             if (patched) at(self.x - camX, self.y + playerH / 2 - camY, (c) => Art.cured(c, now / 1000));
             if (action) me.dir = action.dir;
         });
-        speech.push(() => drawSpeech(me, self.x - camX, self.y - (myVehicle === PLANE ? 150 : myVehicle === DRONE || (hostOf(me) || {}).vehicle === DRONE && myVehicle === GUEST_ABOARD ? 130 : flying() ? 250 : myVehicle ? 62 : 46) - camY, now));
+        speech.push(() => drawSpeech(me, self.x - camX, self.y - (myVehicle === PLANE ? 150 : myVehicle === DRONE || (hostOf(me) || {}).vehicle === DRONE && myVehicle === GUEST_ABOARD ? 130 : flying() ? 250 : myVehicle ? 62 : topOf(me) + 2) - camY, now));
 
         list.sort((a, b) => a.z - b.z);
         for (const e of list) e.draw();
@@ -2472,7 +2650,7 @@
     function quickActions() {
         const out = [];
         if (mySleep || fishing) return out;
-        const below = mine.level > 0;
+        const below = mine.level > 0 || realm > 0;
         if (hp < maxHP * 0.8) { const food = bestFood(); if (food) out.push(['H', 'Comer (' + UI.itemName(food) + ')']); }
         if (myVehicle) {
             let shore = !afloat();
@@ -2505,6 +2683,8 @@
             else if (inventory.get(PLANE_ITEM) && !homeAt(me.x, me.y)) out.push(['B', inventory.get(GASOLINE) ? 'Voar de avião' : 'Avião: falta gasolina']);
             else if (inventory.get(BALLOON_ITEM) && !homeAt(me.x, me.y)) out.push(['B', 'Subir no balão']);
         }
+        if (realm === 1 && !myVehicle && inventory.get(ROVER_ITEM)) out.push(['M', 'Subir no jipe lunar']);
+        if (shine) out.push(['G', 'A sua luz: poderes e formas']);
         const g = gadget();
         if (g) out.push(['F', me.plays && g === 174 ? 'Parar de tocar' : UI.GADGETS[g] + ' (' + UI.itemName(g) + ')']);
         if (canSleep() && !flying()) {
@@ -2516,6 +2696,7 @@
 
     // drawTheAir gathers the lights and hands the view to sky.js.
     function drawTheAir(self, now) {
+        if (realm) { Art.realmAir(ctx, realm, { x: camX, y: camY, w: VW, h: VH }, now); return; }
         const lights = [];
         const light = (x, y, r, power) => { if (x > camX - r && x < camX + VW + r && y > camY - r && y < camY + VH + r) lights.push([x - camX, y - camY, r, power]); };
         if (mine.level || Sky.darkness(timeOfDay) > 0) {
@@ -2528,6 +2709,8 @@
             if (lamps(myVehicle)) beam(me, self);
             for (const o of others.values()) if (lamps(o.vehicle)) beam(o, viewPos(o, now));
             for (const o of others.values()) { const v = viewPos(o, now); if (o.vehicle === DRONE) light(v.x, v.y - 50, 190, 0.9); if (o.vehicle === BALLOON) light(v.x, v.y - 120, 210 * flick(v.x + 1), 0.95); light(v.x, v.y - 8, o.torch ? 235 * flick(v.x) : 60, o.torch ? 0.95 : 0.35); }
+            if (shine) light(self.x, self.y - 14, 230, 0.95);
+            for (const o of others.values()) if (o.light) light(o.x, o.y - 14, 230, 0.95);
             const reach = Math.ceil(fireRadius / tileSize) + 2;
             for (let ty = Math.floor(camY / tileSize) - reach; ty <= (camY + VH) / tileSize + reach; ty++) for (let tx = Math.floor(camX / tileSize) - reach; tx <= (camX + VW) / tileSize + reach; tx++) {
                 const t = getTile(tx, ty), big = t === BONFIRE;
@@ -2540,7 +2723,9 @@
                 else if (t === HUB_ON || t === KITCHEN_ON || t === ANDROID_BASE) light(tx * tileSize + 16, ty * tileSize, 105, 0.8);
                 else if (t === SENTINEL_ON) light(tx * tileSize + 16, ty * tileSize - 24, 150, 0.8);
                 else if (t === ANTENNA_ON) light(tx * tileSize + 16, ty * tileSize - 80, 60, 0.7);
-                else if (t === PAD_READY) light(tx * tileSize + 16, ty * tileSize - 20, 150, 0.85);
+                else if (t === HEAL_POD_ON || t === MODULE) light(tx * tileSize + 16, ty * tileSize, 130, 0.85);
+                else if (t === PORTAL) light(tx * tileSize + 16, ty * tileSize, 110, 0.75);
+                else if (t === PAD_READY || t === PAD_SHIP) light(tx * tileSize + 16, ty * tileSize - 20, 150, 0.85);
                 else if (t === FACTORY_ON) light(tx * tileSize + 26, ty * tileSize + 14, 120, 0.8);
                 else if (t === TELEGRAPH) light(tx * tileSize + 10, ty * tileSize, 60, 0.5);
                 else if (t === 33) light(tx * tileSize + 16, ty * tileSize - 8, 170 * flick(tx), 0.95);
@@ -2585,8 +2770,10 @@
             const target = paused || mySleep || fishing ? null : job && job.t.act !== 'go' ? job.t : usingMouse ? pointTarget() : keyTarget(false);
             canvas.style.cursor = usingMouse && target && target.act && target.act !== 'go' ? 'pointer' : 'default';
             drawTerrain();
+            const moon = realm === 1 && realms.get(1);
+            if (moon) at((moon.x + moon.w - 15) * tileSize - camX, (moon.y + 11) * tileSize - camY, (c) => Art.earth(c, 0, 0, 170, now / 1000));
             drawWaterGlints(now);
-            if (!mine.level) Sky.drawWarnings(ctx, camX, camY, now);
+            if (!mine.level && !realm) Sky.drawWarnings(ctx, camX, camY, now);
             drawTarget(target);
             drawStanding(self, working, now);
             drawProjectiles(now);
@@ -2594,12 +2781,16 @@
             drawTheAir(self, now);
             drawEffects(now);
             fiddle(now, sideOf(self.x));
-            ambience(now, isNight() && !mine.level, sideOf(self.x));
-            rainSound(mine.level ? 0 : Sky.wetness(now) * (homeAt(self.x, self.y) ? 0.35 : 1));
+            ambience(now, isNight() && !mine.level && !realm, sideOf(self.x), realm);
+            rainSound(mine.level || realm ? 0 : Sky.wetness(now) * (homeAt(self.x, self.y) ? 0.35 : 1));
             drawFight(self, now);
             if (mySleep) { ctx.fillStyle = 'rgba(14,12,40,0.45)'; ctx.fillRect(0, 0, VW, VH); }
             if (now < hurtUntil) { ctx.fillStyle = 'rgba(255,0,0,0.18)'; ctx.fillRect(0, 0, VW, VH); }
             drawGuide(self, now);
+            if (voyage) {
+                const k = (now - voyage.at) / VOYAGE_MS;
+                if (k >= 1) voyage = null; else Art.voyage(ctx, VW, VH, k, voyage.from, voyage.to);
+            }
 
             setLayer(uiScale); // everything below is HUD
             const home = myHome();
@@ -2610,6 +2801,7 @@
                 prompt: windowOpen() ? '' : promptFor(target), actions: quickActions(),
                 slots, active: activeSlot, held: holding, bag: inventory, cap: bagCap,
                 stations: stationsNear,
+                realm, realms, light: shine, air: airLeft, away: !!voyage,
             });
 
             if (debugOpen) {

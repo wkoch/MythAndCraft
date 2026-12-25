@@ -29,6 +29,7 @@ window.UI = (() => {
         210: 'Chip', 211: 'Bateria', 212: 'Painel solar', 213: 'Computador', 214: 'Antena', 215: 'Celular', 216: 'Robô', 217: 'Plataforma de lançamento', 218: 'Foguete de carga', 219: 'Satélite', 220: 'Carro elétrico',
         221: 'Arma de choque', 222: 'Micro-ondas', 223: 'Pizza', 224: 'Pipoca', 225: 'Adesivo de remédio',
         226: 'Cérebro artificial', 227: 'Androide', 228: 'Central de automação', 229: 'Sentinela', 230: 'Rifle inteligente', 231: 'Nanorrobôs', 232: 'Drone de passageiros', 233: 'Horta vertical', 234: 'Cozinha robótica', 235: 'Prato do chef', 236: 'Vitamina',
+        237: 'Nave espacial', 238: 'Traje espacial', 239: 'Cilindro de ar', 240: 'Jipe lunar', 241: 'Rifle de plasma', 242: 'Comida de astronauta', 243: 'Câmara de cura', 244: 'Módulo lunar', 245: 'Rocha lunar', 246: 'Cristal lunar',
         188: 'Petróleo', 189: 'Poço de petróleo', 190: 'Gasolina', 191: 'Motor a gasolina', 192: 'Automóvel', 193: 'Asfalto', 194: 'Trator', 195: 'Avião', 196: 'Gerador', 197: 'Luz elétrica', 198: 'Geladeira', 199: 'Sorvete', 200: 'Rádio', 201: 'Motosserra', 202: 'Britadeira', 203: 'Metralhadora', 204: 'Antibiótico',
     };
     const ITEM_INFO = {
@@ -78,12 +79,16 @@ window.UI = (() => {
         228: 'Coloque perto da energia, dos baús e das bancadas, e diga o que nunca pode faltar. Ela faz o que falta e pede o resto aos androides.', 229: 'Coloque a céu aberto, perto da energia. Acerta com raios as feras que chegarem a até nove passos. Não gasta munição e deixa gente e bichos mansos em paz.',
         230: 'Com cartuchos na bolsa. A bala persegue o alvo, vai muito longe e não faz barulho.', 231: 'Por dois dias a sua energia volta sozinha, bem depressa, e os golpes doem menos.', 232: 'Abra o mapa, marque um lugar e escolha voar até a seta: ele vai sozinho, com você e dois amigos. B sobe e pousa. Recarrega perto da energia.',
         233: 'Coloque perto da energia e use com uma semente na bolsa. Cresce em dobro, em qualquer estação, e guarda a colheita.', 234: 'Coloque perto da energia. Vale por fogo, geladeira e micro-ondas, e faz pratos que só ela sabe.', 235: 'Dá energia para o dia inteiro.', 236: 'Gelada e cheia de energia.',
+        237: 'Leve até uma plataforma vazia e ponha gasolina. Vai à Lua e volta, com você e quem estiver de traje ao lado dela.', 238: 'Basta estar na bolsa: na Lua ele se veste sozinho. O ar dura oito minutos e enche de novo no campo de pouso e nos módulos. O visor aponta para a ruína mais perto.',
+        239: 'Com ele na bolsa, o traje troca sozinho quando o ar acaba. Cada um dá mais quatro minutos.', 240: 'Na Lua, aperte M. Corre na poeira e não gasta nada.', 241: 'Com baterias na bolsa. O tiro atravessa todas as feras que estiverem na linha.',
+        242: 'Uma refeição inteira num pacotinho.', 243: 'Coloque perto da energia. Uma vez por dia, devolve toda a energia, e até o dia seguinte nem fome nem frio gastam nada.', 244: 'Coloque na Lua, longe das ruínas. Tem ar em volta, energia e uma cama.',
+        245: 'Das pedras cinzentas da Lua. Para jipes, módulos e bases. Pede uma picareta de bronze.', 246: 'Brilha no fundo das crateras. Pede uma picareta de ferro.',
         208: 'Uma lição por dia. Também se aprende com o ancião de lá, conversando ou vivendo entre eles.', 209: 'Uma lição por dia. Também se aprende com o ancião de lá, conversando ou vivendo entre eles.',
     };
     const COIN = 142; // weighs nothing
-    const GADGETS = { 166: 'Soltar', 167: 'Olhar longe', 168: 'Cuidar de todos', 174: 'Tocar', 182: 'Vacinar', 204: 'Tomar', 215: 'Abrir a internet', 225: 'Colar', 231: 'Injetar' };
-    const GUNS = new Set([105, 148, 163, 180, 203, 221, 230]); // used, but not eaten
-    const RIDES = new Set([24, 110, 111, 145, 146, 170, 171, 178, 179, 184, 192, 194, 195, 220, 232]); // what M gets on
+    const GADGETS = { 166: 'Soltar', 167: 'Olhar longe', 168: 'Cuidar de todos', 174: 'Tocar', 182: 'Vacinar', 204: 'Tomar', 215: 'Abrir a internet', 225: 'Colar', 231: 'Injetar', 238: 'Olhar o visor', 239: 'Trocar o ar' };
+    const GUNS = new Set([105, 148, 163, 180, 203, 221, 230, 241]); // used, but not eaten
+    const RIDES = new Set([24, 110, 111, 145, 146, 170, 171, 178, 179, 184, 192, 194, 195, 220, 232, 240]); // what M gets on
     const FOLK = { 1: ['anões', 'tengu'], 2: ['elfos', 'kitsune'] };
     const folkName = (p) => FOLK[p.kind][p.side];
     let S = null; // last state from main.js
@@ -156,7 +161,7 @@ window.UI = (() => {
         ]],
         ['Casa', [
             ['Tenda', 'coloque no chão fora do acampamento: vira sua casa, e o terreno em volta fica seu'],
-            ['Porta', 'E ou clique nela para melhorar a casa: tenda, cabana, casa, casa grande, casa de pedra, castelo, palácio, mansão, prédio, casa moderna e casa inteligente. O material pode estar na bolsa ou no baú da casa'],
+            ['Porta', 'E ou clique nela para melhorar a casa: tenda, cabana, casa, casa grande, casa de pedra, castelo, palácio, mansão, prédio, casa moderna, casa inteligente e base espacial. O material pode estar na bolsa ou no baú da casa'],
             ['Mudar de lugar', 'na mesma janela dá para desmontar e levar a tenda'],
             ['Baú', 'a partir da cabana, só você abre o seu'],
         ]],
@@ -225,9 +230,26 @@ window.UI = (() => {
             ['Carro elétrico', 'recarrega sozinho perto de um gerador, de um painel ou de uma casa moderna'],
             ['Várias armas', 'na bolsa, Preferir esta escolhe com qual atirar'],
         ]],
+        ['Viagem à Lua', [
+            ['Antes de ir', 'quem pilota precisa saber Voo espacial e ter um traje. Leve cilindros de ar, picareta, baterias e comida'],
+            ['A nave', 'na plataforma vazia: ponha a nave e quarenta de gasolina, e lance. Quem estiver de traje ao lado vai junto'],
+            ['Ar', 'a barra azul mostra quanto falta. Enche no campo de pouso, perto de um módulo ou de alguém iluminado'],
+            ['Voltar', 'E ou clique na nave que está no campo. Se ela não estiver, a cápsula de resgate leva qualquer pessoa de graça'],
+            ['Jipe lunar', 'M sobe e desce. É o único que anda lá'],
+            ['Ruínas', 'são sete, espalhadas pela Lua. O mapa marca as que você já achou, e o visor do traje aponta para a mais perto. Cada pessoa resolve as suas'],
+            ['Vigias', 'máquinas antigas que ainda guardam o lugar. Não entram nas ruínas nem no campo de pouso'],
+        ]],
+        ['Seres iluminados', [
+            ['Como', 'resolva as seis ruínas da Lua e entre no Grande Templo. Quem aceita a luz não volta atrás'],
+            ['Paz', 'nada fere você, e você não fere ninguém: não caça, não pesca e não derruba árvores'],
+            ['Viajar', 'abra o mapa, clique num lugar e escolha “Ir para lá agora”'],
+            ['Conversar', 'E ou clique em qualquer bicho, fera, árvore ou planta. Atender um pedido conta como ajuda'],
+            ['G', 'a sua luz: poderes, formas e os portais que você conhece'],
+            ['Portais', 'a cada três ajudas, a natureza conta onde fica um mundo escondido. Lá dentro estão os sete segredos do universo'],
+        ]],
         ['Janelas', [
             ['I ou Tab', 'bolsa'], ['C', 'criar'], ['K', 'saberes'], ['N', 'mapa'], ['L', 'plantas'],
-            ['Enter', 'conversar com todos'], ['J', 'ligar ou desligar o som'],
+            ['G', 'poderes e formas, para quem é iluminado'], ['Enter', 'conversar com todos'], ['J', 'ligar ou desligar o som'],
         ]],
     ];
 
@@ -309,8 +331,11 @@ window.UI = (() => {
         hud.name = el('b'); hud.era = el('span', 'level');
         const fill = el('i'), text = el('span');
         hud.hp = { root: el('div', 'bar hp', [fill, text]), fill, text };
+        const gas = el('i'), left = el('span');
+        hud.air = { root: el('div', 'bar air', [gas, left]), fill: gas, text: left };
+        hud.air.root.style.display = 'none';
         hud.state = el('div', 'state');
-        const status = button('panel status', [hud.face, el('div', 'stats', [el('div', 'who', [hud.name]), hud.era, hud.hp.root, hud.state])],
+        const status = button('panel status', [hud.face, el('div', 'stats', [el('div', 'who', [hud.name]), hud.era, hud.hp.root, hud.air.root, hud.state])],
             () => openMenu('look'), 'Seu personagem');
 
         hud.sky = el('i', 'sky'); hud.time = el('b');
@@ -336,7 +361,16 @@ window.UI = (() => {
     // update refreshes the HUD from the game state; cheap to call every frame.
     function update(s) {
         S = s;
-        if (changed('look', s.look + s.wear + s.side)) paintPerson(hud.face, Art.dressed(s.look, s.wear, s.side), 'head');
+        const form = (s.light && s.light.form) || 0;
+        if (changed('look', s.look + s.wear + s.side + '.' + form)) paintPerson(hud.face, form && Art.isPerson(form) ? Art.formLook(form, s.look) : Art.dressed(s.look, s.wear, s.side), 'head');
+        if (changed('light', !!s.light)) hud.root.classList.toggle('shining', !!s.light);
+        if (changed('away', s.away)) hud.root.classList.toggle('away', s.away);
+        if (changed('air', s.air)) {
+            hud.air.root.style.display = s.air ? '' : 'none';
+            hud.air.fill.style.width = s.air - 1 + '%';
+            hud.air.text.textContent = s.air > 1 ? 'Ar: ' + (s.air - 1) + '%' : 'Sem ar!';
+            hud.air.root.classList.toggle('low', s.air < 27);
+        }
         if (changed('name', s.name)) hud.name.textContent = s.name || 'Visitante';
         if (changed('era', s.know.era)) hud.era.textContent = W.eras[s.know.era] || '';
         const hp = Math.max(0, s.hp);
@@ -348,15 +382,15 @@ window.UI = (() => {
         const state = s.chill > 0 ? 'Com frio! Procure fogo' : s.nano ? 'Nanorrobôs: mais ' + s.nano + (s.nano > 1 ? ' horas' : ' hora') : '';
         if (changed('state', state)) hud.state.textContent = state;
         if (changed('date', s.sky.day + '/' + s.sky.season)) hud.date.textContent = 'Dia ' + s.sky.day + ' de ' + SEASONS[s.sky.season];
-        if (changed('weather', s.sky.weather + '/' + s.here + '/' + s.mine.level + '/' + (s.mine.id || 0))) {
-            hud.weather.textContent = s.mine.level ? 'Mina, nível ' + s.mine.level + ' de ' + s.mine.levels + ': ' + s.mine.says : (s.here ? 'Leste' : 'Oeste') + ' · ' + WEATHERS[s.sky.weather];
-            hud.sky.classList.toggle('dull', s.sky.weather !== 0);
+        if (changed('weather', s.sky.weather + '/' + s.here + '/' + s.mine.level + '/' + (s.mine.id || 0) + '/' + s.realm)) {
+            hud.weather.textContent = s.realm ? (s.realms.get(s.realm) || {}).name || '' : s.mine.level ? 'Mina, nível ' + s.mine.level + ' de ' + s.mine.levels + ': ' + s.mine.says : (s.here ? 'Leste' : 'Oeste') + ' · ' + WEATHERS[s.sky.weather];
+            hud.sky.classList.toggle('dull', s.sky.weather !== 0 && !s.realm);
         }
         const min = Math.floor(s.time * 144) * 10;
         if (changed('time', min)) {
             hud.time.textContent = String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
             hud.sky.classList.toggle('night', s.time < 6 / 24 || s.time >= 19 / 24);
-            if (min === 1120 && !s.home) toast('Está escurecendo', 'Fique perto do fogo');
+            if (min === 1120 && !s.home && !s.realm && !s.light) toast('Está escurecendo', 'Fique perto do fogo');
         }
         if (changed('prompt', s.prompt || '')) {
             hud.prompt.textContent = s.prompt || '';
@@ -603,12 +637,17 @@ window.UI = (() => {
     const view = { z: 1, x: 0, y: 0 }, base = document.createElement('canvas');
     let baseKey = '', closeCount = 0;
     const close = new Map(); // chunk -> { at, img, cells }, as the server told
-    const pxPerTile = () => mapCanvas.width / S.map.w * view.z;
+    // Other worlds have maps of their own. world is the one on show; aim, the
+    // last place picked, on any of them.
+    let world = 0, worldFor = -1, aim = null;
+    const RUINS = ['', 'Memória', 'Luz', 'Palavra', 'Peso', 'Círculo do Silêncio', 'Jardim do Guardião', 'Grande Templo'];
+    const boxOf = () => (world && S.realms.get(world)) || { x: 0, y: 0, w: S.map.w, h: S.map.h };
+    const pxPerTile = () => (world ? mapCanvas.height / boxOf().h : mapCanvas.width / S.map.w) * view.z;
     const surface = (p) => S.above([p.x, p.y]);
 
     function clampView() {
-        const w = S.map.w / view.z / 2, h = S.map.h / view.z / 2;
-        view.x = Math.max(w, Math.min(S.map.w - w, view.x)); view.y = Math.max(h, Math.min(S.map.h - h, view.y));
+        const b = boxOf(), k = pxPerTile(), fit = (v, from, size, half) => (half * 2 >= size ? from + size / 2 : Math.max(from + half, Math.min(from + size - half, v)));
+        view.x = fit(view.x, b.x, b.w, mapCanvas.width / k / 2); view.y = fit(view.y, b.y, b.h, mapCanvas.height / k / 2);
         mapAt = 0;
     }
     // zoomTo changes how close the map is, keeping a tile in its place.
@@ -619,7 +658,16 @@ window.UI = (() => {
         clampView();
     }
     const zoomStep = (d, tx, ty) => { const i = ZOOMS.indexOf(view.z); zoomTo(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + d))], tx, ty); };
-    function centerOnMe() { const [x, y] = surface(S.me); view.x = x / 32; view.y = y / 32; if (view.z < NEAR) view.z = 8; clampView(); }
+    // pickSpot marks a place; when it is in this world, the arrow goes there.
+    function pickSpot(tx, ty) {
+        aim = { world, tx: Math.floor(tx), ty: Math.floor(ty) };
+        if (world === S.realm) on.goTo([tx * 32, ty * 32]);
+        mapAt = 0;
+    }
+    function toWorld(n) { world = n; view.z = 1; aim = null; if (tab === 'map') { render(); if (!n && !S.realm) centerOnMe(); } }
+    // showRealm answers a request for the map of another world.
+    function showRealm(n) { if (tab === 'map' && world !== n) toWorld(n); else mapAt = 0; }
+    function centerOnMe() { if (world !== S.realm) toWorld(S.realm); const [x, y] = surface(S.me); view.x = x / 32; view.y = y / 32; if (view.z < NEAR) view.z = 8; clampView(); }
     // mapKey: what the keys do while the map is open. When it has the focus the
     // arrows move it, under a cross in the middle. Reports whether it used one.
     const crossOn = () => document.activeElement === mapCanvas;
@@ -635,7 +683,7 @@ window.UI = (() => {
             view.x += step[0] * d; view.y += step[1] * d; clampView();
             if (view.x === x && view.y === y) return false; // at the edge: on to the buttons
         }
-        else if (key === 'enter' || key === ' ' || key === 'e') on.goTo([view.x * 32, view.y * 32]);
+        else if (key === 'enter' || key === ' ' || key === 'e') pickSpot(view.x, view.y);
         else return false;
         mapAt = 0;
         return true;
@@ -668,12 +716,24 @@ window.UI = (() => {
         };
         mapCanvas.onpointerup = (e) => {
             mapCanvas.classList.remove('drag');
-            if (drag && !drag.far) { const [x, y] = tileAt(e); on.goTo([x * 32, y * 32]); mapAt = 0; }
+            if (drag && !drag.far) { pickSpot(...tileAt(e)); }
             drag = null;
         };
         mapCanvas.onpointercancel = () => { drag = null; mapCanvas.classList.remove('drag'); };
         mapCanvas.onwheel = (e) => { e.preventDefault(); if (e.deltaY) zoomStep(e.deltaY < 0 ? 1 : -1, ...tileAt(e)); };
+        if (worldFor !== S.realm || world && !S.realms.has(world)) { worldFor = world = S.realm; view.z = 1; aim = null; }
         clampView();
+        const leap = () => {
+            const to = aim && aim.world === world ? [aim.tx, aim.ty] : S.guide && world === S.realm ? [Math.floor(S.guide[0] / 32), Math.floor(S.guide[1] / 32)] : null;
+            if (to) on.blink(to[0], to[1]); else toast('Para onde?', 'Marque um lugar no mapa antes', 914);
+        };
+        const jumpTo = S.light ? [button('main leap', ['Ir para lá agora'], leap)] : [];
+        const others = [0, 1, 2, 3, 4].filter((n) => !n || S.realms.has(n) || S.light && (n === 1 || (S.light.portals || []).some((p) => p.realm === n)));
+        const worlds = others.length < 2 ? [] : [el('div', 'worlds', others.map((n) => {
+            const b = button('tab' + (n === world ? ' on' : ''), [['Terra', 'Lua', 'Abismo', 'Coração da Terra', 'Jardim das Estrelas'][n]], () => { if (n && !(S.realms.get(n) || {}).cells) on.realm(n); else { if (n) on.realm(n); toWorld(n); } });
+            b.setAttribute('aria-pressed', String(n === world));
+            return b;
+        }))];
         const camp = S.map.camps[S.side], go = (label, spot) => button('main', [label], () => { on.goTo(spot); closeMenu(); });
         const ways = [go('Ir ao acampamento', [(camp[0] + 0.5) * 32, (camp[1] + 2.5) * 32])];
         if (S.home) ways.push(go('Ir para casa', S.home));
@@ -688,9 +748,17 @@ window.UI = (() => {
         if (S.guide) ways.push(button('main second', ['Tirar a seta'], () => { on.goTo(null); mapAt = 0; }));
         const key = (color, text) => { const i = el('i'); i.style.background = color; return el('span', '', [i, text]); };
         const tool = (label, title, act) => { const b = button('main second', [label], act); b.title = title; return b; };
-        return el('div', 'mapbox', [el('div', 'maptools', [tool('−', 'Afastar', () => zoomStep(-1)), tool('+', 'Aproximar', () => zoomStep(1)), tool('Onde estou', 'Aproximar de você', centerOnMe), tool('Mundo inteiro', 'Ver tudo', () => zoomTo(1)),
+        if (world) {
+            const marks = boxOf().marks || [], here = world === S.realm;
+            const list = here ? marks.map((q) => go('Ir: ' + (q.kind === 20 ? 'campo de pouso' : q.kind === 21 ? 'tábua de pedra' : q.kind === 22 ? 'portal' : RUINS[q.kind]), [(q.tx + 0.5) * 32, (q.ty + (q.kind < 8 ? 0.5 : 1.5)) * 32])) : [];
+            return el('div', 'mapbox', [...worlds, el('div', 'maptools', [tool('−', 'Afastar', () => zoomStep(-1)), tool('+', 'Aproximar', () => zoomStep(1)), tool('Onde estou', 'Aproximar de você', centerOnMe), tool('Mundo inteiro', 'Ver tudo', () => zoomTo(1)), ...jumpTo,
+                el('span', 'chint', [here || S.light ? 'Roda do mouse ou + e − aproximam. Clique para marcar um lugar.' : 'Roda do mouse ou + e − aproximam.'])]),
+            mapCanvas, el('div', 'legend', [...list, ...(here && S.guide ? [button('main second', ['Tirar a seta'], () => { on.goTo(null); mapAt = 0; })] : [])]),
+                el('div', 'legend', [key('#e23f35', 'Você'), key('#3f7fd0', 'Outros jogadores'), ...(world === 1 ? [key('#8f86ac', 'Ruína'), key('#ffd98a', 'Ruína resolvida'), key('#e0913c', 'Campo de pouso')] : [key('#8fe6ff', 'Portal')]), key('#ffcf4d', 'Para onde ir')])]);
+        }
+        return el('div', 'mapbox', [...worlds, el('div', 'maptools', [tool('−', 'Afastar', () => zoomStep(-1)), tool('+', 'Aproximar', () => zoomStep(1)), tool('Onde estou', 'Aproximar de você', centerOnMe), tool('Mundo inteiro', 'Ver tudo', () => zoomTo(1)), ...jumpTo,
             el('span', 'chint', ['Roda do mouse ou + e − aproximam. Arraste para mover, clique para marcar.'])]),
-        mapCanvas, el('div', 'legend', [...ways, el('span', 'chint', ['O mapa clareia por onde você passa.'])]),
+        mapCanvas, el('div', 'legend', [...(S.realm ? [] : ways), el('span', 'chint', ['O mapa clareia por onde você passa.'])]),
             el('div', 'legend', [key('#e23f35', 'Você'), key('#3f7fd0', 'Outros jogadores'), key('#e8873a', 'Fogueiras dos clãs'), key('#7fdc5a', 'Sua casa'), key('#c9826b', 'Outras casas'), ...(S.map.mines.length ? [key('#3a3038', 'Minas')] : []), ...(S.map.heard.length ? [key('#8a5fc0', 'Outros povos')] : []), key('#ffcf4d', 'Para onde ir')])]);
     }
     const seenAt = (tx, ty) => { const m = S.map, i = Math.floor(ty / m.chunk) * m.cw + Math.floor(tx / m.chunk); return !!(m.seen[i >> 3] & (1 << (i & 7))); };
@@ -749,7 +817,43 @@ window.UI = (() => {
         if (k >= 4) for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) { const q = close.get(cy * m.cw + cx); if (q) paintClose(c, q.cells, (cx * n - x0) * k, (cy * n - y0) * k, k); }
     }
 
+    // paintWorld draws the map of another world from its letters.
+    const SOIL = { 1: { ' ': '#0c0d20', '.': '#b5b3c2', ',': '#85829a', o: '#77748a', c: '#9fe0f8', }, 2: { ' ': '#0c0d20', '.': '#3c7489', o: '#e07a94', '#': '#122a3a' },
+        3: { ' ': '#0c0d20', '.': '#74424a', m: '#f0742c', '#': '#26131a' }, 4: { ' ': '#0c0d20', '.': '#554e92', o: '#8f9cf0' } };
+    const soils = new Map();
+    function paintWorld() {
+        const b = boxOf(), c = mapCanvas.getContext('2d'), k = pxPerTile(), W = mapCanvas.width, H = mapCanvas.height, sx = (tx) => (tx - view.x) * k + W / 2, sy = (ty) => (ty - view.y) * k + H / 2;
+        if (b.cells && !soils.has(world)) {
+            // Soft round shapes, one kind over the other. What stands there is
+            // not on the map: finding it is up to each person.
+            const q = b.w > 120 ? 8 : 12, img = document.createElement('canvas'), pal = SOIL[world]; img.width = b.w * q; img.height = b.h * q;
+            const g = img.getContext('2d'), each = (want, r, color) => { g.fillStyle = color; g.beginPath(); for (let i = 0; i < b.cells.length; i++) if (want(b.cells[i])) { const x = (i % b.w + 0.5) * q, y = (Math.floor(i / b.w) + 0.5) * q, s = r * q * (0.9 + 0.2 * Art.hash(i, 3, 72)); g.moveTo(x + s, y); g.arc(x, y, s, 0, 7); } g.fill(); };
+            each((l) => l !== ' ', 1.25, 'rgba(255,255,255,0.12)'); each((l) => l !== ' ', 0.95, pal['.']);
+            for (const l of ',m') if (pal[l]) each((v) => v === l, 0.85, pal[l]);
+            if (pal['#']) each((l) => l === '#', 0.8, pal['#']);
+            each((l) => l === 'o', 0.52, pal.o); if (pal.c) { each((l) => l === 'c', 0.6, 'rgba(159,224,248,0.35)'); each((l) => l === 'c', 0.32, pal.c); }
+            soils.set(world, img);
+        }
+        c.fillStyle = '#0c0d20'; c.fillRect(0, 0, W, H);
+        if (soils.has(world)) c.drawImage(soils.get(world), sx(b.x), sy(b.y), b.w * k, b.h * k);
+        c.fillStyle = 'rgba(255,255,255,0.8)'; for (let i = 0; i < 160; i++) { const x = Art.hash(i, 1, 71) * W, y = Art.hash(i, 2, 71) * H, tx = Math.floor((x - W / 2) / k + view.x) - b.x, ty = Math.floor((y - H / 2) / k + view.y) - b.y; if (tx < 0 || ty < 0 || tx >= b.w || ty >= b.h || (b.cells || '')[ty * b.w + tx] === ' ') c.fillRect(x, y, 2.4, 2.4); }
+        c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+        const text = (t, x, y, size) => { c.font = '700 ' + size + 'px "Noto Serif", Georgia, serif'; c.lineWidth = 6; c.strokeStyle = 'rgba(12,13,32,0.85)'; c.strokeText(t, x, y); c.fillStyle = '#fff6e4'; c.fillText(t, x, y); };
+        const dot = (tx, ty, r, color) => { c.beginPath(); c.arc(sx(tx), sy(ty), r, 0, 7); c.fillStyle = color; c.fill(); c.strokeStyle = '#fffaf0'; c.lineWidth = 3; c.stroke(); };
+        for (const q of b.marks || []) {
+            const [color, name] = q.kind === 20 ? ['#e0913c', 'Campo de pouso'] : q.kind === 21 ? ['#c9c2d8', 'Tábua'] : q.kind === 22 ? ['#8fe6ff', 'Portal'] : [q.done ? '#ffd98a' : '#8f86ac', RUINS[q.kind]];
+            dot(q.tx + 0.5, q.ty + 0.5, q.kind > 20 ? 8 : 11, color); text(name, sx(q.tx + 0.5), sy(q.ty + 0.5) + 30, 24);
+        }
+        const inside = (p) => p.x / 32 >= b.x && p.x / 32 < b.x + b.w && p.y / 32 >= b.y && p.y / 32 < b.y + b.h;
+        for (const o of S.others.values()) if (inside(o)) { dot(o.x / 32, o.y / 32, 8, '#3f7fd0'); text(o.name, sx(o.x / 32), sy(o.y / 32) - 26, 22); }
+        if (world === S.realm && S.guide && inside({ x: S.guide[0], y: S.guide[1] })) dot(S.guide[0] / 32, S.guide[1] / 32, 10, '#ffcf4d');
+        else if (aim && aim.world === world) dot(aim.tx + 0.5, aim.ty + 0.5, 10, '#ffcf4d');
+        if (inside(S.me)) dot(S.me.x / 32, S.me.y / 32, 11, '#e23f35');
+        cross(c, W, H);
+    }
+    const cross = (c, W, H) => { if (crossOn()) { c.strokeStyle = world ? 'rgba(255,246,228,0.9)' : 'rgba(43,39,48,0.85)'; c.lineWidth = 4; c.beginPath(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(W / 2 + a * 8, H / 2 + b * 8); c.lineTo(W / 2 + a * 26, H / 2 + b * 26); } c.stroke(); } };
     function paintMap() {
+        if (world) { paintWorld(); return; }
         const m = S.map, c = mapCanvas.getContext('2d'), k = pxPerTile(), W = mapCanvas.width, H = mapCanvas.height, x0 = view.x - W / k / 2, y0 = view.y - H / k / 2;
         if (landVersion !== m.version) {
             landVersion = m.version;
@@ -799,7 +903,8 @@ window.UI = (() => {
         const [mx, my] = surface(S.me);
         dot(mx / 32, my / 32, 11, '#e23f35');
         if (view.z === 1) { text('Oeste', 90, 30, 26); text('Leste', W - 90, 30, 26); }
-        if (crossOn()) { c.strokeStyle = 'rgba(43,39,48,0.85)'; c.lineWidth = 4; c.beginPath(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(W / 2 + a * 8, H / 2 + b * 8); c.lineTo(W / 2 + a * 26, H / 2 + b * 26); } c.stroke(); }
+        if (aim && !aim.world && S.realm) dot(aim.tx + 0.5, aim.ty + 0.5, 10, '#ffcf4d'); // the arrow is for the world we are in
+        cross(c, W, H);
     }
 
     function helpTab() {
@@ -950,9 +1055,10 @@ window.UI = (() => {
                 b.disabled = !ok;
                 return el('div', 'offer' + (ok ? '' : ' no'), [knowIcon(t.know), el('div', 'grow', [el('b', '', [k.name]), el('p', 'small', [t.book ? 'Só com um livro' : t.ready ? k.text : 'Ainda falta aprender o que vem antes: ' + k.needs.map(knowName).join(', ')])]), b]);
             });
+            const heal = S.light ? [button('main', ['Curar'], () => on.ask('heal', { to: m.id }))] : [];
             const give = bagItems().map(([id, n]) => button('slot', [itemIcon(id), el('em', '', [String(n)])], (e) => on.ask('give', { to: m.id, item: id, n: e.shiftKey ? n : 1 }), 'Dar ' + itemName(id)));
-            return [el('div', 'talkhead', [person(Art.dressed(other.look || '000000000', other.wear || 0, other.side || 0), 'head', 300), el('div', 'grow', [el('div', 'chead', [el('span', '', [who, el('small', '', [W.eras[m.era] || ''])]), button('', ['Fechar'], closePopup)]),
-                el('p', 'dlgline', [m.apart ? 'Vocês não falam a mesma língua. Dá para dar coisas; para ensinar, um dos dois precisa entender metade da língua do outro.' : teach.length ? 'O que você quer ensinar ou dar?' : who + ' já sabe tudo o que você sabe.'])])]),
+            return [el('div', 'talkhead', [person(other.light && other.form > 110 ? Art.formLook(other.form, other.look) : Art.dressed(other.look || '000000000', other.wear || 0, other.side || 0), 'head', 300), el('div', 'grow', [el('div', 'chead', [el('span', '', [who, el('small', '', [W.eras[m.era] || ''])]), button('', ['Fechar'], closePopup)]),
+                el('p', 'dlgline', [m.apart ? 'Vocês não falam a mesma língua. Dá para dar coisas; para ensinar, um dos dois precisa entender metade da língua do outro.' : teach.length ? 'O que você quer ensinar ou dar?' : who + ' já sabe tudo o que você sabe.']), ...heal])]),
             el('div', 'scroll', [...(teach.length ? [el('h3', 'group', ['Ensinar']), ...teach] : []),
                 el('h3', 'group', ['Dar']), give.length ? el('div', 'gifts', give) : el('p', 'chint', ['Sua bolsa está vazia.']), el('p', 'chint', ['Cada clique dá um. Com Shift, dá a pilha.'])])];
         });
@@ -966,7 +1072,7 @@ window.UI = (() => {
             const pic = el('canvas', 'homepic'); pic.width = 720; pic.height = 420;
             const c = pic.getContext('2d'); c.lineCap = c.lineJoin = 'round';
             c.fillStyle = '#8fa86a'; c.fillRect(0, 0, 720, 420);
-            const SIZE = [[3, 3], [5, 5], [7, 6], [9, 7], [9, 8], [11, 10], [11, 10], [11, 10], [11, 10], [11, 10], [11, 10]], show = (lv, x, k, alpha) => { c.save(); c.globalAlpha = alpha; c.translate(x, 390); c.scale(k, k); Art.home(c, lv, SIZE[lv - 1][0], SIZE[lv - 1][1], 1, side, false); c.restore(); };
+            const SIZE = [[3, 3], [5, 5], [7, 6], [9, 7], [9, 8], [11, 10], [11, 10], [11, 10], [11, 10], [11, 10], [11, 10], [11, 10]], show = (lv, x, k, alpha) => { c.save(); c.globalAlpha = alpha; c.translate(x, 390); c.scale(k, k); Art.home(c, lv, SIZE[lv - 1][0], SIZE[lv - 1][1], 1, side, false); c.restore(); };
             const k = m.level + (m.next ? 1 : 0) > 7 ? 0.82 : m.level + (m.next ? 1 : 0) > 5 ? 0.86 : m.next && m.level > 3 ? 1 : 1.2; // the big ones have to fit
             if (m.next) { show(m.level, 175, k, 1); show(m.level + 1, 510, k, 0.55); } else show(m.level, 360, k * 1.05, 1);
             const grow = m.next ? [el('h3', '', ['Próximo passo: ' + m.next]), el('div', 'needs wide', m.cost.map((i) => counted(i, own(i)))), ...(m.chest ? [el('p', 'chint', ['Vale o que está na bolsa e no baú da casa.'])] : []),
@@ -1163,10 +1269,21 @@ window.UI = (() => {
                 return el('div', 'offer' + (ok || can ? '' : ' no'), [itemIcon(item), el('div', 'grow', [el('b', '', [title]), el('p', 'small', [text])]), b]);
             };
             const full = m.fuel >= m.needs, ready = m.rocket && full;
+            if (m.gone) return [head('Sua plataforma'), el('div', 'scroll', [el('div', 'offer', [itemIcon(237), el('div', 'grow', [el('b', '', ['A nave está na Lua']), el('p', 'small', ['Ela volta com quem estiver lá. Se não houver mais ninguém, chame daqui.'])]), button('main', ['Chamar de volta'], set(22))]),
+                ...(m.sky.length ? [el('h3', 'group', ['Em órbita']), ...m.sky.map(orbit)] : [])])];
+            if (m.ship) {
+                const suit = has(238) > 0 || !!S.light, pilot = S.know.known.has(159), b = button('main', ['Lançar'], set(21)), can = full && suit && pilot; b.disabled = !can;
+                return [head('Sua plataforma'), el('div', 'scroll', [el('h3', 'group', ['Preparar']), part(237, 'Nave espacial', 'De pé, com a porta aberta', true, true, 4),
+                    part(190, m.needs ? 'Gasolina: ' + m.fuel + ' de ' + m.needs : 'Combustível', m.needs ? 'Você tem ' + has(190) : 'A base espacial abastece sozinha', full, has(190) > 0, 2),
+                    part(238, 'Traje espacial', S.light ? 'A sua luz basta' : suit ? 'Na sua bolsa. Cilindros de ar: ' + has(239) : 'Na Lua não há ar. Faça um antes de ir', suit, false, 0),
+                    el('h3', 'group', ['Lançar para']), el('div', 'offer' + (can ? '' : ' no'), [itemIcon(245), el('div', 'grow', [el('b', '', ['A Lua']), el('p', 'small', [pilot ? 'Fique ao lado da nave. Quem estiver perto e de traje vai junto' : 'Só quem estudou Voo espacial sabe pilotar'])]), b])]),
+                el('p', 'chint', ['São dez segundos até subir. A mesma nave traz vocês de volta.'])];
+            }
             const go = (n, icon, title, text, can) => { const b = button('main', ['Lançar'], set(n)); b.disabled = !can; return el('div', 'offer' + (can ? '' : ' no'), [itemIcon(icon), el('div', 'grow', [el('b', '', [title]), el('p', 'small', [text])]), b]); };
             const winter = S.sky.season === 3;
             return [head('Sua plataforma'), el('div', 'scroll', [
                 el('h3', 'group', ['Preparar']),
+                ...(has(237) && !m.rocket ? [part(237, 'Nave espacial', 'Está na sua bolsa. Leva gente até a Lua', false, true, 4)] : []),
                 part(218, 'Foguete', m.rocket ? 'De pé, na torre' : has(218) ? 'Está na sua bolsa' : 'Você não tem um foguete', m.rocket, has(218) > 0, 1),
                 part(190, 'Gasolina: ' + m.fuel + ' de ' + m.needs, m.rocket ? 'Você tem ' + has(190) : 'Depois do foguete', full, m.rocket && has(190) > 0, 2),
                 part(219, 'Satélite', m.satellite ? 'Dentro do foguete' : 'Só para as três primeiras missões. Você tem ' + has(219), m.satellite, m.rocket && has(219) > 0, 3),
@@ -1178,6 +1295,125 @@ window.UI = (() => {
         });
         return false;
     }
+
+    // --- The Moon and its ruins ---
+    function showShip(m) {
+        openPopup('ship', 'cpanel', m, (m) => {
+            const b = button('main big', [m.count ? 'Contagem regressiva…' : 'Voltar para a Terra'], () => { on.ask('ship', { tx: m.tx, ty: m.ty }); closePopup(); }); b.disabled = !m.mine || !!m.count;
+            return [head('Nave de ' + (m.owner || 'alguém')), el('p', '', [m.mine ? 'O tanque ainda tem o bastante para a volta. São dez segundos até subir, e quem ficar ao lado vai junto.' : 'Só o dono e quem veio nela podem levar esta nave. Para voltar, use a cápsula de resgate no meio do campo.']), b];
+        });
+    }
+    // glyphs draws some of the five signs on a dark strip.
+    function glyphs(list, lit) {
+        const k = el('canvas', 'glyphs'); k.width = list.length * 96; k.height = 96;
+        const c = k.getContext('2d'); c.scale(3, 3);
+        list.forEach((n, i) => { c.save(); if (n === null) { c.beginPath(); c.arc(i * 32 + 16, 16, 3, 0, 7); c.fillStyle = '#6d6688'; c.fill(); } else if (lit) Art.glyph(c, n, i * 32 + 16, 16, 9, 1); else Art.sign(c, n, i * 32 + 16, 16, 9, '#b7aed0', 1.8); c.restore(); });
+        return k;
+    }
+    // showRuin refreshes the window of a ruin, or opens it if told to. Reports
+    // whether it is there.
+    function showRuin(m, open) {
+        if (popup && popup.kind === 'ruin' && popup.data.kind === m.kind) { popup.data = m; popup.render(); return true; }
+        if (!open) return false;
+        let sure = false;
+        openPopup('ruin', 'cpanel ruin', m, (m) => {
+            const pick = (n) => () => on.ask('ruin_pick', { n }), out = [head(m.name)], say = (t, cls) => el('p', cls || '', [t]), marks = m.marks || [], list = m.choices || [];
+            if (m.kind === 3) out.push(say(m.lines[0], 'oldwords'), ...m.lines.slice(1).map((t) => say(t))); else out.push(...m.lines.map((t) => say(t, m.kind === 8 ? 'oldline' : '')));
+            if (m.kind === 1) out.push(glyphs(m.done ? marks : Array.from({ length: 5 }, (_, i) => (i < marks.length ? marks[i] : null)), true), say(m.done ? 'As cinco colunas estão acesas.' : 'Colunas acesas: ' + m.n + ' de 5. Toque nas colunas da sala, na ordem que a história conta.', 'chint'));
+            if (m.kind === 2) out.push(el('div', 'lamps', marks.map((lit, i) => { const b = button('lamp' + (lit ? ' lit' : ''), [], pick(i), 'Lamparina ' + (i + 1) + (lit ? ', acesa' : ', apagada')); b.disabled = !!m.done; return b; })), say(m.done ? 'As nove estão acesas.' : marks.filter(Boolean).length + ' de 9 acesas.', 'chint'));
+            if (m.kind === 3) {
+                if ((m.words || []).length) out.push(el('div', 'words', m.words.map((w) => el('span', '', [w]))));
+                if (!m.done) out.push(say(m.n < m.of ? 'Você leu ' + m.n + ' de ' + m.of + ' tábuas de pedra. Elas estão espalhadas pela Lua e ensinam o que cada palavra quer dizer.' : 'O que o mural diz?', 'chint'), ...(m.n < m.of ? [] : list.map((q, i) => button('main second', [q.text], pick(i)))));
+            }
+            if (m.kind === 4) out.push(el('div', 'scroll', list.map((q, i) => { const b = button('main', [marks[i] ? 'No prato' : 'Colocar'], pick(i)); b.disabled = !!q.off; return el('div', 'offer' + (q.off && !marks[i] ? ' no' : ''), [...(q.item ? [itemIcon(q.item)] : [itemIcon(marks[i] ? 914 : 95)]), el('div', 'grow', [el('b', '', [q.text]), el('p', 'small', [marks[i] ? 'Equilibrado' : q.item ? itemName(q.item) : 'Traga alguma coisa inventada nesse tempo'])]), b]); })));
+            if (m.kind === 5) out.push(m.done ? say('O silêncio continua aqui. Agora você sabe ouvir.', 'chint') : meter('xp', m.n, 100, m.n ? 'Silêncio: ' + m.n + '%' : 'Fique no centro, sem mexer em nada'));
+            if (m.kind === 6) out.push(...list.map((q, i) => { const b = button('main' + (i === 3 ? ' quit' : ''), [i === 3 ? 'Arrancar' : i === 2 ? 'Sentar' : 'Dar'], pick(i)); b.disabled = !!q.off; return el('div', 'offer' + (q.off ? ' no' : ''), [itemIcon(q.item || 914), el('div', 'grow', [el('b', '', [q.text]), el('p', 'small', [i === 3 ? 'Dá ' + q.count + ' cristais. Ele não vai se defender.' : i === 2 ? 'Quando ele estiver melhor' : itemName(q.item) + ' ×' + q.count + ' (você tem ' + has(q.item) + ')'])]), b]); }));
+            if (m.kind === 7 && list.length) out.push(...(sure ? [say('Tem certeza? Você nunca mais vai poder caçar, pescar nem lutar.', 'lack')] : []), button('main big', [sure ? 'Sim, aceito a luz' : 'Aceitar a luz'], () => { if (sure) { on.ask('ruin_pick', { n: 0 }); closePopup(); } else { sure = true; popup.render(); } }), button('main second', ['Ainda não'], closePopup));
+            return out;
+        });
+        return true;
+    }
+
+    // --- The enlightened ---
+    const WISH = ['', 'Curar', 'Dar', 'Fazer companhia', 'Dar água', 'Adubar'];
+    // scene is a picture with an aura. draw(c) has its origin at the feet.
+    function scene(draw, h, w = 300, k = 0) {
+        const pic = el('canvas', 'person'); pic.width = w; pic.height = 300;
+        const c = pic.getContext('2d'), g = c.createLinearGradient(0, 0, 0, 300); g.addColorStop(0, '#2b2a5a'); g.addColorStop(1, '#6d6bb0'); c.fillStyle = g; c.fillRect(0, 0, w, 300);
+        const s = k || Math.min(5, 250 / (h + 14)); c.translate(w / 2, 276); c.scale(s, s); c.lineCap = c.lineJoin = 'round'; draw(c); return pic;
+    }
+    function showSoul(m, draw, h) {
+        if (popup && popup.kind === 'soul') { popup.data = m; popup.render(); return; }
+        openPopup('soul', 'talkbox', m, (m) => {
+            const kids = [];
+            if (m.max && m.hp < m.max) kids.push(meter('hp low', m.hp, m.max, m.hp + ' de ' + m.max));
+            if (m.wish && !m.done) {
+                const b = button('main', [WISH[m.wish] + (m.wish === 2 ? ': ' + itemName(m.item.item) : '')], () => on.ask('help', m.mob ? { npc: m.mob } : { tx: m.tx, ty: m.ty }));
+                b.disabled = !!m.item && has(m.item.item) < m.item.count;
+                kids.push(el('div', 'offer', [itemIcon([0, 914, m.item && m.item.item, 914, 30, 183][m.wish] || 914), el('div', 'grow', [el('b', '', ['“' + m.asks + '”'])]), ...(m.item ? [counted(m.item, has(m.item.item))] : []), b]));
+            } else if (m.done && !(m.kind >= 200)) kids.push(el('p', 'chint', ['Você já ajudou aqui. Está tudo bem agora.']));
+            if (m.tip) kids.push(el('p', 'tip', [m.tip]));
+            return [el('div', 'talkhead', [scene(draw, h), el('div', 'grow', [el('div', 'chead', [el('span', '', [m.name]), button('', ['Fechar'], closePopup)]), el('p', 'dlgline', [m.says])])]), ...kids];
+        });
+    }
+    // [name, what it does, ways to use it: [label, n]]
+    const POWERS = [['Falar com o céu', 'Traz a chuva ou abre o sol, uma vez por dia.', [['Chuva', 1], ['Sol', 0]]], ['Acalmar', 'Por três minutos, nenhuma fera em volta ataca ninguém.', [['Usar', 0]]], ['Acender', 'Reacende e enche as fogueiras em volta.', [['Usar', 0]]],
+        ['Fazer crescer', 'As plantas em volta amadurecem na hora, e o que foi colhido nasce de novo.', [['Usar', 0]]], ['Curar todos', 'Cura gente e bichos em volta de uma vez.', [['Usar', 0]]], ['Levar amigos', 'Convida quem está perto. Quem aceitar vai com você na próxima viagem pelo mapa.', [['Convidar', 0]]], ['Aurora', 'Sempre com você: as feras não atacam ninguém perto da sua luz.', []]];
+    const HIDDEN_IN = ['Abismo', 'Abismo', 'Coração da Terra', 'Coração da Terra', 'Jardim das Estrelas', 'Jardim das Estrelas', 'Jardim das Estrelas'];
+    const countBits = (n) => { let t = 0; for (; n; n >>= 1) t += n & 1; return t; };
+    const formPics = new Map();
+    function formPic(form) {
+        const key = form + '|' + S.look + S.side;
+        if (!formPics.has(key)) {
+            const k = el('canvas'), person = Art.isPerson(form); k.width = k.height = 104;
+            const c = k.getContext('2d'), h = Art.formTop(form), s = person ? 1.9 : Math.min(2.1, 88 / (h + 8)); c.translate(52, 97); c.scale(s, s); c.lineCap = c.lineJoin = 'round';
+            if (person) Art.human(c, form ? Art.formLook(form, S.look) : Art.dressed(S.look, 0, S.side), { dir: 'down', idle: 1 }); else Art.creature(c, form, 1, false, S.side);
+            formPics.set(key, k);
+        }
+        return formPics.get(key);
+    }
+    let lightTab = 'power';
+    function showLight(m) {
+        openPopup('light', 'cpanel light10', m, () => {
+            const l = S.light || m, tabs = el('div', 'tabs', [['power', 'Poderes'], ['form', 'Formas']].map(([id, label]) => button('tab' + (lightTab === id ? ' on' : ''), [label], () => { lightTab = id; popup.render(); })));
+            const sum = el('p', 'chint', ['Você ajudou ' + l.helped + (l.helped === 1 ? ' ser vivo.' : ' seres vivos.') + (l.next ? ' Mais ' + l.next + (l.portals ? ' e a natureza mostra outro portal.' : ' e a natureza mostra um portal.') : '') + ' Segredos do universo: ' + countBits(l.secrets) + ' de 7.']);
+            if (lightTab === 'power') {
+                const rows = POWERS.map(([name, text, ways], i) => {
+                    if (!(l.secrets >> i & 1)) return el('div', 'offer no', [itemIcon(914), el('div', 'grow', [el('b', '', ['Um segredo']), el('p', 'small', ['Está guardado em: ' + HIDDEN_IN[i]])])]);
+                    return el('div', 'offer', [itemIcon(914), el('div', 'grow', [el('b', '', [name]), el('p', 'small', [i === 0 && !l.sky ? 'Você já falou com o céu hoje. Amanhã ele escuta de novo.' : text])]), ...ways.map(([label, n]) => { const b = button('main', [label], () => { on.ask('power', { know: i, n }); closePopup(); }); b.disabled = i === 0 && !l.sky; return b; })]);
+                });
+                const doors = (l.portals || []).map((p) => el('div', 'offer', [itemIcon(914), el('div', 'grow', [el('b', '', [p.name]), el('p', 'small', ['Portal conhecido'])]), button('main', ['Ir ao portal'], () => on.blink(p.tx, p.ty + 1))]));
+                return [head('A sua luz'), tabs, sum, el('div', 'scroll', [...rows, ...(doors.length ? [el('h3', 'group', ['Portais']), ...doors] : [])]), button('main', ['Abrir o mapa para viajar'], () => { closePopup(); openMenu('map'); })];
+            }
+            const form = (n, name) => { const b = button('make' + (l.form === n ? ' on' : ''), [formPic(n), el('span', '', [name])], () => on.ask('form', { n })); b.setAttribute('aria-pressed', String(l.form === n)); return b; };
+            const beasts = Object.keys(BEAST).map(Number).filter((n) => Art.MOBS[n]), wild = beasts.filter((n) => n > 12 && n < 21 || n === 2 || n > 7 && n < 12);
+            return [head('A sua luz'), tabs, el('p', 'chint', ['Escolha uma aparência. O brilho em volta de você continua sempre.']), el('div', 'scroll', [el('div', 'makes forms', [form(0, 'Você')]),
+                el('h3', 'group', ['Povos']), el('div', 'makes forms', [form(111, 'Elfo'), form(112, 'Kitsune'), form(113, 'Anão'), form(114, 'Tengu')]),
+                el('h3', 'group', ['Animais']), el('div', 'makes forms', [form(101, 'Galinha'), form(102, 'Vaca'), ...wild.map((n) => form(n, BEAST[n]))]),
+                el('h3', 'group', ['Seres da noite e das profundezas']), el('div', 'makes forms', beasts.filter((n) => !wild.includes(n)).map((n) => form(n, n > 20 && n < 23 ? 'Dragão do ' + (n > 21 ? 'Leste' : 'Oeste') : BEAST[n]))),
+                ...[0, 1].flatMap((side) => [el('h3', 'group', ['Gente do ' + (side ? 'Leste' : 'Oeste')]), el('div', 'makes forms', W.eras.map((name, era) => (era ? form(120 + 2 * era + side, name) : null)).filter(Boolean))])])];
+        });
+    }
+    function lightChanged() { if (popup && popup.kind === 'light') popup.render(); }
+    const glowing = (c) => { Art.aura(c, 1, 46); Art.human(c, Art.dressed(S.look, 0, S.side), { dir: 'down', idle: 1 }); Art.motes(c, 1, 46); };
+    function dawned() {
+        openPopup('dawned', 'talkbox', null, () => [el('div', 'talkhead', [scene(glowing, 46), el('div', 'grow', [el('div', 'chead', [el('span', '', ['Um ser iluminado']), button('', ['Fechar'], closePopup)]),
+            el('p', 'dlgline', ['Você sabe tudo o que as pessoas já descobriram, entende todas as línguas, e nada mais fere você. Também não pode mais ferir ninguém.'])])]),
+        ...[['Viaje', 'abra o mapa, clique em qualquer lugar e vá na hora'], ['Converse', 'com bichos, feras, árvores e plantas: chegue perto e aperte E, ou clique'], ['Ajude', 'cure, alimente, faça companhia. A cada três ajudas a natureza conta onde fica um mundo escondido'], ['Mude de forma', 'na tecla G ou no botão “A sua luz”'], ['Descubra', 'os sete segredos do universo, que também são poderes']].map(([b, t]) => el('p', 'way', [el('b', '', [b]), ' ' + t + '.'])),
+        button('main big', ['Começar'], closePopup)]);
+        popup.root.querySelector('.main').focus();
+    }
+    function showSecret(m) {
+        openPopup('secret', 'talkbox', m, (m) => [el('div', 'talkhead', [scene((c) => { Art.secretBase(c); Art.secretLight(c, 1, false); }, 50), el('div', 'grow', [el('div', 'chead', [el('span', '', ['Segredo ' + m.have + ' de ' + m.of]), button('', ['Fechar'], closePopup)]), el('p', 'dlgline', [m.says])])]),
+            el('p', 'chint', [POWERS[m.id][0] + ': ' + POWERS[m.id][1]]), button('main big', [m.have === m.of ? 'Agora eu sei' : 'Seguir'], closePopup)]);
+        popup.root.querySelector('.main').focus();
+    }
+    function showInvite(m) {
+        openPopup('invite', 'talkbox', m, (m) => [head(m.name + ' estende a mão'), el('p', '', ['Quer viajar com ' + m.name + '? Fique perto: vocês chegam juntos, num piscar de olhos.']),
+            el('div', 'foot', [button('main big', ['Segurar a mão'], () => { on.ask('accept', { to: m.from }); closePopup(); }), button('main second', ['Agora não'], closePopup)])]);
+        popup.root.querySelector('.main').focus();
+    }
+    const beastName = (t) => BEAST[t] || 'criatura';
 
     const NET_TABS = [['helper', 'Assistente'], ['mine', 'Minhas coisas'], ['books', 'Biblioteca'], ['mail', 'Recados'], ['market', 'Mercado'], ['clans', 'Clãs'], ['sky', 'Céu']];
     let netTab = 'mine', mailTo = '', mailText = '', robotOpen = '';
@@ -1199,7 +1435,7 @@ window.UI = (() => {
     // It answers from what the client already knows; only where things are is
     // asked of the server.
     const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/ +/g, ' ').trim();
-    const BEAST = { 2: 'Lobo', 3: 'Esqueleto', 4: 'Ogro', 5: 'Yeti', 6: 'Vampiro', 7: 'Fantasma', 8: 'Javali', 9: 'Urso', 10: 'Onça', 11: 'Morcego', 12: 'Golem', 13: 'Coelho', 14: 'Veado', 15: 'Mamute', 16: 'Dente-de-sabre', 17: 'Tigre', 18: 'Auroque', 19: 'Cavalo selvagem', 20: 'Galinha-do-mato', 21: 'Dragão', 22: 'Dragão' };
+    const BEAST = { 2: 'Lobo', 3: 'Esqueleto', 4: 'Ogro', 5: 'Yeti', 6: 'Vampiro', 7: 'Fantasma', 8: 'Javali', 9: 'Urso', 10: 'Onça', 11: 'Morcego', 12: 'Golem', 13: 'Coelho', 14: 'Veado', 15: 'Mamute', 16: 'Dente-de-sabre', 17: 'Tigre', 18: 'Auroque', 19: 'Cavalo selvagem', 20: 'Galinha-do-mato', 21: 'Dragão', 22: 'Dragão', 23: 'Vigia' };
     const QUESTIONS = [['learn', 'O que aprendo agora?'], ['needs', 'O que precisa de mim?'], ['sky', 'Como fica o tempo?'], ['people', 'Onde estão os outros?']];
     let helper = { about: '', text: '', item: 0, like: [], spots: null };
     function about(item, like) {
@@ -1542,7 +1778,7 @@ window.UI = (() => {
 
     return {
         el, button, itemIcon, itemName, folkName, seasonsOf, person, start, update, refresh, begin, titleScene, toast, learned,
-        showTalk, showMeet, showHome, showChest, showStall, showShelf, showFactory, showWire, showRobot, showHub, showGrower, found, showPad, showNet, fainted, GADGETS, showPause, pauseBack, move, mapKey, survey, closePopup, openMenu, closeMenu, toggleMenu,
+        showTalk, showMeet, showHome, showChest, showStall, showShelf, showFactory, showWire, showRobot, showHub, showGrower, found, showPad, showNet, showRealm, showShip, showRuin, showSoul, showLight, lightChanged, dawned, showSecret, showInvite, beastName, fainted, GADGETS, showPause, pauseBack, move, mapKey, survey, closePopup, openMenu, closeMenu, toggleMenu,
         get menuOpen() { return !!tab; },
         get popup() { return popup ? popup.kind : ''; },
         get creating() { return !!first; },

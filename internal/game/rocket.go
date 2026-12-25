@@ -31,6 +31,11 @@ type Pad struct {
 	Satellite bool
 	Fuel      int
 
+	// A spaceship on it, or away on the Moon, with those who went on it.
+	Ship  bool     `json:",omitempty"`
+	Berth int      `json:",omitempty"`
+	Crew  []string `json:",omitempty"`
+
 	// While counting down: when it leaves and what for.
 	At    uint64 `json:"-"`
 	Cargo int    `json:"-"`
@@ -87,10 +92,10 @@ func (w *World) sendPad(p *Player, tx, ty int) {
 		w.sendSysMsg(p, "Esta plataforma é de "+d.Owner+".")
 		return
 	}
-	if d.At != 0 { // the window closes: it is time to run
+	if d.At != 0 && !d.Ship { // the window closes: it is time to run
 		w.sendSysMsg(p, "Contagem regressiva! Afaste-se da plataforma.")
 	}
-	w.send(p, proto.Pad{T: proto.TypePad, TX: tx, TY: ty, Rocket: d.Rocket, Satellite: d.Satellite, Fuel: d.Fuel, Needs: rocketFuel, Count: d.At != 0, Sky: w.orbits()})
+	w.send(p, proto.Pad{T: proto.TypePad, TX: tx, TY: ty, Rocket: d.Rocket, Satellite: d.Satellite, Fuel: d.Fuel, Needs: w.padNeeds(d, tx, ty), Count: d.At != 0, Sky: w.orbits(), Ship: d.Ship, Gone: d.Berth > 0})
 }
 
 // trySetPad does one step of getting a rocket ready, or launches it.
@@ -102,7 +107,7 @@ func (w *World) trySetPad(p *Player, tx, ty, step int) {
 	}
 	switch step {
 	case proto.PadRocket:
-		if d.Rocket || p.Inventory[ItemRocket] == 0 {
+		if d.Rocket || d.Ship || d.Berth > 0 || p.Inventory[ItemRocket] == 0 {
 			return
 		}
 		p.take(ItemRocket, 1)
@@ -114,9 +119,22 @@ func (w *World) trySetPad(p *Player, tx, ty, step int) {
 		}
 		p.take(ItemSatellite, 1)
 		d.Satellite = true
+	case proto.PadShip:
+		if d.Rocket || d.Ship || d.Berth > 0 || p.Inventory[ItemSpaceship] == 0 {
+			return
+		}
+		p.take(ItemSpaceship, 1)
+		d.Ship = true
+		w.put(tx, ty, tilemap.TilePadShip)
+	case proto.PadMoon:
+		if !w.shipCount(p, d, tx, ty) {
+			return
+		}
+	case proto.PadBack:
+		w.callShip(p, [2]int{tx, ty}, d)
 	case proto.PadFuel:
-		n := min(rocketFuel-d.Fuel, p.Inventory[ItemGasoline])
-		if n <= 0 || !d.Rocket {
+		n := min(w.padNeeds(d, tx, ty)-d.Fuel, p.Inventory[ItemGasoline])
+		if n <= 0 || !d.Rocket && !d.Ship {
 			return
 		}
 		p.take(ItemGasoline, n)
@@ -136,7 +154,7 @@ func (w *World) trySetPad(p *Player, tx, ty, step int) {
 func (w *World) countDown(p *Player, d *Pad, tx, ty, cargo int) bool {
 	up := cargo == proto.PadSky || cargo == proto.PadMap || cargo == proto.PadTalk
 	switch {
-	case !up && cargo != proto.PadRain && cargo != proto.PadClear, !d.Rocket, d.Fuel < rocketFuel, up && !d.Satellite:
+	case !up && cargo != proto.PadRain && cargo != proto.PadClear, !d.Rocket, d.Fuel < w.padNeeds(d, tx, ty), up && !d.Satellite:
 		return false
 	case !p.knows(KnowRocket):
 		w.sendSysMsg(p, "Só quem estudou foguetes sabe lançar um.")
@@ -158,28 +176,54 @@ func (w *World) tickPads(now time.Time) {
 			continue
 		}
 		cargo := d.Cargo
+		if cargo == proto.PadHome {
+			w.shipBack(at, d)
+			continue
+		}
+		if cargo == proto.PadMoon {
+			d.At, d.Cargo = 0, 0
+			w.leaveForMoon(at, d)
+			if !d.Ship {
+				w.launched(at, d, tilemap.TilePad, now)
+			} else {
+				w.save("pad", spotKey(at[0], at[1]), d)
+			}
+			continue
+		}
 		d.At, d.Cargo, d.Rocket, d.Fuel = 0, 0, false, 0
 		if cargo <= proto.PadTalk {
 			d.Satellite = false
 		}
-		w.save("pad", spotKey(at[0], at[1]), d)
-		w.put(at[0], at[1], tilemap.TilePad)
 		x, y := tileCenter(at[0], at[1])
-		w.effect("liftoff", x, y, 2*effectReach, 0)
 		for _, p := range w.players {
 			if near(p.X, p.Y, x, y, padBurns) && !w.flying(p) {
 				w.applyMobHit(p, padHurts)
 			}
-			if p.Name == d.Owner {
-				w.did(p, didLaunch, 1)
-			}
 		}
-		for _, m := range w.mobs {
-			if !mobTypes[m.Type].Bold && near(m.X, m.Y, x, y, 2*fireworkScares) {
-				m.Spooked, m.SpookX, m.SpookY = now.Add(fireworkTime), x, y
-			}
-		}
+		w.launched(at, d, tilemap.TilePad, now)
 		w.deliver(d.Owner, cargo)
+	}
+}
+
+// launched settles what a launch leaves behind.
+func (w *World) launched(at [2]int, d *Pad, left tilemap.Tile, now time.Time) {
+	w.save("pad", spotKey(at[0], at[1]), d)
+	w.put(at[0], at[1], left)
+	x, y := tileCenter(at[0], at[1])
+	n := 0
+	if d.Berth > 0 { // a spaceship, not a rocket
+		n = 1
+	}
+	w.effect("liftoff", x, y, 2*effectReach, n)
+	for _, p := range w.players {
+		if p.Name == d.Owner {
+			w.did(p, didLaunch, 1)
+		}
+	}
+	for _, m := range w.mobs {
+		if !mobTypes[m.Type].Bold && near(m.X, m.Y, x, y, 2*fireworkScares) {
+			m.Spooked, m.SpookX, m.SpookY = now.Add(fireworkTime), x, y
+		}
 	}
 }
 
@@ -215,6 +259,9 @@ func (w *World) clearPad(p *Player, tx, ty int) {
 		x, y := tileCenter(tx, ty)
 		if d.Rocket {
 			w.dropStored(ItemRocket, 1, x, y)
+		}
+		if d.Ship {
+			w.dropStored(ItemSpaceship, 1, x, y)
 		}
 		if d.Satellite {
 			w.dropStored(ItemSatellite, 1, x, y)
@@ -282,7 +329,7 @@ func (w *World) tickPhones() {
 		}
 		msg := proto.GPS{T: proto.TypeGPS, People: []proto.GPSDot{}}
 		for _, q := range w.players {
-			if q != p && q.Life.Began && !q.Away && !w.under(q.Y) {
+			if q != p && q.Life.Began && !q.Away && !w.offMap(q.Y) {
 				msg.People = append(msg.People, proto.GPSDot{Name: who(q), X: q.X, Y: q.Y})
 			}
 		}

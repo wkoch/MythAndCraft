@@ -50,6 +50,12 @@ const (
 	TypeHub     = "hub"     // opens an automation hub
 	TypeGrower  = "grower"  // opens a garden on shelves
 	TypeGPS     = "gps"     // where everyone is, for whoever has a phone
+	TypeVoyage  = "voyage"  // off to another world
+	TypeInvite  = "invite"  // someone enlightened offers to take the player along
+	TypeLight   = "light"   // how someone enlightened is doing
+	TypeSecret  = "secret"  // of the universe
+	TypeSoul    = "soul"    // what an animal, a beast or a plant says
+	TypeRuin    = "ruin"    // opens one of the ruins of the Moon
 
 	// Asked by the client with an Ask; Meet and Talk are also the answers,
 	// which open a window.
@@ -84,6 +90,16 @@ const (
 	TypeGrowerSet  = "grower_set"  // N is the kind of plant
 	TypeFlyTo      = "fly_to"      // take the drone to a tile
 	TypeFind       = "find"        // where to get Item; also the answer
+	TypeShip       = "ship"        // the window of a spaceship on the Moon; asked, it goes home
+	TypeRealm      = "realm"       // which world the player is in; asked, the map of world N
+	TypeRuinPick   = "ruin_pick"   // choice N in the ruin they are in
+	TypeSpeak      = "speak"       // with the creature NPC, or with what is on a tile
+	TypeHelp       = "help"        // give it what it wished for
+	TypeHeal       = "heal"        // another player
+	TypeBlink      = "blink"       // go to a tile
+	TypeForm       = "form"        // take shape N
+	TypePower      = "power"       // use secret Know, in its way N
+	TypeAccept     = "accept"      // the invitation of To
 	TypeAway       = "away"        // N is 1 when the pause menu opens and 0 when it closes
 )
 
@@ -343,6 +359,7 @@ type Tick struct {
 	Nano        int               `json:"nano,omitempty"`   // hours left of the nanobots
 	Auto        bool              `json:"auto,omitempty"`   // the drone is flying by itself
 	Translated  bool              `json:"tr,omitempty"`     // the assistant is translating
+	Air         int               `json:"air,omitempty"`    // in the suit, in percent plus 1; 0 where there is air
 }
 
 // Sky (server → client) carries the date and the weather. Sent on join and
@@ -393,6 +410,8 @@ type OtherState struct {
 	Plays   bool    `json:"plays,omitempty"`
 	Host    string  `json:"host,omitempty"` // whose ship they are on
 	Away    bool    `json:"away,omitempty"` // has the pause menu open
+	Light   bool    `json:"li,omitempty"`   // enlightened, whatever they look like
+	Form    uint8   `json:"form,omitempty"`
 }
 
 // Chunk ships a full chunk of tiles, row-major.
@@ -947,6 +966,11 @@ const (
 	PadTalk      = 13 // one that passes signals on
 	PadRain      = 14
 	PadClear     = 15
+
+	PadShip = 4
+	PadMoon = 21 // everyone beside the spaceship goes
+	PadBack = 22 // call an empty one from the Moon
+	PadHome = 23 // only inside the server: it is on its way back
 )
 
 // Pad opens a launch pad.
@@ -960,6 +984,8 @@ type Pad struct {
 	Needs     int     `json:"needs"` // fuel to launch
 	Count     bool    `json:"count,omitempty"`
 	Sky       []Orbit `json:"sky"`
+	Ship      bool    `json:"ship,omitempty"`
+	Gone      bool    `json:"gone,omitempty"` // the ship is on the Moon
 }
 
 // Orbit is a satellite at work. Kind is a PadSet step.
@@ -1047,4 +1073,127 @@ type GPSDot struct {
 	Name string  `json:"name"`
 	X    float64 `json:"x"`
 	Y    float64 `json:"y"`
+}
+
+// Voyage takes the player to another world, through the stars.
+type Voyage struct {
+	T  string `json:"t"`
+	To uint8  `json:"to"` // 0 the Earth, 1 the Moon, 2 the abyss, 3 the heart of the Earth, 4 the garden
+}
+
+// Ship opens a spaceship that is on the Moon.
+type Ship struct {
+	T     string `json:"t"`
+	TX    int    `json:"tx"`
+	TY    int    `json:"ty"`
+	Owner string `json:"owner"`
+	Mine  bool   `json:"mine,omitempty"` // they may take it home
+	Count bool   `json:"count,omitempty"`
+}
+
+// Kinds of RealmMark. Those below MarkField are the temples, by number.
+const (
+	MarkField  = 20
+	MarkTablet = 21
+	MarkPortal = 22
+)
+
+// Realm says which world the player is in. Cells has a letter for each of its
+// tiles, sent only once.
+type Realm struct {
+	T     string      `json:"t"`
+	Kind  uint8       `json:"kind"`
+	Name  string      `json:"name"`
+	Show  bool        `json:"show,omitempty"` // only its map: they aren't there
+	X     int         `json:"x,omitempty"`
+	Y     int         `json:"y,omitempty"`
+	W     int         `json:"w,omitempty"`
+	H     int         `json:"h,omitempty"`
+	Cells string      `json:"cells,omitempty"`
+	Marks []RealmMark `json:"marks,omitempty"`
+}
+
+type RealmMark struct {
+	Kind uint8 `json:"kind"`
+	TX   int   `json:"tx"`
+	TY   int   `json:"ty"`
+	Done bool  `json:"done,omitempty"`
+}
+
+// Ruin is what a player sees in a temple: 1 memory, 2 light, 3 word, 4 weight,
+// 5 silence, 6 mercy, 7 the great temple, 8 a tablet. Quiet ones only refresh
+// a window that is open.
+type Ruin struct {
+	T       string       `json:"t"`
+	Kind    uint8        `json:"kind"`
+	Name    string       `json:"name"`
+	Lines   []string     `json:"lines"`
+	Marks   []int        `json:"marks,omitempty"`
+	Words   []string     `json:"words,omitempty"`
+	N       int          `json:"n"`
+	Of      int          `json:"of,omitempty"`
+	Choices []RuinChoice `json:"choices,omitempty"`
+	Done    bool         `json:"done,omitempty"`
+	Quiet   bool         `json:"quiet,omitempty"`
+}
+
+type RuinChoice struct {
+	Text  string `json:"text"`
+	Item  uint16 `json:"item,omitempty"`
+	Count int    `json:"count,omitempty"`
+	Off   bool   `json:"off,omitempty"`
+}
+
+// Soul is a conversation with something that isn't a person. Wish: 1 to be
+// healed, 2 food, 3 company, 4 water, 5 fertilizer.
+type Soul struct {
+	T    string     `json:"t"`
+	Mob  uint32     `json:"mob,omitempty"`
+	TX   int        `json:"tx,omitempty"`
+	TY   int        `json:"ty,omitempty"`
+	Kind uint8      `json:"kind,omitempty"` // of creature; from 200 on, the voice of a world
+	Form uint8      `json:"form,omitempty"`
+	Name string     `json:"name"`
+	Says string     `json:"says"`
+	Tip  string     `json:"tip,omitempty"`
+	Wish uint8      `json:"wish,omitempty"`
+	Asks string     `json:"asks,omitempty"`
+	Item *ItemCount `json:"item,omitempty"`
+	HP   int16      `json:"hp,omitempty"`
+	Max  int16      `json:"max,omitempty"`
+	Done bool       `json:"done,omitempty"` // helped already
+}
+
+type Invite struct {
+	T    string `json:"t"`
+	From string `json:"from"`
+	Name string `json:"name"`
+}
+
+// Light is how someone enlightened is doing. Next is how many are left to help
+// before another hidden world opens, 0 if all did.
+type Light struct {
+	T       string       `json:"t"`
+	New     bool         `json:"new,omitempty"`
+	Form    uint8        `json:"form"`
+	Helped  int          `json:"helped"`
+	Next    int          `json:"next,omitempty"`
+	Secrets int          `json:"secrets"` // a bit for each
+	Sky     bool         `json:"sky,omitempty"`
+	Portals []PortalSpot `json:"portals,omitempty"`
+}
+
+type PortalSpot struct {
+	Realm uint8  `json:"realm"`
+	Name  string `json:"name"`
+	TX    int    `json:"tx"`
+	TY    int    `json:"ty"`
+}
+
+type Secret struct {
+	T    string `json:"t"`
+	ID   int    `json:"id"`
+	Says string `json:"says"`
+	Have int    `json:"have"`
+	Of   int    `json:"of"`
 }

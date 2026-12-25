@@ -166,7 +166,7 @@ func (w *World) boltSpot(p *Player) (x, y float64) {
 func (w *World) tickStorm() {
 	if w.weather == Storm {
 		for _, p := range w.players {
-			if p.Away || p.Sleep == SleepBed || w.under(p.Y) || mobRNG.Intn(boltTicks) != 0 {
+			if p.Away || p.Sleep == SleepBed || w.offMap(p.Y) || p.shines() || mobRNG.Intn(boltTicks) != 0 {
 				continue
 			}
 			x, y := w.boltSpot(p)

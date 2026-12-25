@@ -978,3 +978,24 @@ dos Campos e dos Metais.
   ficou no chão, não deixa feras entrarem no terreno e descansa quem está dentro.
 - Os clãs ganham quem faz robôs (Liv, Akira) e um androide morador (Aurora, Nozomi),
   e casas e roupas novas dos dois lados.
+
+## M45 — Era 10: Espaço ✅ (branch `eras`)
+- **Oito saberes** (159–166): voo espacial, traje, jipe lunar, rifle de plasma, comida
+  de astronauta, câmara de cura, módulo lunar e base espacial.
+- **Outros mundos** (`moon.go`): a Lua (192×128 passos) e três mundos escondidos,
+  cada um com mapa próprio. A nave leva e traz quem estiver ao lado; a cápsula de
+  resgate traz qualquer pessoa de graça. Fora da Terra não há tempo nem estações.
+- **Ar**: o traje dura oito minutos, e os cilindros se trocam sozinhos. Enche no campo
+  de pouso, perto de módulos e de gente iluminada.
+- **Sete ruínas** (`ruins.go`), com respostas diferentes para cada pessoa, e os
+  **Vigias**, máquinas antigas que ainda guardam o lugar.
+- **Seres iluminados** (`light.go`): sabem tudo, falam todas as línguas, vão a qualquer
+  lugar pelo mapa, conversam com bichos, feras, árvores e plantas, curam qualquer ser,
+  não ferem nem são feridos, e assumem quarenta e tantas formas, sempre com a aura.
+- **Três mundos escondidos** e os **sete segredos do universo**, que também são poderes.
+- **Elfos e kitsune** contam o que os animais e as árvores dizem.
+- **Base espacial** (nível 12): plantio em qualquer estação e combustível próprio para
+  naves e foguetes. Os clãs ganham quem já foi ao espaço (Astrid, Kaguya).
+- **Corrigido:** construir dentro da mina de outra pessoa derrubava o servidor.
+- Uma estação em órbita, que estava no plano, ficou de fora: a base e o módulo fazem o
+  papel dela.

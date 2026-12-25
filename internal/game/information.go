@@ -34,9 +34,11 @@ func (w *World) mayInstall(p *Player, t tilemap.Tile, tx, ty int) string {
 		return fmt.Sprintf("Você já tem %d centrais. Elas começariam a discutir.", hubsEach)
 	case t == tilemap.TileHub:
 		return ""
-	case w.tmap.Under(ty) && t == tilemap.TileSolar:
+	case w.realmAt(tx, ty) == RealmMoon && t == tilemap.TileAntenna:
+		return "Esta antena não alcança a Terra. Na Lua, o sinal vem do satélite de comunicação."
+	case w.under(x, y) && t == tilemap.TileSolar:
 		return "Aqui embaixo não há sol."
-	case w.tmap.Under(ty):
+	case w.under(x, y):
 		return "Aqui embaixo não chega sinal nenhum. Isto só funciona lá em cima."
 	case w.indoors(x, y) && t != tilemap.TileRobotBase && t != tilemap.TileAndroidBase:
 		return "Isto precisa ficar a céu aberto."
@@ -124,6 +126,10 @@ func (w *World) sunshine() float64 {
 func (w *World) tickSolar() {
 	gain := int(w.sunshine()*factoryTicks) - factoryTicks
 	for at, s := range w.solars {
+		gain := gain
+		if w.realmAt(at[0], at[1]) == RealmMoon { // no night and no clouds there
+			gain = factoryTicks
+		}
 		s.Charge = max(0, min(solarMax, s.Charge+gain))
 		if w.tickCount%1200 == 0 {
 			w.save("solar", spotKey(at[0], at[1]), s)
@@ -136,6 +142,11 @@ func (w *World) tickSolar() {
 func (w *World) sunPowered(tx, ty int) bool {
 	for at, s := range w.solars {
 		if s.Charge > 0 && math.Hypot(float64(at[0]-tx), float64(at[1]-ty)) <= solarReach {
+			return true
+		}
+	}
+	for at, t := range w.posts { // it has a panel of its own
+		if t == tilemap.TileModule && math.Hypot(float64(at[0]-tx), float64(at[1]-ty)) <= moduleReach {
 			return true
 		}
 	}
@@ -155,6 +166,8 @@ func (w *World) lookAtSolar(p *Player, tx, ty int) {
 	}
 	sun := "Está pegando sol."
 	switch v := w.sunshine(); {
+	case w.realmAt(tx, ty) == RealmMoon:
+		sun = "Aqui o sol nunca se põe."
 	case v == 0:
 		sun = "De noite ele só gasta o que guardou."
 	case v < 1:
@@ -315,6 +328,9 @@ func (w *World) restoreWeb(data string) error {
 
 // signal reports whether the network reaches a tile.
 func (w *World) signal(tx, ty int) bool {
+	if w.realmAt(tx, ty) == RealmMoon {
+		return w.satellite(proto.PadTalk)
+	}
 	if w.tmap.Under(ty) {
 		return false
 	}
@@ -584,7 +600,7 @@ func (w *World) thingsOf(p *Player) []proto.NetThing {
 			switch {
 			case c.ripe():
 				f.N++
-			case !c.Wet && c.kind().growsIn(w.SeasonNow()):
+			case !c.Wet && w.inSeason(c.kind(), key.TX, key.TY):
 				f.Dry++
 			}
 		}

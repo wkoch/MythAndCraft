@@ -185,6 +185,7 @@ window.Art = (() => {
         const r = rng((tx * 7919) ^ (ty * 104729)), g = GROUND[kind];
         const x = tx * T, y = ty * T;
         const px = () => x + 4 + r() * 24, py = () => y + 5 + r() * 23;
+        if (g.deco) { g.deco(c, { r, px, py, x, y, tx, ty }); return; } // those of other files
         if (kind === GRASS) {
             const n = 1 + (r() * 3 | 0);
             for (let i = 0; i < n; i++) tuft(c, px(), py(), 0.7 + r() * 0.4, g.tufts[r() < 0.65 ? 0 : 1], 3);

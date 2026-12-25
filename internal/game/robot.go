@@ -43,8 +43,9 @@ const (
 
 // Robot is saved as JSON, by its base.
 type Robot struct {
-	Owner string
-	Job   uint8
+	Owner  string
+	Job    uint8
+	Gentle bool `json:",omitempty"` // its owner is enlightened: it hurts nobody
 
 	// Of an android (android.go).
 	Smart bool   `json:",omitempty"`
@@ -168,10 +169,10 @@ func (w *World) robotGoal(at [2]int, r *Robot, c *Container, now time.Time) (goa
 }
 
 // seedIn picks what to sow from a container, as seedAtHand does.
-func (w *World) seedIn(c *Container) (CropKind, bool) {
+func (w *World) seedIn(c *Container, tx, ty int) (CropKind, bool) {
 	best, most := CropKind(0), 0
 	for k := range cropTypes {
-		if n := c.Inventory[cropTypes[k].Seed]; n > most && cropTypes[k].growsIn(w.SeasonNow()) {
+		if n := c.Inventory[cropTypes[k].Seed]; n > most && w.inSeason(&cropTypes[k], tx, ty) {
 			best, most = CropKind(k), n
 		}
 	}
@@ -184,11 +185,11 @@ func (w *World) robotCan(r *Robot, job uint8, c *Container, tx, ty int, now time
 	switch job {
 	case JobField:
 		if t == tilemap.TileSoil {
-			_, ok := w.seedIn(c)
+			_, ok := w.seedIn(c, tx, ty)
 			return ok && w.mayWork(r, tx, ty)
 		}
 		crop := w.crops[CropKey{tx, ty}]
-		return crop != nil && (crop.ripe() || !crop.Wet && crop.kind().growsIn(w.SeasonNow())) && w.mayWork(r, tx, ty)
+		return crop != nil && (crop.ripe() || !crop.Wet && w.inSeason(crop.kind(), tx, ty)) && w.mayWork(r, tx, ty)
 	case JobWood:
 		return t == tilemap.TileTree && w.mayWork(r, tx, ty)
 	case JobStone:
@@ -233,7 +234,7 @@ func (w *World) robotDoes(r *Robot, job uint8, c *Container, tx, ty int, now tim
 		key := CropKey{tx, ty}
 		crop := w.crops[key]
 		if crop == nil {
-			kind, _ := w.seedIn(c)
+			kind, _ := w.seedIn(c, tx, ty)
 			seed := cropTypes[kind].Seed
 			if c.Inventory[seed]--; c.Inventory[seed] <= 0 {
 				delete(c.Inventory, seed)

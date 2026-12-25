@@ -185,7 +185,15 @@ func (w *World) rumor(p *Player, n *NPC) string {
 		kinds = []PlaceKind{PlaceMountain}
 	}
 	tx, ty := p.tile()
-	return w.hear(p, n.Side, tx, ty, kinds...)
+	says := w.hear(p, n.Side, tx, ty, kinds...)
+	if says == "" && (n.Role == RoleHealer || n.Role == RoleWeaver) && p.news[n.ID] != w.Day() {
+		if p.news == nil {
+			p.news = map[int]int{}
+		}
+		p.news[n.ID] = w.Day()
+		return w.forestNews(n)
+	}
+	return says
 }
 
 // tickFinds marks the places players run into by themselves.

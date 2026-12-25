@@ -88,17 +88,19 @@ type tileNeed struct {
 }
 
 var tileNeeds = map[tilemap.Tile]tileNeed{
-	tilemap.TileTree:      {ToolAxe, 1, "Sem um machado você só arranha a casca."},
-	tilemap.TileRock:      {ToolPickaxe, 1, "Para quebrar uma rocha destas você precisa de uma picareta."},
-	tilemap.TileCoal:      {ToolPickaxe, 1, "Para quebrar isto você precisa de uma picareta."},
-	tilemap.TileCopperOre: {ToolPickaxe, 1, "Para quebrar isto você precisa de uma picareta."},
-	tilemap.TileTinOre:    {ToolPickaxe, 6, "Duro demais! Precisa de uma picareta de cobre."},
-	tilemap.TileIronOre:   {ToolPickaxe, 9, "Duro demais! Precisa de uma picareta de bronze."},
-	tilemap.TileGoldOre:   {ToolPickaxe, 9, "Duro demais! Precisa de uma picareta de bronze."},
-	tilemap.TileSaltpeter: {ToolPickaxe, 6, "Duro demais! Precisa de uma picareta de cobre."},
-	tilemap.TileSulfur:    {ToolPickaxe, 9, "Duro demais! Precisa de uma picareta de bronze."},
-	tilemap.TileDiamond:   {ToolPickaxe, 14, "Duro demais! Precisa de uma picareta de ferro."},
-	tilemap.TileAmethyst:  {ToolPickaxe, 6, "Duro demais! Precisa de uma picareta de cobre."},
+	tilemap.TileTree:        {ToolAxe, 1, "Sem um machado você só arranha a casca."},
+	tilemap.TileRock:        {ToolPickaxe, 1, "Para quebrar uma rocha destas você precisa de uma picareta."},
+	tilemap.TileCoal:        {ToolPickaxe, 1, "Para quebrar isto você precisa de uma picareta."},
+	tilemap.TileCopperOre:   {ToolPickaxe, 1, "Para quebrar isto você precisa de uma picareta."},
+	tilemap.TileTinOre:      {ToolPickaxe, 6, "Duro demais! Precisa de uma picareta de cobre."},
+	tilemap.TileIronOre:     {ToolPickaxe, 9, "Duro demais! Precisa de uma picareta de bronze."},
+	tilemap.TileGoldOre:     {ToolPickaxe, 9, "Duro demais! Precisa de uma picareta de bronze."},
+	tilemap.TileSaltpeter:   {ToolPickaxe, 6, "Duro demais! Precisa de uma picareta de cobre."},
+	tilemap.TileSulfur:      {ToolPickaxe, 9, "Duro demais! Precisa de uma picareta de bronze."},
+	tilemap.TileDiamond:     {ToolPickaxe, 14, "Duro demais! Precisa de uma picareta de ferro."},
+	tilemap.TileMoonRock:    {ToolPickaxe, 9, "Esta rocha viu a Terra nascer. Precisa de uma picareta de bronze."},
+	tilemap.TileMoonCrystal: {ToolPickaxe, 14, "O cristal nem risca. Precisa de uma picareta de ferro."},
+	tilemap.TileAmethyst:    {ToolPickaxe, 6, "Duro demais! Precisa de uma picareta de cobre."},
 }
 
 // NeedOf returns the kind of tool and the power a tile asks for; 0 = none.
@@ -112,7 +114,8 @@ func toolMatchesTile(cat ToolCategory, t tilemap.Tile) bool {
 	case ToolPickaxe:
 		return t == tilemap.TileRock || t == tilemap.TileWall || t == tilemap.TileRampart || t == tilemap.TileLamp || t == tilemap.TileFurnace || t == tilemap.TileKiln ||
 			t == tilemap.TileFactory || t == tilemap.TileFactoryOn || t == tilemap.TileMineDoor || t.IsRail() || t == tilemap.TileGasLamp || t == tilemap.TilePump || t == tilemap.TileDerrick || t == tilemap.TileAsphalt || t == tilemap.TileGenerator || t == tilemap.TileGeneratorOn ||
-			t == tilemap.TileBulb || t == tilemap.TileBulbOn || t == tilemap.TileFridge || t == tilemap.TileFridgeOn || t.IsOre() || t >= tilemap.TileSolar && t <= tilemap.TileKitchenOn
+			t == tilemap.TileBulb || t == tilemap.TileBulbOn || t == tilemap.TileFridge || t == tilemap.TileFridgeOn || t.IsOre() || t >= tilemap.TileSolar && t <= tilemap.TileKitchenOn ||
+			t == tilemap.TileMoonRock || t == tilemap.TileMoonCrystal || t >= tilemap.TilePadShip && t <= tilemap.TileHealPodOn
 	case ToolAxe:
 		return t == tilemap.TileTree || t == tilemap.TilePlankWall || t == tilemap.TileFence || t == tilemap.TileMill || t == tilemap.TilePress || t == tilemap.TileKeg || t == tilemap.TileBookcase || t == tilemap.TileTelegraph || t == tilemap.TileRadio || t == tilemap.TileRadioOn
 	}

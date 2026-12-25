@@ -86,6 +86,10 @@ type World struct {
 	growers   map[[2]int]*Grower
 	sentinels map[[2]int]time.Time // when each one can strike again
 
+	// moon.go and light.go
+	realms   [realmKinds]*Realm // nil for the Earth
+	secretAt [secretsAll][2]int
+
 	web Web
 
 	overview func() string
@@ -131,6 +135,7 @@ func NewWorld(cfg Config) *World {
 	w.overview = sync.OnceValue(w.drawOverview)
 	w.setupClans()
 	w.setupPlaces()
+	w.setupRealms()
 	w.settleClans()
 	return w
 }
@@ -307,6 +312,12 @@ func (c joinCmd) apply(w *World) {
 		p.Life.Known = realOnes(p.Life.Known)
 	}
 	p.Life.Side = min(p.Life.Side, tilemap.East)
+	if l := p.Life.Light; l != nil {
+		w.beWhole(p)
+		if !validForm(int(l.Form)) {
+			l.Form = 0
+		}
+	}
 	p.vaccinated = p.Life.Vaccine >= w.Day()
 	p.X, p.Y = w.campSpot(p.Life.Side)
 	p.HP = p.MaxHP()
@@ -319,7 +330,7 @@ func (c joinCmd) apply(w *World) {
 			}
 		}
 		tx, ty := p.tile()
-		if t := w.tmap.GetTile(tx, ty); t.IsWater() && w.tmap.InBounds(tx, ty) { // left aboard
+		if t := w.tmap.GetTile(tx, ty); t.IsWater() && w.tmap.InBounds(tx, ty) && !p.shines() { // left aboard
 			for _, v := range vehicleTypes {
 				if v.Goes == OnShallow && t == tilemap.TileWater || v.Goes == OnSea {
 					if p.Inventory[v.Item] > 0 {
@@ -337,7 +348,9 @@ func (c joinCmd) apply(w *World) {
 			if !w.tmap.InBounds(p.tile()) { // of a mine that is no more
 				p.X, p.Y = w.campSpot(p.Life.Side)
 			}
-			p.X, p.Y = w.freeSpotNear(p.X, p.Y)
+			if !p.shines() || tilemap.Hits(w.treads, p.X, p.Y, p.W, p.H) {
+				p.X, p.Y = w.freeSpotNear(p.X, p.Y)
+			}
 		}
 		// Energy continues from the save, plus some rest for each night away.
 		away := max(0, w.Day()-c.params.Day)
@@ -353,6 +366,7 @@ func (c joinCmd) apply(w *World) {
 	w.sendKnow(p)
 	w.send(p, w.minesMsg())
 	w.sendFloor(p)
+	w.sendLight(p, false)
 	w.tellMail(p)
 	c.resp <- p
 }
@@ -411,6 +425,9 @@ func (w *World) tick() {
 		w.tickCare()
 		w.warnStorm()
 		w.tickTongues()
+		w.tickAir()
+		w.tickRuins()
+		w.tickLight()
 	}
 	w.tickNeeds(dt)
 	if w.tickCount%factoryTicks == 0 {
@@ -439,6 +456,7 @@ func (w *World) tick() {
 		w.tickFinds()
 		w.trySpawnMobs()
 		w.tickMines()
+		w.tickWatchers()
 		w.tickPhones()
 	}
 	if w.persister != nil && w.tickCount%PlayerPersistInterval == 0 {
@@ -561,6 +579,9 @@ func (w *World) processMining(p *Player) {
 		return
 	}
 	tile := w.tmap.GetTile(tx, ty)
+	if tile == tilemap.TileTree && w.gentle(p, "A árvore está viva e conversa com você. Você não consegue.") {
+		return
+	}
 	need := tileNeeds[tile]
 	weak := need.Power > 0 && bestTool(p, need.Category).MineMul < need.Power
 	if !p.MineActive || p.MineTX != tx || p.MineTY != ty {
@@ -629,11 +650,12 @@ func (w *World) breakTile(p *Player, tx, ty int, tile tilemap.Tile) {
 		w.spillContainer(tx, ty)
 		delete(w.robots, at)
 		w.save("robot", spotKey(tx, ty), nil)
-	case tilemap.TilePad, tilemap.TilePadRocket:
+	case tilemap.TilePad, tilemap.TilePadRocket, tilemap.TilePadShip:
 		w.clearPad(p, tx, ty)
 	case tilemap.TileComputer, tilemap.TileComputerOn, tilemap.TileAntenna, tilemap.TileAntennaOn, tilemap.TileMicrowave, tilemap.TileMicrowaveOn,
 		tilemap.TileGasLamp, tilemap.TilePump, tilemap.TileBulb, tilemap.TileBulbOn, tilemap.TileRadio, tilemap.TileRadioOn, tilemap.TileFridge, tilemap.TileFridgeOn,
-		tilemap.TileHub, tilemap.TileHubOn, tilemap.TileSentinel, tilemap.TileSentinelOn, tilemap.TileGrower, tilemap.TileGrowerOn, tilemap.TileKitchen, tilemap.TileKitchenOn:
+		tilemap.TileHub, tilemap.TileHubOn, tilemap.TileSentinel, tilemap.TileSentinelOn, tilemap.TileGrower, tilemap.TileGrowerOn, tilemap.TileKitchen, tilemap.TileKitchenOn,
+		tilemap.TileModule, tilemap.TileHealPod, tilemap.TileHealPodOn:
 		w.spillContainer(tx, ty) // of those that have one
 		if w.hubs[at] != nil {
 			delete(w.hubs, at)
@@ -692,7 +714,7 @@ const (
 // it from afar with a bow. Reports whether the click was a blow, so it doesn't
 // dig too.
 func (w *World) processCombat(p *Player, now time.Time) bool {
-	if p.HP <= 0 || !p.Input.Mine || p.Fishing != nil || p.Sleep != Awake {
+	if p.HP <= 0 || !p.Input.Mine || p.Fishing != nil || p.Sleep != Awake || p.shines() {
 		return false
 	}
 	tx, ty := p.Input.MineX, p.Input.MineY
@@ -724,6 +746,9 @@ func (w *World) processCombat(p *Player, now time.Time) bool {
 			if g.Type == ShotSeek {
 				w.projectiles[w.nextProjectileID].Target = w.seekFrom(cx, cy, seekSees)
 				w.effect("shot", p.X, p.Y, effectReach, 1)
+			}
+			if g.Type == ShotPlasma {
+				w.effect("shot", p.X, p.Y, effectReach, 2)
 			}
 			if g.Type == ShotShock {
 				w.effect("shock", p.X, p.Y, effectReach, 0)
@@ -758,6 +783,16 @@ func (w *World) arrowHits(pr *Projectile, now time.Time) {
 			r += 8
 		}
 		if math.Abs(m.X-pr.X) < r && math.Abs(m.Y-pr.Y) < r {
+			if pr.Type == ShotPlasma {
+				if p := w.players[pr.OwnerPlayer]; p != nil && !pr.through[m.ID] {
+					if pr.through == nil {
+						pr.through = map[uint32]bool{}
+					}
+					pr.through[m.ID] = true
+					w.hurtMob(p, m, pr.Damage, now)
+				}
+				continue
+			}
 			delete(w.projectiles, pr.ID)
 			if p := w.players[pr.OwnerPlayer]; p != nil {
 				w.hurtMob(p, m, pr.Damage, now)
@@ -784,6 +819,10 @@ func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
 	if !w.tmap.InBounds(tx, ty) || !near(p.X, p.Y, cx, cy, MineRange) || p.Inventory[item] <= 0 || p.aboard() {
 		return
 	}
+	if why := w.mayBuildAway(item, tx, ty); why != "" {
+		w.sendSysMsg(p, why)
+		return
+	}
 	if item == ItemTent {
 		if w.tmap.Under(ty) {
 			w.sendSysMsg(p, "Ninguém aguenta morar aqui embaixo. Monte a cabana lá em cima.")
@@ -793,7 +832,9 @@ func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
 		return
 	}
 	if z := w.zoneAt(tx, ty); !w.canEditTile(p, tx, ty) {
-		if z.Type == ZoneSafe {
+		if z == nil {
+			w.sendSysMsg(p, "Esta mina é de outra pessoa.")
+		} else if z.Type == ZoneSafe {
 			if z.Owner != "" {
 				w.sendSysMsg(p, "Aqui é a aldeia dos "+z.Owner+". Construa mais longe.")
 			} else {
@@ -887,7 +928,7 @@ func (w *World) tryPlace(p *Player, tx, ty int, item ItemID) {
 	case tilemap.TileSolar, tilemap.TileRobotBase, tilemap.TilePad, tilemap.TileAndroidBase:
 		w.install(p, t, tx, ty)
 	case tilemap.TileGasLamp, tilemap.TilePump, tilemap.TileBulb, tilemap.TileRadio, tilemap.TileFridge, tilemap.TileComputer, tilemap.TileAntenna, tilemap.TileMicrowave,
-		tilemap.TileHub, tilemap.TileSentinel, tilemap.TileGrower, tilemap.TileKitchen:
+		tilemap.TileHub, tilemap.TileSentinel, tilemap.TileGrower, tilemap.TileKitchen, tilemap.TileModule, tilemap.TileHealPod:
 		w.install(p, t, tx, ty)
 		if t == tilemap.TileFridge {
 			key := ContainerKey{tx, ty}
@@ -990,7 +1031,7 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 		}
 	}
 	t := w.tmap.GetTile(tx, ty)
-	if w.tryGather(p, tx, ty, t) {
+	if w.tryGather(p, tx, ty, t) || w.useRuin(p, tx, ty, t) {
 		return
 	}
 	switch t {
@@ -1038,8 +1079,24 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 		w.sendSysMsg(p, "A cozinha robótica está sem energia.")
 	case tilemap.TileKitchenOn:
 		w.sendSysMsg(p, "“O que vai ser hoje?” Abra a janela Criar aqui perto: ela faz tudo o que se faz no fogo, na geladeira e no micro-ondas, e mais.")
-	case tilemap.TilePad, tilemap.TilePadRocket:
+	case tilemap.TilePad, tilemap.TilePadRocket, tilemap.TilePadShip:
 		w.sendPad(p, tx, ty)
+	case tilemap.TileShip:
+		w.sendShip(p, tx, ty)
+	case tilemap.TileCapsule:
+		w.useCapsule(p, time.Now())
+	case tilemap.TileModule:
+		w.useModule(p)
+	case tilemap.TileHealPod:
+		w.sendSysMsg(p, "A câmara de cura está sem energia.")
+	case tilemap.TileHealPodOn:
+		w.usePod(p, tx, ty)
+	case tilemap.TilePortal:
+		w.usePortal(p, tx, ty)
+	case tilemap.TileSecret:
+		w.useSecret(p, tx, ty)
+	case tilemap.TileSpirit:
+		w.askSpirit(p, tx, ty)
 	case tilemap.TileTelegraph:
 		w.sendWire(p, tx, ty)
 	case tilemap.TileMineDoor:
@@ -1107,6 +1164,7 @@ func (w *World) sendTick(p *Player) {
 		NPCs: w.npcsFor(p), GroundItems: w.visibleGroundItems(p), Projectiles: w.visibleProjectiles(p),
 		Robots: w.visibleRobots(p), Charge: p.charge(), Patch: p.PatchUntil > w.clock,
 		Nano: w.nanoHours(p), Auto: p.Vehicle == VehicleDrone && p.FlyTo != nil, Translated: p.translated,
+		Air: w.airLeft(p),
 	}
 	w.send(p, msg)
 }
@@ -1118,7 +1176,7 @@ func (w *World) visibleOthers(p *Player) []proto.OtherState {
 			continue
 		}
 		o := proto.OtherState{ID: q.ID, Name: q.Name, Look: q.Look, X: q.X, Y: q.Y, Vehicle: uint8(q.Vehicle), Sleep: uint8(q.Sleep),
-			Side: uint8(q.Life.Side), Wear: w.wear(q), Brave: w.brave(q), Plays: w.playing(q), Host: q.Host, Torch: w.torch(q), Away: q.Away}
+			Side: uint8(q.Life.Side), Wear: w.wear(q), Brave: w.brave(q), Plays: w.playing(q), Host: q.Host, Torch: w.torch(q), Away: q.Away, Light: q.shines(), Form: q.form()}
 		if q.Input.Mine {
 			o.Mine, o.MineX, o.MineY = true, q.Input.MineX, q.Input.MineY
 		}
@@ -1276,7 +1334,25 @@ func (c askCmd) apply(w *World) {
 		w.tryToggleMount(p, a.N == 1)
 	case proto.TypeDrop:
 		w.tryDrop(p, ItemID(a.Item), a.N)
-	case proto.TypeMeet, proto.TypeTeach, proto.TypeGive:
+	case proto.TypeShip:
+		w.tryShip(p, a.TX, a.TY)
+	case proto.TypeRealm:
+		w.askRealm(p, a.N)
+	case proto.TypeRuinPick:
+		w.ruinPick(p, a.N)
+	case proto.TypeSpeak:
+		w.speak(p, uint32(max(0, a.NPC)), a.TX, a.TY)
+	case proto.TypeHelp:
+		w.help(p, uint32(max(0, a.NPC)), a.TX, a.TY)
+	case proto.TypeBlink:
+		w.blink(p, a.TX, a.TY, time.Now())
+	case proto.TypeForm:
+		w.takeForm(p, a.N)
+	case proto.TypePower:
+		w.usePower(p, int(a.Know), a.N, time.Now())
+	case proto.TypeAccept:
+		w.accept(p, a.To, time.Now())
+	case proto.TypeMeet, proto.TypeTeach, proto.TypeGive, proto.TypeHeal:
 		q := w.players[a.To]
 		if q == nil || q == p || !near(p.X, p.Y, q.X, q.Y, teachRange) {
 			return
@@ -1290,6 +1366,8 @@ func (c askCmd) apply(w *World) {
 			w.sendMeet(p, q)
 		case proto.TypeTeach:
 			w.tryTeach(p, q, KnowID(a.Know))
+		case proto.TypeHeal:
+			w.healOther(p, q)
 		default:
 			w.tryGive(p, q, ItemID(a.Item), a.N)
 		}
