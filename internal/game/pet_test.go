@@ -232,3 +232,59 @@ func TestStraysShowUp(t *testing.T) {
 		t.Fatalf("%d rats", n)
 	}
 }
+
+// A pet that comes along is never held back by rocks and trees, nor ends up
+// sitting in one, and nobody is held back by it.
+func TestPetsGoThroughTheWoods(t *testing.T) {
+	w := testWorld()
+	p := newcomer(w, "ana")
+	tx, ty := away(w, p)
+	now := time.Now()
+	for y := ty - 20; y <= ty+20; y++ {
+		for i, wood := range []tilemap.Tile{tilemap.TileTree, tilemap.TileRock, tilemap.TileIronOre, tilemap.TileBush, tilemap.TileTree} {
+			if y != ty { // only the owner has a way through
+				w.tmap.SetTile(tx+3+i*2, y, wood)
+				w.tmap.SetTile(tx+4+i*2, y, wood)
+			}
+		}
+	}
+	for _, kind := range []uint8{PetDog, PetCat} {
+		p.X, p.Y = tileCenter(tx, ty)
+		a := w.adopt(p, kind, 0, p.X, p.Y+20)
+		runPets(w, &now, 1)
+		for _, in := range []Input{{Right: true}, {Left: true}} {
+			p.Input = in
+			for range 60 {
+				ox, oy := p.X, p.Y
+				w.movePlayer(p, 0.05)
+				if gone := dist(ox, oy, p.X, p.Y); gone < w.speedOf(p)*0.05-0.01 {
+					t.Fatalf("kind %d: the owner was held back: %.2f", kind, gone)
+				}
+				ox, oy = a.X, a.Y
+				runPets(w, &now, 0.05)
+				if d := dist(ox, oy, a.X, a.Y); d > 30 {
+					t.Fatalf("kind %d: was carried over %.0f", kind, d)
+				}
+				if d := dist(a.X, a.Y, p.X, p.Y); d > 160 {
+					t.Fatalf("kind %d: left behind by %.0f", kind, d)
+				}
+			}
+			p.Input = Input{}
+			runPets(w, &now, 2)
+			if tilemap.Hits(w.tmap.IsSolid, a.X, a.Y, petSize, petSize) {
+				t.Fatalf("kind %d: sat down inside something", kind)
+			}
+		}
+		if s := w.visiblePets(p); len(s) == 0 || !s[0].Along {
+			t.Fatalf("not seen as coming along: %+v", s)
+		}
+		delete(w.pets, a.ID)
+	}
+	// Walls and water are still in the way.
+	for _, tile := range []tilemap.Tile{tilemap.TileWall, tilemap.TileFence, tilemap.TileWater} {
+		w.tmap.SetTile(tx, ty-3, tile)
+		if !w.petStops(tx, ty-3) {
+			t.Errorf("goes through %d", tile)
+		}
+	}
+}

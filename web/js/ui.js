@@ -4,7 +4,7 @@
 window.UI = (() => {
     'use strict';
 
-    const VERSION = '1.2.1'; // of this page: see internal/game/version.go
+    const VERSION = '1.2.2'; // of this page: see internal/game/version.go
 
     const ITEM_NAME = {
         1: 'Madeira', 2: 'Pedra', 3: 'Tijolo', 4: 'Tábua', 6: 'Emplastro de ervas', 7: 'Pele', 8: 'Osso',
@@ -218,7 +218,7 @@ window.UI = (() => {
         ]],
         ['Bichinhos', [
             ['Adotar', 'de dia, às vezes aparece um filhote de cachorro ou um gato sem dono. Dê comida três vezes: carne para o cachorro, peixe ou carne para o gato'],
-            ['Carinho', 'E ou clique. Carinho e comida aumentam a amizade, e um bicho que gosta muito de você traz presentes de manhã'],
+            ['Carinho', 'E, ou o botão Cuidar (P). Se ele estiver em casa, clicar nele também vale; na rua, o clique passa por ele para não atrapalhar quem anda. Carinho e comida aumentam a amizade, e um bicho que gosta muito de você traz presentes de manhã'],
             ['Cachorro', 'acompanha você, avisa quando há fera por perto, ajuda na caça e na luta. Em casa, guarda o terreno'],
             ['Gato', 'em casa, não deixa os ratos chegarem à plantação. Eles aparecem em hortas com cinco plantas ou mais'],
         ]],

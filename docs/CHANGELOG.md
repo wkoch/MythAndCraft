@@ -1171,3 +1171,15 @@ dos Campos e dos Metais.
 - Ao lançar uma versão nova, mudar `Version` em `internal/game/version.go` e `VERSION` em
   `web/js/ui.js`. `TestVersionIsTheSame` reclama se faltar um dos dois.
 - Corrigido: em telas com zoom de 1,5, quem abria o menu sumia em vez de ficar transparente.
+
+### Bichinhos que não atrapalham (eras-v1.2.2)
+- Quem anda com um cachorro ou um gato clicava no chão e acertava o bichinho: em vez de
+  andar, parava para fazer carinho. Agora **o clique passa por ele** quando está
+  acompanhando alguém (`along`), o seu e o dos outros. Carinho é com `E` ou `P`; com o
+  bichinho que ficou em casa, clicar continua valendo.
+- Pedras, árvores e arbustos não param mais os bichinhos (`petStops`), e eles pulam as
+  pedras. Paredes, cercas e água param como antes. Eles não se deitam dentro de uma árvore:
+  escolhem outro lado do dono (`petPlace`).
+- O aviso de fera (`!`) não deixa mais o cachorro para trás quando o dono está indo embora.
+- Medido entre fileiras de árvores e pedras: ficava até 8,6 passos para trás e era
+  teletransportado; agora no máximo 2,7, sem saltos. Teste: `TestPetsGoThroughTheWoods`.

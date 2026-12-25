@@ -977,8 +977,10 @@
             }
             if (near) return near;
         }
-        // Pets come last: one that sits in front of a chest isn't in the way.
-        for (const [id, a] of pets) if (petUnder(a, w)) return petTarget(id, a);
+        // Pets come last: one that sits in front of a chest isn't in the way. Those
+        // out with their owner are always underfoot, so a click goes through them:
+        // E or P is for them.
+        for (const [id, a] of pets) if (!a.along && petUnder(a, w)) return petTarget(id, a);
         return goTo(w);
     }
     const handTarget = (id, d) => ({ act: 'hand', hand: id, text: 'falar com ' + d.name, chore: '' });
@@ -1534,7 +1536,7 @@
                 moveTo(rec, m.x, m.y, now);
             });
             sync(robots, msg.robots, (rec, r) => { rec.job = r.job || 0; rec.busy = !!r.busy; rec.off = !!r.off; rec.name = r.name || ''; moveTo(rec, r.x, r.y, now); });
-            sync(pets, msg.pets, (rec, a) => { rec.kind = a.kind; rec.coat = a.coat || 0; rec.name = a.name; rec.how = a.how || 0; rec.mine = !!a.mine; moveTo(rec, a.x, a.y, now); });
+            sync(pets, msg.pets, (rec, a) => { rec.kind = a.kind; rec.coat = a.coat || 0; rec.name = a.name; rec.how = a.how || 0; rec.mine = !!a.mine; rec.along = !!a.along; moveTo(rec, a.x, a.y, now); });
             sync(hands, msg.hands, (rec, d) => { rec.barn = d.barn; rec.name = d.name; rec.look = d.look; rec.job = d.job || 0; rec.waits = !!d.waits; rec.mine = !!d.mine; rec.work = d.busy ? [d.tx, d.ty] : null; moveTo(rec, d.x, d.y, now); });
             airLeft = msg.air || 0;
             charge = msg.charge || 0; patched = !!msg.patch;
@@ -2288,14 +2290,19 @@
     // overRocks is how high someone riding is, going over the rocks: up before
     // each one and down after it. Also the depth to draw them at, before them.
     function overRocks(v, vehicle) {
-        const out = { up: 0, z: v.y + playerH / 2 }, how = vehicle && vehicles.get(vehicle);
-        if (!how || how.goes) return out;
+        const how = vehicle && vehicles.get(vehicle);
+        return how && !how.goes ? hopAt(v, v.y + playerH / 2, Art.MOUNTS[vehicle] ? 24 : 15) : { up: 0, z: v.y + playerH / 2 };
+    }
+    // hopAt is the same for anything: the depth of its feet, how high it jumps, and
+    // how many tiles from the middle of the rock it starts.
+    function hopAt(v, feet, high, from = 1.35) {
+        const out = { up: 0, z: feet };
         const tx = Math.floor(v.x / tileSize), ty = Math.floor(v.y / tileSize);
         for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + 1; x++) {
             if (!rideOver(getTile(x, y), y)) continue;
-            const d = Math.hypot(v.x - (x + 0.5) * tileSize, (v.y - (y + 0.5) * tileSize) * 1.25) / (tileSize * 1.35);
+            const d = Math.hypot(v.x - (x + 0.5) * tileSize, (v.y - (y + 0.5) * tileSize) * 1.25) / (tileSize * from);
             if (d >= 1) continue;
-            out.up = Math.max(out.up, (1 - d * d) ** 2 * (Art.MOUNTS[vehicle] ? 24 : 15));
+            out.up = Math.max(out.up, (1 - d * d) ** 2 * high);
             out.z = Math.max(out.z, (y + 1) * tileSize + 1);
         }
         return out;
@@ -2438,8 +2445,10 @@
     }
 
     // drawPet draws someone's dog or cat: sitting, asleep or on its way.
-    function drawPet(a, v, now) {
-        const moving = animate(a, v, now), way = headingOf(a), t = moving ? a.walk * 1.6 : now / 250;
+    const PET_HOP = 0.85;
+    function drawPet(a, at0, now) {
+        const v = { x: at0.x, y: at0.y - hopAt(at0, 0, 18, PET_HOP).up };
+        const moving = animate(a, at0, now), way = headingOf(a), t = moving ? a.walk * 1.6 : now / 250;
         at(v.x - camX, v.y + 7 - camY, (c) => { mirror(c, a, way); Art.pet(c, a.kind, t, moving, way, a.coat, !moving && a.how && a.how < 3 ? 'sit' : ''); });
         const x = v.x - camX, y = v.y - camY;
         if (a.how === 3) { ctx.font = '700 15px ' + FONT; ctx.textAlign = 'center'; ctx.strokeStyle = '#2b2730'; ctx.lineWidth = 3; ctx.fillStyle = '#ffd27a'; ctx.strokeText('!', x, y - 27); ctx.fillText('!', x, y - 27); }
@@ -2700,7 +2709,7 @@
             const v = viewPos(a, now), house = homeAt(v.x, v.y);
             if (!onScreen(v.x, v.y)) continue;
             if (house && house !== room) continue;
-            add(v.y + 7, () => drawPet(a, v, now));
+            add(hopAt(v, v.y + 7, 0, PET_HOP).z, () => drawPet(a, v, now));
             if (Math.hypot(v.x - self.x, v.y - self.y) < 120) names.push(() => drawLabel(a.name, v.x - camX, v.y - 24 - camY));
         }
         for (const [id, r] of robots) { // in the air they go over everything

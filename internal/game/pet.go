@@ -31,6 +31,7 @@ const (
 	petFeed     = 6
 	petFond     = 40 // from here on they bring presents
 	petLoses    = 520.0
+	petWaits    = 110.0 // it stops for something only while its owner is this close
 
 	dogGuards = 270.0 // beasts this close to its owner
 	dogWarns  = 540.0
@@ -72,6 +73,8 @@ type Pet struct {
 
 	how     uint8
 	hidden  bool
+	along   bool // out with its owner, and not at home
+	side    int  // which of the eight places around its owner it has
 	prey    uint32
 	scanAt  time.Time
 	hitAt   time.Time
@@ -384,7 +387,7 @@ func (w *World) tickPet(a *Pet, dt float64, now time.Time) {
 	owner, h := w.byName(a.Owner), w.homeOf(a.Owner)
 	comes := owner != nil && !a.Stays && w.realmOf(owner) == RealmEarth
 	was := a.hidden
-	a.hidden = false
+	a.hidden, a.along = false, comes
 	switch {
 	case comes && owner.inside():
 		a.hidden, a.prey, a.X, a.Y = true, 0, owner.X, owner.Y
@@ -411,18 +414,18 @@ func (w *World) tickPet(a *Pet, dt float64, now time.Time) {
 		return
 	}
 	a.prey = 0
-	if now.Before(a.pauseTo) {
+	if now.Before(a.pauseTo) && !(comes && !near(a.X, a.Y, owner.X, owner.Y, petWaits)) {
 		return
 	}
 	// Each keeps its own place around its owner, or strolls around home.
 	x, y, speed := hx, hy, 70.0
 	if comes {
-		s, c := math.Sincos(float64(a.ID) * 2.4)
-		x, y, speed = owner.X+c*46, owner.Y+s*30+8, math.Max(120, w.speedOf(owner)*1.12)
+		x, y = w.petPlace(a, owner)
+		speed = math.Max(120, w.speedOf(owner)*1.12)
 		if d := dist(a.X, a.Y, owner.X, owner.Y); d > petLoses || a.stuck > 24 {
 			a.X, a.Y = w.freeSpotNear(owner.X, owner.Y)
 			a.stuck = 0
-		} else if d < 88 && a.how != PetStands { // close enough: only gets up when they leave
+		} else if d < 88 && a.how != PetStands && !tilemap.Hits(w.tmap.IsSolid, a.X, a.Y, petSize, petSize) { // close enough: only gets up when they leave
 			return
 		}
 	} else {
@@ -431,7 +434,12 @@ func (w *World) tickPet(a *Pet, dt float64, now time.Time) {
 			if a.Kind == PetCat {
 				r = 150
 			}
-			a.tx, a.ty = hx+(mobRNG.Float64()*2-1)*r, hy+mobRNG.Float64()*r*0.7
+			for range 8 { // not to lie down inside a tree
+				a.tx, a.ty = hx+(mobRNG.Float64()*2-1)*r, hy+mobRNG.Float64()*r*0.7
+				if !tilemap.Hits(w.tmap.IsSolid, a.tx, a.ty, petSize, petSize) {
+					break
+				}
+			}
 			a.stuck = 0
 			a.how, a.pauseTo = PetSits, now.Add(time.Duration(3+mobRNG.Intn(9))*time.Second)
 			if w.isNight() && a.Kind == PetDog {
@@ -456,6 +464,33 @@ func (w *World) tickPet(a *Pet, dt float64, now time.Time) {
 	a.how, a.still = PetStands, time.Time{}
 }
 
+// petStops says what is in a pet's way: walls, fences and water. Rocks, trees and
+// bushes aren't, or it would be left behind at every wood.
+func (w *World) petStops(tx, ty int) bool {
+	t := w.tmap.GetTile(tx, ty)
+	return t.IsSolid() && !t.IsBoulder() && t != tilemap.TileTree && t != tilemap.TileBush && t != tilemap.TileBushBare
+}
+
+// petPlace is where a pet stays around its owner. Each has its own side, and goes
+// to the next one when there is something there or a wall in between.
+func (w *World) petPlace(a *Pet, owner *Player) (x, y float64) {
+	for turn := range 8 {
+		side := (a.side + turn) % 8 // the one it has, while it can
+		s, c := math.Sincos(float64(a.ID)*2.4 + float64(side)*math.Pi/4)
+		dx, dy := c*46, s*30+8
+		free := !tilemap.Hits(w.tmap.IsSolid, owner.X+dx, owner.Y+dy, petSize, petSize)
+		for i := 1; i <= 4 && free; i++ {
+			k := float64(i) / 5
+			free = !tilemap.Hits(w.petStops, owner.X+dx*k, owner.Y+dy*k, 1, 1)
+		}
+		if free {
+			a.side = side
+			return owner.X + dx, owner.Y + dy
+		}
+	}
+	return owner.X, owner.Y
+}
+
 // petGoes takes a step. Reports whether it is there.
 func (w *World) petGoes(a *Pet, x, y, speed, dt float64) bool {
 	d := dist(a.X, a.Y, x, y)
@@ -464,7 +499,7 @@ func (w *World) petGoes(a *Pet, x, y, speed, dt float64) bool {
 	}
 	step := math.Min(d, speed*dt)
 	ox, oy := a.X, a.Y
-	a.X, a.Y = tilemap.Move(w.tmap, a.X, a.Y, petSize, petSize, (x-a.X)/d*step, (y-a.Y)/d*step)
+	a.X, a.Y = tilemap.MoveIn(w.petStops, a.X, a.Y, petSize, petSize, (x-a.X)/d*step, (y-a.Y)/d*step)
 	if dist(ox, oy, a.X, a.Y) < step*0.35 {
 		a.stuck++
 	} else if a.stuck > 0 {
@@ -606,7 +641,7 @@ func (w *World) visiblePets(p *Player) []proto.PetState {
 			continue
 		}
 		out = append(out, proto.PetState{ID: a.ID, Kind: a.Kind, Coat: a.Coat, Name: a.Name, X: math.Round(a.X*10) / 10, Y: math.Round(a.Y*10) / 10,
-			How: a.how, Mine: a.Owner == p.Name && p.Name != ""})
+			How: a.how, Mine: a.Owner == p.Name && p.Name != "", Along: a.along})
 	}
 	return out
 }

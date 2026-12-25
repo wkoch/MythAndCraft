@@ -1132,6 +1132,8 @@ type PetState struct {
 	Y    float64 `json:"y"`
 	How  uint8   `json:"how,omitempty"` // 1 sits, 2 sleeps, 3 noticed something
 	Mine bool    `json:"mine,omitempty"`
+
+	Along bool `json:"along,omitempty"` // out with its owner: never in the way of a click
 }
 
 // Pet opens the window of the player's own pet.
