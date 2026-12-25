@@ -338,6 +338,11 @@ type Input struct {
 	Mine  bool   `json:"m"`
 	MineX int    `json:"mx"`
 	MineY int    `json:"my"`
+
+	// Which way to walk, at any angle: 1000 long at full speed, less to stop
+	// right on a spot. Both 0 when only the four keys count.
+	AimX int `json:"vx,omitempty"`
+	AimY int `json:"vy,omitempty"`
 }
 
 // Tick is the server's per-tick message to a single client.
@@ -531,6 +536,7 @@ type Welcome struct {
 	PlayerH   float64 `json:"player_h"`
 
 	SolidTiles     []uint16        `json:"solid_tiles"`
+	Boulders       []uint16        `json:"boulders"` // solid, but not for riders
 	MineableTiles  []MineableTile  `json:"mineable_tiles"`
 	PlaceableItems []PlaceableItem `json:"placeable_items"`
 	Recipes        []Recipe        `json:"recipes"`

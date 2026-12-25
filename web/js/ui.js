@@ -164,6 +164,7 @@ window.UI = (() => {
             ['T', 'fechar a porta aberta que estiver perto'],
             ['H', 'comer algo ou usar um emplastro'],
             ['M', 'montar, embarcar e descer. Perto do navio, do trem, do carro, do avião ou do balão de alguém, sobe junto. Para escolher outro, abra a bolsa e clique em Usar este'],
+            ['Pedras', 'a pé, elas barram o caminho. A cavalo, de bicicleta, de carroça ou de carro você passa por cima. Clique para passar; para quebrar uma que está perto, segure o botão nela'],
             ['B', 'subir no drone, no avião ou no balão, e pousar'],
             ['F', 'usar de novo o último objeto usado: fogos, luneta, estojo, vacina, antibiótico, celular ou rabeca'],
             ['Z', 'dormir onde estiver, à noite'],

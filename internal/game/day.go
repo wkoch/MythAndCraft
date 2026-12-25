@@ -209,6 +209,8 @@ func (w *World) trySleep(p *Player, how SleepState, x, y float64) {
 			}
 		}
 		p.X, p.Y = x, y
+	} else if p.Vehicle != VehicleNone && !p.aboard() {
+		w.stepOff(p)
 	}
 	w.stopFishing(p)
 	p.Sleep, p.SleepTime, p.RestAccum = how, 0, 0

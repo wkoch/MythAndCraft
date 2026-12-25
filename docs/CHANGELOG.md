@@ -1140,3 +1140,26 @@ dos Campos e dos Metais.
 - Dois volumes no menu do `Esc`, Sons e Ambiente. Sem arquivos de áudio: tudo é feito na
   hora, em `sound.js`. Os volumes de cada som (`LOUD`) saíram de medições. Teste do que o
   servidor avisa: `ears_test.go`.
+
+### Andar em linha reta, sem tremer (eras-v1.2.1)
+- O personagem trocava de ângulo várias vezes por segundo ao ir em diagonal até um clique.
+  Só havia oito direções, e um destino a 30° virava um serrilhado de passos. Agora o
+  cliente manda **a direção exata** (`vx`, `vy` na entrada, em milésimos da velocidade) e o
+  servidor a limita à velocidade normal (`Input.heading`). As teclas seguem com oito.
+- `follow` vai reto até o ponto mais distante do caminho que estiver à vista, e
+  `straightTo` nem procura caminho quando não há nada na frente.
+- **O desenho só vira quando a pessoa vira** (`turnTo`): vale a média dos últimos passos,
+  uma virada pequena precisa durar um pouco, e uma grande aparece na hora. Serve para
+  pessoas, montarias, animais e feras. Os últimos pixels até o lugar não viram ninguém.
+- Medido em campo aberto, viradas a mais em 22 trajetos: a pé, de 62 para 0; a cavalo, de
+  102 para 0. Em terreno real, a cavalo, de 114 para 1.
+
+### Pedras não param quem vai montado (eras-v1.2.1)
+- A pé, as pedras e as rochas com minério continuam no caminho. A cavalo, de bicicleta,
+  carroça, trator, carro ou jipe lunar, passa-se por cima, e o desenho sobe junto
+  (`rideOver`, `overRocks`). Árvores, paredes e água param como antes, e as paredes das
+  minas também: elas são feitas de rocha.
+- Quem desce em cima de uma pedra fica em pé ao lado dela (`stepOff`).
+- Montado, clicar numa pedra é seguir viagem. Para quebrar uma que está perto, segura-se
+  o botão, como já era com trilhos e estradas.
+- Testes: `rocks_test.go`.

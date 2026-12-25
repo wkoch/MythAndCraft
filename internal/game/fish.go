@@ -137,7 +137,7 @@ func (w *World) tryFish(p *Player, tx, ty int) {
 		return
 	}
 	if p.Vehicle == VehicleHorse {
-		p.Vehicle = VehicleNone
+		w.stepOff(p)
 	}
 	p.MineActive, p.MineDamage = false, 0
 	p.Fishing = &Fishing{State: FishWaiting, TX: tx, TY: ty, Ticks: w.biteWait(p)}

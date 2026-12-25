@@ -84,13 +84,19 @@ func (t VehicleType) isCar() bool { return t == VehicleCar || t == VehicleElectr
 
 func speedMultFor(t VehicleType) float64 { return vehicleSpec(t).SpeedMult }
 
-// solidFor says what stops a player: land stops a boat.
+// solidFor says what stops a player: land stops a boat, and rocks only stop
+// whoever is on foot.
 func (w *World) solidFor(p *Player) tilemap.Blocks {
 	switch vehicleSpec(p.Vehicle).Goes {
 	case OnLand:
+		walks := w.tmap.IsSolid
 		if p.shines() { // the water holds them
-			return w.treads
+			walks = w.treads
 		}
+		if p.Vehicle != VehicleNone {
+			return func(tx, ty int) bool { return walks(tx, ty) && !w.rideOver(tx, ty) }
+		}
+		return walks
 	case OnShallow:
 		return w.tmap.Floats(false)
 	case OnSea:
@@ -101,6 +107,29 @@ func (w *World) solidFor(p *Player) tilemap.Blocks {
 		return func(tx, ty int) bool { return !w.tmap.InBounds(tx, ty) }
 	}
 	return w.tmap.IsSolid
+}
+
+// rideOver reports whether a tile is a rock that a horse or a car goes over. In
+// the mines the rocks are the walls, and stop everyone.
+func (w *World) rideOver(tx, ty int) bool {
+	t := w.tmap.GetTile(tx, ty)
+	return t.IsBoulder() && (!w.tmap.Under(ty) || t == tilemap.TileMoonRock)
+}
+
+// stepOff puts someone who was riding on land on their feet, beside the rock
+// they may have been going over.
+func (w *World) stepOff(p *Player) {
+	p.Vehicle = VehicleNone
+	solid := w.solidFor(p)
+	if !tilemap.Hits(solid, p.X, p.Y, p.W, p.H) {
+		return
+	}
+	outside := func(tx, ty int) bool { return solid(tx, ty) || w.indoors(tileCenter(tx, ty)) }
+	if x, y, ok := w.spotFor(p, outside, 4); ok {
+		p.X, p.Y = x, y
+	} else {
+		p.X, p.Y = w.freeSpotNear(p.X, p.Y)
+	}
 }
 
 func (w *World) treads(tx, ty int) bool {
@@ -274,7 +303,7 @@ func (w *World) tryToggleMount(p *Player, air bool) {
 	if w.offMap(p.Y) {
 		switch {
 		case p.Vehicle != VehicleNone:
-			p.Vehicle = VehicleNone
+			w.stepOff(p)
 		case w.realmOf(p) == RealmMoon && p.Inventory[ItemRover] > 0:
 			p.Vehicle, p.Sailed = VehicleRover, 0
 			w.effect("hum", p.X, p.Y, effectReach, 0)
@@ -306,7 +335,7 @@ func (w *World) tryToggleMount(p *Player, air bool) {
 		return
 	}
 	if p.Vehicle != VehicleNone {
-		p.Vehicle = VehicleNone
+		w.stepOff(p)
 		return
 	}
 	p.Sailed = 0

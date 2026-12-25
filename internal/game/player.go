@@ -1,6 +1,7 @@
 package game
 
 import (
+	"math"
 	"time"
 
 	"github.com/wkoch/MythAndCraft/internal/tilemap"
@@ -13,6 +14,37 @@ type Input struct {
 
 	Mine         bool
 	MineX, MineY int
+
+	AimX, AimY int // walks at any angle, 1000 at full speed; if 0, the keys count
+}
+
+const fullAim = 1000
+
+// heading is where the input goes, as a part of the speed: never more than 1.
+// The client works it out the same way, to the last digit.
+func (in Input) heading() (dx, dy float64) {
+	if in.AimX != 0 || in.AimY != 0 {
+		dx, dy = float64(in.AimX), float64(in.AimY)
+		long := max(fullAim, math.Sqrt(dx*dx+dy*dy))
+		return dx / long, dy / long
+	}
+	if in.Left {
+		dx--
+	}
+	if in.Right {
+		dx++
+	}
+	if in.Up {
+		dy--
+	}
+	if in.Down {
+		dy++
+	}
+	if dx != 0 && dy != 0 {
+		dx /= math.Sqrt2
+		dy /= math.Sqrt2
+	}
+	return dx, dy
 }
 
 // Life is a player's story so far, saved as JSON.

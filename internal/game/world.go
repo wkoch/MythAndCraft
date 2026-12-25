@@ -1126,6 +1126,7 @@ func (c inputCmd) apply(w *World) {
 			Seq: p.LastSeq,
 			Up:  c.in.Up, Down: c.in.Down, Left: c.in.Left, Right: c.in.Right,
 			Mine: c.in.Mine, MineX: c.in.MineX, MineY: c.in.MineY,
+			AimX: c.in.AimX, AimY: c.in.AimY,
 		}
 		return
 	}

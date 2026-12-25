@@ -476,6 +476,21 @@ func (t Tile) IsOre() bool {
 	return (t >= TileCoal && t <= TileDiamond) || t == TileTinOre || t == TileSulfur || t == TileSaltpeter
 }
 
+// IsBoulder reports whether the tile is a loose rock, with ore in it or not:
+// whoever rides goes over it.
+func (t Tile) IsBoulder() bool { return t == TileRock || t == TileMoonRock || t.IsOre() }
+
+// BoulderTileIDs returns the list of tile IDs that riders go over.
+func BoulderTileIDs() []uint16 {
+	var out []uint16
+	for t := range table {
+		if Tile(t).IsBoulder() {
+			out = append(out, uint16(t))
+		}
+	}
+	return out
+}
+
 // IsRail reports whether a train can go over it.
 func (t Tile) IsRail() bool { return t == TileRail || t == TileRailBridge }
 

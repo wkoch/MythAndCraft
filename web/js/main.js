@@ -245,7 +245,7 @@
         press = { button: 0, chore: t.act ? t.chore : 'go', at: performance.now(), last: '', x: mouseScreenX, y: mouseScreenY };
         // What can be both used and taken apart waits to see if this is a
         // click or a long press.
-        if ((t.act === 'use' || t.act === 'station' || t.act === 'go' && (isRoad(getTile(t.tx, t.ty)) || getTile(t.tx, t.ty) === DOOR_OPEN) && myVehicle !== TRAIN) && !t.mob && inReach(t) && describeHit(t.tx, t.ty)) press.wait = t;
+        if ((t.act === 'use' || t.act === 'station' || t.act === 'go' && (isRoad(getTile(t.tx, t.ty)) || getTile(t.tx, t.ty) === DOOR_OPEN || t.text && riding() && rideOver(getTile(t.tx, t.ty), t.ty)) && myVehicle !== TRAIN) && !t.mob && inReach(t) && describeHit(t.tx, t.ty)) press.wait = t;
         else startJob(t.act ? t : goTo(mouseWorld()));
     }
     addEventListener('mouseup', (e) => { if (!echo()) release(e.button); });
@@ -280,7 +280,7 @@
     let tickMS = 50, speed = 200;
     let worldW = 0, worldH = 0, tileSize = 32, chunkSize = 32, mapCW = 0, mapCH = 0;
     let playerW = 24, playerH = 24;
-    let solidSet = new Set();
+    let solidSet = new Set(), boulders = new Set(); // boulders: solid too, but riders go over them
     let mineable = new Map();   // tile -> {hp, need, need_kind}
     let tools = [];             // [{item, kind, power}]; kinds: 1 pickaxe, 2 axe, 3 weapon
     let mineRange = 96, fireRadius = 200;
@@ -419,24 +419,29 @@
         const c = chunks.get(chunkKey(cx, cy));
         return c ? c[(ty - cy * chunkSize) * chunkSize + tx - cx * chunkSize] : -1;
     }
-    // blocks: what stops us. On land, solid things; on a boat, the land.
+    // rideOver: a rock that a horse or a car goes over. In the mines they are the walls.
+    const rideOver = (t, ty) => boulders.has(t) && (t === MOON_ROCK || ty < underRow * chunkSize);
+    const riding = () => { const v = vehicles.get(myVehicle); return !!v && !v.goes; }; // on land
+    // taken: is there something standing there?
+    const taken = (tx, ty) => stops(tx, ty) || solidSet.has(getTile(tx, ty));
+    // stops: what stops us. On land, solid things; on a boat, the land.
     function stops(tx, ty) {
         const t = getTile(tx, ty), v = vehicles.get(myVehicle);
         if (v && v.goes === 3) return tx < 0 || ty < 0 || tx >= mapCW * chunkSize || ty >= mapCH * chunkSize;
         if (t === -1) return true;
         if (v && v.goes === 4) return !isRail(t);
         if (v && v.goes) return t !== 5 && t !== RAIL_BRIDGE && !(v.goes > 1 && t === 89);
-        return solidSet.has(t) && !(shine && isWater(t)); // the water holds the enlightened
+        return solidSet.has(t) && !(shine && isWater(t)) && !(v && rideOver(t, ty)); // the water holds the enlightened
     }
 
     // --- Physics (mirrors server/tilemap.Move) ---
     const EPS = 0.001;
 
-    function solidAt(x, y) {
-        const x0 = x - playerW / 2;
-        const y0 = y - playerH / 2;
-        const x1 = x + playerW / 2 - EPS;
-        const y1 = y + playerH / 2 - EPS;
+    function solidAt(x, y, slack = 0) {
+        const x0 = x - playerW / 2 - slack;
+        const y0 = y - playerH / 2 - slack;
+        const x1 = x + playerW / 2 - EPS + slack;
+        const y1 = y + playerH / 2 - EPS + slack;
         const tx0 = Math.floor(x0 / tileSize);
         const ty0 = Math.floor(y0 / tileSize);
         const tx1 = Math.floor(x1 / tileSize);
@@ -453,18 +458,23 @@
     // that knows the way, or someone's guest.
     const carried = () => myVehicle === TRAIN || myVehicle === PLANE || myVehicle === GUEST_ABOARD || (myVehicle === DRONE && auto);
 
+    // headingFor mirrors Input.heading: any angle on the way to a click, and one
+    // of eight with the keys. In parts of the speed, never more than 1.
+    const FULL_AIM = 1000;
+    function headingFor(input) {
+        let dx = input.vx || 0, dy = input.vy || 0;
+        if (dx || dy) {
+            const long = Math.max(FULL_AIM, Math.sqrt(dx * dx + dy * dy));
+            return [dx / long, dy / long];
+        }
+        dx = !!input.r - !!input.l; dy = !!input.d - !!input.u;
+        return dx && dy ? [dx / Math.SQRT2, dy / Math.SQRT2] : [dx, dy];
+    }
+
     function stepPhysics(state, input, dt) {
         if (carried()) return;
-        let dx = 0, dy = 0;
-        if (input.l) dx -= 1;
-        if (input.r) dx += 1;
-        if (input.u) dy -= 1;
-        if (input.d) dy += 1;
+        const [dx, dy] = headingFor(input);
         if (dx === 0 && dy === 0) return;
-        if (dx !== 0 && dy !== 0) {
-            const inv = 1 / Math.SQRT2;
-            dx *= inv; dy *= inv;
-        }
         // The fast ones go in short steps, like on the server.
         const n = Math.ceil(speed * dt / LONGEST_STEP);
         for (let i = 0; i < n; i++) moveIn(state, dx * speed * dt / n, dy * speed * dt / n);
@@ -681,11 +691,11 @@
         }
         if (slot.tile === RAIL) { // it goes over shallow water too
             const now = getTile(tx, ty);
-            return isRail(now) || now !== 5 && stops(tx, ty) || cropAt(tx, ty) || homeAt((tx + 0.5) * tileSize, (ty + 0.5) * tileSize) ? null : Object.assign(t, { chore: 'build', text: now === 5 ? 'fazer uma ponte de trilhos' : 'colocar trilhos' });
+            return isRail(now) || now !== 5 && taken(tx, ty) || cropAt(tx, ty) || homeAt((tx + 0.5) * tileSize, (ty + 0.5) * tileSize) ? null : Object.assign(t, { chore: 'build', text: now === 5 ? 'fazer uma ponte de trilhos' : 'colocar trilhos' });
         }
-        if (slot.tile === MINE_DOOR) return mine.level || stops(tx, ty) || stops(tx, ty + 1) || isRoad(getTile(tx, ty)) || cropAt(tx, ty) || Math.floor(me.x / tileSize) === tx && Math.floor((me.y + playerH / 2 - 1) / tileSize) === ty ? null : Object.assign(t, { text: 'abrir uma mina aqui' });
+        if (slot.tile === MINE_DOOR) return mine.level || taken(tx, ty) || taken(tx, ty + 1) || isRoad(getTile(tx, ty)) || cropAt(tx, ty) || Math.floor(me.x / tileSize) === tx && Math.floor((me.y + playerH / 2 - 1) / tileSize) === ty ? null : Object.assign(t, { text: 'abrir uma mina aqui' });
         if (slot.tile === DERRICK) return getTile(tx, ty) === OIL_SEEP ? Object.assign(t, { text: 'montar o poço aqui' }) : null;
-        if (stops(tx, ty) || mobAtTile(tx, ty) || isRoad(getTile(tx, ty))) return null;
+        if (taken(tx, ty) || mobAtTile(tx, ty) || isRoad(getTile(tx, ty))) return null;
         const crop = cropOfSeed(slot.item);
         if (crop) return getTile(tx, ty) === 20 && inSeason(crop) ? Object.assign(t, { chore: 'plant', text: 'plantar ' + UI.itemName(crop.item).toLowerCase() }) : null;
         if (cropAt(tx, ty)) return null; // don't build over a plant by accident
@@ -710,7 +720,7 @@
         else if (slot.item === HOE) log('sys', 'A enxada abre canteiros na terra ou no capim baixo.');
         else if (crop && !inSeason(crop)) log('sys', UI.itemName(crop.item) + ' só cresce ' + UI.seasonsOf(crop) + '.');
         else if (crop && [1, 2].includes(tile)) log('sys', 'Antes de plantar, abra um canteiro: escolha a enxada na barra.');
-        else if (!crop && slot.tile !== 93 && stops(tx, ty)) log('sys', 'Já tem algo neste lugar.');
+        else if (!crop && slot.tile !== 93 && taken(tx, ty)) log('sys', 'Já tem algo neste lugar.');
     }
 
     // bestFood picks the food that wastes the least. Medicine is the last choice.
@@ -942,6 +952,12 @@
         if (home && door[0] === tx && door[1] === ty) return Object.assign(goTo({ x: (door[0] + 0.5) * tileSize, y: (door[1] + 1.5) * tileSize }), { text: home.owner === myName ? 'sair de casa' : 'sair da ' + whose });
         // An open door is to go through. T or its button closes it.
         if (getTile(tx, ty) === DOOR_OPEN) return through(tx, ty);
+        // Riding, a rock is just more ground. One close by still breaks, by holding
+        // the button on it.
+        if (riding() && (rideOver(getTile(tx, ty), ty) || !describe(tx, ty) && rideOver(getTile(tx, ty + 1), ty + 1))) {
+            const t = goTo(w), hit = describeHit(tx, ty);
+            return hit && hit.act && inReach(hit) ? Object.assign(t, { text: 'passar por cima (segure para quebrar)' }) : t;
+        }
         const at = describe(tx, ty);
         if (at) return at;
         // Farm buildings are taller than their land too.
@@ -1111,7 +1127,8 @@
         if (t.act === 'go' && press && press.chore === 'go' && job.ticks % 4 === 3 && !(t.text && Math.hypot(mouseScreenX - press.x, mouseScreenY - press.y) < 24)) {
             const w = mouseWorld(), old = t.tx + ',' + t.ty;
             Object.assign(t, goTo(w));
-            if (old !== t.tx + ',' + t.ty) job.path = null;
+            job.held = true;
+            if (job.direct || old !== t.tx + ',' + t.ty) job.path = null;
         }
         const s = spotOf(t);
         if (!s || ++job.ticks > 1200) { endJob(); return {}; }
@@ -1133,7 +1150,9 @@
         if (myVehicle === PLANE) return flyTo(s);
         const tile = Math.floor(s[0] / tileSize) + ',' + Math.floor(s[1] / tileSize);
         if (!job.path || (job.tile !== tile && job.ticks % 6 === 0)) {
-            job.path = route((Math.floor(s[0] / tileSize) + 0.5) * tileSize, (Math.floor(s[1] / tileSize) + 0.5) * tileSize, t.act === 'go' ? 8 : 58);
+            const direct = t.act === 'go' && straightTo(s[0], s[1], job.held);
+            job.direct = !!direct;
+            job.path = direct ? [direct] : route((Math.floor(s[0] / tileSize) + 0.5) * tileSize, (Math.floor(s[1] / tileSize) + 0.5) * tileSize, t.act === 'go' ? 8 : 58);
             job.tile = tile;
         }
         const move = follow(job.path);
@@ -1182,15 +1201,44 @@
         if (Math.hypot(s[0] - me.x, s[1] - me.y) < 90 && !(press && press.chore === 'go')) { endJob(); return {}; }
         return { move: { to: [Math.floor(s[0] / tileSize), Math.floor(s[1] / tileSize)] } };
     }
-    // follow presses the keys towards the next point of a path. Null at the end.
+    // follow goes straight, at any angle, to the farthest point of a path that is
+    // in plain sight, and lands right on the last one. Null at the end.
     function follow(path) {
-        const near = Math.max(5, speed * tickMS / 1000 * 0.55);
+        const step = speed * tickMS / 1000;
+        for (let i = 0; i < 30 && path.length > 1 && freeTowards(path[1][0], path[1][1]) === Infinity; i++) path.shift();
         while (path.length) {
-            const dx = path[0][0] - me.x, dy = path[0][1] - me.y;
-            if (Math.abs(dx) > near || Math.abs(dy) > near) return { l: dx < -near, r: dx > near, u: dy < -near, d: dy > near };
+            const dx = path[0][0] - me.x, dy = path[0][1] - me.y, d = Math.hypot(dx, dy);
+            if (d > (path.length > 1 ? Math.max(5, step * 0.55) : 2)) {
+                // Tight against something: get in line with the gap first.
+                const tight = freeTowards(path[0][0], path[0][1], 0) !== Infinity;
+                const ax = tight ? Math.max(-step, Math.min(step, dx)) : dx, ay = tight ? Math.max(-step, Math.min(step, dy)) : dy;
+                const k = FULL_AIM * (path.length > 1 ? 1 : Math.min(1, d / step)) / Math.hypot(ax, ay), vx = Math.round(ax * k), vy = Math.round(ay * k);
+                // The keys go along, for whatever only understands those.
+                return { vx, vy, l: vx < -380, r: vx > 380, u: vy < -380, d: vy > 380, settling: path.length === 1 && d < 16 };
+            }
             path.shift();
         }
         return null;
+    }
+    // freeTowards is how far the body can go in a straight line towards a point
+    // before something stops it, Infinity if nothing does. slack is how much
+    // room to leave around it.
+    function freeTowards(x, y, slack = 1) {
+        const dx = x - me.x, dy = y - me.y, d = Math.hypot(dx, dy), n = Math.ceil(d / 3);
+        for (let i = 1; i <= n; i++) {
+            if (solidAt(me.x + dx * i / n, me.y + dy * i / n, slack)) return d * (i - 1) / n;
+        }
+        return Infinity;
+    }
+    // straightTo is where to walk without looking for a way: the very point, if
+    // nothing is before it. With the button held it's enough that the next few
+    // steps are free, or the way would change with every tree under the cursor.
+    function straightTo(x, y, held) {
+        const free = freeTowards(x, y);
+        if (free === Infinity) return [x, y];
+        if (!held || free < Math.max(96, speed * 0.4)) return null;
+        const d = Math.hypot(x - me.x, y - me.y);
+        return [me.x + (x - me.x) * free / d, me.y + (y - me.y) * free / d];
     }
     // route finds a way (A*) to within reach of a point, or to the closest place
     // to it. Returns the middles of the tiles to go through.
@@ -1382,7 +1430,7 @@
             tileSize = msg.tile_size; chunkSize = msg.chunk_size;
             mapCW = msg.map_cw; mapCH = msg.map_ch;
             playerW = msg.player_w; playerH = msg.player_h;
-            solidSet = new Set(msg.solid_tiles);
+            solidSet = new Set(msg.solid_tiles); boulders = new Set(msg.boulders);
             mineable = byID(msg.mineable_tiles);
             tools = msg.tools || [];
             crops = msg.crops || [];
@@ -1713,11 +1761,7 @@
             let move = still ? {} : keys;
             const walking = !!(move.u || move.d || move.l || move.r);
             // Facing follows the keys even against a tree.
-            if (walking) {
-                me.dir = move.l !== move.r ? (move.l ? 'left' : 'right') : move.u !== move.d ? (move.u ? 'up' : 'down') : me.dir;
-                me.way = wayOf(!!move.r - !!move.l, !!move.d - !!move.u, move.l === move.r && move.u === move.d ? me.way : '');
-                if (/left|right/.test(me.way)) me.face = me.way.endsWith('left') ? -1 : 1;
-            }
+            if (walking) me.dir = move.l !== move.r ? (move.l ? 'left' : 'right') : move.u !== move.d ? (move.u ? 'up' : 'down') : me.dir;
             let target = null;
             if (!fishing && !paused && !voyage) {
                 if (press) mouseWork();
@@ -1736,7 +1780,11 @@
                 mx: target ? target.tx : move.to ? move.to[0] : 0, // where to fly, when not hitting
                 my: target ? target.ty : move.to ? move.to[1] : 0,
             };
-            pending.push({ seq, u: input.u, d: input.d, l: input.l, r: input.r });
+            if (move.vx || move.vy) { input.vx = move.vx; input.vy = move.vy; }
+            // Our own turns follow what is asked, and not what comes out of it.
+            const [hx, hy] = headingFor(input);
+            me.lead = (hx || hy) && !carried() ? { x: hx, y: hy, keys: walking, settling: !!move.settling } : null;
+            pending.push({ seq, u: input.u, d: input.d, l: input.l, r: input.r, vx: input.vx, vy: input.vy });
             if (!carried()) beginGlide(me, performance.now());
             stepPhysics(me, input, tickMS / 1000);
 
@@ -2112,22 +2160,39 @@
     // longer, so that nobody trembles between two of them.
     function wayOf(dx, dy, last) {
         const a = Math.atan2(dy, dx) * 4 / Math.PI, i = WAYS.indexOf(last), off = Math.abs(((a - i) % 8 + 12) % 8 - 4);
-        return i >= 0 && off < 0.64 ? last : WAYS[(Math.round(a) + 8) % 8];
+        return i >= 0 && off < 0.7 ? last : WAYS[(Math.round(a) + 8) % 8];
+    }
+    // turnTo turns someone towards where they are going, without trembling. What
+    // counts is the average of the last steps, and a small turn has to last a
+    // little before it shows. Whoever was still, or really turns, does it at once.
+    const TURN_AVERAGE = 90, TURN_WAIT = 60, TURN_KEYS = 45; // ms
+    function turnTo(rec, dx, dy, now, keys) {
+        const d = Math.hypot(dx, dy), x = dx / d, y = dy / d, since = now - (rec.turnedAt || -1e9), fresh = since > 250 || !rec.way;
+        rec.turnedAt = now;
+        const sharp = !fresh && x * rec.leanX + y * rec.leanY < 0.2 * Math.hypot(rec.leanX, rec.leanY);
+        const k = fresh || sharp || keys ? 1 : 1 - Math.exp(-since / TURN_AVERAGE);
+        rec.leanX = (rec.leanX || 0) * (1 - k) + x * k; rec.leanY = (rec.leanY || 0) * (1 - k) + y * k;
+        const way = wayOf(rec.leanX, rec.leanY, fresh ? '' : rec.way);
+        if (way === rec.way) rec.wish = '';
+        else if (!fresh && !sharp && rec.wish !== way) { rec.wish = way; rec.wishAt = now; }
+        else if (fresh || sharp || now - rec.wishAt >= (keys ? TURN_KEYS : TURN_WAIT)) { rec.way = way; rec.wish = ''; }
+        if (rec.way.endsWith('left')) rec.face = -1; else if (rec.way.endsWith('right')) rec.face = 1;
     }
     // animate works out facing and stride from how the drawn position moves. dir
     // is one of four, for what people do and steer; way is one of eight, to draw.
     function animate(rec, v, now) {
-        if (rec.ax !== undefined) {
-            const dx = v.x - rec.ax, dy = v.y - rec.ay, d = Math.hypot(dx, dy);
-            if (d > 0.05 && d < 40) {
-                rec.walk = (rec.walk || 0) + d * 0.085;
-                rec.movedAt = now;
-                if (Math.abs(dx) >= Math.abs(dy) * 0.8) rec.dir = dx < 0 ? 'left' : 'right';
-                else rec.dir = dy < 0 ? 'up' : 'down';
-                rec.way = wayOf(dx, dy, rec.way);
-                if (rec.way.endsWith('left')) rec.face = -1; else if (rec.way.endsWith('right')) rec.face = 1;
-            }
+        const dx = v.x - rec.ax, dy = v.y - rec.ay, d = Math.hypot(dx, dy), moved = d > 0.05 && d < 40, lead = rec.lead;
+        if (moved) {
+            rec.walk = (rec.walk || 0) + d * 0.085;
+            rec.movedAt = now;
         }
+        // Nobody turns for the last few pixels, only to stand right on the spot.
+        if (lead && lead.settling && now - (rec.turnedAt || 0) < 250) { /* as they came */ }
+        else if (lead) turnTo(rec, lead.x, lead.y, now, lead.keys);
+        else if (moved) turnTo(rec, dx, dy, now);
+        if (rec.vehicle === TRAIN || rec === me && myVehicle === TRAIN) { // on rails there are only four
+            if (moved) rec.dir = Math.abs(dx) >= Math.abs(dy) * 0.8 ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+        } else if ((moved || lead) && !(lead && lead.keys)) rec.dir = rec.way.replace(/^.*-/, '');
         rec.ax = v.x; rec.ay = v.y;
         return rec.movedAt !== undefined && now - rec.movedAt < 120;
     }
@@ -2220,6 +2285,21 @@
         for (const o of others.values()) if (seatsOf(o) && Math.hypot(o.x - me.x, o.y - me.y) < 60) return o;
         return null;
     }
+    // overRocks is how high someone riding is, going over the rocks: up before
+    // each one and down after it. Also the depth to draw them at, before them.
+    function overRocks(v, vehicle) {
+        const out = { up: 0, z: v.y + playerH / 2 }, how = vehicle && vehicles.get(vehicle);
+        if (!how || how.goes) return out;
+        const tx = Math.floor(v.x / tileSize), ty = Math.floor(v.y / tileSize);
+        for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + 1; x++) {
+            if (!rideOver(getTile(x, y), y)) continue;
+            const d = Math.hypot(v.x - (x + 0.5) * tileSize, (v.y - (y + 0.5) * tileSize) * 1.25) / (tileSize * 1.35);
+            if (d >= 1) continue;
+            out.up = Math.max(out.up, (1 - d * d) ** 2 * (Art.MOUNTS[vehicle] ? 24 : 15));
+            out.z = Math.max(out.z, (y + 1) * tileSize + 1);
+        }
+        return out;
+    }
     // drawPerson draws a player, on foot, riding or on the water.
     // action: {dir, swing, tool, tier}.
     function drawPerson(rec, v, vehicle, now, action) {
@@ -2228,7 +2308,7 @@
             const x = v.x - camX, y = v.y - 6 - camY, r = 34 + Math.sin(now / 260) * 3, g = ctx.createRadialGradient(x, y, 6, x, y, r);
             g.addColorStop(0, 'rgba(255,170,205,0.55)'); g.addColorStop(1, 'rgba(255,170,205,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
         }
-        const px = v.x - camX, py = v.y + playerH / 2 - camY;
+        const px = v.x - camX, py = v.y + playerH / 2 - camY - overRocks(v, vehicle).up;
         // On the Moon every step is a leap.
         const hop = realm === 1 && !vehicle && moving && !action ? Math.abs(Math.sin((rec.walk || 0) * 0.45)) * 8 : 0;
         if (rec.light) at(px, py, (c) => Art.aura(c, idle, vehicle ? 60 : topOf(rec)));
@@ -2645,7 +2725,7 @@
             const act = o.fish ? fishAction(o.fish, v, now) : o.plays ? playAction(o, now) : workAction(o.work, v, now);
             if (o.vehicle === TRAIN) drawTrain(o, v, now, add);
             else if (o.vehicle === PLANE) add(v.y + (aloft(o) ? 1e6 : playerH), () => drawPlane(o, v, now));
-            else if (!aboard) add(v.y + playerH / 2 + (o.vehicle === BALLOON || o.vehicle === DRONE ? 1e6 : 0), () => (o.sleep ? drawSleeper(o, v, o.sleep, now) : drawPerson(o, v, o.vehicle, now, act)));
+            else if (!aboard) add(overRocks(v, o.vehicle).z + (o.vehicle === BALLOON || o.vehicle === DRONE ? 1e6 : 0), () => (o.sleep ? drawSleeper(o, v, o.sleep, now) : drawPerson(o, v, o.vehicle, now, act)));
             if (o.fish) names.push(() => drawLine(o.fish, v, now));
             const house = homeAt(v.x, v.y);
             if (house && house !== room) continue; // under the roof
@@ -2658,7 +2738,7 @@
         if (fishing) names.push(() => drawLine(fishing, self, now));
         if (myVehicle === TRAIN) drawTrain(me, self, now, add);
         else if (myVehicle === PLANE) add(self.y + (aloft(me) ? 1e6 : playerH), () => drawPlane(me, self, now));
-        else add(self.y + playerH / 2 + (myVehicle === BALLOON || myVehicle === DRONE ? 1e6 : 0), () => {
+        else add(overRocks(self, myVehicle).z + (myVehicle === BALLOON || myVehicle === DRONE ? 1e6 : 0), () => {
             if (mySleep) { drawSleeper(me, self, mySleep, now); return; }
             if (myVehicle === GUEST_ABOARD && hostOf(me)) return;
             drawPerson(me, self, myVehicle, now, action);

@@ -541,27 +541,11 @@ func (w *World) movePlayer(p *Player, dt float64) {
 			return
 		}
 	}
-	var dx, dy float64
-	if p.Input.Left {
-		dx--
-	}
-	if p.Input.Right {
-		dx++
-	}
-	if p.Input.Up {
-		dy--
-	}
-	if p.Input.Down {
-		dy++
-	}
+	dx, dy := p.Input.heading()
 	if dx == 0 && dy == 0 {
 		return
 	}
 	p.PlayUntil = 0
-	if dx != 0 && dy != 0 {
-		dx /= math.Sqrt2
-		dy /= math.Sqrt2
-	}
 	step, x, y := w.speedOf(p)*dt, p.X, p.Y
 	// The fast ones go in short steps, not to end up inside or beyond what is in
 	// the way. The client does the same.

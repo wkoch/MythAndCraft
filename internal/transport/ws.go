@@ -100,6 +100,7 @@ func (s *Server) HandleWS(w http.ResponseWriter, r *http.Request) {
 				Up:  in.Up, Down: in.Down, Left: in.Left, Right: in.Right,
 				Mine:  in.Mine,
 				MineX: in.MineX, MineY: in.MineY,
+				AimX: in.AimX, AimY: in.AimY,
 			})
 		case proto.TypePlace:
 			var pl proto.Place
@@ -312,8 +313,8 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 		ChunkSize: tilemap.ChunkSize, TileSize: tilemap.TileSize,
 		MapCW: m.WidthChunks, MapCH: m.HeightChunks,
 		PlayerW: p.W, PlayerH: p.H,
-		SolidTiles: tilemap.SolidTileIDs(),
-		Eras:       game.EraNames(), Books: uint16(game.ItemBooks), BookCost: wireItems(game.BookCost()),
+		SolidTiles: tilemap.SolidTileIDs(), Boulders: tilemap.BoulderTileIDs(),
+		Eras: game.EraNames(), Books: uint16(game.ItemBooks), BookCost: wireItems(game.BookCost()),
 		PrintCost: wireItems(game.PrintCost()), PrintCopies: game.PrintCopies(), Food: wireItems(game.Consumables()), Worths: game.Worths(), Personal: game.PersonalItems(),
 		MineRange: game.MineRange, FireRadius: game.FireRadius,
 		Builds: scene.Builds, NPCs: scene.NPCs, Heard: scene.Life.Heard,
