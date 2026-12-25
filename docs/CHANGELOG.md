@@ -752,6 +752,11 @@ polish UI (craft bar wrap, durability bar), produção: TLS/WSS + rate-limit log
   `Building.door_tx/door_ty/room`. Sem migração.
 - Testes: `rooms_test.go`; a cidade inteira e a rotina passam pelas portas.
 
+### Correção depois do M35
+- Ao reiniciar o servidor, as mudanças feitas em dois pedaços do mapa, os da horta
+  comunitária da cidade e o vizinho, voltavam ao estado original. O que estava
+  salvo reaparece. Teste: `TestEditsSurviveARestart`.
+
 ## Experimento "oriental" (branch `oriental`, em avaliação)
 Versão de teste com outra estética e uma mecânica nova. Não está no `main`.
 - **Visual:** vila japonesa de montanha (Kirimori). Telhados de telha e de palha,
