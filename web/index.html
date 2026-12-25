@@ -26,6 +26,7 @@
             </div>
             <div class="msg" id="auth-msg" role="status"></div>
             <button id="btn-guest">Jogar como visitante, sem salvar</button>
+            <p class="version" id="version"></p>
         </div>
     </div>
 
@@ -58,6 +59,7 @@
         const passEl = document.getElementById('auth-pass');
         const msgEl = document.getElementById('auth-msg');
         const overlay = document.getElementById('auth');
+        document.getElementById('version').textContent = 'Eras v' + UI.VERSION;
         UI.titleScene(document.getElementById('game'));
         const say = (text, wait) => { msgEl.textContent = text; msgEl.classList.toggle('wait', !!wait); };
 

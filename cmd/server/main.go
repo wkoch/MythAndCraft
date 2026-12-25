@@ -31,6 +31,7 @@ func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
+	log.Printf("MythAndCraft Eras v%s", game.Version)
 	dir := gameDir()
 	if *webDir == "" {
 		*webDir = filepath.Join(dir, "web")

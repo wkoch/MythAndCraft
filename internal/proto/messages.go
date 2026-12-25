@@ -517,6 +517,7 @@ type Welcome struct {
 	T       string  `json:"t"`
 	ID      string  `json:"id"`
 	Name    string  `json:"name"`
+	Version string  `json:"version"`  // of the server
 	Look    string  `json:"look"`     // character look code (game.ValidLook)
 	NewLook bool    `json:"new_look"` // no look chosen yet: open the creator
 	Began   bool    `json:"began"`    // false: still has to choose a side

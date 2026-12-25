@@ -4,6 +4,8 @@
 window.UI = (() => {
     'use strict';
 
+    const VERSION = '1.2.1'; // of this page: see internal/game/version.go
+
     const ITEM_NAME = {
         1: 'Madeira', 2: 'Pedra', 3: 'Tijolo', 4: 'Tábua', 6: 'Emplastro de ervas', 7: 'Pele', 8: 'Osso',
         13: 'Porta', 14: 'Cama de peles', 15: 'Baú', 16: 'Grãos selvagens', 17: 'Trigo', 18: 'Galinha', 19: 'Vaca', 20: 'Ovo', 21: 'Leite',
@@ -1152,6 +1154,12 @@ window.UI = (() => {
         r.oninput = () => Sound.setVolume(which, r.value / 100); r.onchange = () => Sound.play(which === 'fx' ? 'blade' : 'learn');
         return el('label', 'volume', [name, r]);
     }
+    // versionLine tells the version, and what to do if the page or the server was
+    // left behind by an update.
+    function versionLine() {
+        const old = W.version !== VERSION;
+        return el('p', 'version' + (old ? ' old' : ''), [old ? 'Esta página é a Eras v' + VERSION + ', e o servidor é a v' + W.version + '. Recarregue a página. Se continuar, feche e abra o servidor.' : 'Eras v' + VERSION]);
+    }
     function showPause() {
         openPopup('pause', 'pausebox', { view: '' }, (m) => {
             const go = (view) => () => { m.view = view; stopCreator(); popup.root.firstChild.classList.toggle('menu', !!view); popup.render(); };
@@ -1163,7 +1171,7 @@ window.UI = (() => {
             }
             return [el('h2', '', ['Pausa']), el('p', 'chint', ['Você está fora do mundo: as feras não veem você e nada machuca. Para os outros, o tempo continua.']),
                 button('main big', ['Continuar'], closePopup), button('main second', ['Controles e ajuda'], go('help')), button('main second', ['Mudar o personagem'], go('look')),
-                button('main second', [on.soundOn() ? 'Som: ligado' : 'Som: desligado'], () => { on.sound(); popup.render(); }), ...(on.soundOn() ? [volume('fx', 'Sons'), volume('air', 'Ambiente')] : []), button('main quit', ['Sair do jogo'], on.leave)];
+                button('main second', [on.soundOn() ? 'Som: ligado' : 'Som: desligado'], () => { on.sound(); popup.render(); }), ...(on.soundOn() ? [volume('fx', 'Sons'), volume('air', 'Ambiente')] : []), button('main quit', ['Sair do jogo'], on.leave), versionLine()];
         });
         popup.root.classList.add('light');
         popup.root.querySelector('.main').focus();
@@ -2114,7 +2122,7 @@ window.UI = (() => {
     }
 
     return {
-        el, button, itemIcon, itemName, folkName, seasonsOf, person, start, update, refresh, begin, titleScene, toast, learned,
+        VERSION, el, button, itemIcon, itemName, folkName, seasonsOf, person, start, update, refresh, begin, titleScene, toast, learned,
         showTalk, showMeet, showHome, showChest, showStall, showShelf, showFactory, showWire, showRobot, showPet, showBarn, showBoard, showShop, showTown, taskDone, showHub, showGrower, found, showPad, showNet, showRealm, showShip, showRuin, showSoul, showLight, lightChanged, dawned, showSecret, showInvite, beastName, fainted, GADGETS, showPause, pauseBack, move, mapKey, survey, closePopup, openMenu, closeMenu, toggleMenu,
         get menuOpen() { return !!tab; },
         get popup() { return popup ? popup.kind : ''; },

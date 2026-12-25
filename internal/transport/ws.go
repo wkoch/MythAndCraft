@@ -305,7 +305,7 @@ func (s *Server) buildWelcome(p *game.Player) proto.Welcome {
 	m := s.World.Map()
 	scene := s.World.SceneFor(p.ID)
 	msg := proto.Welcome{
-		T: proto.TypeWelcome, ID: p.ID, Name: p.Name, Look: p.Look,
+		T: proto.TypeWelcome, Version: game.Version, ID: p.ID, Name: p.Name, Look: p.Look,
 		Began: scene.Life.Began, Side: uint8(scene.Life.Side), Seen: scene.Life.Seen,
 		X: scene.X, Y: scene.Y, Speed: p.Speed,
 		TickMS: int(s.World.Config().TickRate / time.Millisecond),

@@ -296,6 +296,9 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
 .pausebox:not(.menu) { width: 24rem; text-align: center; margin-left: 34rem; }
 .pausebox:not(.menu) .main { padding: 0.7rem 1.2rem; }
 
+.version { margin: 0; font-size: 0.9rem; font-weight: 700; color: var(--soft); text-align: center; }
+.version.old { color: var(--red); }
+
 /* --- People, homes and stalls --- */
 .talkbox { width: 50rem; }
 .talkhead { display: flex; gap: 1.2rem; align-items: center; }

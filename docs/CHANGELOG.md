@@ -1163,3 +1163,11 @@ dos Campos e dos Metais.
 - Montado, clicar numa pedra é seguir viagem. Para quebrar uma que está perto, segura-se
   o botão, como já era com trilhos e estradas.
 - Testes: `rocks_test.go`.
+
+### Versão à vista (eras-v1.2.1)
+- A tela inicial e o menu do `Esc` mostram a versão, e o servidor a escreve no terminal ao
+  abrir. Se a página e o servidor forem de versões diferentes, o menu avisa e diz o que
+  fazer.
+- Ao lançar uma versão nova, mudar `Version` em `internal/game/version.go` e `VERSION` em
+  `web/js/ui.js`. `TestVersionIsTheSame` reclama se faltar um dos dois.
+- Corrigido: em telas com zoom de 1,5, quem abria o menu sumia em vez de ficar transparente.

@@ -127,3 +127,22 @@ func TestVillageBuildingsMatch(t *testing.T) {
 		}
 	}
 }
+
+// The page and the server are the same version, and the changelog knows it.
+func TestVersionIsTheSame(t *testing.T) {
+	ui, err := os.ReadFile("../../web/js/ui.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`const VERSION = '([^']+)'`).FindSubmatch(ui)
+	if m == nil || string(m[1]) != game.Version {
+		t.Fatalf("the page says %q and the server %q", m, game.Version)
+	}
+	log, err := os.ReadFile("../../docs/CHANGELOG.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(log), "(eras-v"+game.Version+")") {
+		t.Fatalf("nothing in the changelog about eras-v%s", game.Version)
+	}
+}

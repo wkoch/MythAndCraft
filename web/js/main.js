@@ -1480,7 +1480,7 @@
                 closed: () => { popSpot = null; if (paused) setPaused(false); },
                 look: (code) => { me.look = code; ask('set_look', { look: code }); },
                 begin: (side) => { me.side = side; ask('begin', { n: side }); sfx('learn'); },
-            }, { recipes, tree, eras, bookBase, bookCost, printCost, printCopies, food, worth, crops, personal: new Set(msg.personal || []), itemsPlaced: new Set(placeables.map((p) => p.item)) });
+            }, { version: msg.version, recipes, tree, eras, bookBase, bookCost, printCost, printCopies, food, worth, crops, personal: new Set(msg.personal || []), itemsPlaced: new Set(placeables.map((p) => p.item)) });
             log('sys', 'Boas-vindas' + (myName ? ', ' + myName : '') + '! ' + (byTouch ? 'Os controles estão em Bolsa, na aba Ajuda.' : 'Aperte ? para ver os controles.'));
             if (msg.new_look || !msg.began) UI.begin(msg.look, !!msg.new_look, !msg.began);
             startTick();
@@ -2264,7 +2264,7 @@
     function ghostAt(x, y, draw) {
         const half = 100, w = Math.ceil(half * 2 * zoom);
         if (!ghostImg) ghostImg = document.createElement('canvas');
-        if (ghostImg.width !== w) ghostImg.width = ghostImg.height = w; else ghostImg.getContext('2d').clearRect(0, 0, w, w);
+        if (ghostImg.width !== w || ghostImg.height !== w) ghostImg.width = ghostImg.height = w; else ghostImg.getContext('2d').clearRect(0, 0, w, w);
         const c = ghostImg.getContext('2d');
         c.save();
         c.scale(zoom, zoom); c.translate(half, half * 1.6);
