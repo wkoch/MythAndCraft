@@ -1,6 +1,6 @@
 # MythAndCraft: as eras
 
-Plano do branch `eras`. O jogo começa no tempo das cavernas e avança com o que
+O desenho do jogo. Ele começa no tempo das cavernas e avança com o que
 as pessoas do mundo aprendem. Não há data marcada para cada era.
 
 ## O que ficou decidido

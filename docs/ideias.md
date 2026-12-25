@@ -1,5 +1,8 @@
 # Ideias & Melhorias — MythAndCraft
 
+> **Documento do jogo anterior** (cidade e fazendas, v0.9.0), guardado como histórico.
+> O jogo de hoje está em [ERAS.md](ERAS.md) e [STATUS.md](STATUS.md).
+
 Backlog de ideias acumuladas durante o desenvolvimento (M0–M25). O roadmap
 de design original está **completo**; tudo aqui é **extensão, polish ou dívida
 técnica**, não escopo original. Organizado por categoria + prioridade sugerida.

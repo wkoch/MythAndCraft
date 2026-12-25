@@ -1,5 +1,8 @@
 # Prompts de IA para gerar os sprites — MythAndCraft
 
+> **Documento do jogo anterior** (cidade e fazendas, v0.9.0), guardado como histórico.
+> O jogo de hoje está em [ERAS.md](ERAS.md) e [STATUS.md](STATUS.md).
+
 O cliente já tem o **scaffolding de sprites** pronto (`web/js/main.js`):
 carrega PNGs de `web/assets/`, e onde houver atlas usa `drawImage`; senão cai
 no desenho procedural. **Você só precisa gerar os 5 PNGs e dropar em

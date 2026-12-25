@@ -1004,3 +1004,8 @@ dos Campos e dos Metais.
 - **Corrigido:** construir dentro da mina de outra pessoa derrubava o servidor.
 - Uma estação em órbita, que estava no plano, ficou de fora: a base e o módulo fazem o
   papel dela.
+
+## O jogo das eras passa a ser o principal (2026-12-25)
+- O branch `eras` foi juntado ao `main`. O jogo da cidade e das fazendas continua na
+  etiqueta `v0.9.0`.
+- README com imagens, e documentos de situação refeitos.

@@ -1,5 +1,8 @@
 # Roadmap — MythAndCraft
 
+> **Documento do jogo anterior** (cidade e fazendas, v0.9.0), guardado como histórico.
+> O jogo de hoje está em [ERAS.md](ERAS.md) e [STATUS.md](STATUS.md).
+
 Caminho de M11 (atual) até o jogo completo da visão original.
 Marcos continuam a numeração do histórico. **Append-only**: IDs de wire nunca
 renumeram.
