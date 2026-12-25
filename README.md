@@ -35,10 +35,12 @@ sem nada, no tempo das cavernas, e pode chegar à Lua.
 1. Baixe o pacote do seu sistema na
    [página de versões](https://github.com/wkoch/MythAndCraft/releases/latest) e extraia.
 2. Abra um terminal na pasta e rode `./mythandcraft` (no Windows, `mythandcraft.exe`).
-3. Abra <http://localhost:8080> e crie uma conta. Visitantes jogam, mas não salvam.
+3. Abra no navegador o endereço que aparecer no terminal, normalmente
+   <http://localhost:8080>, e crie uma conta. Visitantes jogam, mas não salvam.
+4. Para fechar, aperte `Ctrl+C` no terminal.
 
 Outras pessoas da mesma rede entram por `http://IP-DO-COMPUTADOR:8080`. O mundo fica
-salvo em `eras.db`, na mesma pasta: para fazer uma cópia, feche o servidor e copie
+salvo em `eras.db`, na pasta do programa: para fazer uma cópia, feche o servidor e copie
 esse arquivo.
 
 > **Ainda não abra o jogo para a internet.** Ele não tem HTTPS, então as senhas
@@ -78,9 +80,9 @@ go test ./...
 
 | Opção | Padrão | Para quê |
 |---|---|---|
-| `-addr` | `:8080` | endereço e porta |
-| `-db` | `eras.db` | arquivo do mundo salvo |
-| `-web` | `./web` | pasta do cliente |
+| `-addr` | `:8080`, ou a próxima porta livre | endereço e porta |
+| `-db` | `eras.db`, ao lado do programa | arquivo do mundo salvo |
+| `-web` | `web`, ao lado do programa | pasta do cliente |
 | `-tick` | `50` | milissegundos entre os passos do mundo |
 | `-seed`, `-map-w`, `-map-h` | `1`, `96`, `48` | mundo novo: semente e tamanho em pedaços |
 

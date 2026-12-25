@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -19,17 +20,40 @@ import (
 )
 
 func main() {
-	addr := flag.String("addr", ":8080", "HTTP listen address")
-	webDir := flag.String("web", "./web", "directory of static web assets")
+	addr := flag.String("addr", "", "HTTP listen address (default :8080, or the next free port)")
+	webDir := flag.String("web", "", "directory of static web assets (default: web, beside the program)")
 	tickMS := flag.Int("tick", 50, "world tick interval in milliseconds")
 	seed := flag.Int64("seed", 1, "world generation seed (only applied on first run)")
 	mapW := flag.Int("map-w", 96, "map width in chunks (only applied on first run)")
 	mapH := flag.Int("map-h", 48, "map height in chunks (only applied on first run)")
-	dbPath := flag.String("db", "eras.db", "SQLite database path")
+	dbPath := flag.String("db", "", "SQLite database path (default: eras.db, beside the program)")
 	flag.Parse()
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
+
+	dir := gameDir()
+	if *webDir == "" {
+		*webDir = filepath.Join(dir, "web")
+	}
+	if *dbPath == "" {
+		*dbPath = filepath.Join(dir, "eras.db")
+	}
+	if !hasClient(*webDir) {
+		log.Fatalf("Não achei os arquivos do jogo em %q. A pasta web precisa ficar ao lado do programa.", *webDir)
+	}
+	unlock, err := store.Lock(*dbPath)
+	if errors.Is(err, store.ErrInUse) {
+		log.Fatalf("O jogo já está aberto com este mundo (%s). Feche o outro antes de abrir de novo.", *dbPath)
+	} else if err != nil {
+		log.Fatalf("store: lock %s: %v", *dbPath, err)
+	}
+	defer unlock()
+	// Before the world, so that a taken port leaves nothing behind.
+	ln, err := listen(*addr)
+	if err != nil {
+		log.Fatalf("Não consegui abrir a porta: %v. Escolha outra, por exemplo: -addr :9000", err)
+	}
 
 	st, err := store.Open(*dbPath)
 	if err != nil {
@@ -160,16 +184,14 @@ func main() {
 	mux.HandleFunc("/api/login", wsSrv.HandleLogin)
 
 	srv := &http.Server{
-		Addr:              *addr,
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
 	go func() {
-		log.Printf("MythAndCraft server listening on %s (web=%s, tick=%dms)",
-			*addr, *webDir, *tickMS)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Fatalf("listen: %v", err)
+		log.Printf("Jogo aberto! No navegador, entre em %s (para fechar: Ctrl+C aqui)", address(ln))
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("serve: %v", err)
 		}
 	}()
 

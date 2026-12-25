@@ -1009,3 +1009,9 @@ dos Campos e dos Metais.
 - O branch `eras` foi juntado ao `main`. O jogo da cidade e das fazendas continua na
   etiqueta `v0.9.0`.
 - README com imagens, e documentos de situação refeitos.
+
+### Correção: abrir o jogo (eras-v1.0.1)
+- O jogo abre de qualquer pasta: procura `web` e `eras.db` ao lado do programa. Antes,
+  aberto de outro lugar, respondia só "404" e criava um mundo vazio ali.
+- Com a porta 8080 ocupada, usa a próxima livre e mostra o endereço no terminal.
+- O mesmo mundo não abre em dois servidores ao mesmo tempo.
