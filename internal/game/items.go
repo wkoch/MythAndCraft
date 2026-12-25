@@ -262,46 +262,16 @@ const (
 	ItemMoonRock    ItemID = 245
 	ItemMoonCrystal ItemID = 246
 
+	// What people carry things in, besides the basket (bag.go).
+	ItemPouch         ItemID = 247
+	ItemSmallPack     ItemID = 248
+	ItemPack          ItemID = 249
+	ItemBigPack       ItemID = 250
+	ItemExpeditionBag ItemID = 251
+
 	// A book teaches one thing: its ID is this plus the KnowID.
 	ItemBooks ItemID = 500
 )
-
-// How much a player carries, counting every item. Baskets and carts add to it.
-const (
-	BagBase   = 60
-	BagBasket = 40
-	BagCart   = 100
-	BagCoach  = 160 // a carriage, instead of a cart
-	BagTrain  = 260 // the wagons, instead of either
-	BagCar    = 200 // the boot
-)
-
-// bagCap is how many items a player can carry.
-func (p *Player) bagCap() int {
-	n := BagBase
-	if p.Inventory[ItemBasket] > 0 {
-		n += BagBasket
-	}
-	switch {
-	case p.Inventory[ItemLocomotive] > 0:
-		n += BagTrain
-	case p.Inventory[ItemCar]+p.Inventory[ItemElectricCar] > 0:
-		n += BagCar
-	case p.Inventory[ItemCarriage] > 0:
-		n += BagCoach
-	case p.Inventory[ItemCart] > 0:
-		n += BagCart
-	}
-	return n
-}
-
-// room is how many more of an item fit in the bag. Coins always do.
-func (p *Player) room(item ItemID) int {
-	if item == ItemCoin {
-		return 1 << 20
-	}
-	return max(0, p.bagCap()-inventoryTotal(p.Inventory))
-}
 
 // consumables is the energy each food or medicine gives.
 var consumables = map[ItemID]int16{
@@ -480,6 +450,7 @@ var recipes = []Recipe{
 	mk(13, KnowLeather, ByHand, ItemFurs, 1, ItemCount{ItemHide, 4}, ItemCount{ItemRope, 2}),
 	mk(14, KnowLeather, ByHand, ItemBed, 1, ItemCount{ItemHide, 3}, ItemCount{ItemTwig, 6}),
 	mk(15, KnowBasket, ByHand, ItemBasket, 1, ItemCount{ItemFiber, 10}, ItemCount{ItemRope, 2}),
+	mk(205, KnowLeather, ByHand, ItemPouch, 1, ItemCount{ItemHide, 4}, ItemCount{ItemRope, 3}),
 	mk(16, KnowHerbs, ByHand, ItemBandage, 1, ItemCount{ItemHerb, 2}, ItemCount{ItemFiber, 1}),
 	mk(17, KnowTorch, ByHand, ItemTorch, 2, ItemCount{ItemTwig, 2}, ItemCount{ItemFiber, 3}),
 	mk(18, KnowTent, ByHand, ItemTent, 1, ItemCount{ItemWood, 6}, ItemCount{ItemTwig, 6}, ItemCount{ItemRope, 4}),
@@ -504,6 +475,7 @@ var recipes = []Recipe{
 	mk(45, KnowBaking, AtFire, ItemStuffedEggplant, 1, ItemCount{ItemEggplant, 1}, ItemCount{ItemTomato, 1}, ItemCount{ItemMeat, 1}),
 	mk(46, KnowWeaving, ByHand, ItemCloth, 1, ItemCount{ItemFiber, 8}),
 	mk(47, KnowWeaving, ByHand, ItemClothes, 1, ItemCount{ItemCloth, 4}),
+	mk(206, KnowWeaving, ByHand, ItemSmallPack, 1, ItemCount{ItemCloth, 4}, ItemCount{ItemHide, 2}, ItemCount{ItemRope, 3}),
 	mk(48, KnowRemedies, AtFire, ItemTea, 1, ItemCount{ItemHerb, 3}, ItemCount{ItemPot, 1}),
 	mk(49, KnowTrade, ByHand, ItemStall, 1, ItemCount{ItemPlank, 8}, ItemCount{ItemRope, 2}),
 	mk(50, KnowRaft, ByHand, ItemRaft, 1, ItemCount{ItemWood, 12}, ItemCount{ItemRope, 6}),
@@ -518,6 +490,7 @@ var recipes = []Recipe{
 	mk(66, KnowBronze, AtFurnace, ItemBronzePickaxe, 1, ItemCount{ItemBronzeBar, 3}, ItemCount{ItemWood, 1}),
 	mk(67, KnowBronze, AtFurnace, ItemBronzeAxe, 1, ItemCount{ItemBronzeBar, 3}, ItemCount{ItemWood, 1}),
 	mk(68, KnowBronze, AtFurnace, ItemBronzeSword, 1, ItemCount{ItemBronzeBar, 2}, ItemCount{ItemHide, 1}),
+	mk(207, KnowBronze, ByHand, ItemPack, 1, ItemCount{ItemSmallPack, 1}, ItemCount{ItemCloth, 6}, ItemCount{ItemHide, 4}, ItemCount{ItemBronzeBar, 2}),
 	mk(69, KnowIron, AtFurnace, ItemIronBar, 1, ItemCount{ItemIronOre, 3}, ItemCount{ItemCoal, 2}),
 	mk(70, KnowIron, AtFurnace, ItemIronPickaxe, 1, ItemCount{ItemIronBar, 3}, ItemCount{ItemWood, 1}),
 	mk(71, KnowIron, AtFurnace, ItemIronAxe, 1, ItemCount{ItemIronBar, 3}, ItemCount{ItemWood, 1}),
@@ -539,6 +512,7 @@ var recipes = []Recipe{
 	mk(87, KnowPreserves, AtFire, ItemFeast, 1, ItemCount{ItemRoast, 2}, ItemCount{ItemBread, 1}, ItemCount{ItemCheese, 1}),
 	mk(88, KnowCoin, AtFurnace, ItemCoin, 12, ItemCount{ItemGoldOre, 2}, ItemCount{ItemCoal, 1}),
 	mk(89, KnowSaddle, ByHand, ItemSaddled, 1, ItemCount{ItemHorse, 1}, ItemCount{ItemHide, 4}, ItemCount{ItemIronBar, 3}),
+	mk(208, KnowSaddle, ByHand, ItemBigPack, 1, ItemCount{ItemPack, 1}, ItemCount{ItemCloth, 8}, ItemCount{ItemHide, 8}, ItemCount{ItemIronBar, 3}),
 	mk(90, KnowStealth, ByHand, ItemCloak, 1, ItemCount{ItemCloth, 5}, ItemCount{ItemHide, 2}, ItemCount{ItemInk, 1}),
 	mk(91, KnowArmor, AtFurnace, ItemArmor, 1, ItemCount{ItemIronBar, 6}, ItemCount{ItemHide, 4}, ItemCount{ItemCloth, 2}),
 	mk(92, KnowSteel, AtFurnace, ItemSteelBar, 1, ItemCount{ItemIronBar, 2}, ItemCount{ItemCoal, 3}),
@@ -572,6 +546,7 @@ var recipes = []Recipe{
 
 	mk(130, KnowSteam, AtFurnace, ItemEngine, 1, ItemCount{ItemSteelBar, 4}, ItemCount{ItemCopperBar, 4}, ItemCount{ItemGlass, 1}),
 	mk(131, KnowFoundry, AtFurnace, ItemSteelBar, 4, ItemCount{ItemIronOre, 12}, ItemCount{ItemCoal, 8}),
+	mk(209, KnowFoundry, ByHand, ItemExpeditionBag, 1, ItemCount{ItemBigPack, 1}, ItemCount{ItemCloth, 12}, ItemCount{ItemHide, 8}, ItemCount{ItemSteelBar, 4}),
 	mk(132, KnowFactory, ByHand, ItemFactory, 1, ItemCount{ItemEngine, 2}, ItemCount{ItemBrick, 30}, ItemCount{ItemSteelBar, 6}, ItemCount{ItemPlank, 10}),
 	mk(133, KnowRailway, AtFurnace, ItemRail, 8, ItemCount{ItemSteelBar, 1}, ItemCount{ItemWood, 2}),
 	mk(134, KnowRailway, ByHand, ItemLocomotive, 1, ItemCount{ItemEngine, 2}, ItemCount{ItemSteelBar, 12}, ItemCount{ItemPlank, 16}, ItemCount{ItemGlass, 4}),

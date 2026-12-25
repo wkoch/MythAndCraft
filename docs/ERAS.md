@@ -17,6 +17,8 @@ as pessoas do mundo aprendem. Não há data marcada para cada era.
    cabana, e parte do que carregava fica no lugar onde caiu.
 5. **Um pequeno clã em cada lado.** Conforme o lado evolui, chegam pessoas novas
    para trabalhar.
+6. **A bolsa conta tipos de coisa, não itens.** Cada tipo ocupa um lugar, até 999 de
+   cada. Cesto, bolsa de couro, mochilas e transportes de carga dão mais lugares.
 
 ## O mundo
 

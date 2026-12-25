@@ -339,7 +339,7 @@ func (p *Player) offering(age int) ItemID {
 			continue
 		}
 		v := n * 10
-		if _, tool := toolSpecs[item]; tool || keepsake[item] || isGun(item) {
+		if personal(item) {
 			v = 1
 		}
 		if v > most || v == most && item < best {

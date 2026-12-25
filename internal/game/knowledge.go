@@ -629,7 +629,7 @@ func who(p *Player) string {
 
 // sendMeet opens the window about another player: what p could teach them.
 func (w *World) sendMeet(p, q *Player) {
-	msg := proto.Meet{T: proto.TypeMeet, ID: q.ID, Name: who(q), Era: q.era(), Apart: between(p, q) < explains}
+	msg := proto.Meet{T: proto.TypeMeet, ID: q.ID, Name: who(q), Era: q.era(), Apart: between(p, q) < explains, Teach: []proto.TeachOffer{}}
 	for _, k := range p.Life.Known {
 		if !q.knows(k) {
 			msg.Teach = append(msg.Teach, proto.TeachOffer{Know: uint8(k), Book: knowByID[k].Book, Ready: q.canLearn(k)})

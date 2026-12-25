@@ -546,6 +546,12 @@ func (w *World) thingsOf(p *Player) []proto.NetThing {
 		}
 		return
 	}
+	kinds := func(at [2]int) (n int) {
+		if c := w.containers[ContainerKey{at[0], at[1]}]; c != nil {
+			n = kindsIn(c.Inventory)
+		}
+		return
+	}
 	for at, f := range w.factories {
 		if f.Owner != p.Name {
 			continue
@@ -587,7 +593,7 @@ func (w *World) thingsOf(p *Player) []proto.NetThing {
 	}
 	for at, s := range w.stalls {
 		if s.Owner == p.Name {
-			out = append(out, proto.NetThing{Kind: proto.ThingStall, TX: at[0], TY: at[1], On: len(s.Offers) > 0, N: inside(at), Of: ChestCap})
+			out = append(out, proto.NetThing{Kind: proto.ThingStall, TX: at[0], TY: at[1], On: len(s.Offers) > 0, N: kinds(at), Of: ChestKinds})
 		}
 	}
 	if h := w.homeOf(p.Name); h != nil {

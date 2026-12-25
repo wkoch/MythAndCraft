@@ -1024,12 +1024,6 @@ func (w *World) tryInteract(p *Player, tx, ty int) {
 	if w.tryCollectAnimal(p, tx, ty) || w.tryFeed(p, tx, ty, time.Now()) {
 		return
 	}
-	for _, h := range w.homes {
-		if h.TX == tx && h.TY == ty {
-			w.sendHome(p, h)
-			return
-		}
-	}
 	t := w.tmap.GetTile(tx, ty)
 	if w.tryGather(p, tx, ty, t) || w.useRuin(p, tx, ty, t) {
 		return
@@ -1159,7 +1153,7 @@ func (w *World) sendTick(p *Player) {
 		T: proto.TypeTick, Seq: p.LastSeq, X: p.X, Y: p.Y,
 		HP: p.HP, MaxHP: p.MaxHP(), Sleep: uint8(p.Sleep), AttackDmg: p.AttackDamage(),
 		Chill: p.Chill, Speed: w.speedOf(p), Vehicle: uint8(p.Vehicle),
-		Wear: w.wear(p), Brave: w.brave(p), Plays: w.playing(p), Torch: w.torch(p), Bag: p.bagCap(), TimeOfDay: w.TimeOfDay(),
+		Wear: w.wear(p), Brave: w.brave(p), Plays: w.playing(p), Torch: w.torch(p), Bag: p.bagCap(), Pack: p.pack(), TimeOfDay: w.TimeOfDay(),
 		Others: w.visibleOthers(p), Mobs: w.visibleMobs(p), Animals: w.visibleAnimals(p),
 		NPCs: w.npcsFor(p), GroundItems: w.visibleGroundItems(p), Projectiles: w.visibleProjectiles(p),
 		Robots: w.visibleRobots(p), Charge: p.charge(), Patch: p.PatchUntil > w.clock,
@@ -1176,7 +1170,7 @@ func (w *World) visibleOthers(p *Player) []proto.OtherState {
 			continue
 		}
 		o := proto.OtherState{ID: q.ID, Name: q.Name, Look: q.Look, X: q.X, Y: q.Y, Vehicle: uint8(q.Vehicle), Sleep: uint8(q.Sleep),
-			Side: uint8(q.Life.Side), Wear: w.wear(q), Brave: w.brave(q), Plays: w.playing(q), Host: q.Host, Torch: w.torch(q), Away: q.Away, Light: q.shines(), Form: q.form()}
+			Side: uint8(q.Life.Side), Wear: w.wear(q), Pack: q.pack(), Brave: w.brave(q), Plays: w.playing(q), Host: q.Host, Torch: w.torch(q), Away: q.Away, Light: q.shines(), Form: q.form()}
 		if q.Input.Mine {
 			o.Mine, o.MineX, o.MineY = true, q.Input.MineX, q.Input.MineY
 		}
@@ -1373,6 +1367,8 @@ func (c askCmd) apply(w *World) {
 		}
 	case proto.TypeGrowHome:
 		w.tryGrowHome(p)
+	case proto.TypeMindHome:
+		w.tryMindHome(p)
 	case proto.TypeLeaveHome:
 		w.tryLeaveHome(p)
 	case proto.TypeStallSet:

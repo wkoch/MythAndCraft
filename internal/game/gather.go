@@ -56,8 +56,8 @@ func (w *World) tryGather(p *Player, tx, ty int, t tilemap.Tile) bool {
 		w.sendSysMsg(p, "Isto fica no terreno de outra pessoa.")
 		return true
 	}
-	if inventoryTotal(p.Inventory) >= p.bagCap() {
-		w.sendSysMsg(p, "Você não consegue carregar mais nada.")
+	if p.room(g.Item) == 0 {
+		w.sendSysMsg(p, "Sua bolsa está cheia. Largue algo, guarde num baú ou faça uma bolsa maior.")
 		return true
 	}
 	left := w.tmap.GroundAt(tx, ty)

@@ -68,7 +68,7 @@ func (w *World) tryStallBuy(p *Player, tx, ty, i int) {
 		w.sendSysMsg(p, "Esta oferta acabou.")
 	case p.Inventory[o.Want.Item] < o.Want.Count:
 		w.sendSysMsg(p, "Você não tem o que esta pessoa quer em troca.")
-	case inventoryTotal(c.Inventory)-o.Give.Count+o.Want.Count > ChestCap:
+	case w.chestRoom(tx, ty, c, o.Want.Item) < o.Want.Count && !(c.Inventory[o.Want.Item] == 0 && c.Inventory[o.Give.Item] == o.Give.Count): // what leaves makes room
 		w.sendSysMsg(p, "A barraca está cheia. "+s.Owner+" precisa esvaziar.")
 	default:
 		p.take(o.Want.Item, o.Want.Count)

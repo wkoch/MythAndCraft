@@ -2,29 +2,50 @@ package game
 
 import "github.com/wkoch/MythAndCraft/internal/tilemap"
 
-// ChestCap is the max total items a single chest holds (summed across
-// stacks), mirroring the player InventoryCap model.
-const ChestCap = 64
+// Where things are kept, chests, fridges and stalls, has places like a bag:
+// one for each kind of thing, up to MaxStack of it. Machines count every item
+// instead, so that they stop when nobody comes for what they make.
+const (
+	ChestKinds = 24
+	BigKinds   = 60 // a fridge and the chest of a mansion
 
-// BigCap is the same for a factory, a fridge and the chest of a mansion.
-const BigCap = 160
+	ChestCap = 64  // of a vertical garden
+	BigCap   = 160 // of a factory, a robot and a hub
+)
 
-func (w *World) chestCap(tx, ty int) int {
-	if w.factories[[2]int{tx, ty}] != nil {
-		return BigCap
-	}
-	if w.robots[[2]int{tx, ty}] != nil || w.hubs[[2]int{tx, ty}] != nil {
-		return BigCap
-	}
-	if w.posts[[2]int{tx, ty}] == tilemap.TileFridge {
-		return BigCap
+// chestCap is how much fits in a container; kinds, if that counts kinds of
+// things and not every item.
+func (w *World) chestCap(tx, ty int) (n int, kinds bool) {
+	at := [2]int{tx, ty}
+	switch {
+	case w.factories[at] != nil, w.robots[at] != nil, w.hubs[at] != nil:
+		return BigCap, false
+	case w.growers[at] != nil:
+		return ChestCap, false
+	case w.posts[at] == tilemap.TileFridge:
+		return BigKinds, true
 	}
 	for _, h := range w.homes {
 		if cx, cy, ok := h.chest(); ok && cx == tx && cy == ty && h.Level >= levelMansion {
-			return BigCap
+			return BigKinds, true
 		}
 	}
-	return ChestCap
+	return ChestKinds, true
+}
+
+// chestRoom is how many more of an item fit in a container. Coins always do.
+func (w *World) chestRoom(tx, ty int, c *Container, item ItemID) int {
+	n, kinds := w.chestCap(tx, ty)
+	have := c.Inventory[item]
+	switch {
+	case item == ItemCoin:
+		return 1 << 20
+	case !kinds:
+		return max(0, n-inventoryTotal(c.Inventory))
+	case have <= 0 && kindsIn(c.Inventory) >= n:
+		return 0
+	}
+	return max(0, MaxStack-have)
 }
 
 // ContainerKey identifies a placed storage container by its world-tile

@@ -85,7 +85,7 @@ func TestElectricity(t *testing.T) {
 	if at(1, 0) != tilemap.TileGeneratorOn || at(-1, 0) != tilemap.TileBulbOn || at(0, 1) != tilemap.TileFridgeOn || at(1, 1) != tilemap.TileRadioOn || a.Inventory[ItemGasoline] != 0 {
 		t.Fatal("everything should be on")
 	}
-	if !w.lit(a.X, a.Y) || !w.byRadio(a) || !w.nearStation(a, AtFridge) || w.chestCap(tx, ty+1) != BigCap {
+	if !w.lit(a.X, a.Y) || !w.byRadio(a) || !w.nearStation(a, AtFridge) || w.chestRoom(tx, ty+1, newContainer(nil), ItemStone) != MaxStack {
 		t.Fatal("and working")
 	}
 	a.HP = 50

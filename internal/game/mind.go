@@ -839,9 +839,10 @@ func (w *World) tickSmartHomes(now time.Time) {
 			if !h.zone.contains(int(g.X)/tilemap.TileSize, int(g.Y)/tilemap.TileSize) || !w.isLoose(g, h.Owner, now) {
 				continue
 			}
-			n := min(g.Count, BigCap-inventoryTotal(c.Inventory))
+			cx, cy, _ := h.chest()
+			n := min(g.Count, w.chestRoom(cx, cy, c, g.Item))
 			if n <= 0 {
-				break
+				continue
 			}
 			c.Inventory[g.Item] += n
 			moved = true

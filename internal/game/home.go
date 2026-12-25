@@ -285,12 +285,15 @@ func (w *World) raze(h *Home) map[ItemID]int {
 	return kept
 }
 
-// sendHome opens the window of a home, from its door.
-func (w *World) sendHome(p *Player, h *Home) {
-	if h.Owner != p.Name {
-		w.sendSysMsg(p, "Esta casa é de "+h.Owner+".")
-		return
+// tryMindHome opens the window of someone's own home. It has a command of its
+// own, so that nobody who only wants to go in finds it in the way.
+func (w *World) tryMindHome(p *Player) {
+	if h := w.homeOf(p.Name); h != nil && w.byDoor(p, h) {
+		w.sendHome(p, h)
 	}
+}
+
+func (w *World) sendHome(p *Player, h *Home) {
 	msg := proto.Home{T: proto.TypeHome, Level: h.Level, Name: h.spec().Name}
 	if h.Level+1 < len(homeSpecs) {
 		next := homeSpecs[h.Level+1]
@@ -370,6 +373,8 @@ func (w *World) tryLeaveHome(p *Player) {
 		return
 	}
 	x, y := tileCenter(h.TX, h.TY)
+	gone := w.homeBuild(h) // the client has to know which one, and where
+	gone.Gone = true
 	for id, n := range w.raze(h) {
 		w.dropStored(id, n, x, y)
 	}
@@ -384,15 +389,16 @@ func (w *World) tryLeaveHome(p *Player) {
 		}
 	}
 	w.save("home", fmt.Sprint(h.ID), nil)
-	w.broadcastBuild(proto.Build{T: proto.TypeBuild, ID: h.ID, Gone: true})
+	w.broadcastBuild(gone)
 	w.sendInventory(p)
 	w.sendSysMsg(p, "Você desmontou a casa. A tenda voltou para a bolsa e o resto está no chão.")
 	w.savePlayer(p)
 }
 
+// byDoor reports whether a player is at the door of a home, or inside.
 func (w *World) byDoor(p *Player, h *Home) bool {
 	x, y := tileCenter(h.TX, h.TY)
-	return near(p.X, p.Y, x, y, MineRange+32)
+	return h.contains(p.tile()) || near(p.X, p.Y, x, y, MineRange+32)
 }
 
 func (w *World) homeBuild(h *Home) proto.Build {

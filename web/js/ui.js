@@ -29,7 +29,7 @@ window.UI = (() => {
         210: 'Chip', 211: 'Bateria', 212: 'Painel solar', 213: 'Computador', 214: 'Antena', 215: 'Celular', 216: 'Robô', 217: 'Plataforma de lançamento', 218: 'Foguete de carga', 219: 'Satélite', 220: 'Carro elétrico',
         221: 'Arma de choque', 222: 'Micro-ondas', 223: 'Pizza', 224: 'Pipoca', 225: 'Adesivo de remédio',
         226: 'Cérebro artificial', 227: 'Androide', 228: 'Central de automação', 229: 'Sentinela', 230: 'Rifle inteligente', 231: 'Nanorrobôs', 232: 'Drone de passageiros', 233: 'Horta vertical', 234: 'Cozinha robótica', 235: 'Prato do chef', 236: 'Vitamina',
-        237: 'Nave espacial', 238: 'Traje espacial', 239: 'Cilindro de ar', 240: 'Jipe lunar', 241: 'Rifle de plasma', 242: 'Comida de astronauta', 243: 'Câmara de cura', 244: 'Módulo lunar', 245: 'Rocha lunar', 246: 'Cristal lunar',
+        237: 'Nave espacial', 238: 'Traje espacial', 239: 'Cilindro de ar', 240: 'Jipe lunar', 241: 'Rifle de plasma', 242: 'Comida de astronauta', 243: 'Câmara de cura', 247: 'Bolsa de couro', 248: 'Mochila pequena', 249: 'Mochila média', 250: 'Mochila grande', 251: 'Mochila de expedição', 244: 'Módulo lunar', 245: 'Rocha lunar', 246: 'Cristal lunar',
         188: 'Petróleo', 189: 'Poço de petróleo', 190: 'Gasolina', 191: 'Motor a gasolina', 192: 'Automóvel', 193: 'Asfalto', 194: 'Trator', 195: 'Avião', 196: 'Gerador', 197: 'Luz elétrica', 198: 'Geladeira', 199: 'Sorvete', 200: 'Rádio', 201: 'Motosserra', 202: 'Britadeira', 203: 'Metralhadora', 204: 'Antibiótico',
     };
     const ITEM_INFO = {
@@ -46,12 +46,12 @@ window.UI = (() => {
         73: 'Não se come crua. Vai bem na sopa e no cozido.', 76: 'Com ovo e leite, vira bolo.', 80: 'Alegra qualquer canto.',
         93: 'Caído debaixo das árvores. Para fogo e cabos.', 94: 'Do capim alto. Torcida, vira corda.', 95: 'Pedra que faz faísca e corta.', 96: 'Do mato. O arbusto dá mais amanhã.', 97: 'Quentinha. Dá boa energia.',
         98: 'À noite acende sozinha enquanto estiver na bolsa. Ilumina e deixa as feras receosas.', 99: 'Basta estar na bolsa: você ataca com ela.', 100: 'Amarra quase tudo.', 101: 'Corta melhor do que a mão vazia.', 102: 'Basta estar na bolsa. Protege do frio e deixa andar na neve.',
-        103: 'Da beira da água. Molda e queima no forno.', 104: 'Guarda água, chá e tinta.', 105: 'Com flechas na bolsa, atira de longe: espaço na direção do animal, ou clique nele.', 106: 'Para o arco. Some quando atira.', 107: 'Basta estar na bolsa: cabe muito mais.',
+        103: 'Da beira da água. Molda e queima no forno.', 104: 'Guarda água, chá e tinta.', 105: 'Com flechas na bolsa, atira de longe: espaço na direção do animal, ou clique nele.', 106: 'Para o arco. Some quando atira.', 107: 'Basta ter um: a bolsa ganha 6 lugares. Junto com a bolsa de couro e uma mochila, soma.',
         108: 'Cura. Com fibra, vira emplastro.', 109: 'Pegue na barra e use no chão do seu terreno para abrir canteiros.', 110: 'Perto da água, aperte M. Serve para lagos e a beira do mar.', 111: 'Perto da água, aperte M. Vai pelo mar aberto, até o outro lado do mundo.',
         112: 'Coloque no chão. Ilumina, aquece e afasta as feras. Ponha lenha de vez em quando.', 113: 'Coloque no chão, fora do acampamento: vira a sua casa, e o terreno em volta fica seu.', 114: 'Coloque no chão. Queima barro.', 115: 'Coloque no chão. Funde metal.',
         116: 'Coloque no chão e diga o que dá e o que quer em troca. Funciona mesmo sem você.', 117: 'Dá para comer. No espeto é melhor.', 118: 'Misturado ao cobre, vira bronze.', 119: 'Dura. Os livros são trocados por ela.', 120: 'Quebra ferro e ouro.',
         123: 'Fibra batida e seca. Para escrever.', 124: 'Carvão, frutinhas e um pote.', 125: 'Coloque no chão. É onde se escrevem livros.', 126: 'Para roupas e velas.', 127: 'Basta estar na bolsa. Protege do frio, com mais elegância.',
-        128: 'Devolve bastante energia.', 129: 'Devolve toda a energia.', 130: 'Das galinhas-do-mato. Para flechas e para escrever.', 131: 'Basta estar na bolsa: cabe muito mais do que no cesto.', 132: 'Marca o terreno e segura os animais.', 133: 'Dá boa energia.',
+        128: 'Devolve bastante energia.', 129: 'Devolve toda a energia.', 130: 'Das galinhas-do-mato. Para flechas e para escrever.', 131: 'Basta ter uma: a bolsa ganha 12 lugares. Soma com o cesto, a bolsa de couro e a mochila.', 132: 'Marca o terreno e segura os animais.', 133: 'Dá boa energia.',
         134: 'Vira muralha quando colocado no chão. Serve para casas de pedra e castelos.', 135: 'Dois ferros dobrados no carvão. Para armas de verdade.', 136: 'Quebra tudo mais depressa e dura muito.', 137: 'Derruba uma árvore em poucos golpes.', 138: 'Basta estar na bolsa. No Oeste é longa e reta; no Leste, curva.',
         139: 'Basta estar na bolsa: cada golpe tira um terço a menos de energia. Não protege do frio.', 140: 'Coloque no chão. Mói trigo.', 141: 'Do moinho. Cada uma vira um pão inteiro.', 142: 'Não ocupa espaço. Vale nas aldeias e nas barracas.',
         143: 'Leite que não estraga. Boa energia, e as aldeias compram.', 144: 'Devolve energia de sobra.', 145: 'Perto da água, aperte M. Muito rápido, e até cinco amigos podem subir junto.', 146: 'Monte e desmonte com M. O mais rápido por terra.', 147: 'Basta estar na bolsa, sem tocha acesa: à noite as feras demoram muito mais a notar você, e a caça também. Protege do frio.',
@@ -59,21 +59,21 @@ window.UI = (() => {
         154: 'De um dragão vencido. Não queima.', 155: 'Coloque no chão. Ilumina para sempre, mas não aquece nem afasta as feras.', 156: 'Farinha, carne e ovo. Dá muita energia.',
         157: 'Coloque no chão. Quem sabe imprimir tira quatro livros de uma vez.', 158: 'Pedra moída bem fina. Derretida, vira vidro.', 159: 'Para lentes, estantes e janelas de palácio.', 160: 'Pedra amarela das montanhas. Pede uma picareta de bronze.', 161: 'Pedra branca dos pedregais e das montanhas. Pede uma picareta de cobre.', 162: 'Salitre, enxofre e carvão. Longe do fogo!',
         163: 'Com cartuchos na bolsa. O tiro mais forte e o que vai mais longe, mas demora a carregar. O barulho espanta a caça e, à noite, chama as feras.', 164: 'Para o mosquete. Some quando atira.', 165: 'Coloque no chão, acenda e corra: quebra rochas, minérios e árvores em volta, sem estragar o que alguém construiu. Um tiro de mosquete também acende.', 166: 'Espanta as feras em volta por alguns segundos. Dragões não ligam.',
-        167: 'Clareia o mapa em volta e mostra aldeias e covis. Vê menos à noite e muito mais do alto de um balão.', 168: 'Cuida de você e de todos em volta. Só quem estudou cirurgia sabe usar.', 169: 'Coloque no chão. Qualquer pessoa pode estudar os livros que estiverem nela, sem levar nenhum.', 170: 'Longe da água, aperte M. Leva três amigos e muita carga.', 171: 'Aperte B para subir e para descer. Passa por cima de tudo, com um amigo ou dois. Gasta carvão no caminho.',
+        167: 'Clareia o mapa em volta e mostra aldeias e covis. Vê menos à noite e muito mais do alto de um balão.', 168: 'Cuida de você e de todos em volta. Só quem estudou cirurgia sabe usar.', 169: 'Coloque no chão. Qualquer pessoa pode estudar os livros que estiverem nela, sem levar nenhum.', 170: 'Longe da água, aperte M. Leva três amigos, e a bolsa ganha 18 lugares.', 171: 'Aperte B para subir e para descer. Passa por cima de tudo, com um amigo ou dois. Gasta carvão no caminho.',
         172: 'Com tomate e queijo. Dá bastante energia.', 173: 'Quem come divide: dá energia para todos em volta.', 174: 'Toque para descansar quem está por perto. Anda e a música para.',
         175: 'O coração de fábricas, trens, navios e bombas.', 176: 'Coloque no chão, escolha o que ela faz e deixe carvão e material dentro. Trabalha sozinha, mesmo sem você, e rende o dobro.', 177: 'Coloque em fila no chão. Faz curvas e cruzamentos sozinho e atravessa água rasa.',
-        178: 'Perto dos trilhos, aperte M. Leva seis amigos e muita carga, e as feras fogem dela. Gasta carvão no caminho.', 179: 'Perto da água, aperte M. O mais rápido do mar, com até oito amigos. Gasta carvão no caminho.', 180: 'Com cartuchos na bolsa. Um pouco mais fraco que o mosquete, mas atira três vezes mais depressa.',
+        178: 'Perto dos trilhos, aperte M. Leva seis amigos, a bolsa ganha 36 lugares, e as feras fogem dela. Gasta carvão no caminho.', 179: 'Perto da água, aperte M. O mais rápido do mar, com até oito amigos. Gasta carvão no caminho.', 180: 'Com cartuchos na bolsa. Um pouco mais fraco que o mosquete, mas atira três vezes mais depressa.',
         181: 'Não estraga nunca. Dá muita energia.', 182: 'Uma dose por pessoa, para todos em volta. Por sete dias, a energia máxima fica 40 pontos maior. Só quem estudou a vacina sabe aplicar.', 183: 'Pegue na barra e use numa planta regada: na hora ela cresce um quarto do caminho até a colheita.',
         184: 'Monte e desmonte com M. O mais rápido por terra, fora dos trilhos.', 185: 'Coloque no chão. Clareia para sempre e as feras não entram na luz, mas não aquece.', 186: 'Coloque no meio da horta. Rega sozinha tudo o que estiver a até cinco passos.', 187: 'Coloque no chão. Dá para trocar, aprender e ensinar com os dois clãs sem sair do lugar.',
         188: 'De poças pretas no pântano, na neve e na praia. Vira gasolina e asfalto.', 189: 'Coloque em cima de uma poça de petróleo. Trabalha sozinho e guarda o que tira. Só você abre o seu.', 190: 'Para carro, trator, avião, gerador e ferramentas a motor. Basta estar na bolsa.', 191: 'O coração de tudo o que anda com gasolina.',
-        192: 'Longe da água, aperte M. Leva três amigos e bastante carga. No asfalto corre muito mais. Gasta gasolina no caminho.', 193: 'Coloque em fila no chão. Todo mundo anda mais depressa em cima dele, e os carros mais ainda.', 194: 'Suba com M e passe pela horta: colhe, semeia o que houver na bolsa e rega três fileiras de uma vez.', 195: 'B decola e pousa, com oito passos livres em linha reta. Leva três amigos e passa por cima de tudo. Gasta gasolina no caminho.',
+        192: 'Longe da água, aperte M. Leva três amigos, e a bolsa ganha 24 lugares. No asfalto corre muito mais. Gasta gasolina no caminho.', 193: 'Coloque em fila no chão. Todo mundo anda mais depressa em cima dele, e os carros mais ainda.', 194: 'Suba com M e passe pela horta: colhe, semeia o que houver na bolsa e rega três fileiras de uma vez.', 195: 'B decola e pousa, com oito passos livres em linha reta. Leva três amigos e passa por cima de tudo. Gasta gasolina no caminho.',
         196: 'Coloque no chão e ponha gasolina. Dá energia para tudo o que estiver a até quatorze passos.', 197: 'Coloque perto de um gerador ligado. Clareia longe, e as feras não entram na luz.', 198: 'Coloque no chão. Guarda muita coisa. Ligada na energia, dá para fazer sorvete perto dela.', 199: 'Geladinho. Dá muita energia.', 200: 'Coloque perto de um gerador e ligue com E. A música descansa quem está em volta, e ele avisa como vai ficar o tempo.',
         201: 'Derruba a árvore e as que estiverem encostadas nela. Usa gasolina em vez de gastar.', 202: 'Quebra a rocha e as que estiverem encostadas nela. Usa gasolina em vez de gastar.', 203: 'Com cartuchos na bolsa. Sete tiros por segundo, para quem tem muita munição.', 204: 'Cura tudo. E, na próxima vez que a sua energia acabar, você se levanta ali mesmo com metade dela.',
         205: 'Coloque em qualquer terra livre: abre uma mina com seis níveis. O que há lá embaixo, e o perigo, dependem do lugar.', 206: 'Dos níveis mais fundos das minas. Com aço, vira a melhor picareta.', 207: 'Quebra tudo, e dura mais que qualquer outra.',
         210: 'O cérebro de computadores, celulares, robôs e foguetes. Fábricas também fazem.', 211: 'Guarda eletricidade. É também a munição da arma de choque. Fábricas também fazem.', 212: 'Coloque a céu aberto. Carrega com o sol e dá energia, dia e noite, ao que estiver a até nove passos. Não gasta nada.',
         213: 'Coloque perto da energia. Mostra como estão suas fábricas, poços, robôs e plantações. Com sinal, abre a internet.', 214: 'Coloque a céu aberto, perto da energia. Dá sinal a computadores e celulares a até sessenta passos.', 215: 'A internet no bolso, onde houver sinal. A tecla F abre.',
         216: 'Coloque no chão, perto da energia, e escolha o trabalho: horta, lenha, pedra, coleta ou bichos. Ele traz tudo para a base, mesmo sem você. Cada pessoa pode ter seis.', 217: 'Coloque a céu aberto, longe de casa. É de onde sobem os foguetes.', 218: 'Leve até a plataforma. Cada um voa uma vez.',
-        219: 'Vai dentro do foguete. Você escolhe o que ele faz: ver o tempo, ver o mundo ou levar o sinal a todos. Dura quarenta dias.', 220: 'Longe da água, aperte M. Mais rápido que o outro carro e sem gasolina: recarrega sozinho perto da energia.',
+        219: 'Vai dentro do foguete. Você escolhe o que ele faz: ver o tempo, ver o mundo ou levar o sinal a todos. Dura quarenta dias.', 220: 'Longe da água, aperte M. Mais rápido que o outro carro, com os mesmos 24 lugares e sem gasolina: recarrega sozinho perto da energia.',
         221: 'Com baterias na bolsa. Paralisa a fera por uns segundos e pula para a que estiver ao lado. Não faz barulho.', 222: 'Coloque perto da energia. Faz pizza e pipoca.', 223: 'Dá muita energia.', 224: 'Leve e rápida de fazer.', 225: 'Por duas horas a sua energia sobe sozinha, mesmo no meio de uma luta.',
         226: 'Uma máquina que aprende. Fábricas também fazem.', 227: 'Coloque no chão, perto da energia. Ele decide sozinho o que precisa ser feito em volta, busca o que você pedir ou viaja com você e luta ao seu lado. Cada pessoa pode ter quatro.',
         228: 'Coloque perto da energia, dos baús e das bancadas, e diga o que nunca pode faltar. Ela faz o que falta e pede o resto aos androides.', 229: 'Coloque a céu aberto, perto da energia. Acerta com raios as feras que chegarem a até nove passos. Não gasta munição e deixa gente e bichos mansos em paz.',
@@ -82,6 +82,8 @@ window.UI = (() => {
         237: 'Leve até uma plataforma vazia e ponha gasolina. Vai à Lua e volta, com você e quem estiver de traje ao lado dela.', 238: 'Basta estar na bolsa: na Lua ele se veste sozinho. O ar dura oito minutos e enche de novo no campo de pouso e nos módulos. O visor aponta para a ruína mais perto.',
         239: 'Com ele na bolsa, o traje troca sozinho quando o ar acaba. Cada um dá mais quatro minutos.', 240: 'Na Lua, aperte M. Corre na poeira e não gasta nada.', 241: 'Com baterias na bolsa. O tiro atravessa todas as feras que estiverem na linha.',
         242: 'Uma refeição inteira num pacotinho.', 243: 'Coloque perto da energia. Uma vez por dia, devolve toda a energia, e até o dia seguinte nem fome nem frio gastam nada.', 244: 'Coloque na Lua, longe das ruínas. Tem ar em volta, energia e uma cama.',
+        247: 'Basta ter uma: a bolsa ganha 6 lugares. Soma com o cesto e com a mochila.', 248: 'Vai nas costas: a bolsa ganha 12 lugares. Com bronze, vira uma mochila média.', 249: 'Vai nas costas: a bolsa ganha 24 lugares. Com ferro, vira uma mochila grande.',
+        250: 'Vai nas costas: a bolsa ganha 36 lugares. Com aço, vira uma mochila de expedição.', 251: 'Vai nas costas, numa armação de aço: a bolsa ganha 54 lugares. A maior de todas.',
         245: 'Das pedras cinzentas da Lua. Para jipes, módulos e bases. Pede uma picareta de bronze.', 246: 'Brilha no fundo das crateras. Pede uma picareta de ferro.',
         208: 'Uma lição por dia. Também se aprende com o ancião de lá, conversando ou vivendo entre eles.', 209: 'Uma lição por dia. Também se aprende com o ancião de lá, conversando ou vivendo entre eles.',
     };
@@ -92,7 +94,7 @@ window.UI = (() => {
     const FOLK = { 1: ['anões', 'tengu'], 2: ['elfos', 'kitsune'] };
     const folkName = (p) => FOLK[p.kind][p.side];
     let S = null; // last state from main.js
-    let W = { recipes: [], tree: [], eras: [], bookBase: 500, bookCost: [], printCost: [], printCopies: 0, food: new Map(), crops: [], itemsPlaced: new Set() }; // what never changes
+    let W = { recipes: [], tree: [], eras: [], bookBase: 500, bookCost: [], printCost: [], printCopies: 0, food: new Map(), crops: [], itemsPlaced: new Set(), personal: new Set() }; // what never changes
     let on = {};  // handlers from main.js
 
     const knowOf = (id) => W.tree.find((k) => k.id === id);
@@ -111,6 +113,7 @@ window.UI = (() => {
             ['Juntar', 'pedras, galhos, capim alto, sílex e frutinhas: chegue perto e aperte E, ou só clique'],
             ['Descobrir', 'ao mexer com as coisas, você tem ideias novas. A lista à esquerda mostra o que falta'],
             ['Criar', 'aperte C para fazer o que você já sabe'],
+            ['A bolsa', 'cada tipo de coisa ocupa um lugar, até 999 de cada. Ferramentas, armas, roupas, bolsas, transportes e moedas não ocupam. Cesto, bolsa de couro, mochila e carroça dão mais lugares, e somam'],
             ['Antes da noite', 'junte sílex e galhos para descobrir o fogo, ou volte ao acampamento do clã'],
         ]],
         ['Só no teclado', [
@@ -128,7 +131,16 @@ window.UI = (() => {
             ['Barra de baixo', 'clique num item para pegar na mão e depois no chão para colocar. Clique de novo nele para guardar'],
             ['Botão direito', 'coloca direto o item escolhido na barra'],
         ]],
+        ['No toque', [
+            ['Toque', 'num lugar para andar até lá, ou numa coisa para usar, juntar ou conversar'],
+            ['Segure', 'o dedo no chão e arraste: o personagem segue. Em cima de algo, continua a mesma tarefa no que você passar'],
+            ['Botão do meio', 'mostra o que está na sua frente. Toque para fazer; segure para cortar, quebrar ou atacar'],
+            ['Colocar no chão', 'toque num item da barra e depois no lugar. Toque nele de novo para guardar'],
+            ['Botões de baixo', 'aparecem quando dá para comer, dormir, montar, reformar a casa ou fechar uma porta'],
+        ]],
         ['Atalhos', [
+            ['R', 'reformar a casa, ou desmontar para mudar de lugar. Vale dentro dela ou perto da porta'],
+            ['T', 'fechar a porta aberta que estiver perto'],
             ['H', 'comer algo ou usar um emplastro'],
             ['M', 'montar, embarcar e descer. Perto do navio, do trem, do carro, do avião ou do balão de alguém, sobe junto. Para escolher outro, abra a bolsa e clique em Usar este'],
             ['B', 'subir no drone, no avião ou no balão, e pousar'],
@@ -161,7 +173,8 @@ window.UI = (() => {
         ]],
         ['Casa', [
             ['Tenda', 'coloque no chão fora do acampamento: vira sua casa, e o terreno em volta fica seu'],
-            ['Porta', 'E ou clique nela para melhorar a casa: tenda, cabana, casa, casa grande, casa de pedra, castelo, palácio, mansão, prédio, casa moderna, casa inteligente e base espacial. O material pode estar na bolsa ou no baú da casa'],
+            ['Entrar e sair', 'clique na casa para entrar e na porta para sair, ou ande por ela'],
+            ['Reformar', 'R, ou o botão Reformar a casa, que aparece dentro dela e perto da porta: tenda, cabana, casa, casa grande, casa de pedra, castelo, palácio, mansão, prédio, casa moderna, casa inteligente e base espacial. O material pode estar na bolsa ou no baú da casa'],
             ['Mudar de lugar', 'na mesma janela dá para desmontar e levar a tenda'],
             ['Baú', 'a partir da cabana, só você abre o seu'],
         ]],
@@ -345,10 +358,14 @@ window.UI = (() => {
         hud.goal = button('panel goal', [], () => openMenu('know'), 'Próximas descobertas');
         hud.toast = el('div', 'toast');
         hud.prompt = el('div', 'prompt');
+        // On a touch screen it is a button, to be tapped or held.
+        hud.prompt.addEventListener('pointerdown', (e) => { e.preventDefault(); hud.prompt.setPointerCapture(e.pointerId); on.act(true); });
+        for (const up of ['pointerup', 'pointercancel']) hud.prompt.addEventListener(up, () => on.act(false));
         hud.cold = el('div', 'cold', ['Que frio! Sem roupa de peles não dá para ficar aqui.']);
         hud.hotbar = el('div', 'panel hotbar');
         const dockTab = (id, label, key) => button('dockbtn', [label, el('kbd', '', [key])], () => { closePopup(); toggleMenu(id); });
         const dock = el('div', 'dock', [dockTab('bag', 'Bolsa', 'I'), dockTab('craft', 'Criar', 'C'), dockTab('know', 'Saberes', 'K'), dockTab('map', 'Mapa', 'N'),
+            button('dockbtn fingers', ['Falar'], () => { closePopup(); closeMenu(); on.chat(); }, 'Falar com todos'),
             button('dockbtn', ['Menu', el('kbd', '', ['Esc'])], () => { closePopup(); closeMenu(); on.pause(); })]);
         hud.actions = el('div', 'actions');
         hud.root = el('div', '', [el('div', 'topleft', [status, hud.goal]), hud.toast, clock, hud.cold, el('div', 'bottom', [hud.prompt, hud.actions, hud.hotbar]), dock]);
@@ -396,6 +413,7 @@ window.UI = (() => {
             hud.prompt.textContent = s.prompt || '';
             hud.prompt.classList.toggle('show', !!s.prompt);
         }
+        if (changed('tap', s.tap)) hud.prompt.classList.toggle('tap', s.tap);
         if (changed('cold', s.chill >= 1)) hud.cold.classList.toggle('show', s.chill >= 1);
         if (changed('slots', s.slots.map((x) => x.item + ':' + (s.bag.get(x.item) || 0)).join() + '|' + s.active + s.held)) drawHotbar(s);
         if (changed('actions', s.actions.join('|'))) hud.actions.replaceChildren(...s.actions.map(([key, label]) => button('dockbtn', [label, el('kbd', '', [key])], () => on.action(key))));
@@ -522,12 +540,16 @@ window.UI = (() => {
 
     const bagItems = () => [...S.bag].filter(([, n]) => n > 0).sort((a, b) => a[0] - b[0]);
     function bagTab() {
-        const s = S, items = bagItems(), total = items.reduce((t, [id, n]) => t + (id === COIN ? 0 : n), 0);
+        // Each kind of thing takes a place, but for what is at hand.
+        const s = S, items = bagItems(), atHand = ([id]) => id === COIN || W.personal.has(id), packed = items.filter((i) => !atHand(i)), hand = items.filter(atHand), used = packed.length;
         if (!items.some(([id]) => id === picked)) picked = items.length ? items[0][0] : 0;
-        const cells = items.map(([id, n]) => button('slot' + (id === picked ? ' on' : ''), [itemIcon(id), el('em', '', [String(n)])], () => { picked = id; render(); }, itemName(id)));
-        while (cells.length < 24) cells.push(el('span', 'slot blank'));
-        const full = total >= s.cap * 0.9;
-        const left = el('div', 'grow', [el('div', 'grid', cells), meter('cap' + (full ? ' low' : ''), total, s.cap, total + ' de ' + s.cap + ' espaços')]);
+        const cell = ([id, n]) => button('slot' + (id === picked ? ' on' : ''), [itemIcon(id), el('em', '', [String(n)])], () => { picked = id; render(); }, itemName(id)), cells = packed.map(cell);
+        // Some empty places are enough to look at; the bar tells how many there are.
+        const shown = Math.min(s.cap, Math.max(27, Math.ceil(used / 9) * 9 + 9));
+        while (cells.length < shown) cells.push(el('span', 'slot blank'));
+        const full = used >= s.cap * 0.9;
+        const left = el('div', 'grow', [meter('cap' + (full ? ' low' : ''), used, s.cap, used + ' de ' + s.cap + ' lugares'), el('div', 'grid bag', cells),
+            ...(hand.length ? [el('h3', 'group', ['À mão', el('small', '', [' não ocupa lugar'])]), el('div', 'grid bag', hand.map(cell))] : [])]);
         const card = el('div', 'detail'), book = picked > W.bookBase && knowOf(picked - W.bookBase);
         if (book) {
             const lack = lacks(book);
@@ -549,7 +571,10 @@ window.UI = (() => {
             const slot = s.slots.findIndex((x) => x.item === picked);
             if (slot >= 0) card.append(button('main', ['Segurar'], () => { on.slot(slot, true); closeMenu(); }));
         } else card.append(el('p', '', ['Sua bolsa está vazia. Procure pedras, galhos e frutinhas pelo chão.']));
-        if (picked) card.append(button('second', ['Largar no chão'], (e) => on.ask('drop', { item: picked, n: e.shiftKey ? 1 : has(picked) }), 'Larga a pilha. Com Shift, larga um'));
+        if (picked) {
+            const drop = (n) => () => on.ask('drop', { item: picked, n });
+            card.append(el('div', 'drops', [...(has(picked) > 1 ? [button('second', ['Largar um'], drop(1))] : []), button('second', [has(picked) > 1 ? 'Largar tudo' : 'Largar no chão'], drop(has(picked)))]));
+        }
         return el('div', 'cols', [left, card]);
     }
 
@@ -1050,17 +1075,17 @@ window.UI = (() => {
     function showMeet(m, other) {
         openPopup('meet', 'talkbox', m, (m) => {
             const who = m.name || 'visitante';
-            const teach = m.teach.slice().sort((a, b) => !!b.ready - !!a.ready).map((t) => {
+            const teach = (m.teach || []).slice().sort((a, b) => !!b.ready - !!a.ready).map((t) => {
                 const k = knowOf(t.know), ok = t.ready && !t.book && !m.apart, b = button('main', ['Ensinar'], () => on.ask('teach', { to: m.id, know: t.know }));
                 b.disabled = !ok;
                 return el('div', 'offer' + (ok ? '' : ' no'), [knowIcon(t.know), el('div', 'grow', [el('b', '', [k.name]), el('p', 'small', [t.book ? 'Só com um livro' : t.ready ? k.text : 'Ainda falta aprender o que vem antes: ' + k.needs.map(knowName).join(', ')])]), b]);
             });
             const heal = S.light ? [button('main', ['Curar'], () => on.ask('heal', { to: m.id }))] : [];
-            const give = bagItems().map(([id, n]) => button('slot', [itemIcon(id), el('em', '', [String(n)])], (e) => on.ask('give', { to: m.id, item: id, n: e.shiftKey ? n : 1 }), 'Dar ' + itemName(id)));
+            const give = bagItems().map(([id, n]) => button('slot', [itemIcon(id), el('em', '', [String(n)])], (e) => on.ask('give', { to: m.id, item: id, n: e.shiftKey !== giveAll ? n : 1 }), 'Dar ' + itemName(id)));
             return [el('div', 'talkhead', [person(other.light && other.form > 110 ? Art.formLook(other.form, other.look) : Art.dressed(other.look || '000000000', other.wear || 0, other.side || 0), 'head', 300), el('div', 'grow', [el('div', 'chead', [el('span', '', [who, el('small', '', [W.eras[m.era] || ''])]), button('', ['Fechar'], closePopup)]),
                 el('p', 'dlgline', [m.apart ? 'Vocês não falam a mesma língua. Dá para dar coisas; para ensinar, um dos dois precisa entender metade da língua do outro.' : teach.length ? 'O que você quer ensinar ou dar?' : who + ' já sabe tudo o que você sabe.']), ...heal])]),
             el('div', 'scroll', [...(teach.length ? [el('h3', 'group', ['Ensinar']), ...teach] : []),
-                el('h3', 'group', ['Dar']), give.length ? el('div', 'gifts', give) : el('p', 'chint', ['Sua bolsa está vazia.']), el('p', 'chint', ['Cada clique dá um. Com Shift, dá a pilha.'])])];
+                el('h3', 'group', ['Dar']), give.length ? el('div', 'gifts', give) : el('p', 'chint', ['Sua bolsa está vazia.']), howMany('Dar', giveAll, (v) => { giveAll = v; })])];
         });
     }
 
@@ -1086,12 +1111,15 @@ window.UI = (() => {
 
     // --- Chests ---
     // moving lists items that a click moves to the other side.
-    const moving = (items, act) => el('div', 'clist', items.map(([id, n]) => button('citem', [itemIcon(id), itemName(id) + ' ×' + n], (e) => act(id, e.shiftKey ? 1 : n))));
+    // howMany chooses between a whole pile and one. Shift does the other.
+    let giveAll = false, moveAll = true;
+    const howMany = (verb, all, set) => el('div', 'howmany', [verb + ':', ...[['Um', false], ['Tudo', true]].map(([name, v]) => button('choice' + (all === v ? ' on' : ''), [name], () => { set(v); popup.render(); }))]);
+    const moving = (items, act) => el('div', 'clist', items.map(([id, n]) => button('citem', [itemIcon(id), itemName(id) + ' ×' + n], (e) => act(id, e.shiftKey === moveAll ? 1 : n))));
     function store(m) {
         const xfer = (toChest) => (item, count) => on.ask('chest_xfer', { tx: m.tx, ty: m.ty, item, count, to_chest: toChest });
-        const items = (m.items || []).map((i) => [i.id, i.count]), total = items.reduce((t, i) => t + (i[0] === COIN ? 0 : i[1]), 0);
-        return [el('div', 'ccols', [el('div', 'ccol', [el('div', 'ctitle', ['Guardado (' + total + ' de ' + m.cap + ')']), moving(items, xfer(false))]), el('div', 'ccol', [el('div', 'ctitle', ['Você']), moving(bagItems(), xfer(true))])]),
-            el('p', 'chint', ['Clique para mover a pilha. Com Shift, move só um.'])];
+        const items = (m.items || []).map((i) => [i.id, i.count]), total = items.reduce((t, i) => t + (i[0] === COIN ? 0 : m.kinds ? 1 : i[1]), 0);
+        return [el('div', 'ccols', [el('div', 'ccol', [el('div', 'ctitle', ['Guardado (' + total + ' de ' + m.cap + (m.kinds ? ' lugares)' : ')')]), moving(items, xfer(false))]), el('div', 'ccol', [el('div', 'ctitle', ['Você']), moving(bagItems(), xfer(true))])]),
+            howMany('Mover', moveAll, (v) => { moveAll = v; })];
     }
     // showChest returns whether it only updated a window that was open.
     function showChest(m) {
@@ -1424,7 +1452,7 @@ window.UI = (() => {
             : t.kind === 6 ? (!t.on ? 'Desligada, sem energia' : t.of ? t.n + ' de ' + t.of + ' pedidos em dia' : 'Sem pedidos') : t.kind === 7 ? (t.make ? 'Plantado: ' + itemName(W.crops[t.make - 1].item).toLowerCase() + (t.on ? '' : ', parada sem energia') : 'Vazia')
             : t.kind === 3 ? (t.name ? ANDROID_SAYS : ROBOT_SAYS)[t.state].slice(0, -1) : t.kind === 4 ? (t.on ? 'Com ofertas à mostra' : 'Sem ofertas')
                 : (t.n ? t.n + (t.n > 1 ? ' prontas para colher' : ' pronta para colher') : 'Nada para colher ainda') + (t.dry ? ', ' + t.dry + ' com sede' : ', tudo regado');
-        const kids = [itemIcon(t.kind === 1 && r ? r.out.item : t.kind === 7 && t.make ? W.crops[t.make - 1].item : icon), el('div', 'grow', [el('b', '', [name + (t.kind === 3 && t.job ? ': ' + jobName(t).toLowerCase() : '')]), el('p', 'small', [says + (t.kind === 6 ? '' : t.kind !== 5 ? '. Guardado: ' + t.n + ' de ' + t.of : ', de ' + t.of + (t.of > 1 ? ' plantas' : ' planta'))])])];
+        const kids = [itemIcon(t.kind === 1 && r ? r.out.item : t.kind === 7 && t.make ? W.crops[t.make - 1].item : icon), el('div', 'grow', [el('b', '', [name + (t.kind === 3 && t.job ? ': ' + jobName(t).toLowerCase() : '')]), el('p', 'small', [says + (t.kind === 6 ? '' : t.kind !== 5 ? '. Guardado: ' + t.n + ' de ' + t.of + (t.kind === 4 ? ' lugares' : '') : ', de ' + t.of + (t.of > 1 ? ' plantas' : ' planta'))])])];
         if (t.kind === 3) kids.push(button('main', [open ? 'Pronto' : 'Programar'], () => { robotOpen = open ? '' : key; popup.render(); }));
         kids.push(button('main second', ['Ir até lá'], () => { on.goTo([(t.tx + 0.5) * 32, (t.ty + 1.5) * 32]); closePopup(); }));
         const row = el('div', 'offer', kids);

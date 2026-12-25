@@ -22,7 +22,7 @@ button:focus-visible, input:focus-visible { outline: 0.2rem solid var(--orange);
 ::-webkit-scrollbar { width: 0.7rem; }
 ::-webkit-scrollbar-thumb { background: var(--wood-light); border-radius: 0.2rem; }
 
-#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
 
 /* A sheet of paper with a thin line of ink around it. */
 .panel {
@@ -128,8 +128,11 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
 .grow { flex: 1; min-width: 0; }
 .cols, .ccols { display: flex; gap: 1.1rem; }
 .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.5rem; margin-bottom: 1rem; }
+.grid.bag { grid-template-columns: repeat(9, 1fr); gap: 0.4rem; margin-top: 0.7rem; }
+.cols .detail { align-self: flex-start; position: sticky; top: 0; min-height: 24rem; }
 .grid .slot { width: auto; height: auto; aspect-ratio: 1; }
 .grid .slot .icon { inset: 0.7rem; }
+.grid.bag .slot .icon { inset: 0.35rem; }
 .slot.blank { opacity: 0.45; }
 .detail { width: 17rem; background: var(--paper-2); border-radius: 0.2rem; padding: 1.2rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.8rem; }
 .detail .icon { width: 7rem; height: 7rem; }
@@ -228,6 +231,8 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
     .help { columns: 1; }
     .cols, .creator { flex-direction: column; height: auto; }
     .detail, .creator .left { width: 100%; }
+    .cols .detail { position: static; min-height: 0; }
+    .grid.bag { grid-template-columns: repeat(6, 1fr); }
     .stage { max-height: 16rem; }
     #log { bottom: 9rem; width: 60vw; }
 }
@@ -374,3 +379,25 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
 .forms .make canvas { width: 5.2rem; height: 5.2rem; }
 .makes.forms { max-height: none; overflow: visible; margin-bottom: 0.2rem; flex: none; }
 .forms .make { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 0.3rem; }
+
+/* --- Touch screens --- */
+.fingers { display: none; }
+.drops { margin-top: auto; display: flex; gap: 1.4rem; }
+.howmany { display: flex; align-items: center; justify-content: center; gap: 0.6rem; font-weight: 700; color: var(--soft); }
+.howmany .choice { flex: none; padding: 0.35rem 1.1rem; }
+canvas.map { touch-action: none; }
+.touch { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.touch input { -webkit-user-select: text; user-select: text; }
+.touch kbd { display: none; }
+.touch .fingers { display: block; }
+.touch .hotbar { margin-top: 4.6rem; }
+.touch .dock { bottom: 6.8rem; }
+#hud .bottom .actions { max-width: 96vw; }
+.touch .dockbtn { padding: 0.8rem 1.1rem; }
+.touch .actions { gap: 0.8rem; flex-wrap: wrap; justify-content: center; }
+.touch .actions .dockbtn { font-size: 1.05rem; padding: 0.75rem 1.1rem; }
+.touch .prompt.tap { pointer-events: auto; touch-action: none; background: #f8f3e6; color: var(--ink); font-size: 1.25rem; padding: 0.85rem 1.8rem; box-shadow: 0 0 0 0.16rem var(--ink), 0 0.3rem 0.9rem rgba(20, 14, 26, 0.45); }
+.touch .prompt.tap:active { background: #ffd98a; }
+.touch .howmany .choice { padding: 0.7rem 1.6rem; }
+.touch .drops .second { padding: 0.6rem 0.4rem; }
+.touch #chatbox { bottom: auto; top: 1rem; left: 50%; width: min(34rem, 70vw); transform: translateX(-50%); }

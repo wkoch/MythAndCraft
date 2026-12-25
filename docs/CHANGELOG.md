@@ -1018,3 +1018,31 @@ dos Campos e dos Metais.
 - O jogo parava de desenhar quando uma poça de petróleo aparecia na tela: a bolha de
   ar do módulo lunar tinha o mesmo nome das bolhas do petróleo. Agora um desenho que
   falha também não para mais o resto. Teste: `TestDrawingsKeepTheirNames`.
+
+### Bolsas maiores (eras-v1.1.0)
+- A bolsa passa a contar **tipos de coisa**, e não cada item: cada tipo ocupa um lugar,
+  até 999 de cada. Antes eram 60 itens ao todo, e o cesto somava 40.
+- São 18 lugares de saída. Somam entre si: cesto (+6), **bolsa de couro** (+6), a maior
+  mochila e o maior transporte de carga.
+- **Quatro mochilas**, cada uma feita da anterior: pequena (Tecelagem, +12), média
+  (Bronze, +24), grande (Sela e ferraduras, +36) e de expedição (Alto-forno, +54).
+  Aparecem nas costas da pessoa, para todos verem.
+- Carroça (+12), carruagem (+18), carros (+24) e trem (+36).
+- Ferramentas, armas, roupas, bolsas, transportes e moedas não ocupam lugar.
+- Baús e barracas guardam 24 tipos; geladeira e baú de mansão, 60. Máquinas, robôs e a
+  horta vertical continuam contando item por item, para não trabalharem sem fim.
+- **Corrigido:** a casa desmontada continuava na tela de quem estava jogando, e o
+  terreno dela continuava parecendo ocupado, até entrar de novo. Teste:
+  `TestLeavingAHomeTellsWhich`.
+
+### Toque na tela e porta da casa (eras-v1.1.0)
+- **Entrar é uma coisa, reformar é outra.** Clicar ou tocar em qualquer parte da casa
+  só entra nela; na porta, de dentro, só sai. Melhorar e desmontar ficam na tecla `R` e
+  no botão **Reformar a casa**, que aparece dentro dela e perto da porta.
+- Clicar numa porta avulsa aberta passa por ela. Para fechar: `E`, `T` ou o botão
+  **Fechar a porta**.
+- **Toque de verdade**: segurar o dedo continua a tarefa, arrastar faz andar, e o que
+  está logo ao lado do dedo também vale. Um botão grande no meio mostra o que está na
+  frente da pessoa e faz ao tocar. Botões maiores, sem nomes de teclas, e um para falar.
+- Nos baús e ao dar coisas dá para escolher **Um** ou **Tudo**, sem precisar do Shift.
+- **Corrigido:** a janela de outro jogador não abria quando os dois sabiam o mesmo.

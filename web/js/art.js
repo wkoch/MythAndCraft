@@ -1153,6 +1153,7 @@ window.Art = (() => {
 
         const extra = look.armor || look.kin || look.cape || look.fur || look.ruff || look.modern || look.wear === 5;
         if (extra && !back) WORN.behind(c, look, side, back, pose.idle || 0);
+        if (look.pack && !back) WORN.pack(c, look.pack, side, false);
         // Body.
         c.beginPath();
         const long = look.dress || skirt, hem = long ? -3 : -8, hw = long ? (side ? 7.6 : 9.2) : side ? 6.6 : 8.2, sw = side ? 5 : 6.8;
@@ -1202,6 +1203,7 @@ window.Art = (() => {
         c.restore();
         // The bow of the sash, seen from behind.
         if (long && back && wide) { const o = second || look.scarf || '#c9a24a'; box(c, -5, -19.6, 10, 8.6, 1.6, o, INK, 1.2); line(c, [-5, -15.4, 5, -15.4], 'rgba(255,246,228,0.75)', 1.3); for (const d of [-1, 1]) poly(c, [d * 1, -11.4, d * 4.6, -11.4, d * 5.4, -5.6, d * 2, -6.4], o, INK, 1); }
+        if (look.pack && !back) WORN.straps(c, look.pack, side);
         if (look.scarf) { line(c, [-5, -23, 0, -20.6, 5, -23], INK, 5.2); line(c, [-5, -23, 0, -20.6, 5, -23], look.scarf, 3.2); }
 
         if (side) { swinging ? toolArm(1) : arm(0.5, -s * 6 + 0.5, 0); }
@@ -1212,6 +1214,7 @@ window.Art = (() => {
         }
 
         if (extra) { WORN.shoulders(c, look, side); if (back) WORN.behind(c, look, side, back, pose.idle || 0); }
+        if (look.pack && back) WORN.pack(c, look.pack, side, true);
 
         // Head.
         c.translate(0, -32.4);

@@ -164,8 +164,7 @@ func (w *World) savePlayer(p *Player) {
 	}
 }
 
-// inventoryTotal sums every stack in the inventory map. Used by the cap
-// enforcement in grantItemsCapped.
+// inventoryTotal counts every item but coins. Machines are limited by it.
 func inventoryTotal(inv map[ItemID]int) int {
 	n := 0
 	for id, c := range inv {
@@ -827,10 +826,7 @@ func (w *World) tryChestTransfer(p *Player, tx, ty int, item ItemID, count int, 
 	moved := 0
 	if toChest {
 		have := p.Inventory[item]
-		room := w.chestCap(tx, ty) - inventoryTotal(c.Inventory)
-		if item == ItemCoin {
-			room = count
-		}
+		room := w.chestRoom(tx, ty, c, item)
 		moved = min3(count, have, room)
 		if moved <= 0 {
 			return
@@ -909,7 +905,8 @@ func (w *World) sendChestStateAs(p *Player, tx, ty int, update bool) {
 			items = append(items, proto.InvItem{ID: uint16(id), Count: count})
 		}
 	}
-	msg := proto.ChestState{T: proto.TypeChestState, TX: tx, TY: ty, Cap: w.chestCap(tx, ty), Items: items, Update: update}
+	most, kinds := w.chestCap(tx, ty)
+	msg := proto.ChestState{T: proto.TypeChestState, TX: tx, TY: ty, Cap: most, Kinds: kinds, Items: items, Update: update}
 	data, err := json.Marshal(msg)
 	if err != nil {
 		return

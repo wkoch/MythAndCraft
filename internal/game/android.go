@@ -492,13 +492,9 @@ func (w *World) helpOwner(at [2]int, r *Robot, p *Player, now time.Time) {
 	if p.aboard() {
 		return
 	}
-	room := p.bagCap() - inventoryTotal(p.Inventory)
-	if room < 4 {
-		return
-	}
 	best := math.Inf(1)
 	for _, g := range w.ground {
-		if d := dist(p.X, p.Y, g.X, g.Y); d < best && d < 230 && d > GroundItemPickupRadius && !g.Stored && !w.lootTaken(r, g.ID) &&
+		if d := dist(p.X, p.Y, g.X, g.Y); d < best && d < 230 && d > GroundItemPickupRadius && !g.Stored && p.room(g.Item) > 0 && !w.lootTaken(r, g.ID) &&
 			w.canEditTile(p, int(g.X)/tilemap.TileSize, int(g.Y)/tilemap.TileSize) {
 			best = d
 			r.drop()

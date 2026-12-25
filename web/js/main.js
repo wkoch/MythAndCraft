@@ -254,6 +254,13 @@
     let pulse = 0;           // ticks left of a blow given by a quick tap
     let press = null;        // a mouse button is down: {button, chore, at, wait, last}
     let mouseScreenX = 0, mouseScreenY = 0;
+    // On a touch screen the finger works like the mouse while it is down. After
+    // that nothing is pointed at: what is in front of the player shows up on a
+    // button, which does what E does.
+    let byTouch = false;
+    function setTouch(on) { if (byTouch !== on) { byTouch = on; document.body.classList.toggle('touch', on); } }
+    setTouch(matchMedia('(pointer: coarse)').matches);
+    addEventListener('pointerdown', (e) => setTouch(e.pointerType === 'touch'), true);
 
     // letGo forgets every key and button that was held.
     function letGo() {
@@ -298,7 +305,7 @@
         else if (key === 'enter') openChat();
         else if (key === 'j') toggleSound();
         else if (/^[0-9]$/.test(key)) { usingMouse = false; pickSlot(Math.floor(activeSlot / 10) * 10 + (parseInt(key, 10) + 9) % 10); }
-        else if (key === 'h' || key === 'z' || key === 'm' || key === 'b' || key === 'f' || key === 'g') quickAction(key);
+        else if (key === 'h' || key === 'z' || key === 'm' || key === 'b' || key === 'f' || key === 'g' || key === 'r' || key === 't') quickAction(key);
         else if (key === 'e' || key === ' ') {
             if (fishing) { if (!e.repeat) reel(true); }
             else if (!e.repeat) pressKey(key === ' ');
@@ -316,9 +323,11 @@
         audioMuted = !audioMuted;
         log('sys', audioMuted ? 'Som desligado' : 'Som ligado');
     }
-    // quickAction does what the B, F, G, H, M and Z keys and their buttons do.
+    // quickAction does what the B, F, G, H, M, R, T and Z keys and their buttons do.
     function quickAction(key) {
         if (key === 'z') ask('sleep');
+        else if (key === 'r') ask('mind_home');
+        else if (key === 't') { const d = openDoor(); if (d) ask('interact', { tx: d[0], ty: d[1] }); }
         else if (key === 'm') ask('mount');
         else if (key === 'b') {
             const wings = inventory.get(BALLOON_ITEM) || inventory.get(PLANE_ITEM) || inventory.get(DRONE_ITEM);
@@ -352,9 +361,44 @@
 
     // --- Mouse ---
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    canvas.addEventListener('mousedown', (e) => {
+    canvas.addEventListener('mousedown', (e) => { e.preventDefault(); if (!echo()) pressAt(e); });
+    // Only the first finger counts. Some browsers send a mouse click after each
+    // tap, whatever they are told: echo() tells it from a real one.
+    let finger = null, touchedAt = -9999;
+    const echo = () => finger !== null || performance.now() - touchedAt < 900;
+    const fingerIn = (list) => [...list].find((t) => t.identifier === finger);
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault(); // no mouse events after it
+        setTouch(true);
+        if (chatOpen) closeChat();
+        if (finger !== null && fingerIn(e.touches)) return;
+        const t = e.changedTouches[0];
+        finger = t.identifier;
+        pressAt({ clientX: t.clientX, clientY: t.clientY, button: 0 });
+    }, { passive: false });
+    canvas.addEventListener('touchmove', (e) => { e.preventDefault(); const t = fingerIn(e.changedTouches); if (t) updateMouse(t); }, { passive: false });
+    const fingerUp = (e) => {
+        if (e.cancelable) e.preventDefault();
+        if (!fingerIn(e.changedTouches)) return;
+        finger = null;
+        touchedAt = performance.now();
+        if (e.type === 'touchend') ensureAudio();
+        release(0);
+        usingMouse = false;
+    };
+    canvas.addEventListener('touchend', fingerUp, { passive: false });
+    canvas.addEventListener('touchcancel', fingerUp);
+    // actButton is the button with what is in front of the player: like E or,
+    // for what only the space bar does, like it.
+    function actButton(down) {
+        if (!down) { reel(false); using = null; hitting = false; return; }
         ensureAudio();
-        e.preventDefault();
+        if (fishing) { reel(true); return; }
+        const t = keyTarget(false);
+        if (t) pressKey(!!t.space);
+    }
+    function pressAt(e) {
+        ensureAudio();
         updateMouse(e);
         if (!me || (e.button !== 0 && e.button !== 2)) return;
         usingMouse = true;
@@ -367,20 +411,21 @@
             return;
         }
         const t = pointTarget();
-        press = { button: 0, chore: t.act ? t.chore : 'go', at: performance.now(), last: '' };
+        press = { button: 0, chore: t.act ? t.chore : 'go', at: performance.now(), last: '', x: mouseScreenX, y: mouseScreenY };
         // What can be both used and taken apart waits to see if this is a
         // click or a long press.
-        if ((t.act === 'use' || t.act === 'station' || t.act === 'go' && isRoad(getTile(t.tx, t.ty)) && myVehicle !== TRAIN) && !t.mob && inReach(t) && describeHit(t.tx, t.ty)) press.wait = t;
+        if ((t.act === 'use' || t.act === 'station' || t.act === 'go' && (isRoad(getTile(t.tx, t.ty)) || getTile(t.tx, t.ty) === DOOR_OPEN) && myVehicle !== TRAIN) && !t.mob && inReach(t) && describeHit(t.tx, t.ty)) press.wait = t;
         else startJob(t.act ? t : goTo(mouseWorld()));
-    });
-    addEventListener('mouseup', (e) => {
+    }
+    addEventListener('mouseup', (e) => { if (!echo()) release(e.button); });
+    function release(button) {
         reel(false);
-        if (!press || press.button !== e.button) return;
+        if (!press || press.button !== button) return;
         if (press.wait) startJob(press.wait);
         // Trees and creatures go on being hit; what someone built doesn't.
         else if (job && job.t.act === 'hit' && !job.t.mob && !job.t.natural) job = null;
         press = null;
-    });
+    }
     // The wheel goes through the hotbar, so every slot can be reached.
     canvas.addEventListener('wheel', (e) => {
         e.preventDefault();
@@ -388,6 +433,7 @@
         if (n && e.deltaY) { holding = false; pickSlot((activeSlot + (e.deltaY > 0 ? 1 : -1) + n) % n); }
     }, { passive: false });
     canvas.addEventListener('mousemove', (e) => {
+        if (echo()) return;
         const x = mouseScreenX, y = mouseScreenY;
         updateMouse(e);
         if (Math.hypot(mouseScreenX - x, mouseScreenY - y) > 3) usingMouse = true;
@@ -445,7 +491,7 @@
     // Names for a few of the tiles and items used below.
     const ROD = 33, HOE = 109, CAN = 30, BOW = 105, LONGBOW = 148, ARROW = 106, TORCH = 98;
     const MUSKET = 163, CARTRIDGE = 164, BALLOON_ITEM = 171;
-    const SHIP = 6, GUEST_ABOARD = 8, CARRIAGE = 9, BALLOON = 10, KEG = 97;
+    const SHIP = 6, GUEST_ABOARD = 8, CARRIAGE = 9, BALLOON = 10, KEG = 97, DOOR_OPEN = 15;
     const BICYCLE = 11, TRAIN = 12, STEAMER = 13, LOCOMOTIVE_ITEM = 178, RIFLE = 180, FERTILIZER = 183;
     const FACTORY = 188, FACTORY_ON = 189, RAIL = 191, RAIL_BRIDGE = 192, GAS_LAMP = 193, PUMP = 194, TELEGRAPH = 195, FEED = 196;
     const CAR = 14, TRACTOR = 15, PLANE = 16, GASOLINE = 190, CAR_ITEM = 192, TRACTOR_ITEM = 194, PLANE_ITEM = 195, MACHINE_GUN = 203;
@@ -877,8 +923,7 @@
         const use = (text, chore) => ({ act: 'use', tx, ty, text, chore: chore || '' }), say = (text) => ({ act: '', tx, ty, text });
         const station = (text) => ({ act: 'station', tx, ty, text, chore: '', station: STATION[t] }), speak = (text) => ({ act: 'speak', tx, ty, text, chore: '' });
         for (const a of animals.values()) if ((a.ready || shine) && Math.floor(a.x / tileSize) === tx && Math.floor(a.y / tileSize) === ty) return a.ready ? use('coletar', 'collect') : speak('conversar com a ' + (a.type === 1 ? 'galinha' : 'vaca'));
-        const home = homeDoorAt(tx, ty);
-        if (home) return home.owner === myName ? use('cuidar da sua casa') : say('Casa de ' + home.owner);
+        if (homeDoorAt(tx, ty)) return null; // the way in and out: see pointTarget
         if (t === OIL_SEEP && holding && placeAt(tx, ty)) return placeAt(tx, ty);
         if (GATHER.has(t)) return mine ? use('juntar ' + GATHER.get(t), 'gather') : null;
         switch (t) {
@@ -1011,11 +1056,14 @@
             if (p && (p.tile === 93 || p.tile === DERRICK || !GATHER.has(getTile(tx, ty)))) return p;
         }
         if (afloat() && isWater(getTile(tx, ty))) return goTo(w);
-        // A home seen from outside: its door is its own, the rest is the way in.
-        const home = homeAt(w.x, w.y), door = home && doorOf(home);
-        if (home && home !== homeAt(me.x, me.y) && !(door[0] === tx && door[1] === ty)) {
-            return Object.assign(goTo({ x: (door[0] + 0.5) * tileSize, y: (door[1] - 0.5) * tileSize }), { text: home.owner === myName ? 'entrar em casa' : '' });
-        }
+        // A home seen from outside is only a way in, wherever it is clicked, and
+        // from inside its door is the way out. Improving it or taking it down is
+        // another command: R, or its button.
+        const home = homeAt(w.x, w.y), door = home && doorOf(home), whose = home && (home.owner === myName ? 'casa' : 'casa de ' + home.owner);
+        if (home && home !== homeAt(me.x, me.y)) return Object.assign(goTo({ x: (door[0] + 0.5) * tileSize, y: (door[1] - 0.5) * tileSize }), { text: home.owner === myName ? 'entrar em casa' : 'entrar na ' + whose });
+        if (home && door[0] === tx && door[1] === ty) return Object.assign(goTo({ x: (door[0] + 0.5) * tileSize, y: (door[1] + 1.5) * tileSize }), { text: home.owner === myName ? 'sair de casa' : 'sair da ' + whose });
+        // An open door is to go through. T or its button closes it.
+        if (getTile(tx, ty) === DOOR_OPEN) return through(tx, ty);
         const at = describe(tx, ty);
         if (at) return at;
         // Trees and rocks are drawn taller than the tile they stand on.
@@ -1023,7 +1071,34 @@
             const t = getTile(tx, ty + up);
             if (t === 10 || t === 247 || t === 249 || t === SPIRIT || t === STAR_TREE || t === PORTAL || t === SECRET || up === 1 && (NATURAL.has(t) || t === 73 || t === 83 || t === 84 || t === 86 || t > 94 && t < 99 || TALL.has(t))) { const d = describe(tx, ty + up); if (d) return d; }
         }
+        // A finger isn't as sharp as a cursor: something right beside it will do.
+        if (byTouch) {
+            let near = null, nearD = 10;
+            for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + 1; x++) {
+                const d = Math.hypot(Math.max(x * tileSize - w.x, 0, w.x - (x + 1) * tileSize), Math.max(y * tileSize - w.y, 0, w.y - (y + 1) * tileSize));
+                const t = d < nearD && getTile(x, y) !== DOOR_OPEN && !isWater(getTile(x, y)) && describe(x, y);
+                if (t && t.act && !t.space) { near = t; nearD = d; }
+            }
+            if (near) return near;
+        }
         return goTo(w);
+    }
+    // through is the way to the other side of an open door.
+    function through(tx, ty) {
+        const free = (x, y) => { const t = getTile(x, y); return t !== -1 && !solidSet.has(t); };
+        const wide = free(tx - 1, ty) && free(tx + 1, ty) && !(free(tx, ty - 1) && free(tx, ty + 1));
+        const dx = wide ? (me.x / tileSize < tx + 0.5 ? 1 : -1) : 0, dy = wide ? 0 : me.y / tileSize < ty + 0.5 ? 1 : -1;
+        const one = free(tx + dx, ty + dy), far = one && free(tx + 2 * dx, ty + 2 * dy) ? 2 : one ? 1 : 0, to = [tx + far * dx, ty + far * dy]; // two steps: clear of it, to close it
+        return Object.assign(goTo({ x: (to[0] + 0.5) * tileSize, y: (to[1] + 0.5) * tileSize }), { tx, ty, text: 'passar pela porta' });
+    }
+    // openDoor finds one close by that could be closed.
+    function openDoor() {
+        let best = null, bestD = 70;
+        tilesAround(70, (t, tx, ty) => {
+            const d = Math.hypot((tx + 0.5) * tileSize - me.x, (ty + 0.5) * tileSize - me.y);
+            if (t === DOOR_OPEN && d < bestD && d > 28) { best = [tx, ty]; bestD = d; }
+        });
+        return best;
     }
 
     const DIRS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
@@ -1121,7 +1196,9 @@
     // runJob takes one step. Returns {move} or {hit}.
     function runJob(walking) {
         const t = job.t;
-        if (t.act === 'go' && press && press.chore === 'go' && job.ticks % 4 === 3) { // the button is held: follow the cursor
+        // The button is held: follow the cursor. On the way through a door it has to
+        // move first, or a slow click would forget where it was going.
+        if (t.act === 'go' && press && press.chore === 'go' && job.ticks % 4 === 3 && !(t.text && Math.hypot(mouseScreenX - press.x, mouseScreenY - press.y) < 24)) {
             const w = mouseWorld(), old = t.tx + ',' + t.ty;
             Object.assign(t, goTo(w));
             if (old !== t.tx + ',' + t.ty) job.path = null;
@@ -1306,7 +1383,8 @@
     // under: is the cursor on someone drawn at this position, head to feet?
     function under(rec) {
         const w = mouseWorld(), v = viewPos(rec, performance.now());
-        return w && Math.abs(w.x - v.x) < 16 && w.y > v.y - 36 && w.y < v.y + 15;
+        const more = byTouch ? 8 : 0; // around a finger
+        return w && Math.abs(w.x - v.x) < 16 + more && w.y > v.y - 36 - more && w.y < v.y + 15 + more;
     }
 
     // --- Windows the server opens ---
@@ -1358,7 +1436,7 @@
         rec.from = o.name || 'convidado-' + o.id; // how chat names them
         rec.look = o.look;
         rec.plays = !!o.plays;
-        rec.side = o.side || 0; rec.wear = o.wear || 0; rec.torch = !!o.torch; rec.brave = !!o.brave; rec.host = o.host || '';
+        rec.side = o.side || 0; rec.wear = o.wear || 0; rec.pack = o.pack || 0; rec.torch = !!o.torch; rec.brave = !!o.brave; rec.host = o.host || '';
         rec.work = o.m ? { tx: o.mx || 0, ty: o.my || 0 } : null;
         rec.vehicle = o.vehicle || 0;
         rec.sleep = o.sleep || 0;
@@ -1414,6 +1492,7 @@
             camps = msg.camps || [];
             npcs = msg.npcs || [];
             places = msg.places || [];
+            builds.clear();
             for (const b of msg.builds || []) builds.set(buildKey(b), b);
             const seen = new Uint8Array(Math.ceil(mapCW * mapCH / 8));
             if (msg.seen) seen.set(Uint8Array.from(atob(msg.seen), (c) => c.charCodeAt(0)).subarray(0, seen.length));
@@ -1426,6 +1505,8 @@
                 slot: (i, take) => { if (take) holding = false; pickSlot(i); },
                 action: (key) => quickAction(key.toLowerCase()),
                 pause: () => setPaused(true),
+                act: actButton,
+                chat: openChat,
                 sound: () => { toggleSound(); return !audioMuted; },
                 soundOn: () => !audioMuted,
                 leave: () => { sessionStorage.removeItem('mc_token'); location.reload(); },
@@ -1437,8 +1518,8 @@
                 closed: () => { popSpot = null; if (paused) setPaused(false); },
                 look: (code) => { me.look = code; ask('set_look', { look: code }); },
                 begin: (side) => { me.side = side; ask('begin', { n: side }); sfx('learn'); },
-            }, { recipes, tree, eras, bookBase, bookCost, printCost, printCopies, food, crops, itemsPlaced: new Set(placeables.map((p) => p.item)) });
-            log('sys', 'Boas-vindas' + (myName ? ', ' + myName : '') + '! Aperte ? para ver os controles.');
+            }, { recipes, tree, eras, bookBase, bookCost, printCost, printCopies, food, crops, personal: new Set(msg.personal || []), itemsPlaced: new Set(placeables.map((p) => p.item)) });
+            log('sys', 'Boas-vindas' + (myName ? ', ' + myName : '') + '! ' + (byTouch ? 'Os controles estão em Bolsa, na aba Ajuda.' : 'Aperte ? para ver os controles.'));
             if (msg.new_look || !msg.began) UI.begin(msg.look, !!msg.new_look, !msg.began);
             startTick();
         },
@@ -1480,7 +1561,7 @@
             if (msg.hp <= hp - 3) { hurtUntil = now + 180; sfx('hurt'); }
             hp = msg.hp; maxHP = msg.max_hp;
             chill = msg.chill || 0; bagCap = msg.bag;
-            me.wear = msg.wear || 0; me.torch = !!msg.torch; me.brave = !!msg.brave; me.plays = !!msg.plays; me.away = paused;
+            me.wear = msg.wear || 0; me.pack = msg.pack || 0; me.torch = !!msg.torch; me.brave = !!msg.brave; me.plays = !!msg.plays; me.away = paused;
             mySleep = msg.sleep || 0;
             if (typeof msg.tod === 'number') timeOfDay = msg.tod;
             sync(others, msg.others, setOther);
@@ -1537,7 +1618,8 @@
         home(msg) {
             const b = myHome(), d = b ? doorOf(b) : [Math.floor(me.x / tileSize), Math.floor(me.y / tileSize)];
             sfx('talk');
-            openPopup(tileSpot(d[0], d[1]));
+            const at = tileSpot(d[0], d[1]);
+            openPopup(() => (b && homeAt(me.x, me.y) === b ? [me.x, me.y, 1] : at()));
             UI.showHome(msg, me.side);
         },
         stall(msg) { openPopup(tileSpot(msg.tx, msg.ty)); UI.showStall(msg); },
@@ -1617,7 +1699,9 @@
             if (!UI.showChest(msg) && !msg.update) openPopup(tileSpot(msg.tx, msg.ty)); // false: it's a new window
         },
         build(msg) {
-            if (msg.gone) builds.delete(buildKey(msg)); else builds.set(buildKey(msg), msg);
+            const key = buildKey(msg), old = builds.get(key);
+            if (old) groundChanged(old.tx - 1, old.ty - 1, old.tx + (old.w || 9) + 1, old.ty + (old.h || 9) + 1);
+            if (msg.gone) builds.delete(key); else builds.set(key, msg);
             groundChanged(msg.tx - 1, msg.ty - 1, msg.tx + (msg.w || 9) + 1, msg.ty + (msg.h || 9) + 1);
             landMap.version++;
         },
@@ -2086,7 +2170,7 @@
     }
 
     // lookOf is what someone looks like: the enlightened choose.
-    const lookOf = (p) => (p.light && p.form && Art.isPerson(p.form) ? Art.formLook(p.form, p.look) : Art.dressed(p.look, p.wear || 0, p.side || 0));
+    const lookOf = (p) => (p.light && p.form && Art.isPerson(p.form) ? Art.formLook(p.form, p.look) : Art.packed(Art.dressed(p.look, p.wear || 0, p.side || 0), p.pack || 0));
     const topOf = (p) => (p.light ? Art.formTop(p.form || 0) : 44); // how high they reach
     // drawSleeper draws someone lying down, with floating Zs.
     function drawSleeper(rec, v, how, now) {
@@ -2625,9 +2709,18 @@
         at(px + dx * k, py + dy * k, (c) => { c.rotate(Math.atan2(dy, dx) - Math.PI / 2); c.translate(0, 10 + Math.sin(now / 200) * 3); Art.arrowDown(c); });
     }
 
+    // touchPrompt is the same on a touch screen, where it is a button too.
+    function touchPrompt(t) {
+        if (fishing) return ['', 'Esperando um peixe… toque para recolher a linha', 'Agora! Toque para fisgar', 'Segure o dedo para subir a barra'][fishing.state];
+        if (!t || !t.text) return '';
+        const says = t.text[0].toUpperCase() + t.text.slice(1);
+        return t.act === 'hit' && !usingMouse && !job ? 'Segure: ' + t.text : says;
+    }
+    const canTap = (t) => byTouch && !mySleep && (!!fishing || !usingMouse && !!t && !!t.act && !!t.text && t.act !== 'go' && !(job && job.t === t));
     // promptFor puts a target in words, for the key or the button that does it.
     function promptFor(t) {
         if (mySleep) return mySleep === 1 ? 'Dormindo na cama… ande para levantar' : 'Dormindo no chão… ande para levantar';
+        if (byTouch) return touchPrompt(t);
         const key = usingMouse ? 'clique' : 'E';
         if (fishing) return ['', 'Esperando um peixe… ' + key + ' recolhe a linha', 'Agora! ' + (usingMouse ? 'Clique' : 'Aperte E') + ' para fisgar', 'Segure ' + (usingMouse ? 'o botão' : 'E') + ' para subir a barra'][fishing.state];
         if (!t || !t.text) return '';
@@ -2684,6 +2777,9 @@
             else if (inventory.get(BALLOON_ITEM) && !homeAt(me.x, me.y)) out.push(['B', 'Subir no balão']);
         }
         if (realm === 1 && !myVehicle && inventory.get(ROVER_ITEM)) out.push(['M', 'Subir no jipe lunar']);
+        const home = myHome(), door = home && doorOf(home);
+        if (home && !flying() && (homeAt(me.x, me.y) === home || Math.hypot((door[0] + 0.5) * tileSize - me.x, (door[1] + 0.5) * tileSize - me.y) < 100)) out.push(['R', 'Reformar a casa']);
+        if (openDoor() && !flying()) out.push(['T', 'Fechar a porta']);
         if (shine) out.push(['G', 'A sua luz: poderes e formas']);
         const g = gadget();
         if (g) out.push(['F', me.plays && g === 174 ? 'Parar de tocar' : UI.GADGETS[g] + ' (' + UI.itemName(g) + ')']);
@@ -2814,7 +2910,7 @@
                 look: me.look, wear: me.wear, side: me.side, here: sideOf(self.x), name: myName, know,
                 hp, maxHP, chill, nano, sky, time: timeOfDay, map: landMap, me: self, others, above, mine, gps: now - gps.at < 6000 ? gps.people : [],
                 home: home && [(home.tx + home.w / 2) * tileSize, (home.ty + home.h) * tileSize], left: bundleAt, guide: seeking || bundleAt,
-                prompt: windowOpen() ? '' : promptFor(target), actions: quickActions(),
+                prompt: windowOpen() ? '' : promptFor(target), tap: !windowOpen() && canTap(target), actions: quickActions(),
                 slots, active: activeSlot, held: holding, bag: inventory, cap: bagCap,
                 stations: stationsNear,
                 realm, realms, light: shine, air: airLeft, away: !!voyage,

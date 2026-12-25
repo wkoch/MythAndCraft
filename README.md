@@ -60,10 +60,15 @@ Dá para jogar só com o teclado ou só com o mouse.
 | `H` | comer ou usar um remédio |
 | `M` | montar, embarcar e descer |
 | `Z` | dormir onde estiver, à noite |
+| `R` | reformar ou desmontar a casa, dentro dela ou perto da porta |
+| `T` | fechar a porta aberta que estiver perto |
 | `Esc` | menu: enquanto ele está aberto, nada vê nem machuca você |
 | `?` | ajuda completa |
 
 No mouse, clique em um lugar para andar até lá e em uma coisa para usá-la.
+
+Também funciona em tablets: toque num lugar para andar, numa coisa para usá-la, e segure
+o dedo para continuar. O botão grande no meio faz o que estiver na sua frente.
 
 ## Desenvolver
 

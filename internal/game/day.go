@@ -262,7 +262,7 @@ type Bundle struct {
 func (w *World) leaveBundle(p *Player) bool {
 	left := map[ItemID]int{}
 	for id, n := range p.Inventory {
-		if _, tool := toolSpecs[id]; !tool && !keepsake[id] && n > 1 {
+		if !personal(id) && n > 1 {
 			left[id] = n / 2
 		}
 	}
@@ -283,6 +283,7 @@ func (w *World) leaveBundle(p *Player) bool {
 
 // keepsake items never stay behind.
 var keepsake = map[ItemID]bool{ItemFurs: true, ItemClothes: true, ItemBasket: true, ItemCart: true, ItemRod: true,
+	ItemPouch: true, ItemSmallPack: true, ItemPack: true, ItemBigPack: true, ItemExpeditionBag: true,
 	ItemHoe: true, ItemWateringCan: true, ItemBow: true, ItemHorse: true, ItemRaft: true, ItemBoat: true,
 	ItemSaddled: true, ItemCloak: true, ItemArmor: true, ItemMoonArmor: true, ItemShip: true, ItemCarriage: true, ItemBalloon: true,
 	ItemSpyglass: true, ItemFiddle: true, ItemLocomotive: true, ItemSteamer: true, ItemBicycle: true,

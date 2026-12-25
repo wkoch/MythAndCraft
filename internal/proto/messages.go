@@ -73,6 +73,7 @@ const (
 	TypeTell       = "tell"   // the player teaches the clan
 	TypeGrowHome   = "grow_home"
 	TypeLeaveHome  = "leave_home"
+	TypeMindHome   = "mind_home" // opens the window to improve one's own home, or to take it down
 	TypeStallSet   = "stall_set"
 	TypeStallBuy   = "stall_buy" // N is the index of the offer
 	TypeShelfPut   = "shelf_put"
@@ -296,6 +297,7 @@ type ChestState struct {
 	TX    int       `json:"tx"`
 	TY    int       `json:"ty"`
 	Cap   int       `json:"cap"`
+	Kinds bool      `json:"kinds,omitempty"` // Cap counts kinds of things, not every item
 	Items []InvItem `json:"items"`
 
 	Update bool `json:"update,omitempty"` // only if its window is already open
@@ -340,6 +342,7 @@ type Tick struct {
 	AttackDmg   int16             `json:"attack_dmg"`
 	Chill       float64           `json:"chill,omitempty"`   // energy the cold takes per second
 	Wear        uint8             `json:"wear,omitempty"`    // 0 hides, 1 furs, 2 cloth, 3 armour, 4 moon armour, 5 cloak
+	Pack        uint8             `json:"pack,omitempty"`    // on their back: 0 none, 1 to 4 by size
 	Torch       bool              `json:"torch,omitempty"`   // in hand and lit
 	Brave       bool              `json:"brave,omitempty"`   // an elixir is at work
 	Plays       bool              `json:"plays,omitempty"`   // an instrument
@@ -405,6 +408,7 @@ type OtherState struct {
 	FishY   int     `json:"fy,omitempty"`
 	Side    uint8   `json:"side,omitempty"`
 	Wear    uint8   `json:"wear,omitempty"`
+	Pack    uint8   `json:"pack,omitempty"`
 	Torch   bool    `json:"torch,omitempty"`
 	Brave   bool    `json:"brave,omitempty"`
 	Plays   bool    `json:"plays,omitempty"`
@@ -526,7 +530,8 @@ type Welcome struct {
 	BookCost       []ItemCount     `json:"book_cost"`
 	PrintCost      []ItemCount     `json:"print_cost"` // for PrintCopies books
 	PrintCopies    int             `json:"print_copies"`
-	Food           []ItemCount     `json:"food"` // Count is the energy it gives
+	Food           []ItemCount     `json:"food"`     // Count is the energy it gives
+	Personal       []uint16        `json:"personal"` // items that take no place in the bag
 	Crops          []Crop          `json:"crops"`
 
 	MobTypes    []MobTypeInfo    `json:"mob_types"`
