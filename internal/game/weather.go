@@ -83,16 +83,39 @@ func pickWeather(s Season, last Weather, rng *rand.Rand) Weather {
 
 // changeWeather starts a new spell of 3 to 7 hours.
 func (w *World) changeWeather() {
-	next := w.next // what the radio said
-	if !w.nextKnown || seasonWeather[w.SeasonNow()][next] == 0 || next == w.weather {
-		next = pickWeather(w.SeasonNow(), w.weather, mobRNG)
-	}
-	w.setWeather(next, 3*HourTicks+mobRNG.Intn(4*HourTicks))
+	next := w.foresee(1)[0]
+	later := w.coming[1:]
+	w.setWeather(next.Kind, next.Ticks)
+	w.coming = later
 	w.tuneRadios()
 }
 
+// spell is a stretch of one weather.
+type spell struct {
+	Kind  Weather
+	Ticks int
+}
+
+// foresee settles what the next n spells will be, and returns them. What the
+// season no longer allows is drawn again.
+func (w *World) foresee(n int) []spell {
+	last := w.weather
+	for i := 0; i < n; i++ {
+		if i < len(w.coming) {
+			if k := w.coming[i].Kind; k == last || seasonWeather[w.SeasonNow()][k] == 0 {
+				w.coming = w.coming[:i]
+			}
+		}
+		if i == len(w.coming) {
+			w.coming = append(w.coming, spell{pickWeather(w.SeasonNow(), last, mobRNG), 3*HourTicks + mobRNG.Intn(4*HourTicks)})
+		}
+		last = w.coming[i].Kind
+	}
+	return w.coming[:n]
+}
+
 func (w *World) setWeather(k Weather, ticks int) {
-	w.weather, w.nextKnown = k, false
+	w.weather, w.coming, w.warned = k, nil, false
 	w.weatherUntil = w.clock + uint64(ticks)
 	if k.wet() {
 		w.waterAllCrops()

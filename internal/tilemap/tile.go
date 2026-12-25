@@ -156,6 +156,18 @@ const (
 	TileRadio       Tile = 206
 	TileRadioOn     Tile = 207
 
+	// The age of information.
+	TileSolar       Tile = 208 // a panel with its battery
+	TileComputer    Tile = 209
+	TileComputerOn  Tile = 210
+	TileAntenna     Tile = 211
+	TileAntennaOn   Tile = 212
+	TileMicrowave   Tile = 213
+	TileMicrowaveOn Tile = 214
+	TileRobotBase   Tile = 215 // where a robot recharges and leaves what it brings
+	TilePad         Tile = 216 // interact → get a rocket ready
+	TilePadRocket   Tile = 217 // the same one, with a rocket on it
+
 	// Every crop but wheat (game/plants.go) takes 8 IDs from here on: four
 	// stages dry, then the first three watered. 90 and 91 are taken by the
 	// client's animal ghosts.
@@ -278,6 +290,17 @@ var table = map[Tile]props{
 	TileFridgeOn:    {Solid: true, HP: 60},
 	TileRadio:       {Solid: true, HP: 40},
 	TileRadioOn:     {Solid: true, HP: 40},
+
+	TileSolar:       {Solid: true, HP: 60},
+	TileComputer:    {Solid: true, HP: 50},
+	TileComputerOn:  {Solid: true, HP: 50},
+	TileAntenna:     {Solid: true, HP: 90},
+	TileAntennaOn:   {Solid: true, HP: 90},
+	TileMicrowave:   {Solid: true, HP: 50},
+	TileMicrowaveOn: {Solid: true, HP: 50},
+	TileRobotBase:   {Solid: true, HP: 90},
+	TilePad:         {Solid: true, HP: 240},
+	TilePadRocket:   {Solid: true, HP: 240},
 
 	TileCave:       {},
 	TileCaveWall:   {Solid: true},

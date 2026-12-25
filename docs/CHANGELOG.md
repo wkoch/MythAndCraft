@@ -926,3 +926,29 @@ dos Campos e dos Metais.
   mostra cada árvore, pedra, casa e trilho, só dos lugares já visitados.
 - Saberes desconhecidos num arquivo salvo são ignorados, em vez de derrubar o
   servidor.
+
+## M43 — Era 8: Informação ✅ (branch `eras`)
+- **Treze saberes** (135–147): chip e bateria, energia solar, computador,
+  internet, celular, robô, foguete, satélite, carro elétrico, casa moderna, arma de
+  choque, micro-ondas e adesivo de remédio. Chips e baterias saem da fábrica.
+- **Internet** (`information.go`): computador perto da energia e de uma antena, ou o
+  celular no bolso. Seis abas: minhas coisas, biblioteca (livros postos na rede
+  ficam para todos; estudar ainda pede os saberes anteriores), recados entre
+  jogadores (guardados, e em outra língua para quem não a fala), mercado das
+  barracas, clãs e céu.
+- **Robôs** (`robot.go`): uma base e um trabalho escolhido por quem programou: horta,
+  lenha, pedra, coleta ou bichos, até nove passos em volta. Precisam de energia, só
+  repetem a ordem e guardam o que juntam. Até seis por pessoa.
+- **Foguetes** (`rocket.go`): plataforma, gasolina, dez segundos de contagem e fogo
+  que queima quem ficou perto. Põem no céu, por quarenta dias, satélites do tempo
+  (previsão e aviso de tempestade), de mapas (mapa inteiro e onde cada pessoa está) e
+  de sinal (internet em qualquer lugar); ou, sem satélite, fazem chover ou abrem o sol.
+- Painel solar, carro elétrico que recarrega sozinho perto da energia, arma de choque
+  que paralisa e pula para a fera ao lado, micro-ondas com pizza e pipoca, adesivo que
+  devolve energia aos poucos, casa moderna com energia própria.
+- Os clãs ganham quem programa (Elin, Rei) e quem estuda o céu (Stellan, Subaru), e
+  casas e roupas novas dos dois lados.
+- **Corrigido:** tiros rápidos (rifle, metralhadora) podiam atravessar um bicho sem
+  acertar, porque andavam mais que o corpo dele entre dois passos do servidor; agora
+  o caminho inteiro é conferido. Rifle, metralhadora e arma de choque também atiram
+  em quem já está em cima da pessoa. O sorvete não aparecia na aba Criar.

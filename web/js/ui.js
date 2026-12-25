@@ -26,6 +26,8 @@ window.UI = (() => {
         167: 'Luneta', 168: 'Estojo de cirurgia', 169: 'Estante de livros', 170: 'Carruagem', 171: 'Balão', 172: 'Macarrão', 173: 'Bolo de festa', 174: 'Rabeca',
         175: 'Máquina a vapor', 176: 'Fábrica', 177: 'Trilho', 178: 'Locomotiva', 179: 'Navio a vapor', 180: 'Rifle', 181: 'Comida em lata', 182: 'Vacina', 183: 'Adubo', 184: 'Bicicleta', 185: 'Poste de gás', 186: 'Bomba d\'água', 187: 'Telégrafo',
         205: 'Entrada de mina', 206: 'Diamante', 207: 'Picareta de diamante', 208: 'Cartilha da língua do Oeste', 209: 'Cartilha da língua do Leste',
+        210: 'Chip', 211: 'Bateria', 212: 'Painel solar', 213: 'Computador', 214: 'Antena', 215: 'Celular', 216: 'Robô', 217: 'Plataforma de lançamento', 218: 'Foguete de carga', 219: 'Satélite', 220: 'Carro elétrico',
+        221: 'Arma de choque', 222: 'Micro-ondas', 223: 'Pizza', 224: 'Pipoca', 225: 'Adesivo de remédio',
         188: 'Petróleo', 189: 'Poço de petróleo', 190: 'Gasolina', 191: 'Motor a gasolina', 192: 'Automóvel', 193: 'Asfalto', 194: 'Trator', 195: 'Avião', 196: 'Gerador', 197: 'Luz elétrica', 198: 'Geladeira', 199: 'Sorvete', 200: 'Rádio', 201: 'Motosserra', 202: 'Britadeira', 203: 'Metralhadora', 204: 'Antibiótico',
     };
     const ITEM_INFO = {
@@ -66,11 +68,17 @@ window.UI = (() => {
         196: 'Coloque no chão e ponha gasolina. Dá energia para tudo o que estiver a até quatorze passos.', 197: 'Coloque perto de um gerador ligado. Clareia longe, e as feras não entram na luz.', 198: 'Coloque no chão. Guarda muita coisa. Ligada na energia, dá para fazer sorvete perto dela.', 199: 'Geladinho. Dá muita energia.', 200: 'Coloque perto de um gerador e ligue com E. A música descansa quem está em volta, e ele avisa como vai ficar o tempo.',
         201: 'Derruba a árvore e as que estiverem encostadas nela. Usa gasolina em vez de gastar.', 202: 'Quebra a rocha e as que estiverem encostadas nela. Usa gasolina em vez de gastar.', 203: 'Com cartuchos na bolsa. Sete tiros por segundo, para quem tem muita munição.', 204: 'Cura tudo. E, na próxima vez que a sua energia acabar, você se levanta ali mesmo com metade dela.',
         205: 'Coloque em qualquer terra livre: abre uma mina com seis níveis. O que há lá embaixo, e o perigo, dependem do lugar.', 206: 'Dos níveis mais fundos das minas. Com aço, vira a melhor picareta.', 207: 'Quebra tudo, e dura mais que qualquer outra.',
+        210: 'O cérebro de computadores, celulares, robôs e foguetes. Fábricas também fazem.', 211: 'Guarda eletricidade. É também a munição da arma de choque. Fábricas também fazem.', 212: 'Coloque a céu aberto. Carrega com o sol e dá energia, dia e noite, ao que estiver a até nove passos. Não gasta nada.',
+        213: 'Coloque perto da energia. Mostra como estão suas fábricas, poços, robôs e plantações. Com sinal, abre a internet.', 214: 'Coloque a céu aberto, perto da energia. Dá sinal a computadores e celulares a até sessenta passos.', 215: 'A internet no bolso, onde houver sinal. A tecla F abre.',
+        216: 'Coloque no chão, perto da energia, e escolha o trabalho: horta, lenha, pedra, coleta ou bichos. Ele traz tudo para a base, mesmo sem você. Cada pessoa pode ter seis.', 217: 'Coloque a céu aberto, longe de casa. É de onde sobem os foguetes.', 218: 'Leve até a plataforma. Cada um voa uma vez.',
+        219: 'Vai dentro do foguete. Você escolhe o que ele faz: ver o tempo, ver o mundo ou levar o sinal a todos. Dura quarenta dias.', 220: 'Longe da água, aperte M. Mais rápido que o outro carro e sem gasolina: recarrega sozinho perto da energia.',
+        221: 'Com baterias na bolsa. Paralisa a fera por uns segundos e pula para a que estiver ao lado. Não faz barulho.', 222: 'Coloque perto da energia. Faz pizza e pipoca.', 223: 'Dá muita energia.', 224: 'Leve e rápida de fazer.', 225: 'Por duas horas a sua energia sobe sozinha, mesmo no meio de uma luta.',
         208: 'Uma lição por dia. Também se aprende com o ancião de lá, conversando ou vivendo entre eles.', 209: 'Uma lição por dia. Também se aprende com o ancião de lá, conversando ou vivendo entre eles.',
     };
     const COIN = 142; // weighs nothing
-    const GADGETS = { 166: 'Soltar', 167: 'Olhar longe', 168: 'Cuidar de todos', 174: 'Tocar', 182: 'Vacinar', 204: 'Tomar' }; // used, but not eaten
-    const RIDES = new Set([24, 110, 111, 145, 146, 170, 171, 178, 179, 184, 192, 194, 195]); // what M gets on
+    const GADGETS = { 166: 'Soltar', 167: 'Olhar longe', 168: 'Cuidar de todos', 174: 'Tocar', 182: 'Vacinar', 204: 'Tomar', 215: 'Abrir a internet', 225: 'Colar' };
+    const GUNS = new Set([105, 148, 163, 180, 203, 221]); // used, but not eaten
+    const RIDES = new Set([24, 110, 111, 145, 146, 170, 171, 178, 179, 184, 192, 194, 195, 220]); // what M gets on
     const FOLK = { 1: ['anões', 'tengu'], 2: ['elfos', 'kitsune'] };
     const folkName = (p) => FOLK[p.kind][p.side];
     let S = null; // last state from main.js
@@ -114,7 +122,7 @@ window.UI = (() => {
             ['H', 'comer algo ou usar um emplastro'],
             ['M', 'montar, embarcar e descer. Perto do navio, do trem, do carro, do avião ou do balão de alguém, sobe junto. Para escolher outro, abra a bolsa e clique em Usar este'],
             ['B', 'subir no avião ou no balão, e pousar'],
-            ['F', 'usar de novo o último objeto usado: fogos, luneta, estojo, vacina, antibiótico ou rabeca'],
+            ['F', 'usar de novo o último objeto usado: fogos, luneta, estojo, vacina, antibiótico, celular ou rabeca'],
             ['Z', 'dormir onde estiver, à noite'],
             ['Esc', 'fecha a janela aberta ou abre o menu. No menu você fica transparente: nada vê nem machuca você'],
         ]],
@@ -143,7 +151,7 @@ window.UI = (() => {
         ]],
         ['Casa', [
             ['Tenda', 'coloque no chão fora do acampamento: vira sua casa, e o terreno em volta fica seu'],
-            ['Porta', 'E ou clique nela para melhorar a casa: tenda, cabana, casa, casa grande, casa de pedra, castelo, palácio, mansão e prédio. O material pode estar na bolsa ou no baú da casa'],
+            ['Porta', 'E ou clique nela para melhorar a casa: tenda, cabana, casa, casa grande, casa de pedra, castelo, palácio, mansão, prédio e casa moderna. O material pode estar na bolsa ou no baú da casa'],
             ['Mudar de lugar', 'na mesma janela dá para desmontar e levar a tenda'],
             ['Baú', 'a partir da cabana, só você abre o seu'],
         ]],
@@ -194,6 +202,16 @@ window.UI = (() => {
             ['Gerador', 'E ou clique põe gasolina. Luz, geladeira, rádio e fábricas a até quatorze passos passam a funcionar com ele'],
             ['Fábrica com energia', 'dispensa o carvão e trabalha duas vezes mais depressa'],
             ['Prédio', 'qualquer pessoa pode dormir na cama de um prédio. O baú continua só do dono'],
+        ]],
+        ['Computadores, robôs e foguetes', [
+            ['Painel solar', 'a céu aberto, dá energia a até nove passos, dia e noite, sem gastar nada. A casa moderna já tem os seus'],
+            ['Internet', 'computador ou celular, com uma antena ligada a até sessenta passos: biblioteca, recados, compras e os clãs, de onde você estiver'],
+            ['Pôr um livro na rede', 'quem sabe Internet escolhe um livro da bolsa. Ele fica lá para sempre, e quem estiver pronto estuda de graça'],
+            ['Robô', 'E ou clique na base escolhe o trabalho. Ele cuida de até nove passos em volta, em terra livre ou sua. Para a horta, deixe sementes na base'],
+            ['Foguete', 'na plataforma, ponha o foguete e a gasolina, escolha a carga e saia de perto: são dez segundos'],
+            ['Satélites', 'servem ao mundo todo: previsão do tempo, mapa inteiro ou sinal em qualquer lugar'],
+            ['Carro elétrico', 'recarrega sozinho perto de um gerador, de um painel ou de uma casa moderna'],
+            ['Várias armas', 'na bolsa, Preferir esta escolhe com qual atirar'],
         ]],
         ['Janelas', [
             ['I ou Tab', 'bolsa'], ['C', 'criar'], ['K', 'saberes'], ['N', 'mapa'], ['L', 'plantas'],
@@ -480,6 +498,7 @@ window.UI = (() => {
             if (picked === 208 || picked === 209) card.append(button('main', ['Estudar a lição de hoje'], () => on.use(picked)));
             if (GADGETS[picked]) card.append(button('main', [GADGETS[picked]], () => { on.use(picked); closeMenu(); }));
             if (RIDES.has(picked)) card.append(button('main', ['Usar este'], () => { on.use(picked); closeMenu(); }, 'Sobe nele agora. A tecla M passa a preferir este'));
+            if (GUNS.has(picked)) card.append(button('main', ['Preferir esta'], () => { on.use(picked); closeMenu(); }, 'Atira com esta enquanto houver munição'));
             const slot = s.slots.findIndex((x) => x.item === picked);
             if (slot >= 0) card.append(button('main', ['Segurar'], () => { on.slot(slot, true); closeMenu(); }));
         } else card.append(el('p', '', ['Sua bolsa está vazia. Procure pedras, galhos e frutinhas pelo chão.']));
@@ -506,7 +525,7 @@ window.UI = (() => {
     }
 
     // --- Making things ---
-    const PLACE = ['Com as mãos', 'Perto do fogo', 'No forno de barro', 'Na fornalha', 'Na mesa de escrita', 'No moinho', 'Na prensa', 'Com uma geladeira ligada'];
+    const PLACE = ['Com as mãos', 'Perto do fogo', 'No forno de barro', 'Na fornalha', 'Na mesa de escrita', 'No moinho', 'Na prensa', 'Com uma geladeira ligada', 'Com um micro-ondas ligado'];
     function craftTab() {
         const near = S.stations(), kids = [];
         nearNow = [...near].sort().join();
@@ -518,7 +537,7 @@ window.UI = (() => {
                 el('div', 'grow', [el('b', '', [itemName(r.out.item) + (r.out.count > 1 ? ' ×' + r.out.count : '')]), el('div', 'needs', r.in.map((i) => counted(i, has(i.item))))]), b]);
         };
         // What can be made here comes first.
-        for (const at of [0, 1, 2, 3, 4, 5, 6].sort((a, b) => (b === bench) - (a === bench) || near.has(b) - near.has(a) || a - b)) {
+        for (const at of PLACE.map((_, i) => i).sort((a, b) => (b === bench) - (a === bench) || near.has(b) - near.has(a) || a - b)) {
             const list = W.recipes.filter((r) => (r.at || 0) === at && S.know.known.has(r.know)), books = S.know.known.has(45) && (at === 4 || at === 6 && S.know.known.has(80));
             if (!list.length && !books) continue;
             kids.push(el('h3', 'group' + (near.has(at) ? '' : ' far'), [PLACE[at] + (near.has(at) ? '' : ' (chegue perto)')]));
@@ -759,6 +778,8 @@ window.UI = (() => {
             if (p.kind === 3) { c.strokeStyle = '#fffaf0'; c.lineWidth = 9; const cross = () => { c.beginPath(); c.moveTo(x - 8, y - 8); c.lineTo(x + 8, y + 8); c.moveTo(x + 8, y - 8); c.lineTo(x - 8, y + 8); c.stroke(); }; cross(); c.strokeStyle = '#b3262c'; c.lineWidth = 4.5; cross(); text('Dragão', x, y + 24, 20); continue; }
             dot(p.tx, p.ty, 9, '#8a5fc0'); text(folkName(p)[0].toUpperCase() + folkName(p).slice(1), x, y - 24, 21);
         }
+        const close = new Set([...S.others.values()].map((o) => o.name));
+        for (const p of S.gps) if (!close.has(p.name)) { dot(p.x / 32, p.y / 32, 8, '#6fb0e8'); text(p.name, sx(p.x / 32), sy(p.y / 32) + 24, 18); }
         for (const o of S.others.values()) { const [x, y] = surface(o); dot(x / 32, y / 32, 8, '#3f7fd0'); text(o.name, sx(x / 32), sy(y / 32) + 24, 18); }
         if (S.guide) { const [x, y] = S.above(S.guide); dot(x / 32, y / 32, 10, '#ffcf4d'); }
         const [mx, my] = surface(S.me);
@@ -931,7 +952,7 @@ window.UI = (() => {
             const pic = el('canvas', 'homepic'); pic.width = 720; pic.height = 420;
             const c = pic.getContext('2d'); c.lineCap = c.lineJoin = 'round';
             c.fillStyle = '#8fa86a'; c.fillRect(0, 0, 720, 420);
-            const SIZE = [[3, 3], [5, 5], [7, 6], [9, 7], [9, 8], [11, 10], [11, 10], [11, 10], [11, 10]], show = (lv, x, k, alpha) => { c.save(); c.globalAlpha = alpha; c.translate(x, 390); c.scale(k, k); Art.home(c, lv, SIZE[lv - 1][0], SIZE[lv - 1][1], 1, side, false); c.restore(); };
+            const SIZE = [[3, 3], [5, 5], [7, 6], [9, 7], [9, 8], [11, 10], [11, 10], [11, 10], [11, 10], [11, 10]], show = (lv, x, k, alpha) => { c.save(); c.globalAlpha = alpha; c.translate(x, 390); c.scale(k, k); Art.home(c, lv, SIZE[lv - 1][0], SIZE[lv - 1][1], 1, side, false); c.restore(); };
             const k = m.level + (m.next ? 1 : 0) > 7 ? 0.82 : m.level + (m.next ? 1 : 0) > 5 ? 0.86 : m.next && m.level > 3 ? 1 : 1.2; // the big ones have to fit
             if (m.next) { show(m.level, 175, k, 1); show(m.level + 1, 510, k, 0.55); } else show(m.level, 360, k * 1.05, 1);
             const grow = m.next ? [el('h3', '', ['Próximo passo: ' + m.next]), el('div', 'needs wide', m.cost.map((i) => counted(i, own(i)))), ...(m.chest ? [el('p', 'chint', ['Vale o que está na bolsa e no baú da casa.'])] : []),
@@ -954,7 +975,7 @@ window.UI = (() => {
     }
     // showChest returns whether it only updated a window that was open.
     function showChest(m) {
-        if (popup && (popup.kind === 'stall' || popup.kind === 'factory') && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data.stock = m; popup.render(); return true; }
+        if (popup && ['stall', 'factory', 'robot'].includes(popup.kind) && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data.stock = m; popup.render(); return true; }
         if (popup && popup.kind === 'chest' && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data = m; popup.render(); return true; }
         if (m.update) return false;
         openPopup('chest', 'cpanel', m, (m) => [head(m.cold ? 'Geladeira' : 'Baú'), ...store(m)]);
@@ -1014,6 +1035,113 @@ window.UI = (() => {
             return [head('Telégrafo'), el('p', 'chint', ['Com quem você quer falar?']), el('div', 'scroll', rows)];
         });
     }
+
+    // --- Robots, rockets and the network ---
+    const JOBS = [['Descansar', 'fica na base', 216], ['Horta', 'colhe, semeia e rega', 75], ['Lenha', 'corta árvores', 1], ['Pedra', 'quebra rochas e minérios', 2], ['Coleta', 'junta o que nasce no chão', 96], ['Bichos', 'recolhe ovos e leite', 20]];
+    const ROBOT_SAYS = ['Parado: escolha um trabalho.', 'Trabalhando.', 'Descansando: não há nada para fazer em volta agora.', 'Parado: a base está cheia.', 'Parado: falta energia. Ponha um gerador ou um painel solar por perto.'];
+    const jobPicker = (tx, ty, now) => el('div', 'makes jobs', JOBS.map(([name, text, icon], i) => {
+        const b = button('make' + (i === now ? ' on' : ''), [itemIcon(icon), el('span', '', [name]), el('small', '', [text])], () => on.ask('robot_set', { tx, ty, n: i }));
+        b.setAttribute('aria-pressed', String(i === now));
+        return b;
+    }));
+    // These return whether they only updated a window that was open.
+    function showRobot(m) {
+        const same = popup && popup.kind === 'robot' && popup.data.tx === m.tx && popup.data.ty === m.ty;
+        if (same) { m.stock = popup.data.stock; popup.data = m; popup.render(); return true; }
+        openPopup('robot', 'cpanel factory', m, (m) => [head('Seu robô'), el('p', 'doing' + (m.state === 1 || m.state === 2 ? ' on' : ''), [ROBOT_SAYS[m.state]]), jobPicker(m.tx, m.ty, m.job),
+            ...(m.job === 1 ? [el('p', 'chint', ['Deixe sementes na base: ele planta a que tiver mais, nos canteiros vazios.'])] : []), ...(m.stock ? store(m.stock) : [])]);
+        return false;
+    }
+
+    const SATELLITES = { 11: ['Ver o tempo', 'Previsão de vários dias e aviso de tempestade no celular'], 12: ['Ver o mundo', 'Mapa inteiro pela internet, e onde cada pessoa está'], 13: ['Levar o sinal', 'Internet em qualquer lugar do mundo'] };
+    const orbit = (o) => el('div', 'offer', [itemIcon(219), el('div', 'grow', [el('b', '', [SATELLITES[o.kind][0]]), el('p', 'small', ['Lançado por ' + o.by + '. Funciona por mais ' + o.days + (o.days > 1 ? ' dias' : ' dia')])])]);
+    function showPad(m) {
+        if (m.count) { if (popup && popup.kind === 'pad') closePopup(); return true; }
+        const same = popup && popup.kind === 'pad' && popup.data.tx === m.tx && popup.data.ty === m.ty;
+        if (same) { popup.data = m; popup.render(); return true; }
+        openPopup('pad', 'cpanel', m, (m) => {
+            const set = (n) => () => on.ask('pad_set', { tx: m.tx, ty: m.ty, n });
+            const part = (item, title, text, ok, can, step) => {
+                const b = button('main', [ok ? 'Pronto' : 'Colocar'], set(step)); b.disabled = ok || !can;
+                return el('div', 'offer' + (ok || can ? '' : ' no'), [itemIcon(item), el('div', 'grow', [el('b', '', [title]), el('p', 'small', [text])]), b]);
+            };
+            const full = m.fuel >= m.needs, ready = m.rocket && full;
+            const go = (n, icon, title, text, can) => { const b = button('main', ['Lançar'], set(n)); b.disabled = !can; return el('div', 'offer' + (can ? '' : ' no'), [itemIcon(icon), el('div', 'grow', [el('b', '', [title]), el('p', 'small', [text])]), b]); };
+            const winter = S.sky.season === 3;
+            return [head('Sua plataforma'), el('div', 'scroll', [
+                el('h3', 'group', ['Preparar']),
+                part(218, 'Foguete', m.rocket ? 'De pé, na torre' : has(218) ? 'Está na sua bolsa' : 'Você não tem um foguete', m.rocket, has(218) > 0, 1),
+                part(190, 'Gasolina: ' + m.fuel + ' de ' + m.needs, m.rocket ? 'Você tem ' + has(190) : 'Depois do foguete', full, m.rocket && has(190) > 0, 2),
+                part(219, 'Satélite', m.satellite ? 'Dentro do foguete' : 'Só para as três primeiras missões. Você tem ' + has(219), m.satellite, m.rocket && has(219) > 0, 3),
+                el('h3', 'group', ['Lançar para']),
+                ...[11, 12, 13].map((k) => go(k, 219, SATELLITES[k][0], SATELLITES[k][1], ready && m.satellite)),
+                go(14, 30, winter ? 'Fazer nevar' : 'Fazer chover', 'Sem satélite. Muda o tempo por cinco horas', ready), go(15, 80, 'Abrir o sol', 'Sem satélite. Espalha as nuvens por cinco horas', ready),
+                ...(m.sky.length ? [el('h3', 'group', ['Em órbita']), ...m.sky.map(orbit)] : [])]),
+            el('p', 'chint', ['São dez segundos até subir. O fogo queima quem estiver a menos de quatro passos.'])];
+        });
+        return false;
+    }
+
+    const NET_TABS = [['mine', 'Minhas coisas'], ['books', 'Biblioteca'], ['mail', 'Recados'], ['market', 'Mercado'], ['clans', 'Clãs'], ['sky', 'Céu']];
+    let netTab = 'mine', mailTo = '', mailText = '', robotOpen = '';
+    const THING = { 1: ['Fábrica', 176], 2: ['Poço de petróleo', 189], 3: ['Robô', 216], 4: ['Barraca', 116], 5: ['Sua horta', 75] };
+    function netThing(t) {
+        const [name, icon] = THING[t.kind], r = t.make && W.recipes.find((x) => x.id === t.make), key = t.tx + ',' + t.ty, open = robotOpen === key;
+        const says = t.kind === 1 ? (r ? (t.on ? 'Fazendo ' : 'Parada. Faria ') + itemName(r.out.item).toLowerCase() : 'Sem trabalho escolhido') : t.kind === 2 ? (t.on ? 'Tirando petróleo' : 'Cheio')
+            : t.kind === 3 ? ROBOT_SAYS[t.state].slice(0, -1) : t.kind === 4 ? (t.on ? 'Com ofertas à mostra' : 'Sem ofertas')
+                : (t.n ? t.n + (t.n > 1 ? ' prontas para colher' : ' pronta para colher') : 'Nada para colher ainda') + (t.dry ? ', ' + t.dry + ' com sede' : ', tudo regado');
+        const kids = [itemIcon(t.kind === 1 && r ? r.out.item : icon), el('div', 'grow', [el('b', '', [name + (t.kind === 3 && t.job ? ': ' + JOBS[t.job][0].toLowerCase() : '')]), el('p', 'small', [says + (t.kind < 5 ? '. Guardado: ' + t.n + ' de ' + t.of : ', de ' + t.of + (t.of > 1 ? ' plantas' : ' planta'))])])];
+        if (t.kind === 3) kids.push(button('main', [open ? 'Pronto' : 'Programar'], () => { robotOpen = open ? '' : key; popup.render(); }));
+        kids.push(button('main second', ['Ir até lá'], () => { on.goTo([(t.tx + 0.5) * 32, (t.ty + 1.5) * 32]); closePopup(); }));
+        const row = el('div', 'offer', kids);
+        return open && t.kind === 3 ? [row, jobPicker(t.tx, t.ty, t.job)] : [row];
+    }
+    const NET = {
+        mine: (m) => (m.things.length ? m.things.flatMap(netThing) : [el('p', 'chint', ['Fábricas, poços, robôs, barracas e a horta aparecem aqui quando você tiver.'])]),
+        books(m) {
+            const out = m.library.map((b) => {
+                const k = knowOf(b.know), known = b.known || S.know.known.has(b.know), lack = lacks(k), study = button('main', ['Estudar'], () => on.ask('net_study', { know: b.know }));
+                study.disabled = known || !b.ready;
+                return el('div', 'offer' + (study.disabled ? ' no' : ''), [itemIcon(W.bookBase + b.know), el('div', 'grow', [el('b', '', [k.name]), el('p', 'small', [known ? 'Você já sabe' : !S.know.known.has(43) ? 'Primeiro é preciso aprender a ler' : lack.length ? 'Antes: ' + lack.map(knowName).join(', ') : k.text]), el('p', 'small', ['Posto na rede por ' + b.by])]), study]);
+            });
+            if (!out.length) out.push(el('p', 'chint', ['A biblioteca ainda está vazia. Quem sabe Internet pode pôr o primeiro livro.']));
+            if (S.know.known.has(138)) {
+                const mine = bagItems().filter(([id]) => id > W.bookBase && !m.library.some((b) => W.bookBase + b.know === id));
+                if (mine.length) out.push(el('h3', 'group', ['Pôr na rede um livro da bolsa']), ...mine.map(([id]) => el('div', 'offer', [itemIcon(id), el('div', 'grow', [el('b', '', [itemName(id)]), el('p', 'small', ['O livro sai da sua bolsa e fica para todos'])]), button('main', ['Pôr na rede'], () => on.ask('net_put', { know: id - W.bookBase }))])));
+            }
+            return out;
+        },
+        mail(m) {
+            if (!S.name) return [el('p', 'chint', ['Entre com uma conta para mandar e receber recados.'])];
+            if (!m.people.includes(mailTo)) mailTo = m.people[0] || '';
+            const sel = el('select', '', m.people.map((n) => { const o = el('option', '', [n]); o.value = n; return o; })); sel.value = mailTo; sel.setAttribute('aria-label', 'Para quem'); sel.onchange = () => { mailTo = sel.value; };
+            const box = el('input'); box.type = 'text'; box.maxLength = 160; box.value = mailText; box.placeholder = 'Escreva um recado'; box.oninput = () => { mailText = box.value; };
+            const send = () => { if (!mailText.trim() || !mailTo) return; on.ask('net_mail', { to: mailTo, text: mailText }); mailText = ''; };
+            box.onkeydown = (e) => { if (e.key === 'Enter') send(); };
+            const ago = (n) => (n > 1 ? 'há ' + n + ' dias' : n ? 'ontem' : 'hoje');
+            return [m.people.length ? el('div', 'offerset mail', [sel, box, button('main', ['Enviar'], send)]) : el('p', 'chint', ['Ainda não há mais ninguém no mundo para receber um recado.']),
+                ...m.mail.map((l) => el('div', 'offer letter', [el('div', 'grow', [el('b', '', [l.from]), el('small', '', [' ' + ago(l.ago) + (l.foreign ? ', em outra língua' : '')]), el('p', '', [l.text])]), ...(m.people.includes(l.from) ? [button('main second', ['Responder'], () => { mailTo = l.from; popup.render(); popup.body.querySelector('.mail input').focus(); })] : [])])),
+                ...(m.mail.length ? [] : [el('p', 'chint', ['Nenhum recado para você.'])])];
+        },
+        market: (m) => (m.market.length ? [el('p', 'chint', ['O que você comprar chega voando, na mesma hora.']), ...m.market.flatMap((s) => [el('h3', 'group', ['Barraca de ' + s.owner]), ...s.offers.map((o, i) => deal(o.give, o.want, 'Comprar', () => on.ask('stall_buy', { tx: s.tx, ty: s.ty, n: i }), o.left))])] : [el('p', 'chint', ['Nenhuma barraca tem ofertas agora.'])]),
+        clans: (m) => [0, 1].flatMap((side) => [el('h3', 'group', [side ? 'Clã do Leste' : 'Clã do Oeste']), ...m.clans.filter((q) => q.side === side).map((p) => el('div', 'offer', [el('div', 'grow', [el('b', '', [p.name]), el('p', 'small', [p.role])]), button('main', ['Chamar'], () => on.ask('talk', { npc: p.npc }))]))]),
+        sky: (m) => [
+            ...(m.weather ? [el('h3', 'group', ['Previsão do tempo']), el('div', 'spells', m.weather.map((s, i) => el('div', 'spell', [el('b', '', [WEATHERS[s.kind]]), el('small', '', [!i ? 'agora' : s.in >= 48 ? 'em ' + Math.round(s.in / 24) + ' dias' : 'em ' + (s.in || 'menos de 1') + (s.in > 1 ? ' horas' : ' hora')])])))] : []),
+            ...(m.map ? [el('h3', 'group', ['Mapa do mundo']), el('div', 'offer', [itemIcon(167), el('div', 'grow', [el('b', '', ['Fotos do satélite']), el('p', 'small', ['Clareia o mapa inteiro, com aldeias e covis'])]), button('main', ['Baixar'], () => on.ask('net_map'))])] : []),
+            el('h3', 'group', ['Em órbita']), ...(m.sky.length ? m.sky.map(orbit) : [el('p', 'chint', ['Ainda não há satélites. Quem lançar o primeiro ajuda o mundo inteiro.'])])],
+    };
+    function showNet(m) {
+        for (const k of ['things', 'library', 'mail', 'people', 'clans', 'market', 'sky']) m[k] = m[k] || [];
+        if (popup && popup.kind === 'net') { popup.data = m; popup.render(); return true; }
+        robotOpen = '';
+        openPopup('net', 'cpanel net', m, (m) => {
+            const list = m.online ? NET_TABS : NET_TABS.slice(0, 1), now = list.some(([id]) => id === netTab) ? netTab : 'mine';
+            return [head(m.phone ? 'Celular' : 'Computador'), el('div', 'tabs', list.map(([id, name]) => button('tab' + (id === now ? ' on' : ''), [name], () => { netTab = id; popup.render(); }))),
+                ...(m.online ? [] : [el('p', 'chint', ['Sem sinal. Para a internet, ponha uma antena ligada na energia a até sessenta passos daqui.'])]), el('div', 'scroll', NET[now](m))];
+        });
+        return false;
+    }
+
     function showShelf(m) {
         if (popup && popup.kind === 'shelf' && popup.data.tx === m.tx && popup.data.ty === m.ty) { popup.data = m; popup.render(); return true; }
         openPopup('shelf', 'cpanel', m, (m) => {
@@ -1224,7 +1352,7 @@ window.UI = (() => {
 
     return {
         el, button, itemIcon, itemName, folkName, seasonsOf, person, start, update, refresh, begin, titleScene, toast, learned,
-        showTalk, showMeet, showHome, showChest, showStall, showShelf, showFactory, showWire, fainted, GADGETS, showPause, pauseBack, move, mapKey, survey, closePopup, openMenu, closeMenu, toggleMenu,
+        showTalk, showMeet, showHome, showChest, showStall, showShelf, showFactory, showWire, showRobot, showPad, showNet, fainted, GADGETS, showPause, pauseBack, move, mapKey, survey, closePopup, openMenu, closeMenu, toggleMenu,
         get menuOpen() { return !!tab; },
         get popup() { return popup ? popup.kind : ''; },
         get creating() { return !!first; },

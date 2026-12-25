@@ -55,7 +55,11 @@ func (w *World) trySetStall(p *Player, tx, ty int, offers []proto.StallOffer) {
 func (w *World) tryStallBuy(p *Player, tx, ty, i int) {
 	s, c := w.stalls[[2]int{tx, ty}], w.containers[ContainerKey{tx, ty}]
 	x, y := tileCenter(tx, ty)
-	if s == nil || c == nil || i < 0 || i >= len(s.Offers) || s.Owner == p.Name || !near(p.X, p.Y, x, y, MineRange+16) {
+	if s == nil || c == nil || i < 0 || i >= len(s.Offers) || s.Owner == p.Name {
+		return
+	}
+	far := !near(p.X, p.Y, x, y, MineRange+16)
+	if far && !w.online(p) {
 		return
 	}
 	o := s.Offers[i]
@@ -83,6 +87,10 @@ func (w *World) tryStallBuy(p *Player, tx, ty, i int) {
 				w.sendSysMsg(q, who(p)+" fez uma troca na sua barraca.")
 			}
 		}
+	}
+	if far {
+		w.sendNet(p)
+		return
 	}
 	w.sendStall(p, tx, ty)
 }

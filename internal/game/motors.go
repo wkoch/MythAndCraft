@@ -64,21 +64,28 @@ var needsPower = map[tilemap.Tile]tilemap.Tile{
 	tilemap.TileBulb:   tilemap.TileBulbOn,
 	tilemap.TileFridge: tilemap.TileFridgeOn,
 	tilemap.TileRadio:  tilemap.TileRadioOn,
+
+	tilemap.TileComputer:  tilemap.TileComputerOn,
+	tilemap.TileAntenna:   tilemap.TileAntennaOn,
+	tilemap.TileMicrowave: tilemap.TileMicrowaveOn,
 }
 
-// powered reports whether a running generator reaches a tile.
+// powered reports whether a tile has electricity: from a running generator, a
+// solar panel or a modern house.
 func (w *World) powered(tx, ty int) bool {
 	for at, g := range w.generators {
 		if g.Fuel > 0 && math.Hypot(float64(at[0]-tx), float64(at[1]-ty)) <= powerReach {
 			return true
 		}
 	}
-	return false
+	return w.sunPowered(tx, ty)
 }
 
 // tickPower burns the gasoline and turns things on and off. Runs every
 // factoryTicks.
 func (w *World) tickPower() {
+	w.tickSolar()
+	w.chargeCars()
 	for at, g := range w.generators {
 		if g.Fuel > 0 {
 			g.Fuel = max(0, g.Fuel-factoryTicks)
@@ -175,11 +182,13 @@ var weatherSays = [weatherKinds]string{
 
 // forecast says how long this weather lasts and what comes next.
 func (w *World) forecast() string {
-	if !w.nextKnown {
-		w.next, w.nextKnown = pickWeather(w.SeasonNow(), w.weather, mobRNG), true
-	}
+	next := w.foresee(1)[0].Kind
 	until := int(w.weatherUntil/HourTicks) % 24
-	return fmt.Sprintf("Rádio: %s até as %dh. Depois, %s.", weatherSays[w.weather], until, weatherSays[w.next])
+	says := fmt.Sprintf("Rádio: %s até as %dh. Depois, %s.", weatherSays[w.weather], until, weatherSays[next])
+	if w.satellite(proto.PadSky) {
+		says += " E o satélite avisa: mais tarde, " + weatherSays[w.foresee(2)[1].Kind] + "."
+	}
+	return says
 }
 
 // tuneRadios tells the news of the weather to whoever is listening.

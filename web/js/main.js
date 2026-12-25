@@ -134,6 +134,10 @@
         zap: () => { tone(980, 0.16, 'sawtooth', 0.07, 180); noise(0.09, 0.12); },
         fall: () => { noise(0.35, 0.24); tone(80, 0.4, 'triangle', 0.2, 38); },
         rocket: () => { tone(420, 0.9, 'sine', 0.05, 1500); [1000, 1500, 2000].forEach((t) => setTimeout(() => { noise(0.45, 0.13); tone(190, 0.3, 'triangle', 0.09, 60); }, t)); },
+        countdown: () => { for (let i = 0; i < 10; i++) setTimeout(() => tone(i === 9 ? 1175 : 784, i === 9 ? 0.5 : 0.12, 'square', 0.05), i * 1000); },
+        liftoff: () => { noise(4.5, 0.42); tone(46, 4, 'sawtooth', 0.2, 110); tone(90, 2.6, 'triangle', 0.24, 34); },
+        shock: () => { tone(1500, 0.12, 'sawtooth', 0.05, 240); noise(0.07, 0.08); },
+        zapped: () => { for (let i = 0; i < 4; i++) setTimeout(() => tone(700 + i * 120, 0.05, 'square', 0.03, 300), i * 60); },
         heal: () => [523, 659, 880].forEach((f, i) => setTimeout(() => tone(f, 0.3, 'sine', 0.09), i * 90)),
         howl: () => { tone(294, 1.5, 'sine', 0.035, 440); setTimeout(() => tone(440, 1.4, 'sine', 0.03, 247), 900); },
     };
@@ -411,6 +415,10 @@
     let sky = { day: 1, season: 0, weather: 0 };
     let fishing = null;         // own line: the last 'fish' message, with prev and at
     let jump = null;            // where we were before the server moved us far away
+    const robots = new Map();
+    let charge = 0, patched = false; // battery of the electric car, as in proto.Tick; a patch at work
+    let arm = 0;                // the gun picked from the bag
+    let gps = { at: 0, people: [] };
     let bundleAt = null;        // [x, y] of what was left behind when passing out
     const canSleep = () => timeOfDay >= 18 / 24 || timeOfDay < 6 / 24;
     const isNight = () => timeOfDay >= 20 / 24 || timeOfDay < 6 / 24;
@@ -424,8 +432,12 @@
     const FACTORY = 188, FACTORY_ON = 189, RAIL = 191, RAIL_BRIDGE = 192, GAS_LAMP = 193, PUMP = 194, TELEGRAPH = 195, FEED = 196;
     const CAR = 14, TRACTOR = 15, PLANE = 16, GASOLINE = 190, CAR_ITEM = 192, TRACTOR_ITEM = 194, PLANE_ITEM = 195, MACHINE_GUN = 203;
     const OIL_SEEP = 197, DERRICK = 198, ASPHALT = 199, GENERATOR = 200, GENERATOR_ON = 201, BULB = 202, BULB_ON = 203, FRIDGE = 204, FRIDGE_ON = 205, RADIO = 206, RADIO_ON = 207;
+    const SOLAR = 208, COMPUTER = 209, COMPUTER_ON = 210, ANTENNA = 211, ANTENNA_ON = 212, MICROWAVE = 213, MICROWAVE_ON = 214, ROBOT_BASE = 215, PAD = 216, PAD_READY = 217;
+    const ELECTRIC = 17, ELECTRIC_ITEM = 220, SHOCK_GUN = 221, BATTERY = 211, PHONE = 215, PATCH = 225;
+    const MODERN = [SOLAR, COMPUTER, COMPUTER_ON, ANTENNA, ANTENNA_ON, MICROWAVE, MICROWAVE_ON, ROBOT_BASE, PAD, PAD_READY];
     const inAir = (vehicle) => vehicle === BALLOON || vehicle === PLANE;
     const isRoad = (t) => isRail(t) || t === ASPHALT; // what one walks on, and nobody takes apart by accident
+    const isCar = (vehicle) => vehicle === CAR || vehicle === ELECTRIC;
     const isRail = (t) => t === RAIL || t === RAIL_BRIDGE;
     const MINE_DOOR = 44, LADDER_UP = 36, LADDER_DOWN = 37;
     const BUNDLE = 87, CAMPFIRE = 80, FIRE_OUT = 81, BONFIRE = 82;
@@ -624,7 +636,7 @@
         }
     }
     // stationsNear: what there is to work with here (see game.Station).
-    const STATION = { 80: 1, 82: 1, 83: 2, 84: 3, 85: 4, 95: 5, 96: 6, [FRIDGE_ON]: 7 };
+    const STATION = { 80: 1, 82: 1, 83: 2, 84: 3, 85: 4, 95: 5, 96: 6, [FRIDGE_ON]: 7, [MICROWAVE_ON]: 8 };
     function stationsNear() {
         const near = new Set([0]);
         if (me) tilesAround(mineRange + 16, (t) => { if (STATION[t]) near.add(STATION[t]); });
@@ -755,11 +767,13 @@
     }
     // gadget is what F uses: the last one used, or the first in the bag.
     let lastGadget = 0;
-    const gadget = () => (me && me.plays ? 174 : inventory.get(lastGadget) > 0 ? lastGadget : Number(Object.keys(UI.GADGETS).find((id) => inventory.get(Number(id)) > 0)) || 0);
+    const handy = (id) => inventory.get(id) > 0 && !(id === PATCH && patched); // one patch at a time
+    const gadget = () => (me && me.plays ? 174 : handy(lastGadget) ? lastGadget : Object.keys(UI.GADGETS).map(Number).find(handy) || 0);
     function tryUse(item) {
         if (!(inventory.get(item) > 0)) return;
         if (UI.GADGETS[item]) lastGadget = item;
         if (food.has(item) && item !== 149 && item !== 173 && hp >= maxHP) { log('sys', 'Sua energia já está cheia.'); return; }
+        if (GUNS.some((g) => g.item === item)) { arm = item; log('sys', 'Daqui em diante você atira com ' + GUNS.find((g) => g.item === item).name + ', enquanto houver munição.'); }
         ask('use', { item });
     }
 
@@ -772,13 +786,17 @@
     //   space: only the space bar does it, never E, so it isn't done by accident
     // gun is what we would shoot with, like Player.gun on the server. reach is
     // how far it goes.
+    const GUNS = [
+        { item: MACHINE_GUN, ammo: CARTRIDGE, tool: 'machinegun', tier: 'steel', reach: 615, close: true, name: 'a metralhadora' },
+        { item: SHOCK_GUN, ammo: BATTERY, tool: 'shockgun', tier: 'steel', reach: 510, close: true, name: 'a arma de choque' },
+        { item: RIFLE, ammo: CARTRIDGE, tool: 'rifle', tier: 'steel', reach: 745, close: true, name: 'o rifle' },
+        { item: MUSKET, ammo: CARTRIDGE, tool: 'musket', tier: 'steel', reach: 670, name: 'o mosquete' },
+        { item: LONGBOW, ammo: ARROW, tool: 'longbow', tier: 'wood', reach: 560, name: 'o arco longo' },
+        { item: BOW, ammo: ARROW, tool: 'bow', tier: 'wood', reach: 430, name: 'o arco' },
+    ];
     function gun() {
-        if (inventory.get(MACHINE_GUN) > 0 && inventory.get(CARTRIDGE) > 0) return { tool: 'machinegun', tier: 'steel', reach: 615, name: 'a metralhadora' };
-        if (inventory.get(RIFLE) > 0 && inventory.get(CARTRIDGE) > 0) return { tool: 'rifle', tier: 'steel', reach: 745, name: 'o rifle' };
-        if (inventory.get(MUSKET) > 0 && inventory.get(CARTRIDGE) > 0) return { tool: 'musket', tier: 'steel', reach: 670, name: 'o mosquete' };
-        if (!(inventory.get(ARROW) > 0)) return null;
-        if (inventory.get(LONGBOW) > 0) return { tool: 'longbow', tier: 'wood', reach: 560, name: 'o arco' };
-        return inventory.get(BOW) > 0 ? { tool: 'bow', tier: 'wood', reach: 430, name: 'o arco' } : null;
+        const have = GUNS.filter((g) => inventory.get(g.item) > 0 && inventory.get(g.ammo) > 0);
+        return have.find((g) => g.item === arm) || have[0] || null;
     }
     // What each tile gives when it breaks. These grow back or are dug out; the
     // others were built by someone.
@@ -826,6 +844,16 @@
             case RADIO: return use('ligar o rádio');
             case RADIO_ON: return use('desligar o rádio');
             case FRIDGE: case FRIDGE_ON: return mine ? use('abrir a geladeira') : null;
+            case SOLAR: return use('ver a bateria do painel');
+            case COMPUTER_ON: return use('usar o computador');
+            case COMPUTER: return say('Computador sem energia. Precisa de um gerador ou de um painel solar por perto');
+            case ANTENNA_ON: return use('ver a antena');
+            case ANTENNA: return say('Antena sem energia. Precisa de um gerador ou de um painel solar por perto');
+            case MICROWAVE_ON: return station('usar o micro-ondas');
+            case MICROWAVE: return say('Micro-ondas sem energia. Precisa de um gerador ou de um painel solar por perto');
+            case ROBOT_BASE: return use('cuidar do robô');
+            case PAD: return use('preparar um foguete');
+            case PAD_READY: return use('cuidar do foguete');
             case RAIL: case RAIL_BRIDGE: case ASPHALT: return null;
             case KEG: return mine ? use('acender o pavio e correr') : null;
             case 86: return use('ver a barraca');
@@ -1371,9 +1399,11 @@
                 rec.type = m.type; rec.hp = m.hp;
                 moveTo(rec, m.x, m.y, now);
             });
+            sync(robots, msg.robots, (rec, r) => { rec.job = r.job || 0; rec.busy = !!r.busy; rec.off = !!r.off; moveTo(rec, r.x, r.y, now); });
+            charge = msg.charge || 0; patched = !!msg.patch;
             sync(animals, msg.animals, (rec, a) => { rec.type = a.type; rec.ready = a.ready; moveTo(rec, a.x, a.y, now); });
             sync(projectiles, msg.projectiles, (rec, p) => {
-                if (rec.x === undefined && p.type !== BALL) sfx('shoot');
+                if (rec.x === undefined && p.type !== BALL && p.type !== BOLT) sfx('shoot');
                 rec.vx = p.vx; rec.vy = p.vy; rec.type = p.type;
                 moveTo(rec, p.x, p.y, now);
             });
@@ -1422,16 +1452,24 @@
         shelf(msg) { if (!UI.showShelf(msg)) openPopup(tileSpot(msg.tx, msg.ty)); },
         factory(msg) { if (!UI.showFactory(msg) && !msg.update) openPopup(tileSpot(msg.tx, msg.ty)); },
         wire(msg) { sfx('talk'); openPopup(tileSpot(msg.tx, msg.ty)); UI.showWire(msg); },
+        robot(msg) { if (!UI.showRobot(msg)) openPopup(tileSpot(msg.tx, msg.ty)); },
+        pad(msg) { if (!UI.showPad(msg)) openPopup(tileSpot(msg.tx, msg.ty)); },
+        net(msg) {
+            const x = me.x, y = me.y;
+            if (!UI.showNet(msg)) { sfx('talk'); openPopup(msg.phone ? () => [me.x, me.y, 1] : () => [x, y, 130]); }
+        },
+        gps(msg) { gps = { at: performance.now(), people: msg.people || [] }; },
         effect(msg) {
             const far = me ? Math.hypot(msg.x - me.x, msg.y - me.y) : 0, life = EFFECTS[msg.kind];
             if (!life) return;
             // A machine gun would hide who holds it in its own smoke.
             if (msg.kind === 'shot' && effects.some((e) => e.kind === 'shot' && performance.now() - e.at < 450 && Math.hypot(e.x - msg.x, e.y - msg.y) < 80)) { if (far < 1300) sfx('burst'); return; }
-            effects.push({ kind: msg.kind, x: msg.x, y: msg.y, n: msg.n || 0, at: performance.now(), ms: msg.kind === 'fuse' ? msg.n : life });
+            effects.push({ kind: msg.kind, x: msg.x, y: msg.y, n: msg.n || 0, at: performance.now(), ms: ['fuse', 'countdown', 'zapped'].includes(msg.kind) ? msg.n : life });
             if (msg.kind === 'boom') { // it takes the fuse with it
                 effects = effects.filter((e) => e.kind !== 'fuse' || Math.hypot(e.x - msg.x, e.y - msg.y) > 8);
                 shake = Math.max(0, 1 - far / 900);
             }
+            if (msg.kind === 'liftoff') { effects = effects.filter((e) => e.kind !== 'countdown'); shake = Math.max(0, 1.6 - far / 900); sfx('liftoff'); return; }
             if (far < 1300) sfx({ firework: 'rocket' }[msg.kind] || msg.kind);
         },
         seen(msg) {
@@ -1486,7 +1524,7 @@
         let msg;
         try { msg = JSON.parse(ev.data); } catch { return; }
         // A window that was asked for just before the pause menu opened.
-        if (paused && ['meet', 'talk', 'home', 'stall', 'shelf', 'chest', 'factory', 'wire'].includes(msg.t)) return;
+        if (paused && ['meet', 'talk', 'home', 'stall', 'shelf', 'chest', 'factory', 'wire', 'robot', 'pad', 'net'].includes(msg.t)) return;
         if (Object.hasOwn(ON, msg.t)) ON[msg.t](msg);
     });
 
@@ -1497,7 +1535,7 @@
     }
 
     // miningPower mirrors mineDamageFor and tileNeeds on the server.
-    const FOR_PICKAXE = new Set([11, 12, 38, 39, 40, 41, 42, 43, 83, 84, 88, 33, 94, 99, 190, MINE_DOOR, FACTORY, FACTORY_ON, RAIL, RAIL_BRIDGE, GAS_LAMP, PUMP, DERRICK, ASPHALT, GENERATOR, GENERATOR_ON, BULB, BULB_ON, FRIDGE, FRIDGE_ON]), FOR_AXE = new Set([10, 13, 31, 95, 96, 97, 98, TELEGRAPH, RADIO, RADIO_ON]);
+    const FOR_PICKAXE = new Set([11, 12, 38, 39, 40, 41, 42, 43, 83, 84, 88, 33, 94, 99, 190, MINE_DOOR, FACTORY, FACTORY_ON, RAIL, RAIL_BRIDGE, GAS_LAMP, PUMP, DERRICK, ASPHALT, GENERATOR, GENERATOR_ON, BULB, BULB_ON, FRIDGE, FRIDGE_ON, ...MODERN]), FOR_AXE = new Set([10, 13, 31, 95, 96, 97, 98, TELEGRAPH, RADIO, RADIO_ON]);
     function miningPower(tile) {
         const tool = FOR_PICKAXE.has(tile) ? bestTool(1) : FOR_AXE.has(tile) ? bestTool(2) : null;
         const need = (mineable.get(tile) || {}).need || 0;
@@ -1754,9 +1792,19 @@
         204: { half: 20, up: 54, z: 28, foot: 30, draw: (c, v, k, s) => Art.fridge(c, s, false) },
         205: { half: 20, up: 54, z: 28, foot: 30, draw: (c, v, k, s) => Art.fridge(c, s, true) },
         206: { half: 18, up: 52, z: 28, foot: 30, draw: (c, v, k, s) => Art.radio(c, s, false) },
+        208: { half: 32, up: 52, z: 28, foot: 30, draw: (c) => Art.solar(c) },
+        209: { half: 24, up: 48, z: 28, foot: 30, draw: (c, v, k, s) => Art.computer(c, s, false) },
+        210: { half: 24, up: 48, z: 28, foot: 30, draw: (c, v, k, s) => Art.computer(c, s, true), moving: (c, t) => Art.computing(c, t) },
+        211: { half: 24, up: 116, z: 28, foot: 30, draw: (c, v, k, s) => Art.antenna(c, s, false) },
+        212: { half: 24, up: 116, z: 28, foot: 30, draw: (c, v, k, s) => Art.antenna(c, s, true), moving: (c, t) => Art.waves(c, t) },
+        213: { half: 22, up: 46, z: 28, foot: 30, draw: (c, v, k, s) => Art.microwave(c, s, false) },
+        214: { half: 22, up: 46, z: 28, foot: 30, draw: (c, v, k, s) => Art.microwave(c, s, true), moving: (c, t) => Art.spinning(c, t) },
+        215: { half: 26, up: 28, z: 20, foot: 24, draw: (c) => Art.robotBase(c) },
+        216: { half: 42, up: 106, z: 28, foot: 28, draw: (c) => Art.launchPad(c, false) },
+        217: { half: 42, up: 106, z: 28, foot: 28, draw: (c) => Art.launchPad(c, true), moving: (c, t) => Art.venting(c, t) },
         207: { half: 18, up: 52, z: 28, foot: 30, draw: (c, v, k, s) => Art.radio(c, s, true), moving: (c, t) => Art.notes(c, t) },
     };
-    const TALL = new Set([FACTORY, FACTORY_ON, GAS_LAMP, PUMP, TELEGRAPH, DERRICK, BULB, BULB_ON, FRIDGE, FRIDGE_ON, RADIO, RADIO_ON]); // drawn higher than their tile
+    const TALL = new Set([FACTORY, FACTORY_ON, GAS_LAMP, PUMP, TELEGRAPH, DERRICK, BULB, BULB_ON, FRIDGE, FRIDGE_ON, RADIO, RADIO_ON, ...MODERN]); // drawn higher than their tile
     for (const t of [38, 39, 40, 41, 42, 43, 88, 99, 190]) OBJECTS[t] = { half: 20, up: 36, z: 27, foot: 27, draw: (c, v) => Art.ore(c, t, v), varied: true };
     // Down in a mine the rocks and ores are one mass, not boulders.
     const IN_ROCK = 1000, rocky = (t) => t === 35 || t === -1 || !!OBJECTS[IN_ROCK + t];
@@ -1907,17 +1955,17 @@
             g.addColorStop(0, 'rgba(255,170,205,0.55)'); g.addColorStop(1, 'rgba(255,170,205,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
         }
         (rec.away ? ghostAt : at)(v.x - camX, v.y + playerH / 2 - camY, (c) => {
-            if (!vehicle || !(vehicle === CAR || vehicle === TRACTOR || Art.MOUNTS[vehicle] || Art.RIDES[vehicle])) {
+            if (!vehicle || !(isCar(vehicle) || vehicle === TRACTOR || Art.MOUNTS[vehicle] || Art.RIDES[vehicle])) {
                 const dir = (action && action.dir) || rec.dir || 'down';
                 Art.human(c, look, Object.assign({ dir, t: rec.walk || 0, moving, idle }, action));
                 if (rec.torch && !action) Art.heldTorch(c, dir, idle);
                 if (rec.plays) Art.notes(c, idle);
                 return;
             }
-            if (vehicle === CAR || vehicle === TRACTOR) {
+            if (isCar(vehicle) || vehicle === TRACTOR) {
                 const dir = rec.dir || 'right', turn = rec.walk || 0, ride = (p, i) => (k, to) => Art.human(k, Art.dressed(p.look, p.wear || 0, p.side || 0), { dir: to, seated: true, idle: idle + i });
                 if (dir === 'left') c.scale(-1, 1);
-                if (vehicle === CAR) Art.car(c, paintOf(rec), dir, idle, turn, moving, [rec, ...guestsOf(rec)].map(ride));
+                if (isCar(vehicle)) (vehicle === CAR ? Art.car : Art.electric)(c, paintOf(rec), dir, idle, turn, moving, [rec, ...guestsOf(rec)].map(ride));
                 else Art.tractor(c, dir, idle, turn, moving, ride(rec, 0));
                 return;
             }
@@ -2045,10 +2093,10 @@
     }
 
     // --- Moments: shots, blasts, fireworks ---
-    const BALL = 255; // the type of a musket ball in flight
-    const EFFECTS = { fuse: 3500, boom: 1300, firework: 3600, shot: 700, heal: 1300, whistle: 1100, feed: 900, engine: 1000, burn: 2200, zap: 700, fall: 1100 }; // how long each lasts, in ms
+    const BALL = 255, BOLT = 254; // the types of what a musket and a shock gun throw
+    const EFFECTS = { fuse: 3500, boom: 1300, firework: 3600, shot: 700, heal: 1300, whistle: 1100, feed: 900, engine: 1000, burn: 2200, zap: 700, fall: 1100, countdown: 10000, liftoff: 6000, shock: 350, zapped: 3500 }; // how long each lasts, in ms
     let effects = [], shake = 0;
-    const EFFECT_ART = { boom: Art.boom, firework: Art.firework, shot: Art.gunSmoke, heal: Art.healing, whistle: Art.whistle, feed: Art.feed, engine: Art.engine, burn: Art.burn, zap: Art.zap, fall: Art.rockfall };
+    const EFFECT_ART = { boom: Art.boom, firework: Art.firework, shot: Art.gunSmoke, heal: Art.healing, whistle: Art.whistle, feed: Art.feed, engine: Art.engine, burn: Art.burn, zap: Art.zap, fall: Art.rockfall, countdown: Art.countdown, liftoff: Art.liftoff, shock: Art.shock, zapped: Art.zapped };
     function drawEffects(now) {
         effects = effects.filter((e) => now - e.at < e.ms);
         for (const e of effects) {
@@ -2063,7 +2111,7 @@
             const v = viewPos(p, now);
             ctx.fillStyle = 'rgba(38,34,62,0.22)';
             ctx.beginPath(); ctx.ellipse(v.x - camX, v.y - camY + 12, 8, 2.4, 0, 0, Math.PI * 2); ctx.fill();
-            at(v.x - camX, v.y - camY, (c) => { c.rotate(Math.atan2(p.vy, p.vx)); if (p.type === BALL) Art.ball(c); else if (p.type > 20) { c.scale(1.5, 1.5); Art.fireball(c, now / 1000); } else Art.arrow(c); });
+            at(v.x - camX, v.y - camY, (c) => { c.rotate(Math.atan2(p.vy, p.vx)); if (p.type === BALL) Art.ball(c); else if (p.type === BOLT) Art.bolt(c, now / 1000); else if (p.type > 20) { c.scale(1.5, 1.5); Art.fireball(c, now / 1000); } else Art.arrow(c); });
         }
     }
 
@@ -2084,7 +2132,8 @@
     ['copper', 'iron'].forEach((tier, i) => ['pickaxe', 'axe', 'sword'].forEach((k, j) => { TOOL_LOOK[52 + i * 3 + j] = [k, tier]; }));
     function swingAction(target, self, now) {
         if (!target) return null;
-        if (target.far) { const g = gun() || { tool: 'bow', tier: 'wood' }; return Object.assign(swing(self, target.tx, target.ty, g.tool, g.tier, now), { swing: 0.35 }); }
+        const g = gun() || { tool: 'bow', tier: 'wood' };
+        if (target.far || (target.mob && g.close)) return Object.assign(swing(self, target.tx, target.ty, g.tool, g.tier, now), { swing: 0.35 });
         const best = bestTool(TOOL_KIND[target.mob ? 'sword' : toolFor(target.tile)]), look = best && TOOL_LOOK[best.item];
         return look ? swing(self, target.tx, target.ty, look[0], look[1], now) : swing(self, target.tx, target.ty, 'hand', '', now);
     }
@@ -2236,6 +2285,10 @@
             const v = viewPos(a, now), info = animalTypes.get(a.type);
             if (onScreen(v.x, v.y)) add(v.y + (info ? info.size : 20) / 2, () => drawAnimal(a, info, v, now));
         }
+        for (const [id, r] of robots) { // in the air they go over everything
+            const v = viewPos(r, now), moving = animate(r, v, now), base = !moving && !r.busy;
+            if (onScreen(v.x, v.y)) add(v.y + (base ? 14 : 44), () => at(v.x - camX, v.y + 8 - camY, (c) => { if (moving) c.scale(r.face || 1, 1); Art.robot(c, now / 1000 + id % 7, r.job, r.busy, r.off && base, moving); }));
+        }
         for (const m of mobs.values()) {
             const v = viewPos(m, now), info = mobTypes.get(m.type);
             if (info && onScreen(v.x, v.y)) add(v.y + info.size / 2, () => drawMob(m, info, v, now));
@@ -2264,6 +2317,7 @@
             if (mySleep) { drawSleeper(me, self, mySleep, now); return; }
             if (myVehicle === GUEST_ABOARD && hostOf(me)) return;
             drawPerson(me, self, myVehicle, now, action);
+            if (patched) at(self.x - camX, self.y + playerH / 2 - camY, (c) => Art.cured(c, now / 1000));
             if (action) me.dir = action.dir;
         });
         speech.push(() => drawSpeech(me, self.x - camX, self.y - (myVehicle === PLANE ? 150 : flying() ? 250 : myVehicle ? 62 : 46) - camY, now));
@@ -2360,7 +2414,7 @@
         if (!t || !t.text) return '';
         if (!t.act) return t.text;
         if (usingMouse) return (t.space && t.act === 'hit' && !t.mob ? 'Segure o botão: ' : 'Clique: ') + t.text;
-        return (t.space ? 'Segure espaço: ' : t.act === 'hit' ? 'Segure E: ' : 'E: ') + t.text + (t.far && gun() ? ' com ' + gun().name : '');
+        return (t.space ? 'Segure espaço: ' : t.act === 'hit' ? 'Segure E: ' : 'E: ') + t.text + (gun() && (t.far || (t.mob && t.act === 'hit' && gun().close)) ? ' com ' + gun().name : '');
     }
     // runwayHere: is there an open strip to land on? Mirrors World.runway.
     function runwayHere() {
@@ -2385,7 +2439,7 @@
             if (myVehicle === PLANE) out.push(['B', !aloft(me) ? 'Sair do avião' : runwayHere() ? 'Pousar' : 'Procure uma pista: oito passos livres']);
             else if (myVehicle === BALLOON) out.push(['B', shore ? 'Pousar' : 'Procure onde pousar']);
             else if (myVehicle === TRAIN || myVehicle === GUEST_ABOARD && (hostOf(me) || {}).vehicle === TRAIN) { if (shore) out.push(['M', 'Descer do trem']); }
-            else if (shore) out.push(['M', flying() ? ((hostOf(me) || {}).vehicle === PLANE ? (aloft(hostOf(me)) ? 'Saltar de paraquedas' : 'Descer do avião') : 'Descer do balão') : afloat() && !(myVehicle === GUEST_ABOARD && [CARRIAGE, CAR].includes((hostOf(me) || {}).vehicle)) ? 'Desembarcar' : 'Descer']);
+            else if (shore) out.push(['M', flying() ? ((hostOf(me) || {}).vehicle === PLANE ? (aloft(hostOf(me)) ? 'Saltar de paraquedas' : 'Descer do avião') : 'Descer do balão') : afloat() && !(myVehicle === GUEST_ABOARD && [CARRIAGE, CAR, ELECTRIC].includes((hostOf(me) || {}).vehicle)) ? 'Desembarcar' : 'Descer' + (myVehicle === ELECTRIC ? ' (bateria: ' + (charge - 1) + '%)' : '')]);
         } else if (!below) {
             let sea = false;
             const ride = [...others.values()].find((o) => !(o.vehicle === PLANE && aloft(o)) && seatsOf(o) > guestsOf(o).length && Math.hypot(o.x - me.x, o.y - me.y) < 130);
@@ -2394,13 +2448,15 @@
             if (inventory.get(LOCOMOTIVE_ITEM)) tilesAround(tileSize * 2, (t) => { if (isRail(t)) rails = true; });
             if (rails && !(ride && ride.vehicle === TRAIN)) out.push(['M', 'Subir no trem']);
             else if (sea && !(ride && ride.vehicle === TRAIN)) out.push(['M', 'Embarcar']);
-            else if (ride) out.push(['M', 'Subir ' + ({ [SHIP]: 'no navio', [STEAMER]: 'no navio', [CARRIAGE]: 'na carruagem', [TRAIN]: 'no trem', [CAR]: 'no carro', [PLANE]: 'no avião' }[ride.vehicle] || 'no balão') + ' de ' + ride.name]);
+            else if (ride) out.push(['M', 'Subir ' + ({ [SHIP]: 'no navio', [STEAMER]: 'no navio', [CARRIAGE]: 'na carruagem', [TRAIN]: 'no trem', [CAR]: 'no carro', [ELECTRIC]: 'no carro elétrico', [PLANE]: 'no avião' }[ride.vehicle] || 'no balão') + ' de ' + ride.name]);
             else if (!homeAt(me.x, me.y)) {
                 const gas = inventory.get(GASOLINE) > 0;
-                if (gas && inventory.get(CAR_ITEM)) out.push(['M', 'Entrar no carro']);
+                if (charge > 1) out.push(['M', 'Entrar no carro elétrico (' + (charge - 1) + '%)']);
+                else if (gas && inventory.get(CAR_ITEM)) out.push(['M', 'Entrar no carro']);
                 else if ([24, 146, 170, 184].some((id) => inventory.get(id))) out.push(['M', 'Montar']);
                 else if (inventory.get(TRACTOR_ITEM)) out.push(['M', gas ? 'Subir no trator' : 'Trator: falta gasolina']);
                 else if (inventory.get(CAR_ITEM)) out.push(['M', 'Carro: falta gasolina']);
+                else if (charge) out.push(['M', 'Carro elétrico: sem bateria']);
             }
             if (inventory.get(PLANE_ITEM) && !homeAt(me.x, me.y)) out.push(['B', inventory.get(GASOLINE) ? 'Voar de avião' : 'Avião: falta gasolina']);
             else if (inventory.get(BALLOON_ITEM) && !homeAt(me.x, me.y)) out.push(['B', 'Subir no balão']);
@@ -2423,7 +2479,7 @@
             light(self.x, self.y - 8, me.torch ? 235 * flick(1) : 105, me.torch ? 0.95 : 0.5);
             if (myVehicle === BALLOON) light(self.x, self.y - 120, 210 * flick(5), 0.95); // its fire
             const beam = (rec, v) => { const [dx, dy] = DIRS[rec.dir || 'right']; light(v.x + dx * 90, v.y - 20 + dy * 90, 190, 0.95); light(v.x, v.y - 20, 110, 0.8); };
-            const lamps = (vehicle) => vehicle === TRAIN || vehicle === CAR || vehicle === TRACTOR || vehicle === PLANE;
+            const lamps = (vehicle) => vehicle === TRAIN || isCar(vehicle) || vehicle === TRACTOR || vehicle === PLANE;
             if (lamps(myVehicle)) beam(me, self);
             for (const o of others.values()) if (lamps(o.vehicle)) beam(o, viewPos(o, now));
             for (const o of others.values()) { const v = viewPos(o, now); if (o.vehicle === BALLOON) light(v.x, v.y - 120, 210 * flick(v.x + 1), 0.95); light(v.x, v.y - 8, o.torch ? 235 * flick(v.x) : 60, o.torch ? 0.95 : 0.35); }
@@ -2434,6 +2490,9 @@
                 else if (t === GAS_LAMP) light(tx * tileSize + 16, ty * tileSize - 14, fireRadius * 1.2, 0.98);
                 else if (t === BULB_ON) light(tx * tileSize + 29, ty * tileSize - 10, fireRadius * 1.6, 1);
                 else if (t === GENERATOR_ON || t === FRIDGE_ON || t === RADIO_ON) light(tx * tileSize + 16, ty * tileSize + 4, 70, 0.6);
+                else if (t === COMPUTER_ON || t === MICROWAVE_ON || t === ROBOT_BASE) light(tx * tileSize + 16, ty * tileSize + 2, 85, 0.7);
+                else if (t === ANTENNA_ON) light(tx * tileSize + 16, ty * tileSize - 80, 60, 0.7);
+                else if (t === PAD_READY) light(tx * tileSize + 16, ty * tileSize - 20, 150, 0.85);
                 else if (t === FACTORY_ON) light(tx * tileSize + 26, ty * tileSize + 14, 120, 0.8);
                 else if (t === TELEGRAPH) light(tx * tileSize + 10, ty * tileSize, 60, 0.5);
                 else if (t === 33) light(tx * tileSize + 16, ty * tileSize - 8, 170 * flick(tx), 0.95);
@@ -2441,8 +2500,9 @@
                 else if (t === MINE_DOOR) light(tx * tileSize + 24, ty * tileSize + 12, 90, 0.9);
                 else if (t === 83 || t === 84) light(tx * tileSize + 16, ty * tileSize + 20, 90, 0.8);
             }
-            for (const e of effects) { const k = (now - e.at) / e.ms; if (e.kind === 'boom') light(e.x, e.y, 420 * (1 - k), 1 - k); else if (e.kind === 'fuse') light(e.x, e.y, 90, 0.8); else if (e.kind === 'burn') light(e.x, e.y, 230 * (1 - k * 0.7), 1); else if (e.kind === 'zap') light(e.x, e.y, 130, 0.8 * (1 - k)); else if (e.kind === 'firework' && k > 0.2) light(e.x, e.y - 120, 420, 0.75 * (1 - k)); else if (e.kind === 'shot' && k < 0.2) light(e.x, e.y, 170, 0.8); }
-            for (const p of projectiles.values()) if (p.type > 20 && p.type !== BALL) light(p.x, p.y, 90, 0.9);
+            for (const e of effects) { const k = (now - e.at) / e.ms; if (e.kind === 'boom') light(e.x, e.y, 420 * (1 - k), 1 - k); else if (e.kind === 'fuse') light(e.x, e.y, 90, 0.8); else if (e.kind === 'burn') light(e.x, e.y, 230 * (1 - k * 0.7), 1); else if (e.kind === 'liftoff') light(e.x, e.y - 14 * Math.pow(k * 6, 3), 420, Math.min(1, (1 - k) * 2)); else if (e.kind === 'shock' || e.kind === 'zapped') light(e.x, e.y, 90, 0.7); else if (e.kind === 'zap') light(e.x, e.y, 130, 0.8 * (1 - k)); else if (e.kind === 'firework' && k > 0.2) light(e.x, e.y - 120, 420, 0.75 * (1 - k)); else if (e.kind === 'shot' && k < 0.2) light(e.x, e.y, 170, 0.8); }
+            for (const p of projectiles.values()) if (p.type > 20 && p.type !== BALL) light(p.x, p.y, p.type === BOLT ? 130 : 90, 0.9);
+            for (const r of robots.values()) if (!r.off) { const v = viewPos(r, now); light(v.x, v.y - 20, 80, 0.75); }
             for (const m of mobs.values()) if (m.type > 20) light(m.x, m.y - 40, 150, 0.6);
             const room = homeAt(self.x, self.y);
             for (const b of builds.values()) {
@@ -2497,7 +2557,7 @@
             const home = myHome();
             UI.update({
                 look: me.look, wear: me.wear, side: me.side, here: sideOf(self.x), name: myName, know,
-                hp, maxHP, chill, sky, time: timeOfDay, map: landMap, me: self, others, above, mine,
+                hp, maxHP, chill, sky, time: timeOfDay, map: landMap, me: self, others, above, mine, gps: now - gps.at < 6000 ? gps.people : [],
                 home: home && [(home.tx + home.w / 2) * tileSize, (home.ty + home.h) * tileSize], left: bundleAt, guide: seeking || bundleAt,
                 prompt: windowOpen() ? '' : promptFor(target), actions: quickActions(),
                 slots, active: activeSlot, held: holding, bag: inventory, cap: bagCap,

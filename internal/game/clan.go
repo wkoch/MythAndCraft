@@ -40,6 +40,8 @@ const (
 	RoleForeman
 	RoleMechanic
 	RolePilot
+	RoleProgrammer
+	RoleAstronomer
 	roles
 )
 
@@ -120,6 +122,12 @@ var roleSpecs = [roles]roleSpec{
 	{"Voa pelo mundo", EraMotors, [2]int{-15, -10}, [2]string{"Freya", "Sora"}, [2][]string{
 		{"Lá de cima não existe Oeste nem Leste. Só um mar no meio.", "Oito passos livres em linha reta: é tudo de que um avião precisa.", "Leve gasolina para a volta. Falo por experiência."},
 		{"Meu nome quer dizer céu. Não tive muita escolha.", "Oito passos livres em linha reta: é tudo de que um avião precisa.", "Leve gasolina para a volta. Falo por experiência."}}},
+	{"Conversa com as máquinas", EraInfo, [2]int{11, -15}, [2]string{"Elin", "Rei"}, [2][]string{
+		{"Funcionou de primeira. Isso me preocupa.", "Um robô faz exatamente o que você mandou. O problema é esse.", "Com uma antena por perto, qualquer computador conversa com o mundo.", "Já tentou desligar e ligar de novo?"},
+		{"Funcionou de primeira. Isso me preocupa.", "Um robô faz exatamente o que você mandou. O problema é esse.", "Com uma antena por perto, qualquer computador conversa com o mundo.", "Três erros e um chá. Dois erros e outro chá. É assim que se programa."}}},
+	{"Estuda o céu", EraInfo, [2]int{-15, -15}, [2]string{"Stellan", "Subaru"}, [2][]string{
+		{"Olhe para cima. Não, mais para cima.", "O primeiro foguete quase nunca vai longe. O segundo já sabe o caminho.", "Na contagem, afaste-se da plataforma. A curiosidade espera a fumaça baixar.", "A Lua está logo ali. Quer dizer, logo ali para quem tem paciência."},
+		{"Meu nome é o de sete estrelas juntinhas. Procure-as no inverno.", "O primeiro foguete quase nunca vai longe. O segundo já sabe o caminho.", "Na contagem, afaste-se da plataforma. A curiosidade espera a fumaça baixar.", "Dizem que um coelho mora na Lua. Um dia alguém vai lá perguntar."}}},
 }
 
 // swap is a trade the clan always accepts.
@@ -255,6 +263,19 @@ var swaps = [roles][]swap{
 		{coins(6), ItemCount{ItemIceCream, 1}, EraMotors},
 		{coins(10), ItemCount{ItemAmethyst, 1}, EraMotors},
 	},
+	RoleProgrammer: {
+		{ItemCount{ItemChip, 1}, coins(24), EraInfo},
+		{ItemCount{ItemBattery, 4}, coins(14), EraInfo},
+		{ItemCount{ItemPhone, 1}, coins(150), EraInfo},
+		{coins(9), ItemCount{ItemGoldOre, 2}, EraInfo},
+		{coins(7), ItemCount{ItemPizza, 1}, EraInfo},
+	},
+	RoleAstronomer: {
+		{ItemCount{ItemPatch, 1}, coins(60), EraInfo},
+		{ItemCount{ItemPizza, 1}, coins(24), EraInfo},
+		{coins(9), ItemCount{ItemGasoline, 6}, EraInfo},
+		{coins(4), ItemCount{ItemPopcorn, 3}, EraInfo},
+	},
 }
 
 func coins(n int) ItemCount { return ItemCount{ItemCoin, n} }
@@ -314,6 +335,14 @@ func (w *World) setupClans() {
 				case d <= 3.6:
 					plan.SetGround(cx+x, cy+y, tilemap.TileDirt)
 				case d <= campHalf+0.5:
+					plan.SetGround(cx+x, cy+y, tilemap.TileGrass)
+				}
+			}
+		}
+		for r := RoleProgrammer; r <= RoleAstronomer; r++ { // in the corners, where the woods begin
+			lot := roleSpecs[r].Lot
+			for y := lot[1]; y <= lot[1]+lotFrontY+1; y++ {
+				for x := lot[0]; x < lot[0]+lotW; x++ {
 					plan.SetGround(cx+x, cy+y, tilemap.TileGrass)
 				}
 			}
@@ -409,7 +438,7 @@ func (w *World) npcGoal(n *NPC) (x, y float64, inside bool) {
 	case h >= 18:
 		seat := float64(n.Role)
 		if n.Role >= RoleDoctor {
-			seat = [...]float64{2.5, 7.5, 0.5, 5.5, 4.5, 8.5}[n.Role-RoleDoctor] // between the others
+			seat = [...]float64{2.5, 7.5, 0.5, 5.5, 4.5, 8.5, 1.5, 6.5}[n.Role-RoleDoctor] // between the others
 		}
 		a := math.Pi*0.15 + seat*2*math.Pi/float64(clanRoles)
 		return n.Fire[0] + math.Cos(a)*78, n.Fire[1] + math.Sin(a)*62, false
@@ -493,6 +522,11 @@ func (w *World) npcNear(p *Player, id int) *NPC {
 // price is what the clan asks to teach something.
 func (c *Clan) price(k *Knowledge) ItemCount {
 	switch k.Era {
+	case EraInfo:
+		if c.knows(KnowCoin) {
+			return coins(85)
+		}
+		return ItemCount{ItemMeatPie, 12}
 	case EraMotors:
 		if c.knows(KnowCoin) {
 			return coins(60)
@@ -718,7 +752,7 @@ func (w *World) tryTell(p *Player, npc int, id KnowID) {
 	w.savePlayer(p)
 }
 
-var clanGifts = map[int]ItemCount{EraStone: {ItemHide, 2}, EraFields: {ItemCloth, 2}, EraMetal: {ItemBronzeBar, 3}, EraKingdoms: {ItemCoin, 15}, EraPrint: {ItemCoin, 25}, EraIndustry: {ItemCoin, 40}, EraMotors: {ItemCoin, 60}}
+var clanGifts = map[int]ItemCount{EraStone: {ItemHide, 2}, EraFields: {ItemCloth, 2}, EraMetal: {ItemBronzeBar, 3}, EraKingdoms: {ItemCoin, 15}, EraPrint: {ItemCoin, 25}, EraIndustry: {ItemCoin, 40}, EraMotors: {ItemCoin, 60}, EraInfo: {ItemCoin, 85}}
 
 var sideNames = [...]string{"Oeste", "Leste"}
 

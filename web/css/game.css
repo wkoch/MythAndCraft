@@ -318,3 +318,16 @@ kbd { font: inherit; font-size: 0.85rem; margin-left: 0.45rem; padding: 0 0.4rem
 .make span { font-weight: 700; }
 .make small { grid-column: 2; opacity: 0.75; }
 .make.on { background: #dfe8c8; box-shadow: 0 0 0 0.14rem var(--green); }
+
+/* Robots and the network */
+.jobs { max-height: none; flex: none; }
+.net .scroll { height: 54vh; }
+.net .tabs { flex-wrap: wrap; }
+.net .tab { padding: 0.45rem 0.85rem; }
+.mail input { flex: 2; min-width: 0; width: auto; }
+.mail select { flex: 1; }
+.letter p { overflow-wrap: anywhere; }
+.letter small { color: var(--soft); }
+.spells { display: flex; gap: 0.5rem; }
+.spell { flex: 1; display: flex; flex-direction: column; gap: 0.2rem; text-align: center; background: var(--paper-2); border-radius: 0.2rem; padding: 0.7rem 0.4rem; }
+.spell small { color: var(--soft); }

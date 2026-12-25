@@ -45,6 +45,9 @@ const (
 	TypeSurvey  = "survey"  // the map up close; asked with a List of chunks
 	TypeMine    = "mine"    // which floor of a mine the player is on
 	TypeMines   = "mines"   // where all the mines are
+	TypeRobot   = "robot"   // opens the base of a robot
+	TypePad     = "pad"     // opens a launch pad
+	TypeGPS     = "gps"     // where everyone is, for whoever has a phone
 
 	// Asked by the client with an Ask; Meet and Talk are also the answers,
 	// which open a window.
@@ -68,6 +71,13 @@ const (
 	TypeShelfTake  = "shelf_take"
 	TypeShelfStudy = "shelf_study"
 	TypeFactorySet = "factory_set" // N is the recipe to make, 0 to stop
+	TypeNet        = "net"         // the window of a computer or phone; also the answer
+	TypeNetPut     = "net_put"     // copy a book to the network
+	TypeNetStudy   = "net_study"   // study Know there
+	TypeNetMail    = "net_mail"    // Text for the person called To
+	TypeNetMap     = "net_map"     // the whole map, from a satellite
+	TypeRobotSet   = "robot_set"   // N is the job
+	TypePadSet     = "pad_set"     // N is a PadStep
 	TypeAway       = "away"        // N is 1 when the pause menu opens and 0 when it closes
 )
 
@@ -321,6 +331,9 @@ type Tick struct {
 	NPCs        []NPCState        `json:"npcs,omitempty"` // those around
 	GroundItems []GroundItemState `json:"ground_items"`
 	Projectiles []ProjectileState `json:"projectiles,omitempty"`
+	Robots      []RobotState      `json:"robots,omitempty"`
+	Charge      int               `json:"charge,omitempty"` // of the electric car, in percent plus 1; 0 without one
+	Patch       bool              `json:"patch,omitempty"`  // a medicine patch is at work
 }
 
 // Sky (server → client) carries the date and the weather. Sent on join and
@@ -822,4 +835,130 @@ type Ask struct {
 	TY     int          `json:"ty"`
 	Offers []StallOffer `json:"offers"`
 	List   []int        `json:"list"`
+	Text   string       `json:"text"`
+}
+
+// RobotState is a robot away from its base, or on it.
+type RobotState struct {
+	ID   int     `json:"id"` // its base's TY*100000+TX
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Job  uint8   `json:"job,omitempty"`
+	Busy bool    `json:"busy,omitempty"` // working on something right there
+	Off  bool    `json:"off,omitempty"`  // without power
+}
+
+// Robot opens the base of a robot. Its goods come as a ChestState.
+type Robot struct {
+	T     string `json:"t"`
+	TX    int    `json:"tx"`
+	TY    int    `json:"ty"`
+	Job   uint8  `json:"job"`
+	State uint8  `json:"state"` // see game.Robot
+}
+
+// Steps of PadSet. The ones from PadSky on launch the rocket, with a satellite
+// of that kind or something for the clouds.
+const (
+	PadRocket    = 1
+	PadFuel      = 2
+	PadSatellite = 3
+	PadSky       = 11 // a satellite that watches the weather
+	PadMap       = 12 // one that watches the land
+	PadTalk      = 13 // one that passes signals on
+	PadRain      = 14
+	PadClear     = 15
+)
+
+// Pad opens a launch pad.
+type Pad struct {
+	T         string  `json:"t"`
+	TX        int     `json:"tx"`
+	TY        int     `json:"ty"`
+	Rocket    bool    `json:"rocket,omitempty"`
+	Satellite bool    `json:"satellite,omitempty"`
+	Fuel      int     `json:"fuel"`
+	Needs     int     `json:"needs"` // fuel to launch
+	Count     bool    `json:"count,omitempty"`
+	Sky       []Orbit `json:"sky"`
+}
+
+// Orbit is a satellite at work. Kind is a PadSet step.
+type Orbit struct {
+	Kind uint8  `json:"kind"`
+	By   string `json:"by"`
+	Days int    `json:"days"`
+}
+
+// Net is what the window of a computer or phone shows.
+type Net struct {
+	T       string       `json:"t"`
+	Online  bool         `json:"online"`
+	Phone   bool         `json:"phone,omitempty"`
+	Things  []NetThing   `json:"things"`
+	Library []NetBook    `json:"library"`
+	Mail    []NetLetter  `json:"mail"`
+	People  []string     `json:"people"` // who can get mail
+	Clans   []WirePerson `json:"clans"`
+	Market  []Stall      `json:"market"`
+	Sky     []Orbit      `json:"sky"`
+	Weather []NetSpell   `json:"weather,omitempty"` // now and next; needs a satellite
+	Map     bool         `json:"map,omitempty"`     // there is still map to download
+}
+
+// Kinds of NetThing.
+const (
+	ThingFactory = 1
+	ThingWell    = 2
+	ThingRobot   = 3
+	ThingStall   = 4
+	ThingField   = 5
+)
+
+// NetThing is something of the player's, seen from afar.
+type NetThing struct {
+	Kind  uint8 `json:"kind"`
+	TX    int   `json:"tx"`
+	TY    int   `json:"ty"`
+	On    bool  `json:"on,omitempty"`
+	Make  uint8 `json:"make,omitempty"`  // recipe of a factory
+	Job   uint8 `json:"job,omitempty"`   // of a robot
+	State uint8 `json:"state,omitempty"` // of a robot
+	N     int   `json:"n"`               // things inside, or ripe plants
+	Of    int   `json:"of,omitempty"`    // how many fit, or plants in all
+	Dry   int   `json:"dry,omitempty"`   // plants
+}
+
+// NetBook is something anyone can study on the network.
+type NetBook struct {
+	Know  uint8  `json:"know"`
+	By    string `json:"by"`
+	Known bool   `json:"known,omitempty"`
+	Ready bool   `json:"ready,omitempty"`
+}
+
+// NetLetter is a message left for the player.
+type NetLetter struct {
+	From    string `json:"from"`
+	Text    string `json:"text"`
+	Ago     int    `json:"ago"` // days
+	Foreign bool   `json:"foreign,omitempty"`
+}
+
+// NetSpell is a stretch of weather that starts in In hours.
+type NetSpell struct {
+	Kind uint8 `json:"kind"`
+	In   int   `json:"in"`
+}
+
+// GPS tells where people are.
+type GPS struct {
+	T      string   `json:"t"`
+	People []GPSDot `json:"people"`
+}
+
+type GPSDot struct {
+	Name string  `json:"name"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
 }

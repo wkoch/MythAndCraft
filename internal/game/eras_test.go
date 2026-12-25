@@ -117,7 +117,7 @@ func TestEverythingCanBeLearnedAlone(t *testing.T) {
 			for _, in := range r.In {
 				ok = ok && have[in.Item]
 			}
-			station := r.At == ByHand || r.At == AtFire && have[ItemCampfire] || r.At == AtKiln && have[ItemKiln] || r.At == AtFurnace && have[ItemFurnace] || r.At == AtDesk && have[ItemScribeDesk] || r.At == AtMill && have[ItemMill] || r.At == AtPress && have[ItemPress] || r.At == AtFridge && have[ItemFridge] && have[ItemGenerator] && have[ItemGasoline]
+			station := r.At == ByHand || r.At == AtFire && have[ItemCampfire] || r.At == AtKiln && have[ItemKiln] || r.At == AtFurnace && have[ItemFurnace] || r.At == AtDesk && have[ItemScribeDesk] || r.At == AtMill && have[ItemMill] || r.At == AtPress && have[ItemPress] || r.At == AtFridge && have[ItemFridge] && have[ItemGenerator] && have[ItemGasoline] || r.At == AtMicrowave && have[ItemMicrowave] && have[ItemGenerator] && have[ItemGasoline]
 			if ok && station {
 				get(r.Out.Item)
 			}
@@ -145,6 +145,8 @@ func TestEverythingCanBeLearnedAlone(t *testing.T) {
 				return known[KnowBooks] && have[ItemScribeDesk] && have[ItemInk]
 			case didRide:
 				return have[ItemHorse]
+			case didLaunch:
+				return have[ItemPad] && have[ItemRocket] && have[ItemGasoline]
 			case didFly:
 				return have[ItemBalloon]
 			}
@@ -447,7 +449,7 @@ func TestHomeGrows(t *testing.T) {
 	if w.homeOf("ana").Level != 1 {
 		t.Fatal("grew without knowing how")
 	}
-	p.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace, KnowMansion, KnowTower}
+	p.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace, KnowMansion, KnowTower, KnowModern}
 	for l := 2; l < len(homeSpecs); l++ {
 		for _, c := range homeSpecs[l].Cost {
 			p.Inventory[c.Item] = c.Count
@@ -501,7 +503,7 @@ func TestNeighborsLeaveRoom(t *testing.T) {
 	tx, ty := away(w, p)
 	for i, r := range []*Player{p, q} {
 		r.X, r.Y = tileCenter(tx+11*i, ty+1)
-		r.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace, KnowMansion, KnowTower}
+		r.Life.Known = []KnowID{KnowHut, KnowHouse, KnowBigHouse, KnowStoneHouse, KnowCastle, KnowPalace, KnowMansion, KnowTower, KnowModern}
 		r.Inventory[ItemTent] = 1
 		w.tryPlace(r, tx+11*i, ty, ItemTent)
 	}
@@ -607,7 +609,7 @@ func TestClanLearnsAndGrows(t *testing.T) {
 		}
 		w.tryTell(p, elder.ID, k.ID)
 	}
-	if w.clans[0].era != EraMotors || here() != int(roles) || w.clans[1].era != EraStone {
+	if w.clans[0].era != EraInfo || here() != int(roles) || w.clans[1].era != EraStone {
 		t.Fatalf("era %d with %d people", w.clans[0].era, here())
 	}
 	if len(w.clans[0].Shelf) == 0 {

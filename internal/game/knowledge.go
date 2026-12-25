@@ -116,6 +116,20 @@ const (
 	KnowTower       KnowID = 133
 
 	KnowMining KnowID = 134 // of the age of metals (mine.go)
+
+	KnowChip        KnowID = 135
+	KnowSolar       KnowID = 136
+	KnowComputer    KnowID = 137
+	KnowInternet    KnowID = 138
+	KnowPhone       KnowID = 139
+	KnowRobot       KnowID = 140
+	KnowRocket      KnowID = 141
+	KnowSatellite   KnowID = 142
+	KnowElectricCar KnowID = 143
+	KnowModern      KnowID = 144
+	KnowShock       KnowID = 145
+	KnowMicrowave   KnowID = 146
+	KnowPatch       KnowID = 147
 )
 
 // Eras. Stable on the wire.
@@ -127,9 +141,10 @@ const (
 	EraPrint    = 5
 	EraIndustry = 6
 	EraMotors   = 7
+	EraInfo     = 8
 )
 
-var eraNames = [...]string{"", "Idade da Pedra", "Idade dos Campos", "Idade dos Metais", "Idade dos Reinos", "Idade da Impressão", "Idade da Indústria", "Idade dos Motores"}
+var eraNames = [...]string{"", "Idade da Pedra", "Idade dos Campos", "Idade dos Metais", "Idade dos Reinos", "Idade da Impressão", "Idade da Indústria", "Idade dos Motores", "Idade da Informação"}
 
 // Things done, for practice. Items use got and made.
 const (
@@ -145,6 +160,7 @@ const (
 	didWrite   = "write" // wrote a book
 	didRide    = "ride"  // tiles crossed on a mount
 	didFly     = "fly"   // tiles crossed in the air
+	didLaunch  = "launch"
 )
 
 func got(id ItemID) string  { return fmt.Sprint("g", id) }
@@ -356,6 +372,33 @@ var knowledge = []Knowledge{
 		[]Practice{{made(ItemVaccine), 12, "Fazer vacinas"}, {got(ItemMushroom), 40, "Juntar cogumelos"}}},
 	{KnowTower, EraMotors, "Prédio", true, "Aço dentro do concreto, e um elevador. Tem quarto para as visitas: qualquer amigo pode dormir nele.", []KnowID{KnowMansion, KnowElectricity},
 		[]Practice{{made(ItemSteelBar), 120, "Fundir aço"}, {made(ItemGlass), 120, "Fazer vidro"}}},
+
+	{KnowChip, EraInfo, "Chip", true, "Areia pura, cobre e um fio de ouro. Milhares de chaves minúsculas numa plaquinha: ela pensa em sim e não.", []KnowID{KnowElectricity, KnowLenses},
+		[]Practice{{made(ItemBulb), 20, "Fazer luzes elétricas"}, {got(ItemGoldOre), 24, "Conseguir ouro"}}},
+	{KnowSolar, EraInfo, "Energia solar", false, "A luz do sol vira eletricidade, e a bateria guarda um pouco para a noite. Sem barulho e sem gasolina.", []KnowID{KnowChip},
+		[]Practice{{made(ItemChip), 6, "Fazer chips"}, {made(ItemGlass), 160, "Fazer vidro"}}},
+	{KnowComputer, EraInfo, "Computador", true, "Uma máquina que faz contas, guarda tudo e nunca esquece. Mostra como estão as suas fábricas, os poços e as plantações.", []KnowID{KnowChip, KnowRadio},
+		[]Practice{{made(ItemChip), 16, "Fazer chips"}, {didWrite, 12, "Escrever ou imprimir livros"}}},
+	{KnowInternet, EraInfo, "Internet", true, "Computadores que conversam. Uma biblioteca que todos leem ao mesmo tempo, recados para quem não está e compras sem sair de casa.", []KnowID{KnowComputer},
+		[]Practice{{made(ItemComputer), 2, "Fazer computadores"}, {didTrade, 110, "Trocar com o clã ou com barracas"}}},
+	{KnowPhone, EraInfo, "Celular", false, "Um computador que cabe no bolso. Funciona em qualquer lugar com sinal.", []KnowID{KnowInternet, KnowSolar},
+		[]Practice{{made(ItemBattery), 16, "Fazer baterias"}, {made(ItemAntenna), 1, "Fazer antenas"}}},
+	{KnowRobot, EraInfo, "Robô", true, "Ele repete o que mandarem, sem cansar. Colhe, rega, corta lenha, quebra pedra e traz tudo para a base.", []KnowID{KnowComputer, KnowSolar, KnowFactory},
+		[]Practice{{made(ItemMotor), 6, "Fazer motores a gasolina"}, {made(ItemChip), 30, "Fazer chips"}}},
+	{KnowRocket, EraInfo, "Foguete", true, "Uma explosão que só empurra para cima. Leva pouca carga, mas chega às nuvens, e um pouco além.", []KnowID{KnowComputer, KnowPlane, KnowFireworks},
+		[]Practice{{made(ItemFirework), 24, "Fazer fogos"}, {made(ItemGasoline), 100, "Fazer gasolina"}}},
+	{KnowSatellite, EraInfo, "Satélite", true, "Uma lua pequena feita por gente. De lá se vê o mundo inteiro, e o sinal chega a todos.", []KnowID{KnowRocket, KnowInternet, KnowSolar},
+		[]Practice{{didLaunch, 2, "Lançar foguetes"}, {made(ItemChip), 60, "Fazer chips"}}},
+	{KnowElectricCar, EraInfo, "Carro elétrico", false, "Silencioso e mais rápido que o outro. Em vez de gasolina, recarrega sozinho perto da energia.", []KnowID{KnowCar, KnowSolar},
+		[]Practice{{made(ItemBattery), 28, "Fazer baterias"}, {didRide, 4600, "Andar sobre rodas, trilhos ou a cavalo"}}},
+	{KnowModern, EraInfo, "Casa moderna", true, "Paredes de vidro e um telhado que vira energia. A casa inteira funciona sozinha.", []KnowID{KnowTower, KnowSolar},
+		[]Practice{{made(ItemSolar), 3, "Fazer painéis solares"}, {made(ItemGlass), 240, "Fazer vidro"}}},
+	{KnowShock, EraInfo, "Arma de choque", false, "Um raio pequeno que cabe na mão. Paralisa a fera e pula para a que estiver ao lado.", []KnowID{KnowRifle, KnowSolar},
+		[]Practice{{made(ItemBattery), 36, "Fazer baterias"}, {didBeast, 100, "Vencer feras"}}},
+	{KnowMicrowave, EraInfo, "Micro-ondas", false, "Ondas de rádio que esquentam comida. Pizza e pipoca em dois minutos.", []KnowID{KnowFridge, KnowChip, KnowPastry},
+		[]Practice{{made(ItemIceCream), 8, "Fazer sorvete"}, {made(ItemPasta), 8, "Fazer macarrão"}}},
+	{KnowPatch, EraInfo, "Adesivo de remédio", true, "Cola na pele e solta o remédio aos poucos. A energia volta sozinha enquanto você anda.", []KnowID{KnowAntibiotic, KnowChip},
+		[]Practice{{made(ItemAntibiotic), 8, "Fazer antibióticos"}, {got(ItemHerb), 100, "Juntar ervas"}}},
 }
 
 var knowByID = func() map[KnowID]*Knowledge {

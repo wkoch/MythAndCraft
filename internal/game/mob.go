@@ -129,6 +129,8 @@ type Mob struct {
 
 	Spooked        time.Time // until then, it runs from this spot
 	SpookX, SpookY float64
+
+	Stunned time.Time // until then, it can't move
 }
 
 const (
@@ -354,6 +356,9 @@ func (w *World) tickMobs(dt float64, now time.Time) {
 		spec := mobTypes[m.Type]
 		if (night || w.under(m.Y)) && spec.Mood == Hunter {
 			spec.Damage += spec.Damage / 5
+		}
+		if now.Before(m.Stunned) {
+			continue
 		}
 		if now.Before(m.Spooked) {
 			d := math.Max(1, dist(m.X, m.Y, m.SpookX, m.SpookY))

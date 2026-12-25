@@ -37,6 +37,7 @@ var factoryMakes = map[uint8]bool{
 	111: true, 112: true, 113: true, 115: true, // sand, glass, powder, cartridges
 	133: true, 137: true, 138: true, 140: true, // rails, cans, fertilizer
 	151: true, 154: true, 158: true, // gasoline, asphalt, electric lights
+	170: true, 171: true, // chips, batteries
 }
 
 // FactoryMakes reports whether a factory can make a recipe.
@@ -305,16 +306,20 @@ func (w *World) tickVaccines() {
 // --- The telegraph ---
 
 func (w *World) byTelegraph(p *Player) bool {
-	return w.nearTile(p, tilemap.TileTelegraph)
+	return w.nearTile(p, tilemap.TileTelegraph) || w.online(p)
 }
 
 // sendWire lists who can be reached: everyone who lives with a clan.
 func (w *World) sendWire(p *Player, tx, ty int) {
-	msg := proto.Wire{T: proto.TypeWire, TX: tx, TY: ty}
+	w.send(p, proto.Wire{T: proto.TypeWire, TX: tx, TY: ty, People: w.wirePeople()})
+}
+
+func (w *World) wirePeople() []proto.WirePerson {
+	var out []proto.WirePerson
 	for _, n := range w.npcs {
 		if n.Here && n.Role.withClan() {
-			msg.People = append(msg.People, proto.WirePerson{NPC: n.ID, Name: n.name(), Role: roleSpecs[n.Role].Name, Side: uint8(n.Side)})
+			out = append(out, proto.WirePerson{NPC: n.ID, Name: n.name(), Role: roleSpecs[n.Role].Name, Side: uint8(n.Side)})
 		}
 	}
-	w.send(p, msg)
+	return out
 }

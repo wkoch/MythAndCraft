@@ -219,6 +219,24 @@ const (
 	ItemWestPrimer     ItemID = 208 // teaches the tongue of the West (tongue.go)
 	ItemEastPrimer     ItemID = 209
 
+	// The age of information.
+	ItemChip        ItemID = 210
+	ItemBattery     ItemID = 211
+	ItemSolar       ItemID = 212
+	ItemComputer    ItemID = 213
+	ItemAntenna     ItemID = 214
+	ItemPhone       ItemID = 215
+	ItemRobot       ItemID = 216
+	ItemPad         ItemID = 217 // where rockets leave from
+	ItemRocket      ItemID = 218
+	ItemSatellite   ItemID = 219
+	ItemElectricCar ItemID = 220
+	ItemShockGun    ItemID = 221
+	ItemMicrowave   ItemID = 222
+	ItemPizza       ItemID = 223
+	ItemPopcorn     ItemID = 224
+	ItemPatch       ItemID = 225
+
 	// A book teaches one thing: its ID is this plus the KnowID.
 	ItemBooks ItemID = 500
 )
@@ -242,7 +260,7 @@ func (p *Player) bagCap() int {
 	switch {
 	case p.Inventory[ItemLocomotive] > 0:
 		n += BagTrain
-	case p.Inventory[ItemCar] > 0:
+	case p.Inventory[ItemCar]+p.Inventory[ItemElectricCar] > 0:
 		n += BagCar
 	case p.Inventory[ItemCarriage] > 0:
 		n += BagCoach
@@ -268,7 +286,7 @@ var consumables = map[ItemID]int16{
 	ItemCarrot: 8, ItemStrawberry: 8, ItemTomato: 8, ItemCorn: 10, ItemKale: 8, ItemMelon: 50,
 	ItemSoup: 55, ItemJam: 30, ItemCornCake: 65, ItemPumpkinPie: 100, ItemStuffedEggplant: 60, ItemStew: 70,
 	ItemCheese: 40, ItemMeatPie: 110, ItemFeast: 160, ItemElixir: 200,
-	ItemPasta: 130, ItemCake: 110, ItemCanned: 120, ItemIceCream: 170,
+	ItemPasta: 130, ItemCake: 110, ItemCanned: 120, ItemIceCream: 170, ItemPizza: 240, ItemPopcorn: 45,
 }
 
 // ItemCount is some of an item.
@@ -306,6 +324,8 @@ var dropTable = map[tilemap.Tile]ItemID{
 	tilemap.TileDerrick: ItemDerrick, tilemap.TileAsphalt: ItemAsphalt, tilemap.TileGenerator: ItemGenerator, tilemap.TileGeneratorOn: ItemGenerator,
 	tilemap.TileBulb: ItemBulb, tilemap.TileBulbOn: ItemBulb, tilemap.TileFridge: ItemFridge, tilemap.TileFridgeOn: ItemFridge,
 	tilemap.TileRadio: ItemRadio, tilemap.TileRadioOn: ItemRadio,
+	tilemap.TileSolar: ItemSolar, tilemap.TileComputer: ItemComputer, tilemap.TileComputerOn: ItemComputer, tilemap.TileAntenna: ItemAntenna, tilemap.TileAntennaOn: ItemAntenna,
+	tilemap.TileMicrowave: ItemMicrowave, tilemap.TileMicrowaveOn: ItemMicrowave, tilemap.TileRobotBase: ItemRobot, tilemap.TilePad: ItemPad, tilemap.TilePadRocket: ItemPad,
 	tilemap.TileGoldOre: ItemGoldOre, tilemap.TileTinOre: ItemTinOre, tilemap.TileAmethyst: ItemAmethyst,
 	tilemap.TileMineDoor: ItemMine, tilemap.TileDiamond: ItemDiamond,
 }
@@ -333,7 +353,9 @@ var placeTable = map[ItemID]tilemap.Tile{
 	ItemPump: tilemap.TilePump, ItemTelegraph: tilemap.TileTelegraph,
 	ItemDerrick: tilemap.TileDerrick, ItemAsphalt: tilemap.TileAsphalt, ItemGenerator: tilemap.TileGenerator,
 	ItemBulb: tilemap.TileBulb, ItemFridge: tilemap.TileFridge, ItemRadio: tilemap.TileRadio,
-	ItemMine: tilemap.TileMineDoor,
+	ItemMine:  tilemap.TileMineDoor,
+	ItemSolar: tilemap.TileSolar, ItemComputer: tilemap.TileComputer, ItemAntenna: tilemap.TileAntenna, ItemMicrowave: tilemap.TileMicrowave,
+	ItemRobot: tilemap.TileRobotBase, ItemPad: tilemap.TilePad,
 }
 
 // PlaceableItem is an item and the tile it becomes.
@@ -377,6 +399,7 @@ const (
 	AtMill
 	AtPress
 	AtFridge // a running one
+	AtMicrowave
 )
 
 var stationTiles = map[Station][]tilemap.Tile{
@@ -387,9 +410,11 @@ var stationTiles = map[Station][]tilemap.Tile{
 	AtMill:    {tilemap.TileMill},
 	AtPress:   {tilemap.TilePress},
 	AtFridge:  {tilemap.TileFridgeOn},
+
+	AtMicrowave: {tilemap.TileMicrowaveOn},
 }
 
-var stationNames = [...]string{"", "de uma fogueira acesa", "de um forno de barro", "de uma fornalha", "de uma mesa de escrita", "de um moinho", "de uma prensa", "de uma geladeira ligada na energia"}
+var stationNames = [...]string{"", "de uma fogueira acesa", "de um forno de barro", "de uma fornalha", "de uma mesa de escrita", "de um moinho", "de uma prensa", "de uma geladeira ligada na energia", "de um micro-ondas ligado na energia"}
 
 // Recipe turns items into others, for whoever knows how.
 type Recipe struct {
@@ -543,6 +568,22 @@ var recipes = []Recipe{
 	mk(163, KnowPowerTools, ByHand, ItemJackhammer, 1, ItemCount{ItemMotor, 1}, ItemCount{ItemSteelBar, 8}),
 	mk(164, KnowMachineGun, AtFurnace, ItemMachineGun, 1, ItemCount{ItemRifle, 1}, ItemCount{ItemSteelBar, 8}, ItemCount{ItemOil, 1}),
 	mk(165, KnowAntibiotic, ByHand, ItemAntibiotic, 2, ItemCount{ItemMushroom, 8}, ItemCount{ItemMedicine, 1}, ItemCount{ItemGlass, 1}),
+	mk(170, KnowChip, AtFurnace, ItemChip, 2, ItemCount{ItemSand, 4}, ItemCount{ItemCopperBar, 1}, ItemCount{ItemGoldOre, 1}, ItemCount{ItemCoal, 1}),
+	mk(171, KnowSolar, ByHand, ItemBattery, 4, ItemCount{ItemCopperBar, 2}, ItemCount{ItemTinOre, 2}, ItemCount{ItemSulfur, 1}),
+	mk(172, KnowSolar, ByHand, ItemSolar, 1, ItemCount{ItemGlass, 8}, ItemCount{ItemCopperBar, 4}, ItemCount{ItemSteelBar, 2}, ItemCount{ItemChip, 2}, ItemCount{ItemBattery, 2}),
+	mk(173, KnowComputer, ByHand, ItemComputer, 1, ItemCount{ItemChip, 8}, ItemCount{ItemGlass, 4}, ItemCount{ItemSteelBar, 4}, ItemCount{ItemCopperBar, 4}),
+	mk(174, KnowInternet, ByHand, ItemAntenna, 1, ItemCount{ItemSteelBar, 10}, ItemCount{ItemCopperBar, 10}, ItemCount{ItemChip, 4}),
+	mk(175, KnowPhone, ByHand, ItemPhone, 1, ItemCount{ItemChip, 4}, ItemCount{ItemBattery, 2}, ItemCount{ItemGlass, 1}),
+	mk(176, KnowRobot, ByHand, ItemRobot, 1, ItemCount{ItemSteelBar, 8}, ItemCount{ItemCopperBar, 8}, ItemCount{ItemChip, 8}, ItemCount{ItemBattery, 4}),
+	mk(177, KnowRocket, ByHand, ItemPad, 1, ItemCount{ItemBlock, 30}, ItemCount{ItemSteelBar, 12}, ItemCount{ItemAsphalt, 10}),
+	mk(178, KnowRocket, ByHand, ItemRocket, 1, ItemCount{ItemSteelBar, 20}, ItemCount{ItemCopperBar, 8}, ItemCount{ItemChip, 6}, ItemCount{ItemPowder, 10}),
+	mk(179, KnowSatellite, ByHand, ItemSatellite, 1, ItemCount{ItemChip, 12}, ItemCount{ItemBattery, 6}, ItemCount{ItemSolar, 2}, ItemCount{ItemGoldOre, 4}),
+	mk(180, KnowElectricCar, ByHand, ItemElectricCar, 1, ItemCount{ItemBattery, 12}, ItemCount{ItemSteelBar, 12}, ItemCount{ItemChip, 4}, ItemCount{ItemGlass, 4}, ItemCount{ItemCopperBar, 6}),
+	mk(181, KnowShock, AtFurnace, ItemShockGun, 1, ItemCount{ItemSteelBar, 4}, ItemCount{ItemCopperBar, 4}, ItemCount{ItemChip, 2}, ItemCount{ItemBattery, 4}),
+	mk(182, KnowMicrowave, ByHand, ItemMicrowave, 1, ItemCount{ItemSteelBar, 6}, ItemCount{ItemCopperBar, 4}, ItemCount{ItemChip, 2}, ItemCount{ItemGlass, 1}),
+	mk(183, KnowMicrowave, AtMicrowave, ItemPizza, 1, ItemCount{ItemFlour, 3}, ItemCount{ItemTomato, 2}, ItemCount{ItemCheese, 1}),
+	mk(184, KnowMicrowave, AtMicrowave, ItemPopcorn, 3, ItemCount{ItemCorn, 2}),
+	mk(185, KnowPatch, ByHand, ItemPatch, 2, ItemCount{ItemAntibiotic, 1}, ItemCount{ItemChip, 1}, ItemCount{ItemCloth, 1}),
 	mk(166, KnowMining, ByHand, ItemMine, 1, ItemCount{ItemPlank, 16}, ItemCount{ItemStone, 30}, ItemCount{ItemRope, 4}, ItemCount{ItemCopperBar, 3}, ItemCount{ItemTorch, 2}),
 	mk(167, KnowSteel, AtFurnace, ItemDiamondPickaxe, 1, ItemCount{ItemDiamond, 3}, ItemCount{ItemSteelBar, 4}, ItemCount{ItemPlank, 2}),
 	mk(168, KnowBooks, AtDesk, ItemWestPrimer, 1, ItemCount{ItemSheet, 6}, ItemCount{ItemInk, 1}, ItemCount{ItemHide, 1}),

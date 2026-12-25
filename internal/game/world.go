@@ -242,6 +242,12 @@ func (w *World) canMine(p *Player, tx, ty int) bool {
 	if f := w.factories[[2]int{tx, ty}]; f != nil && f.Owner != p.Name {
 		return false
 	}
+	if r := w.robots[[2]int{tx, ty}]; r != nil && r.Owner != p.Name {
+		return false
+	}
+	if d := w.pads[[2]int{tx, ty}]; d != nil && (d.Owner != p.Name || d.At != 0) {
+		return false
+	}
 	if m := w.mineByDoor(tx, ty); m != nil && m.Owner != p.Name {
 		return false
 	}
@@ -603,39 +609,51 @@ func (w *World) tickProjectiles(dt float64, now time.Time) {
 			delete(w.projectiles, id)
 			continue
 		}
-		pr.X += pr.VX * dt
-		pr.Y += pr.VY * dt
-		// Terrain stop — walls etc. absorb arrows.
-		tx := int(pr.X) / tilemap.TileSize
-		ty := int(pr.Y) / tilemap.TileSize
-		if by := w.players[pr.OwnerPlayer]; pr.Type == ShotBall && by != nil && w.tmap.GetTile(tx, ty) == tilemap.TileKeg && w.canEditTile(by, tx, ty) {
-			delete(w.fuses, [2]int{tx, ty})
+		// A fast one crosses more than a whole creature in one tick: it goes in
+		// short steps, so it can't jump over what is in the way.
+		n := int(math.Ceil(math.Hypot(pr.VX, pr.VY) * dt / projectileStep))
+		for i := 0; i < n && w.projectiles[id] == pr; i++ {
+			w.moveProjectile(id, pr, dt/float64(n), now)
+		}
+	}
+}
+
+// projectileStep is how far a projectile goes between two looks at what is there.
+const projectileStep = 10.0
+
+func (w *World) moveProjectile(id uint32, pr *Projectile, dt float64, now time.Time) {
+	pr.X += pr.VX * dt
+	pr.Y += pr.VY * dt
+	// Terrain stop — walls etc. absorb arrows.
+	tx := int(pr.X) / tilemap.TileSize
+	ty := int(pr.Y) / tilemap.TileSize
+	if by := w.players[pr.OwnerPlayer]; pr.Type == ShotBall && by != nil && w.tmap.GetTile(tx, ty) == tilemap.TileKeg && w.canEditTile(by, tx, ty) {
+		delete(w.fuses, [2]int{tx, ty})
+		delete(w.projectiles, id)
+		w.explode(tx, ty, by, now)
+		return
+	}
+	if w.tmap.IsSolid(tx, ty) || (pr.OwnerPlayer == "" && w.inSafeZone(pr.X, pr.Y)) {
+		delete(w.projectiles, id)
+		return
+	}
+	if pr.OwnerPlayer != "" {
+		w.arrowHits(pr, now)
+		return
+	}
+	// Player hit: first overlap wins.
+	for _, p := range w.players {
+		if p.HP <= 0 || p.Away || p.Sleep == SleepBed || w.flying(p) {
+			continue
+		}
+		pl := p.X - p.W/2 - ProjectileHitbox
+		pt := p.Y - p.H/2 - ProjectileHitbox
+		pr2 := p.X + p.W/2 + ProjectileHitbox
+		pb := p.Y + p.H/2 + ProjectileHitbox
+		if pr.X >= pl && pr.X <= pr2 && pr.Y >= pt && pr.Y <= pb {
+			w.applyMobHit(p, pr.Damage)
 			delete(w.projectiles, id)
-			w.explode(tx, ty, by, now)
-			continue
-		}
-		if w.tmap.IsSolid(tx, ty) || (pr.OwnerPlayer == "" && w.inSafeZone(pr.X, pr.Y)) {
-			delete(w.projectiles, id)
-			continue
-		}
-		if pr.OwnerPlayer != "" {
-			w.arrowHits(pr, now)
-			continue
-		}
-		// Player hit: first overlap wins.
-		for _, p := range w.players {
-			if p.HP <= 0 || p.Away || p.Sleep == SleepBed || w.flying(p) {
-				continue
-			}
-			pl := p.X - p.W/2 - ProjectileHitbox
-			pt := p.Y - p.H/2 - ProjectileHitbox
-			pr2 := p.X + p.W/2 + ProjectileHitbox
-			pb := p.Y + p.H/2 + ProjectileHitbox
-			if pr.X >= pl && pr.X <= pr2 && pr.Y >= pt && pr.Y <= pb {
-				w.applyMobHit(p, pr.Damage)
-				delete(w.projectiles, id)
-				break
-			}
+			break
 		}
 	}
 }
@@ -839,6 +857,9 @@ func (w *World) mayStore(p *Player, tx, ty int) bool {
 	}
 	if f := w.factories[at]; f != nil {
 		return f.Owner == p.Name && p.Name != ""
+	}
+	if r := w.robots[at]; r != nil {
+		return r.Owner == p.Name && p.Name != ""
 	}
 	return w.canEditTile(p, tx, ty)
 }

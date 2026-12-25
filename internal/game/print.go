@@ -201,6 +201,18 @@ func (w *World) tryUseTool(p *Player, item ItemID, now time.Time) bool {
 			return true
 		}
 		p.take(item, 1)
+	case ItemPatch:
+		if p.PatchUntil > w.clock {
+			w.sendSysMsg(p, "O outro adesivo ainda está fazendo efeito.")
+			return true
+		}
+		p.PatchUntil = w.clock + patchTicks
+		w.effect("heal", p.X, p.Y, effectReach, 0)
+		w.sendSysMsg(p, "O adesivo vai soltando o remédio. A sua energia volta aos poucos por duas horas.")
+		p.take(item, 1)
+	case ItemPhone:
+		w.usePhone(p)
+		return true
 	case ItemVaccine:
 		if !w.vaccinate(p) {
 			return true
@@ -208,6 +220,10 @@ func (w *World) tryUseTool(p *Player, item ItemID, now time.Time) bool {
 	default:
 		if v, ok := vehicleOf(item); ok {
 			w.ride(p, v)
+			return true
+		}
+		if isGun(item) {
+			p.Arm = item
 			return true
 		}
 		return false

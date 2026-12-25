@@ -104,7 +104,7 @@ func TestElectricity(t *testing.T) {
 	}
 	// The radio is right about the weather.
 	w.forecast()
-	next := w.next
+	next := w.coming[0].Kind
 	w.changeWeather()
 	if w.weather != next {
 		t.Fatal("the radio was wrong")

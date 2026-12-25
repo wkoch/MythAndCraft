@@ -24,6 +24,8 @@ const (
 	VehicleCar     VehicleType = 14 // takes friends too
 	VehicleTractor VehicleType = 15 // works the plants it passes over
 	VehiclePlane   VehicleType = 16
+
+	VehicleElectric VehicleType = 17 // a car that needs no gasoline (information.go)
 )
 
 // Where a vehicle goes. Stable on the wire.
@@ -51,6 +53,7 @@ var vehicleTypes = []VehicleSpec{
 	{VehicleCarriage, ItemCarriage, 2.5, OnLand, 3},
 	{VehicleBicycle, ItemBicycle, 2.7, OnLand, 0},
 	{VehicleCar, ItemCar, 3.2, OnLand, 3},
+	{VehicleElectric, ItemElectricCar, 3.7, OnLand, 3},
 	{VehicleTrain, ItemLocomotive, 3.8, OnRails, 6},
 	{VehicleRaft, ItemRaft, 0.8, OnShallow, 0},
 	{VehicleBoat, ItemBoat, 2.1, OnSea, 0},
@@ -72,6 +75,8 @@ func vehicleSpec(t VehicleType) VehicleSpec {
 	}
 	return VehicleSpec{SpeedMult: 1}
 }
+
+func (t VehicleType) isCar() bool { return t == VehicleCar || t == VehicleElectric }
 
 func speedMultFor(t VehicleType) float64 { return vehicleSpec(t).SpeedMult }
 
@@ -150,7 +155,7 @@ const (
 func (w *World) speedOf(p *Player) float64 {
 	v := p.EffectiveSpeed()
 	if !p.aboard() && w.tmap.GetTile(p.tile()) == tilemap.TileAsphalt {
-		if p.Vehicle == VehicleCar {
+		if p.Vehicle.isCar() {
 			return v * roadHelpsCar
 		}
 		return v * roadHelps
@@ -175,6 +180,9 @@ func (w *World) travel(p *Player, d float64) {
 				}
 			}
 		}
+	}
+	if v.Type == VehicleElectric {
+		w.useCharge(p, d)
 	}
 	if p.Sailed += d; p.Sailed > tilemap.TileSize*10 {
 		p.Sailed = 0
@@ -292,7 +300,7 @@ func (w *World) tryToggleMount(p *Player, air bool) {
 		return
 	}
 	host := w.hostNear(p)
-	if host != nil && (host.Vehicle == VehicleTrain || host.Vehicle == VehicleCar) {
+	if host != nil && (host.Vehicle == VehicleTrain || host.Vehicle.isCar()) {
 		p.X, p.Y, p.Vehicle, p.Host = host.X, host.Y, VehicleGuest, host.ID
 		return
 	}
@@ -306,6 +314,9 @@ func (w *World) tryToggleMount(p *Player, air bool) {
 		}
 		if f, ok := fuels[v.Type]; ok && p.Inventory[f.Item] == 0 {
 			continue // picked by hand it still goes, slowly (ride)
+		}
+		if v.Type == VehicleElectric && p.Life.Charge <= 0 {
+			continue
 		}
 		best := &boat
 		switch v.Goes {
@@ -333,6 +344,8 @@ func (w *World) tryToggleMount(p *Player, air bool) {
 		w.sendSysMsg(p, "Chegue perto dos trilhos para subir no trem.")
 	case p.Inventory[ItemCar]+p.Inventory[ItemTractor] > 0:
 		w.sendSysMsg(p, "Falta gasolina.")
+	case p.Inventory[ItemElectricCar] > 0:
+		w.sendSysMsg(p, "A bateria do carro acabou. Ele recarrega sozinho perto de um gerador ou de um painel solar.")
 	case p.Inventory[ItemSteamer] > 0:
 		w.sendSysMsg(p, "Falta carvão para o navio a vapor.")
 	default:

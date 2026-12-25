@@ -33,6 +33,8 @@ type Life struct {
 
 	Vaccine int  `json:",omitempty"` // last day it works
 	Guard   bool `json:",omitempty"` // an antibiotic is keeping watch (motors.go)
+
+	Charge float64 `json:",omitempty"` // tiles left in the battery of the electric car
 }
 
 // Player is a connected, in-world entity.
@@ -78,6 +80,7 @@ type Player struct {
 	SleptDay   int
 
 	Life      Life
+	charging  bool // the electric car's battery was low
 	knowDirty bool // practice changed since the last Know message
 	metNPCs   bool // the client knows where the clans' people are
 
@@ -96,6 +99,9 @@ type Player struct {
 	PlayUntil uint64
 	CheerDay  int
 	Cheer     int16
+
+	PatchUntil uint64 // clock tick when a medicine patch runs out
+	Arm        ItemID // the gun picked from the bag, to be preferred
 
 	Away bool // has the pause menu open (away.go)
 
@@ -132,6 +138,9 @@ func (p *Player) AttackDamage() int16 { return AttackDamage + bestTool(p, ToolSw
 func (p *Player) EffectiveSpeed() float64 {
 	v := p.Speed * speedMultFor(p.Vehicle)
 	if f, ok := fuels[p.Vehicle]; ok && p.Inventory[f.Item] == 0 {
+		v *= driftSpeed
+	}
+	if p.Vehicle == VehicleElectric && p.Life.Charge <= 0 {
 		v *= driftSpeed
 	}
 	return v
@@ -214,20 +223,50 @@ type shot struct {
 // ShotBall marks a musket ball among the projectiles. Stable on the wire.
 const ShotBall MobType = 255
 
-// gun returns the best thing in the bag to shoot with, or nil if there is none
-// or nothing to load it with.
-func (p *Player) gun() *shot {
-	switch arrows := p.Inventory[ItemArrow] > 0; {
-	case p.Inventory[ItemMachineGun] > 0 && p.Inventory[ItemCartridge] > 0:
-		return &shot{ItemCartridge, ShotBall, 42, 950, 140 * ms, 660 * ms}
-	case p.Inventory[ItemRifle] > 0 && p.Inventory[ItemCartridge] > 0:
-		return &shot{ItemCartridge, ShotBall, 90, 950, 700 * ms, 800 * ms}
-	case p.Inventory[ItemMusket] > 0 && p.Inventory[ItemCartridge] > 0:
-		return &shot{ItemCartridge, ShotBall, 115, 900, 2200 * ms, 760 * ms}
-	case arrows && p.Inventory[ItemLongbow] > 0:
-		return &shot{ItemArrow, MobNone, arrowDamage * 2, arrowSpeed * 1.35, 750 * ms, arrowFlight}
-	case arrows && p.Inventory[ItemBow] > 0:
-		return &shot{ItemArrow, MobNone, arrowDamage, arrowSpeed, 750 * ms, arrowFlight}
+// ShotShock marks what a shock gun throws.
+const ShotShock MobType = 254
+
+// guns goes from the best to the simplest.
+var guns = []struct {
+	Item ItemID
+	shot
+}{
+	{ItemMachineGun, shot{ItemCartridge, ShotBall, 42, 950, 140 * ms, 660 * ms}},
+	{ItemShockGun, shot{ItemBattery, ShotShock, shockDamage, 1000, 800 * ms, 520 * ms}},
+	{ItemRifle, shot{ItemCartridge, ShotBall, 90, 950, 700 * ms, 800 * ms}},
+	{ItemMusket, shot{ItemCartridge, ShotBall, 115, 900, 2200 * ms, 760 * ms}},
+	{ItemLongbow, shot{ItemArrow, MobNone, arrowDamage * 2, arrowSpeed * 1.35, 750 * ms, arrowFlight}},
+	{ItemBow, shot{ItemArrow, MobNone, arrowDamage, arrowSpeed, 750 * ms, arrowFlight}},
+}
+
+// close reports whether it is used even against a beast that is right there.
+// Bows are too long for that, and a musket takes too long to load.
+func (g *shot) close() bool { return g != nil && g.Type != MobNone && g.Every <= 800*ms }
+
+func isGun(item ItemID) bool {
+	for i := range guns {
+		if guns[i].Item == item {
+			return true
+		}
 	}
-	return nil
+	return false
+}
+
+// gun returns what a player shoots with: the one they picked, or the best in the
+// bag. nil if there is none or nothing to load it with.
+func (p *Player) gun() *shot {
+	var best *shot
+	for i := range guns {
+		g := &guns[i]
+		if p.Inventory[g.Item] == 0 || p.Inventory[g.Ammo] == 0 {
+			continue
+		}
+		if g.Item == p.Arm {
+			return &g.shot
+		}
+		if best == nil {
+			best = &g.shot
+		}
+	}
+	return best
 }
